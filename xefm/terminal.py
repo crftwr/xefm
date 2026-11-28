@@ -251,8 +251,8 @@ class TerminalView(_Base):  # type: ignore[misc,valid-type]
         or a shell running a command. A shell idle at its prompt is not busy -
         known from shell integration, or on POSIX from the pty's foreground
         process. A shell that neither can read counts as busy."""
-        if not self.running:
-            return False
+        if not self.running or not self.started:
+            return False  # a restored tab not shown yet runs nothing
         if not self.shell:
             return True
         if self.idle_at_prompt:

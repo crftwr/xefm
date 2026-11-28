@@ -156,6 +156,42 @@ own; POSIX only). A shell neither can read (cmd.exe, PowerShell, an old
 bash on Windows) counts as busy, so quitting asks. `_quit` hangs every
 session up in `_close_terminal_sessions`.
 
+## Reopening the tabs (`RESTORE_SESSIONS`)
+
+Just before that, `_save_session_tabs` writes the session tabs, in tab
+order, to the app state key `sessions.tabs` (an empty list when the setting
+is off). `terminal_sessions.tab_state` decides what a tab is saved as:
+
+- a shell still running: `{"kind": "shell", "cwd", "name"?}`. `cwd` is
+  `Session.directory` (OSC 7) when that is a local path, else where it
+  started (a shell over ssh reports `host:/path`). `name` only when chosen.
+- a drawn agent whose conversation had a user turn: `{"kind": "agent"}` plus
+  `ClosedAgent.to_state()`.
+- anything else - a program, an exited shell, an agent in a terminal - is not
+  saved. A program run again repeats its command, and what it was run for
+  is gone: `on_done` and `cleanup` are closures (a remote edit's upload, its
+  temporary copy), and an editor killed at quit leaves its own leftovers (a
+  vim swap file).
+
+At start, `_restore_session_tabs` (the end of `__init__`, after the first
+listings) reads them back with `saved_tabs` and makes each tab hidden, the
+file manager staying on screen:
+
+- a shell through `_new_shell_session(..., show=False, start=False)`: the view
+  is pushed but not started, so PuiKit starts the shell on the first draw -
+  the first time its tab is shown. A missing folder gives the home folder.
+  Desktop app with libghostty only. `TerminalView.busy` is False while not
+  started, so quitting does not ask about a tab never opened.
+- an agent through `_start_agent(entry, resume=record, lazy=True)`, only when
+  its `AGENTS` entry is still there and drawn. `_start_agent_chat` makes the
+  view and screen, sets the title and keeps the record in
+  `Session.restore_record`, and leaves `_resume_into` in
+  `Session.pending_start`, which `_show_screen` runs once. The token and
+  channel are made at start (`agents.prepare`); only the process waits. The
+  record is taken off the closed list (quitting put it there), and goes back
+  through `_remember_closed`, which reads `restore_record`, if the tab is
+  closed - or XeFM quits - before it was ever shown.
+
 ## Attention
 
 `_session_prompt` times commands between `OUTPUT_START` and `COMMAND_END`;
@@ -242,4 +278,5 @@ context - against a PuiKit Panel on the memory backend and a stand-in view.
 viewer over the panes stays. `test/test_shell_integration.py`: `apply` per shell, a real zsh in a
 pty read through libghostty (skipped without zsh or a PuiKit with prompt
 marks), attention. `test/test_configured_commands.py`: the marking and the
-launcher.
+launcher. `test/test_restore_sessions.py`: what a tab is saved as, the round
+trip, nothing started before its tab is shown, the closed list kept whole.

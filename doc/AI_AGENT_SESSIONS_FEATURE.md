@@ -83,6 +83,12 @@ agent and when you closed it; pick one to start the agent on that
 conversation again, in its folder, with what was said so far on screen. The
 remove key forgets one; the rename key renames it.
 
+Quitting XeFM closes nothing for good either: the conversations on the chat
+screen that were open come back as tabs the next time XeFM starts, in the
+same order, with their names. An agent starts on its conversation only when
+you first open its tab. Set `RESTORE_SESSIONS = False` in `config.py` to
+leave them in **Resume AI Conversation…** instead.
+
 So closing an agent that is not in the middle of a turn does not ask: `/exit`,
 `agent_chat.close`, `Ctrl-D` on an empty message, the remove key in
 **Screens…**, and **Close N idle sessions** there all close it at once. An

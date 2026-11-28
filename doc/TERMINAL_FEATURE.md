@@ -120,6 +120,16 @@ unnoticed.
 - **Quitting XeFM** asks first only when a session is busy: a program
   running, or a shell in the middle of a command. A shell waiting at its
   prompt just ends.
+- **Starting XeFM again** brings the shell sessions back as tabs, in the
+  order you left them, each in the folder its shell was last in (your home
+  folder when that is gone). Each is a new shell: what was on its screen and
+  any command it was running are not brought back. A shell starts only when
+  you first open its tab. [AI conversations on the chat
+  screen](AI_AGENT_SESSIONS_FEATURE.md#closing-loses-nothing) come back too.
+  Terminal programs - an editor, a `PROGRAMS` command - do not: run again,
+  they would repeat what they did, and what was waiting for them to finish is
+  gone. Set `RESTORE_SESSIONS = False` in `config.py` to start with the file
+  manager alone.
 
 The keys are on [Keymap Presets](KEYMAP_PRESETS_FEATURE.md#every-key-side-by-side).
 
