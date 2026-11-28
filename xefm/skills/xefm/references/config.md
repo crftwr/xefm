@@ -319,6 +319,57 @@ Solarized Light. A theme with no `base` builds on the built-in of the same
 name, else on Dark+. Every key a theme may set is listed in the comment
 above `THEMES` in `references/config-template.md`.
 
+### AI agents: `AGENTS`, `AGENT_RULES`, `AGENT_PROMPTS`
+
+The agent CLIs XeFM starts beside the panes (**Tools > AI Agent**; the
+`agent`, `new_agent` and `ask_agent` actions):
+
+```python
+AGENTS = [
+    {'name': 'Claude Code', 'command': ['claude'], 'preset': 'claude-code'},
+    {'name': 'Codex', 'command': ['codex'], 'preset': 'codex'},
+]
+AGENT_RULES = "Never touch ~/Documents/Taxes. Answer in Japanese."
+AGENT_PROMPTS = {
+    'Summarize': 'Summarize these files, a few lines each.',
+    'Sort by month': {'prompt': 'Move these photos into YYYY-MM folders.',
+                      'agent': 'Claude Code'},
+}
+```
+
+- **`AGENTS` replaces the template's list; it is not merged with it.** A
+  `config.py` without `AGENTS` gets all four the template has (Claude Code,
+  Codex, Copilot, Antigravity). So to add or change one entry, write the
+  whole list, keeping the entries the user still wants. An entry is offered
+  only while its program is on PATH. `AGENTS = []` turns agent sessions off,
+  menu items included.
+- `preset`: `'claude-code'`, `'codex'`, `'copilot'` or `'antigravity'`. It is
+  what hands the agent XeFM's skill, the rules and the permission limits; an
+  entry without one gets nothing unless its `command` uses the placeholders
+  (`{plugin_dir}`, `{skills_dir}`, `{rules}`, `{rules_file}`, ...) the
+  template lists, and `prompt_args` for `ask_agent`.
+- Options for the agent go in `command` (`['claude', '--model', 'opus']`).
+- `terminal`: `False` (the default with a preset) is XeFM's own chat screen,
+  in the desktop app and terminal mode alike; `True` runs the agent's own
+  screen in a terminal session (the only choice without a preset).
+- `restrict`: `True` (the default) has every file change the agent makes
+  through xefmctl confirmed in XeFM, never deleted for good, and (for most
+  agents) keeps `rm`/`mv` from its shell. Set `False` only when the user asks
+  for it, and
+  say what it turns off. `settings` (Claude Code, Antigravity) replaces XeFM's
+  permission settings with the user's, in that agent's own form; `env` adds
+  environment variables.
+- `AGENT_RULES` is one string added after XeFM's own rules in every session.
+- `AGENT_PROMPTS` are the saved requests **Ask AI Agent About Selection...**
+  offers; the agent also gets the active pane's folder and the selection.
+  `'agent'` sends a request to one `AGENTS` entry by its `name`.
+- A workflow longer than a request belongs in an XeFM skill
+  (`references/skills.md`), not in `AGENT_RULES`.
+
+The template's comment above `AGENTS` has every key. A change reaches the
+next session after **Reload Configuration**; a session already running keeps
+what it started with.
+
 ### Actions: `ACTIONS` (stable API)
 
 A short function of the user's own, bound to a key:
@@ -345,7 +396,8 @@ extension (see `SKILL.md`).
 
 Confirmations (`CONFIRM_*`), `DELETE_TO_TRASH`, `SHOW_HIDDEN_FILES`, sort
 defaults, fonts (`UI_FONT_NAME`, `MONO_FONT_NAME`, `FONT_SIZE`, desktop app
-only), Migemo search, caches, file monitoring: each is one attribute, named
+only), Migemo search, caches, file monitoring, Ctrl+C/Ctrl+V in the
+desktop terminal on Windows (`TERMINAL_CTRL_CLIPBOARD`): each is one attribute, named
 and explained in `references/config-template.md`. Look it up there; do not
 invent a name — an attribute XeFM does not know is silently ignored.
 
