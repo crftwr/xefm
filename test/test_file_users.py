@@ -312,3 +312,52 @@ def test_delete_held_open_names_the_holder_and_retries(tmp_path, monkeypatch):
     assert second is not first
     assert second["done"] == 1 and not second["errors"]
     assert not held.exists()
+
+
+# --- Windows, for real: a file this process holds open ----------------------
+
+def _service():
+    from xefm import _config
+    from xefm.file_operations import FileOperationService
+    cfg = _config.Config()
+    cfg.CONFIRM_DELETE = cfg.CONFIRM_MOVE = False
+    return FileOperationService(cfg)
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="a sharing violation is Windows'")
+def test_windows_delete_of_an_open_file_names_this_process(tmp_path):
+    from xefm.path import Path
+    held = tmp_path / "held.txt"
+    results = []
+    with open(held, "w") as f:
+        f.write("x")
+        f.flush()
+        _service().delete(None, [Path(str(held))], on_complete=results.append,
+                          background=False)
+    res = results[-1]
+    assert res["failed"] == 1
+    (err,) = res["errors"]
+    assert err.in_use and err.lookup
+    assert any(u.is_self for u in res["holders"][str(held)])
+    assert callable(res["retry"])
+    res["retry"]()  # the file is closed now
+    assert results[-1]["done"] == 1 and not held.exists()
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="access denied on a folder is Windows'")
+def test_windows_move_of_a_folder_with_an_open_file_names_this_process(tmp_path):
+    from xefm.path import Path
+    src, dest = tmp_path / "src", tmp_path / "dest"
+    (src / "inner").mkdir(parents=True)
+    dest.mkdir()
+    held = src / "inner" / "held.txt"
+    results = []
+    with open(held, "w") as f:
+        f.write("x")
+        f.flush()
+        _service().move(None, [Path(str(src))], Path(str(dest)),
+                        on_complete=results.append, background=False)
+    res = results[-1]
+    assert res["errors"], res
+    holders = res.get("holders") or {}
+    assert any(u.is_self for users in holders.values() for u in users), res
