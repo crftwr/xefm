@@ -173,6 +173,11 @@
 "context.dir.subshell_here" = "ここでサブシェル"
 
 "custom" = "カスタム"
+"file.programs_using_it" = "使用中のプログラム…"
+"file.new_from_template" = "テンプレートから新規作成…"
+"context.item.programs_using_it" = "使用中のプログラム…"
+"context.dir.programs_using_it" = "使用中のプログラム…"
+"context.dir.new_from_template" = "テンプレートから新規作成…"
 
 [title]
 "command_palette" = "コマンドパレット"
@@ -424,3 +429,5 @@
 "search.toggle_kind" = "変更: 種類"
 "search.toggle_modified" = "変更: 更新日時"
 "search.toggle_size" = "変更: サイズ"
+"filer.create_from_template" = "テンプレートからファイルまたはフォルダーを作成"
+"filer.show_file_users" = "選択項目を開いているプログラムを一覧表示"

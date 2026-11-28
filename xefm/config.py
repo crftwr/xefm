@@ -1060,6 +1060,9 @@ class ConfigManager:
             errors.append("WIDE_CHARS must be a string of characters, or a list of "
                           "one-character strings")
 
+        from xefm.templates import check_user_variables
+        errors.extend(check_user_variables(getattr(config, 'TEMPLATE_VARIABLES', None)))
+
         # ACTIONS / EVENT_HOOKS / SORT_KEYS / FILTERS / ... / LEXERS (the Preview customization
         # API). Shape problems are reported here like every other config field —
         # all of them in one pass, each one skipping just its own entry — so a

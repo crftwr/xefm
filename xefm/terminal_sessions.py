@@ -106,6 +106,12 @@ class Session:
     title: str = ""
     #: When it was last on screen (time.time()); its start until then.
     last_used_at: float = 0.0
+    #: A tab restored from the last run (``RESTORE_SESSIONS``) whose agent
+    #: has not started yet: called once, the first time its screen is shown.
+    pending_start: object = None
+    #: The conversation (:class:`ClosedAgent`) a restored agent tab goes back
+    #: to, kept while it has not started: what is saved for it meanwhile.
+    restore_record: object = None
 
     def __post_init__(self) -> None:
         if not self.last_used_at:
@@ -364,6 +370,58 @@ class ClosedAgent:
         except (KeyError, TypeError, ValueError):
             return None
         return record if record.agent and record.session_id else None
+
+
+def tab_state(session: Session) -> dict | None:
+    """What ``session``'s tab is saved as for the next run
+    (``RESTORE_SESSIONS``), or None when it does not come back: a shell
+    still running, as the folder it is in now (where it started when that is
+    on another machine - a shell over ssh); a drawn agent that has a
+    conversation, as that conversation. A terminal program never does: run
+    again it would repeat what it did, with nothing left to take its result
+    (an editor's ``on_done``, the copy it edited)."""
+    if session.kind == SHELL:
+        if not session.running:
+            return None
+        where = session.directory
+        if not os.path.isabs(where):
+            where = session.cwd
+        entry = {"kind": SHELL, "cwd": where}
+        if session.named:
+            entry["name"] = session.name
+        return entry
+    if session.kind == AGENT:
+        record = session.restore_record
+        if record is None:
+            view = session.view
+            conv = getattr(view, "conversation", None)
+            if conv is None or not conv.session_id \
+                    or not any(getattr(i, "kind", "") == "user" for i in conv.items):
+                return None
+            record = ClosedAgent(agent=getattr(view, "entry_name", "") or session.name,
+                                 cwd=session.cwd, session_id=conv.session_id,
+                                 title=session.title or session.name,
+                                 closed_at=time.time())
+        return {"kind": AGENT, **record.to_state()}
+    return None
+
+
+def saved_tabs(raw) -> list:
+    """The tabs saved by :func:`tab_state`, read back: ``("shell", cwd,
+    name)`` and ``("agent", ClosedAgent)``, in tab order. What does not read
+    is left out."""
+    tabs: list = []
+    for entry in raw if isinstance(raw, list) else []:
+        if not isinstance(entry, dict):
+            continue
+        if entry.get("kind") == SHELL and isinstance(entry.get("cwd"), str):
+            name = entry.get("name")
+            tabs.append((SHELL, entry["cwd"], name if isinstance(name, str) else ""))
+        elif entry.get("kind") == AGENT:
+            record = ClosedAgent.from_state(entry)
+            if record is not None:
+                tabs.append((AGENT, record))
+    return tabs
 
 
 def ago(when: float, now: float | None = None) -> str:

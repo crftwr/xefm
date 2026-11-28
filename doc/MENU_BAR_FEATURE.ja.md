@@ -56,9 +56,11 @@ XeFM には **File**、**Edit**、**Go**、**Select**、**View**、**Tools**、*
 | Open With ▸ Default App | `open_with_os` |
 | Open With ▸ Choose App… | `open_with` — [アプリケーションを選んで開く](OPEN_WITH_FEATURE.ja.md)を参照 |
 | Details… | `file_details` |
+| Programs Using It… | `show_file_users` — [ファイルを使用中のプログラム](FILE_USERS_FEATURE.ja.md)を参照 |
 | Reveal in File Manager | `reveal_in_os` |
 | New Folder… | `create_directory` *（何も選択していないとき）* |
 | New File… | `create_file` |
+| New from Template… | `create_from_template` — [テンプレートから新規作成](NEW_FROM_TEMPLATE_FEATURE.ja.md)を参照 |
 | Rename ▸ Rename… | `rename` |
 | Rename ▸ Rename in Editor… | `rename_in_editor` |
 | Duplicate | `duplicate_files` |

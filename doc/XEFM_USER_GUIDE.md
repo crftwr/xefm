@@ -295,6 +295,7 @@ it is the one list of keys that is always right for your config.
 | `edit_files` | Edit the selection (or the focused file) in the external editor |
 | `edit_file` | Edit only the focused file in the external editor |
 | `create_file` | Create a new file |
+| `create_from_template` | Create a file or folder from one of your templates ([New from Template](NEW_FROM_TEMPLATE_FEATURE.md)) |
 
 **See detailed documentation**: 
 - [File Operations Feature](FILE_OPERATIONS_FEATURE.md)
@@ -810,11 +811,13 @@ For detailed information about specific features, see these dedicated guides:
 - [Find Similar Files](FIND_SIMILAR_FILES_FEATURE.md) - Identical files and similar images, videos and audio, in scans that outlive XeFM
 - [Batch Rename Feature](BATCH_RENAME_FEATURE.md) - Regex-based renaming for multiple files
 - [Rename in the Editor](RENAME_IN_EDITOR_FEATURE.md) - Rename many files by editing their names in your text editor
+- [New from Template](NEW_FROM_TEMPLATE_FEATURE.md) - Start a file or a project folder from your own templates, with the name and date filled in
 - [Select by Pattern](SELECT_BY_PATTERN_FEATURE.md) - Select or unselect every file matching a pattern
 - [File Tags](FILE_TAGS_FEATURE.md) - Read and write the tags your system keeps, and search by tag
 - [File List Layouts](FILE_LIST_LAYOUTS_FEATURE.md) - Choose and define which columns a row shows, folder sizes, and your own values such as a Git status
 - [Archive Feature](ARCHIVE_FEATURE.md) - Create, extract, and browse archives (incl. password-protected)
 - [File Details Feature](FILE_DETAILS_FEATURE.md) - Viewing detailed file information
+- [Programs Using a File](FILE_USERS_FEATURE.md) - Which program holds a file a delete or move could not remove, and Retry
 - [Searching the OS Index](OS_INDEX_SEARCH_FEATURE.md) - Spotlight and Windows Search, results as a list
 - [File Lists](FILE_LIST_IMPORT_FEATURE.md) - Show a list of paths from the clipboard, a file, or a command in a pane
 - [Documents as Text](DOCUMENT_VIEWER_FEATURE.md) - PDF, Office and EPUB files in the viewer and in content search

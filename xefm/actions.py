@@ -626,6 +626,15 @@ _DETAILS: dict[str, str] = {
     "create_file": (
         "Asks for a name and creates an empty file in the active pane's "
         "directory, with the cursor on it."),
+    "create_from_template": (
+        "Lists the files and folders in `~/.xefm/templates/`. Pick one, edit "
+        "the proposed name, and a copy is made in the active pane's directory "
+        "with the cursor on it. A folder is copied whole. `{{name}}`, "
+        "`{{date}}`, `{{time}}`, `{{user}}`, `{{clipboard}}` and the "
+        "`TEMPLATE_VARIABLES` of your config are filled in, in names and in "
+        "text files.\n\n"
+        "A leading sort prefix such as `01-` orders the list and is not "
+        "copied."),
     "create_directory": (
         "Asks for a name and creates a directory in the active pane's "
         "directory, with the cursor on it.\n\n"
@@ -649,6 +658,17 @@ _DETAILS: dict[str, str] = {
         "cursor, or a summary plus details for each selected item. For a "
         "directory the total size and item count are added up in the "
         "background, and the numbers climb while the dialog is open."),
+    "show_file_users": (
+        "Lists the programs that have the selected items — or the item under "
+        "the cursor — open: each one's name, process ID and window title, "
+        "the programs to close before a delete or a move can go through. For "
+        "a directory it lists what has any file inside it open; for a drive "
+        "or a mounted volume, anything open on it, which is what keeps it "
+        "from being ejected. On the directory's own context menu it looks at "
+        "the directory the pane shows.\n\n"
+        "It only names them: XeFM never ends another program. Remote and "
+        "archived items are skipped. When a delete or a move fails because a "
+        "file is open, the error already names who holds it and offers Retry."),
     "diff_files": (
         "Compares two files side by side, differences highlighted. Mark "
         "exactly two files first — both in one pane, or one in each."),
@@ -1110,11 +1130,13 @@ _FILER_ACTIONS = [
        aliases=("rename_file",)),
     _a("rename_in_editor", FILER),
     _a("create_file", FILER),
+    _a("create_from_template", FILER),
     _a("create_directory", FILER),
     # Viewing
     _a("view_file", FILER),
     _a("view_files", FILER),
     _a("file_details", FILER),
+    _a("show_file_users", FILER),
     _a("diff_files", FILER),
     _a("diff_directories", FILER),
     # Archives

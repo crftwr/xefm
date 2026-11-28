@@ -27,7 +27,8 @@ both actions also have a key that works everywhere.
 ## What is in them
 
 **Item menu** — Open, View File, Open With… ([Open With](OPEN_WITH_FEATURE.md)), Select / Deselect, Rename…, Duplicate, Copy /
-Move to Other Pane, Copy to… / Move to…, Delete, Copy Name(s), Copy Full Path(s), Open as List, Add
+Move to Other Pane, Copy to… / Move to…, Delete, Programs Using It…
+([Programs Using a File](FILE_USERS_FEATURE.md)), Copy Name(s), Copy Full Path(s), Open as List, Add
 to Favorites… (that item), Show Hidden Files. Copy, Move and Delete act on the
 marked files when there are any, as their keys do. Select / Deselect leaves the
 cursor on the item, unlike `toggle_select_down`, which moves on to the next row.
@@ -36,12 +37,12 @@ An empty directory has no item, so `context_menu` opens the directory menu there
 instead.
 
 **Directory menu** — New Directory…, New File…, Add to Favorites… (this
-directory), Copy Full Path, Open in Finder / Explorer, Subshell Here, Sort…,
-Show Hidden Files.
+directory), Copy Full Path, Open in Finder / Explorer, Subshell Here, Programs
+Using It… (this directory), Sort…, Show Hidden Files.
 
 In a search-results or imported list there is no directory of its own, so the
-items about one are greyed out. Open in Finder / Explorer and Subshell Here need
-a local directory, so they are greyed out on `ssh://`, `s3://` and inside
+items about one are greyed out. Open in Finder / Explorer, Subshell Here and
+Programs Using It… need a local directory, so they are greyed out on `ssh://`, `s3://` and inside
 archives.
 
 ## Help moved to F1

@@ -62,10 +62,12 @@ the user picked in **Tools ▸ Advanced ▸ Keymap…**; ask which if `KEY_PRESE
 | `rename` | Rename the focused item, or batch-rename the selection | `R` | `Shift-F6`, `Ctrl-M` | `F2` | `c w` |
 | `rename_in_editor` | Rename the selection by editing its names in TEXT_EDITOR | `Shift-R` | — | — | — |
 | `create_file` | Create a new file | `Shift-E` | `Shift-F4` | — | — |
+| `create_from_template` | Create a file or folder from a template | — | — | — | — |
 | `create_directory` | Create a new directory | `M` (selection: none) | `F7` | `F7` | `F7` |
 | `view_file` | View the focused file in the built-in viewer | `V` | `F3` | `F3` | `e`, `F3` |
 | `view_files` | View the selected files | — | — | — | — |
 | `file_details` | Show details for the focused item | `I` | `Alt-ENTER` | `Alt-I` | `Ctrl-G` |
+| `show_file_users` | List the programs that have the selection open | — | — | — | — |
 | `diff_files` | Compare two files side by side | `EQUAL` | `EQUAL` | `EQUAL` | — |
 | `diff_directories` | Compare two directories recursively | `Shift-EQUAL` | — | `Shift-EQUAL` | `Shift-EQUAL` |
 | `create_archive` | Create an archive from the selection | `P` (selection: required) | `Alt-F5` | — | — |

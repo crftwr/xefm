@@ -243,6 +243,7 @@ XeFM を初めて起動すると、次のものが表示されます。
 | `edit_files` | 選択項目（またはフォーカスのあるファイル）を外部エディターで編集 |
 | `edit_file` | フォーカスのあるファイルだけを外部エディターで編集 |
 | `create_file` | 新しいファイルを作成 |
+| `create_from_template` | 用意したテンプレートからファイルやフォルダーを作成（[テンプレートから新規作成](NEW_FROM_TEMPLATE_FEATURE.ja.md)） |
 
 **詳しいドキュメント**：
 - [ファイル操作](FILE_OPERATIONS_FEATURE.ja.md)
@@ -666,11 +667,13 @@ AWS の認証情報とバケットの権限を確認してください
 - [類似ファイルの検索](FIND_SIMILAR_FILES_FEATURE.ja.md) - 同一ファイルと、似た画像・動画・音声を、XeFM を終了しても続くスキャンで検索
 - [一括リネーム](BATCH_RENAME_FEATURE.ja.md) - 正規表現で複数のファイルの名前を変更
 - [エディターでの名前の変更](RENAME_IN_EDITOR_FEATURE.ja.md) - テキストエディターで名前を編集して、多数のファイルの名前を変更
+- [テンプレートから新規作成](NEW_FROM_TEMPLATE_FEATURE.ja.md) - 用意したテンプレートからファイルやプロジェクトフォルダーを作成し、名前や日付を埋め込む
 - [パターンで選択](SELECT_BY_PATTERN_FEATURE.ja.md) - パターンにマッチするすべてのファイルを選択／解除
 - [ファイルのタグ](FILE_TAGS_FEATURE.ja.md) - システムが管理するタグの読み書きと、タグによる検索
 - [ファイルリストのレイアウト](FILE_LIST_LAYOUTS_FEATURE.ja.md) - 行に表示する列の選択と定義、フォルダーのサイズ、Git の状態などの独自の値
 - [アーカイブ](ARCHIVE_FEATURE.ja.md) - アーカイブの作成、展開、ブラウズ（パスワード付きも含む）
 - [ファイルの詳細](FILE_DETAILS_FEATURE.ja.md) - ファイルの詳しい情報の表示
+- [ファイルを使用中のプログラム](FILE_USERS_FEATURE.ja.md) - 削除や移動ができなかったファイルをどのプログラムが開いているか、そして Retry
 - [OS のインデックス検索](OS_INDEX_SEARCH_FEATURE.ja.md) - Spotlight と Windows Search の結果を一覧として表示
 - [ファイルリスト](FILE_LIST_IMPORT_FEATURE.ja.md) - クリップボード、ファイル、コマンドから得たパスの一覧をペインに表示
 - [テキストとしての文書](DOCUMENT_VIEWER_FEATURE.ja.md) - ビューアーと内容検索での PDF、Office、EPUB ファイル

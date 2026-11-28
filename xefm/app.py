@@ -118,9 +118,10 @@ from xefm.choice_dialog import show_choice_dialog
 from xefm import favorites
 from xefm import attributes
 from xefm import layouts
-from xefm import tags
+from xefm import file_users, tags
 from xefm import trash
 from xefm import netmount
+from xefm import templates as templates_mod
 from xefm import open_with
 from xefm.options import OptionSet
 from xefm.progressive_search_dialog import SearchFailed, show_progressive_search
@@ -149,7 +150,7 @@ from xefm.str_format import abbreviate_path, format_size
 from xefm.tab_strip import NEW_TAB, Tab, TabStrip, strip_colors, tab_height
 from xefm.terminal_sessions import ClosedAgent
 from xefm.user_api import (ActionContext, PaneApi, hooks as _hooks,
-                           load_user_entries, menu_items as user_menu_items,
+                           load_user_entries, md_escape, menu_items as user_menu_items,
                            preview_notice, report_user_failure, run_guarded)
 from xefm.batch_rename_dialog import show_batch_rename
 from xefm.rename_check import obstacle
@@ -1088,6 +1089,8 @@ def _xft_header_text(path, avail: float, measure=len) -> str:
 #: state key they are kept under for the next run.
 _CLOSED_AGENTS_MAX = 20
 _CLOSED_AGENTS_KEY = "agents.closed"
+#: The session tabs open at the last exit, to reopen (RESTORE_SESSIONS).
+_SESSION_TABS_KEY = "sessions.tabs"
 
 
 def _tab_label(pane: dict) -> str:
@@ -2532,6 +2535,7 @@ class XeFMApp:
 
         # Everything the listing path needs is up: read the two directories.
         self._start_initial_listings()
+        self._restore_session_tabs()
 
     def _load_user_entries(self, config) -> None:
         """Install the config's ``ACTIONS`` / ``EVENT_HOOKS`` / ``SORT_KEYS`` /
@@ -3149,6 +3153,7 @@ class XeFMApp:
         if getattr(self, "file_monitor", None) is not None:
             self.file_monitor.stop_monitoring()
         self._close_edit_sessions()
+        self._save_session_tabs()
         self._close_terminal_sessions()
         if getattr(self, "_remote_server", None) is not None:
             self._remote_server.close()
@@ -4509,6 +4514,7 @@ class XeFMApp:
                 "copy_log_all": (self.copy_log_all, True),
                 # --- dialogs and pickers ---
                 "file_details": (self.file_details, False),
+                "show_file_users": (self.show_file_users, False),
                 "drives": (self.show_drives, False),
                 "connect_server": (self.show_connect_server, False),
                 "find_files": (self.show_search, False),
@@ -4563,6 +4569,7 @@ class XeFMApp:
                 # --- file operations ---
                 "create_directory": (self.create_directory, False),
                 "create_file": (self.create_file, False),
+                "create_from_template": (self.create_from_template, False),
                 "rename": (self.rename, False),
                 "rename_in_editor": (self.rename_in_editor, False),
                 "copy_names": (self.copy_names_to_clipboard, True),
@@ -5418,11 +5425,15 @@ class XeFMApp:
                 title=_tr.menu("file.open_with"))),
             MenuItem(_tr.menu("file.details"), on_select=self.file_details, when="entry",
                      shortcut=sc("file_details")),
+            MenuItem(_tr.menu("file.programs_using_it"), on_select=self.show_file_users,
+                     when="entry", shortcut=sc("show_file_users")),
             MenuItem(_tr.menu("file.reveal_in_file_manager"), on_select=self.reveal_in_os,
                      when="entry", shortcut=sc("reveal_in_os")),
             SEPARATOR,
             MenuItem(_tr.menu("file.new_folder"), on_select=self.create_directory, shortcut=sc("create_directory")),
             MenuItem(_tr.menu("file.new_file"), on_select=self.create_file, shortcut=sc("create_file")),
+            MenuItem(_tr.menu("file.new_from_template"), on_select=self.create_from_template,
+                     shortcut=sc("create_from_template")),
             MenuItem(_tr.menu("file.rename"), submenu=Menu(
                 MenuItem(_tr.menu("file.rename.rename"), on_select=self.rename, when="entry",
                          shortcut=sc("rename")),
@@ -6341,7 +6352,7 @@ class XeFMApp:
     def _start_session(self, argv: list, *, cwd: str | None, env: dict, name: str,
                        named: bool = False,
                        shell: bool, on_done=None, show: bool = True,
-                       policy: str | None = None, cleanup=None):
+                       policy: str | None = None, cleanup=None, start: bool = True):
         """Run ``argv`` as a new terminal session on a screen of its own, shown
         unless ``show`` is False (then it starts out of view). ``shell`` marks
         a shell (shell integration; its ``exit`` is never a failure once typed
@@ -6349,6 +6360,8 @@ class XeFMApp:
         and ``cleanup()`` then and when XeFM quits with it running.
         ``policy`` is what it may do through ``xefmctl``: the user's, unless an
         agent's session asked for it (:mod:`xefm.remote_dispatch`).
+        ``start=False`` leaves a hidden one's program to start when it is
+        first shown (a restored tab).
         The caller has checked :meth:`_terminal_ready`."""
         from xefm import shell_integration
         from xefm.terminal_sessions import PROGRAM, SHELL, Session, next_id
@@ -6371,12 +6384,12 @@ class XeFMApp:
         screen = self._add_session_screen(session, view)
         if show:
             self._show_screen(screen)
-        else:
+        elif start:
             # Hidden, it draws nothing, and PuiKit starts the program on the
             # first draw: start it now.
-            start = getattr(view, "start", None)
-            if start is not None:
-                start(self.panel)
+            begin = getattr(view, "start", None)
+            if begin is not None:
+                begin(self.panel)
         return session
 
     def _add_session_screen(self, session, view):
@@ -6435,7 +6448,8 @@ class XeFMApp:
         menu_h, strip_h, status_h = self._chrome_bands()
         return menu_h + strip_h, max(menu_h + strip_h, sh - status_h)
 
-    def _new_shell_session(self, cwd: str | None, *, show: bool = True, name: str = ""):
+    def _new_shell_session(self, cwd: str | None, *, show: bool = True, name: str = "",
+                           start: bool = True):
         """A new shell session in ``cwd`` (the home directory when None)."""
         if not self._terminal_ready():
             return None
@@ -6444,7 +6458,7 @@ class XeFMApp:
         name = name or os.path.splitext(os.path.basename(command[0]))[0] or "shell"
         return self._start_session(command, cwd=cwd, env=env, name=name, named=named,
                                    shell=True,
-                                   show=show)
+                                   show=show, start=start)
 
     # --- AI agent sessions (AGENTS, #880) ----------------------------------------
 
@@ -6612,10 +6626,12 @@ class XeFMApp:
                                           str(focused) if focused is not None else None)
 
     def _start_agent(self, entry: dict, prompt: str | None = None, *,
-                     resume=None) -> None:
+                     resume=None, lazy: bool = False) -> None:
         """Start ``entry`` in the active pane's folder, with ``prompt`` as its
         first message; ``resume`` (a closed conversation, #1019) goes back to
-        that conversation in its own folder instead."""
+        that conversation in its own folder instead. ``lazy`` (a drawn agent
+        resuming, a restored tab) makes its tab hidden and starts the agent
+        when the tab is first shown."""
         from xefm import agents
         from xefm.remote_dispatch import AGENT, USER
         if not agents.installed(entry):
@@ -6644,7 +6660,8 @@ class XeFMApp:
         env.update(agents.session_env(entry, values, env))
         if agents.drawn(entry):
             self._start_agent_chat(entry, values, cwd=str(cwd), env=env,
-                                   policy=policy, prompt=prompt, resume=resume)
+                                   policy=policy, prompt=prompt, resume=resume,
+                                   lazy=lazy and resume is not None)
             return
         self.log_info(f"Starting {entry['name']} in {cwd}")
         if is_desktop_mode():
@@ -6712,7 +6729,8 @@ class XeFMApp:
         return None
 
     def _start_agent_chat(self, entry: dict, values: dict, *, cwd: str, env: dict,
-                          policy: str, prompt: str | None = None, resume=None):
+                          policy: str, prompt: str | None = None, resume=None,
+                          lazy: bool = False):
         """Start (or go back to) a drawn agent session: a screen of its own,
         in the desktop app and in terminal mode alike, with the conversation
         drawn by :class:`xefm.agent_chat_view.ChatView`. A request
@@ -6741,7 +6759,8 @@ class XeFMApp:
         self._agent_started(values, str(sid), cwd)
         argv = agents.chat_argv(entry, values)
         name = self._sessions.next_name(entry["name"])
-        self.log_info(f"Starting {entry['name']} in {cwd}")
+        if not lazy:
+            self.log_info(f"Starting {entry['name']} in {cwd}")
         view = ChatView(
             argv, cwd=cwd, env=env, name=name,
             post=self._call_later,
@@ -6761,6 +6780,17 @@ class XeFMApp:
             cleanup=lambda: self._agent_ended(values),
             program=os.path.basename(entry["command"][0]), named=True))
         screen = self._add_session_screen(session, view)
+        if lazy:
+            # A restored tab: named now, the agent started when first shown.
+            session.title = resume.title
+            session.restore_record = resume
+
+            def begin() -> None:
+                session.restore_record = None
+                self._resume_into(session, view, resume)
+
+            session.pending_start = begin
+            return session
         self._show_screen(screen)
         if resume is None:
             view.start(self.panel)
@@ -7100,6 +7130,10 @@ class XeFMApp:
             screen.session.attention = None  # seen
             screen.session.view.closing = False
         screens.make_current(screen)
+        session = screen.session
+        if session is not None and session.pending_start is not None:
+            begin, session.pending_start = session.pending_start, None
+            begin()  # a restored tab's agent, first shown (RESTORE_SESSIONS)
         if screen.kind == FILES:
             self._relist_both()
         self.panel.render()
@@ -7417,14 +7451,20 @@ class XeFMApp:
         from xefm.terminal_sessions import AGENT
         view = session.view
         conv = getattr(view, "conversation", None)
-        if session.kind != AGENT or conv is None or not conv.session_id \
+        if session.kind == AGENT and session.restore_record is not None:
+            # A restored tab never shown: its conversation, as it was saved.
+            record = session.restore_record
+            record.closed_at = time.time()
+        elif session.kind != AGENT or conv is None or not conv.session_id \
                 or not any(getattr(i, "kind", "") == "user" for i in conv.items):
             return
-        closed = [r for r in self._closed_agents() if r.session_id != conv.session_id]
-        closed.insert(0, ClosedAgent(
-            agent=getattr(view, "entry_name", "") or session.name, cwd=session.cwd,
-            session_id=conv.session_id, title=session.title or session.name,
-            closed_at=time.time(), conversation=conv))
+        else:
+            record = ClosedAgent(
+                agent=getattr(view, "entry_name", "") or session.name, cwd=session.cwd,
+                session_id=conv.session_id, title=session.title or session.name,
+                closed_at=time.time(), conversation=conv)
+        closed = [r for r in self._closed_agents() if r.session_id != record.session_id]
+        closed.insert(0, record)
         del closed[_CLOSED_AGENTS_MAX:]
         self._closed_agent_list = closed
         self._save_closed_agents()
@@ -7640,6 +7680,73 @@ class XeFMApp:
 
         # A tab closing (#1019): the one shown before it comes on at once.
         finish()
+
+    def _save_session_tabs(self) -> None:
+        """At exit, before the sessions close: the session tabs to reopen next
+        time (``RESTORE_SESSIONS``), in tab order - nothing when it is off."""
+        from xefm.terminal_sessions import tab_state
+        tabs: list = []
+        if getattr(self.config, "RESTORE_SESSIONS", True):
+            for screen in self._screens.tabs():
+                if screen.session is None:
+                    continue
+                try:
+                    entry = tab_state(screen.session)
+                except Exception as e:
+                    getLogger("Terminal").error(
+                        f"Could not keep the tab of {screen.session.name}: {e}")
+                    continue
+                if entry is not None:
+                    tabs.append(entry)
+        try:
+            self.state_manager.set_state(_SESSION_TABS_KEY, tabs)
+        except Exception as e:
+            getLogger("Terminal").error(f"Could not keep the session tabs: {e}")
+
+    def _restore_session_tabs(self) -> None:
+        """At start: reopen the session tabs saved at the last exit, hidden,
+        each started the first time it is shown - a shell anew in its folder
+        (the home folder when that is gone), a drawn agent on its
+        conversation. A shell needs the desktop app's terminal, an agent its
+        ``AGENTS`` entry: a tab whose either is missing is left out."""
+        from xefm import agents
+        from xefm.terminal_sessions import AGENT, SHELL, saved_tabs
+        if not getattr(self.config, "RESTORE_SESSIONS", True):
+            return
+        try:
+            saved = saved_tabs(self.state_manager.get_state(_SESSION_TABS_KEY, []))
+        except Exception as e:
+            getLogger("Terminal").error(f"Could not read the session tabs: {e}")
+            return
+        if not saved:
+            return
+        terminal = is_desktop_mode() and self._terminal_unavailable() is None
+        drawn: dict = {}
+        if any(kind == AGENT for kind, *_ in saved) and not agents.turned_off(self.config):
+            drawn = {e["name"]: e for e in agents.available(self.config) if agents.drawn(e)}
+        restored = 0
+        for kind, *rest in saved:
+            try:
+                if kind == SHELL and terminal:
+                    cwd, name = rest
+                    if not os.path.isdir(cwd):
+                        cwd = os.path.expanduser("~")
+                    if self._new_shell_session(cwd, show=False, name=name,
+                                               start=False) is not None:
+                        restored += 1
+                elif kind == AGENT and rest[0].agent in drawn:
+                    record = rest[0]
+                    self._forget_closed(next(
+                        (r for r in self._closed_agents()
+                         if r.session_id == record.session_id), None))
+                    before = len(self._sessions)
+                    self._start_agent(drawn[record.agent], resume=record, lazy=True)
+                    restored += len(self._sessions) > before
+            except Exception as e:
+                getLogger("Terminal").error(f"Could not reopen a session tab: {e}")
+        if restored:
+            self.log_info(f"Reopened {restored} session tab{'s' if restored > 1 else ''} "
+                          f"from the last run")
 
     def _close_terminal_sessions(self) -> None:
         """At exit: hang up every session (the quit confirm said so). A
@@ -8300,6 +8407,68 @@ class XeFMApp:
         self.themes = _build_theme_list(config)
         index = next((i for i, (n, _t) in enumerate(self.themes) if n == name), 0)
         self._apply_theme(index)
+
+    def _log_file_users(self, path) -> None:
+        """Name in the log who holds ``path`` open, after a single-file
+        operation (a rename) failed because it is in use (#916). The lookup
+        runs off the UI thread; nothing is logged when it finds no one."""
+        def worker() -> None:
+            try:
+                users = file_users.find_users([path], timeout=10.0)
+            except file_users.LookupUnavailable:
+                return
+            if users:
+                line = f"{path} is in use by {file_users.describe(users)}"
+                self._call_later(lambda: (self.log_info(line), self.panel.render()))
+
+        threading.Thread(target=worker, name="xefm-file-users", daemon=True).start()
+
+    def show_file_users(self, paths: list | None = None) -> None:
+        """List the programs that have the selection (or the cursor's item)
+        open — or, given ``paths``, those (#916). A directory counts what is
+        open inside it, a mount point what is open on the volume. The lookup
+        runs as a task (``lsof`` on a large tree takes a while) and its answer
+        comes up as a message box; only items on this computer are looked
+        up."""
+        if paths is None:
+            paths = self._selected_or_focused(self.active_pane())
+        local = [p for p in paths
+                 if file_users.is_local(p) and not self._is_archive(p)]
+        if not local:
+            self.log_info("Programs using it: only items on this computer "
+                          "can be looked up" if paths else "No item to look up")
+            self.panel.render()
+            return
+        what = (local[0].name or str(local[0])) if len(local) == 1 \
+            else f"{len(local)} items"
+        task = Task(f"Finding the programs using {what}", config=self.config,
+                    kind="file_users", busy_label="Looking…", exclusive=False)
+
+        def run(t: Task) -> dict:
+            try:
+                return {"users": file_users.find_users(local, cancelled=t.cancelled)}
+            except file_users.LookupUnavailable as exc:
+                return {"unavailable": str(exc)}
+
+        def on_done(res: dict) -> None:
+            if "users" not in res:
+                why = res.get("unavailable") or res.get("error") or "cancelled"
+                self.log_info(f"Cannot list the programs using {what}: {why}")
+                self.panel.render()
+                return
+            users = res["users"]
+            if users:
+                lines = [f"**{len(users)}** program(s) have {md_escape(what)} open:", ""]
+                lines += [f"- {md_escape(u.label())}" for u in users]
+                self.log_info(f"{what} is in use by {file_users.describe(users)}")
+            else:
+                lines = [f"No program has {md_escape(what)} open."]
+                self.log_info(f"No program has {what} open")
+            show_message_box(self.panel, "\n".join(lines), title="Programs Using It",
+                             icon="info", buttons=("OK",), markdown=True)
+            self.panel.render()
+
+        self.tasks.submit(task, self.panel, run=run, on_done=on_done)
 
     def file_details(self) -> None:
         """Show stat details for the focused entry — or an aggregate summary plus
@@ -11664,6 +11833,107 @@ class XeFMApp:
                    region=self._active_pane_region())
         self.panel.render()
 
+    def create_from_template(self) -> None:
+        """Pick a template from ``~/.xefm/templates/``, name the copy, and
+        write it into the active pane with its ``{{variables}}`` expanded
+        (:mod:`xefm.templates`, discussion #917)."""
+        pane = self.active_pane()
+        if pane.get("virtual"):
+            self.log_info("A search-results pane has no folder to create in")
+            return
+        if self._is_archive(pane["path"]):
+            self.log_info("Cannot create a file inside a read-only archive")
+            return
+        folder = templates_mod.templates_dir(config_manager.config_dir)
+        found = templates_mod.list_templates(folder)
+        if not found:
+            try:
+                folder.mkdir(parents=True, exist_ok=True)
+            except OSError as exc:
+                self.log_info(f"Could not create {folder}: {exc}")
+            show_message_box(
+                self.panel,
+                f"No templates yet.\n\nPut the files and folders you want to "
+                f"start from in:\n\n`{folder}`",
+                title="New from Template", icon="info")
+            self.panel.render()
+            return
+        show_filter_list(
+            self.panel, found, title="New from Template",
+            to_label=lambda t: t.display,
+            on_accept=lambda t: self._name_from_template(pane, t),
+            region=self._active_pane_region())
+        self.panel.render()
+
+    def _name_from_template(self, pane: dict, template) -> None:
+        """The name prompt of :meth:`create_from_template`, seeded with the
+        template's own name with its extension left unselected."""
+        directory = pane["path"]
+        initial = templates_mod.proposed_name(template)
+
+        def validate(name: str) -> str | None:
+            name = name.strip()
+            if not name:
+                return "Name cannot be empty"
+            if "/" in name or "\\" in name:
+                return "Name cannot contain a path separator"
+            if (directory / name).exists():
+                return f"'{name}' already exists"
+            return None
+
+        def accept(name: str) -> None:
+            self._write_from_template(pane, directory, template, name.strip())
+
+        show_input(self.panel, title="New from Template", prompt="Name:",
+                   text=initial, on_accept=accept, validate=validate,
+                   select_range=_stem_selection(initial, template.is_dir),
+                   region=self._active_pane_region())
+        self.panel.render()
+
+    def _write_from_template(self, pane: dict, directory, template,
+                             name: str) -> None:
+        """Expand and write on a worker: the destination may be remote, and a
+        folder template may be many files. The clipboard is read here, before
+        the worker starts, since a backend's clipboard belongs to the UI
+        thread."""
+        try:
+            clipboard = self.panel.get_clipboard() or ""
+        except Exception as exc:
+            getLogger("Main").error(f"Could not read the clipboard: {exc}")
+            clipboard = ""
+        variables = templates_mod.make_variables(
+            name=templates_mod.name_stem(name, template.is_dir),
+            user=getattr(self.config, "TEMPLATE_VARIABLES", None),
+            clipboard=clipboard)
+        task = Task(f"Creating {name}", config=self.config,
+                    kind="create_from_template", exclusive=False)
+        dest = directory / name
+
+        def run(t: Task) -> dict:
+            try:
+                problems = templates_mod.materialize(
+                    template, dest, variables, checkpoint=t.checkpoint)
+            except Cancelled:
+                return {"cancelled": True}
+            except Exception as exc:
+                return {"error": exc}
+            return {"problems": problems}
+
+        def on_done(res: dict) -> None:
+            error = res.get("error")
+            if res.get("cancelled"):
+                self.log_info(f"Cancelled creating '{name}' - what was written stays")
+            elif error is not None:
+                self.log_info(f"Failed to create '{name}' from template: {error}")
+            else:
+                for problem in res.get("problems", []):
+                    self.log_info(f"Template {template.label}: {problem}")
+                self.log_info(f"Created {name} from template {template.display}")
+            self._relist(pane, on_ready=lambda p: self._select_by_name(p, name))
+            self.panel.render()
+
+        self.tasks.submit(task, self.panel, run=run, on_done=on_done)
+
     def rename(self) -> None:
         """Rename in the active pane. With more than one file selected this opens
         the batch-rename dialog; otherwise it prompts for the focused entry."""
@@ -11707,6 +11977,8 @@ class XeFMApp:
                 entry.rename(entry.parent / name)
             except OSError as exc:
                 self.log_info(f"Failed to rename '{original}': {exc}")
+                if file_users.is_local(entry) and file_users.may_be_in_use(exc, entry):
+                    self._log_file_users(entry)
             else:
                 self.log_info(f"Renamed '{original}' to '{name}'")
                 self._relist(pane, on_ready=lambda p: self._select_by_name(p, name))
@@ -12988,13 +13260,37 @@ class XeFMApp:
                     and str(pane["path"]) in dirs):
                 self._relist(pane)
 
-    def _report_op_failures(self, verb: str, result: dict, z: int = 70) -> None:
+    def _report_op_failures(self, verb: str, result: dict, z: int = 70, *,
+                            retry: bool = True) -> None:
         """Pop a message box naming the items that failed (and why), so a failure
-        buried in a long run of per-file log lines isn't missed."""
-        body = format_op_errors(verb, result)
-        if body is not None:
+        buried in a long run of per-file log lines isn't missed.
+
+        A file another program holds open says which program (#916), and the
+        box then offers **Retry**: the same operation again on what failed
+        that way, once the user has closed it. ``retry=False`` leaves the
+        button out — for a caller whose completion must run only once (the
+        ``ctx`` operations)."""
+        for name, users in (result.get("holders") or {}).items():
+            self.log_info(f"{name} is in use by {file_users.describe(users)}")
+        again = result.get("retry") if retry else None
+        if not callable(again):
+            again = None
+        body = format_op_errors(verb, result, retry=again is not None)
+        if body is None:
+            return
+        if again is None:
             show_message_box(self.panel, body, title=f"{verb} — errors",
                              icon="warning", buttons=("OK",), markdown=True, z=z)
+            return
+
+        def answered(label: str) -> None:
+            if label == "Retry":
+                again()
+            self.panel.render()
+
+        show_message_box(self.panel, body, title=f"{verb} — errors",
+                         icon="warning", buttons=("Retry", "OK"), default=0,
+                         cancel=1, on_result=answered, markdown=True, z=z)
 
     def _transfer(self, kind: str) -> bool:
         """Resolve the copy/move targets and destination from the panes, apply the
@@ -13086,7 +13382,7 @@ class XeFMApp:
                 changed |= {str(t.parent) for t in targets}
             self._relist_others_showing(changed, besides=None)
             self.log_info(format_op_summary(verb, result))
-            self._report_op_failures(verb, result)
+            self._report_op_failures(verb, result, retry=False)
             on_complete(result)
             self.panel.render()
 
@@ -13219,13 +13515,15 @@ class XeFMApp:
                          "the {trash} does not take. Download them first to "
                          "keep them recoverable.")
 
-    def _report_removal_failures(self, verb: str, result: dict) -> None:
+    def _report_removal_failures(self, verb: str, result: dict, *,
+                                 retry: bool = True) -> None:
         """Report a delete's or a trash's failures — leaving out what turned
         out to have no trash (#765), which is offered a permanent delete
         instead of being reported."""
         names = {str(t) for t in result.get("no_trash") or []}
         self._report_op_failures(verb, {**result, "errors": [
-            e for e in result.get("errors", []) if e[0] not in names]})
+            e for e in result.get("errors", []) if e[0] not in names]},
+            retry=retry)
 
     def _remove_for_api(self, kind: str, targets: list,
                         on_complete: "Callable[[dict], None]",
@@ -13248,7 +13546,7 @@ class XeFMApp:
         def settle(verb: str, result: dict) -> None:
             self._relist_others_showing(parents, besides=None)
             self.log_info(format_op_summary(verb, result))
-            self._report_removal_failures(verb, result)
+            self._report_removal_failures(verb, result, retry=False)
 
         def deleted(result: dict, first: dict | None = None) -> None:
             settle("Delete", result)
@@ -14900,6 +15198,7 @@ class XeFMApp:
         ("File Operations", (
             ("create_directory", "Create new directory"),
             ("create_file", "Create new file"),
+            ("create_from_template", "Create a file or folder from a template (File menu)"),
             ("rename", "Rename file/directory"),
             ("rename_in_editor", "Rename the selection in the TEXT_EDITOR"),
             ("copy_files", "Copy selection to the other pane"),
@@ -14918,6 +15217,7 @@ class XeFMApp:
             ("create_archive", "Create archive from selection"),
             ("extract_archive", "Extract the selected archive(s)"),
             ("file_details", "Show file details"),
+            ("show_file_users", "List the programs that have the selection open (File menu)"),
             ("edit_files", "Edit the selected file(s) in the configured TEXT_EDITOR"),
             ("subshell", "Go to the terminal sessions, or open a shell here"),
             ("new_shell", "Open another shell session here"),
@@ -15691,6 +15991,8 @@ class XeFMApp:
                      enabled=entry is not None),
             MenuItem(_tr.menu("context.item.delete_permanently"), on_select=self.delete_permanently,
                      enabled=entry is not None),
+            MenuItem(_tr.menu("context.item.programs_using_it"), on_select=self.show_file_users,
+                     enabled=entry is not None),
             SEPARATOR,
             MenuItem(_tr.menu("context.item.copy_names"), on_select=self.copy_names_to_clipboard,
                      enabled=entry is not None),
@@ -15716,6 +16018,8 @@ class XeFMApp:
         return Menu(
             MenuItem(_tr.menu("context.dir.new_directory"), on_select=self.create_directory, enabled=has_dir),
             MenuItem(_tr.menu("context.dir.new_file"), on_select=self.create_file, enabled=has_dir),
+            MenuItem(_tr.menu("context.dir.new_from_template"), on_select=self.create_from_template,
+                     enabled=has_dir),
             SEPARATOR,
             MenuItem(_tr.menu("context.dir.add_to_favorites"),
                      on_select=lambda: self._name_favorite(pane["path"], False),
@@ -15727,6 +16031,10 @@ class XeFMApp:
             MenuItem(_tr.menu("context.dir.subshell_here"),
                      on_select=self.new_shell if is_desktop_mode() else self.subshell,
                      enabled=local),
+            # What keeps this folder (or the volume, at its root) busy (#916).
+            MenuItem(_tr.menu("context.dir.programs_using_it"),
+                     on_select=lambda: self.show_file_users([pane["path"]]),
+                     enabled=local and not self._is_archive(pane["path"])),
             SEPARATOR,
             MenuItem(_tr.menu("context.dir.sort"), on_select=self.show_sort_menu),
             MenuItem(_tr.menu("context.dir.show_hidden_files"), on_select=lambda: self._menu("toggle_hidden"),

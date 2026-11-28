@@ -329,8 +329,12 @@ always on and adapts automatically to file size, file count, and terminal width.
 - **Create file**: **File → New File…** (`create_file`), type a filename, and
   press **Enter**. The
   new empty file opens immediately in your configured text editor.
+- **Create from a template**: **File → New from Template…**
+  (`create_from_template`) copies one of your templates from
+  `~/.xefm/templates/` with the name and date filled in — see
+  [New from Template](NEW_FROM_TEMPLATE_FEATURE.md).
 
-Both check that the current directory is writable and refuse to overwrite an
+All three check that the current directory is writable and refuse to overwrite an
 existing name.
 
 ## Where the cursor ends up
