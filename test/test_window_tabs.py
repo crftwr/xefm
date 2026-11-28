@@ -27,6 +27,10 @@ def test_a_title_is_the_requests_first_line_cut_at_a_word():
     long = title_from_request("Please refactor the login handler so that it validates tokens")
     assert long.endswith("…") and len(long) <= 40 and " " not in long[-2:]
     assert title_from_request("  \n  spaces   run   together ") == "spaces run together"
+    # A skill run from the file manager is named by the skill.
+    assert title_from_request("/xefm-user:image-tiles\n\n(Asked from XeFM.)") == "image-tiles"
+    assert title_from_request("/tidy these files") == "tidy these files"
+    assert title_from_request("/usr/bin is odd") == "/usr/bin is odd"
 
 
 def test_a_terminal_title_names_the_session_only_when_it_says_more_than_the_program():

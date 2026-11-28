@@ -913,17 +913,39 @@ def installed(entry: dict) -> bool:
     return bool(shutil.which(program) or os.path.isfile(program))
 
 
+def skill_request(entry: dict, name: str, request: str = "") -> str:
+    """A request that has ``entry``'s agent use the user's skill ``name``, in
+    the way that agent takes one by name: Claude Code's
+    ``/xefm-user:<name>``, the ``/<name>`` of a drawn Codex or Antigravity
+    session (XeFM hands Codex the skill itself), else a sentence naming it -
+    Copilot, and an agent in a terminal, have no command for a skill in a
+    plugin folder they were handed. ``request`` is what else was asked."""
+    preset = entry.get("preset")
+    if preset == CLAUDE_CODE:
+        command = f"/{USER_PLUGIN}:{name}"
+    elif preset in (CODEX, ANTIGRAVITY) and drawn(entry):
+        command = f"/{name}"
+    else:
+        text = f"Use the `{name}` skill XeFM handed this session."
+        return f"{text} {request.strip()}".rstrip()
+    return f"{command} {request.strip()}".rstrip()
+
+
 def prompt_with_context(request: str, pane_path: str, selected: list[str],
                         focused: str | None) -> str:
     """``ask_agent``'s request, with where it was asked from."""
+    # Markdown, as the drawn conversation shows it: the paths a list, one to
+    # a line (plain lines run together into one paragraph there), and a
+    # blank line after it, or the next line joins the last item.
     lines = [request.strip(), "", f"(Asked from XeFM. The active pane shows {pane_path}."]
     if selected:
         shown = selected[:20]
-        lines.append(f"Selected there ({len(selected)}):")
-        lines += [f"  {p}" for p in shown]
+        lines += [f"Selected there ({len(selected)}):", ""]
+        lines += [f"- {p}" for p in shown]
         if len(selected) > len(shown):
-            lines.append(f"  ... and {len(selected) - len(shown)} more "
+            lines.append(f"- ... and {len(selected) - len(shown)} more "
                          f"(xefmctl pane selected)")
+        lines.append("")
     elif focused:
         lines.append(f"Nothing is selected; the cursor is on {focused}.")
     lines.append("Run `xefmctl state` for more.)")

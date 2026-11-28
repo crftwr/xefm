@@ -235,7 +235,7 @@ def test_every_row_has_a_handler(app_with):
     app = app_with()
     handlers = app._filer_handlers()
     missing = [a.name for a in _palette(app).all_items
-               if not a.is_user and a.name not in handlers]
+               if a.func is None and a.name not in handlers]
     assert missing == []
 
 

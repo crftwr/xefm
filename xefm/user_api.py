@@ -2389,6 +2389,12 @@ def _process_user_entries(config, registry, apply: bool) -> LoadResult:
         if apply:
             registry.register(action, override=True)
         count += 1
+    if apply:
+        # The user's agent skills (~/.xefm/skills/) as actions skill:<name>,
+        # after ACTIONS so a name taken there stays the config's: registered
+        # here, before the keymap is built, a KEY_BINDINGS entry reaches one.
+        from xefm import agent_skills
+        agent_skills.register_actions(registry, agent_skills.found())
 
     hook_count = 0
     for event, spec in _items(getattr(config, "EVENT_HOOKS", None), "EVENT_HOOKS", warnings):

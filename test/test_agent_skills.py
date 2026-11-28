@@ -350,3 +350,56 @@ def test_an_entrys_own_settings_and_other_agents_are_left_alone(tmp_path, mine):
 def test_claude_path_rules():
     assert agents._claude_path_rule("/Users/a/x") == "//Users/a/x"
     assert agents._claude_path_rule("C:\\Users\\a\\x") == "//c/Users/a/x"
+
+
+# --- run from the file manager ------------------------------------------------------
+
+def test_each_usable_skill_is_an_action_of_the_file_list(tmp_path):
+    from xefm import actions as A
+    registry = A._new_registry()
+    _skill(tmp_path, "sort-photos", ">\n  Sort photos by date.\n  Use for photos.")
+    _skill(tmp_path, "broken", meta="name: other\n")
+    skills = agent_skills.usable(tmp_path)
+    assert agent_skills.register_actions(registry, skills) is True
+    action = registry.resolve(A.FILER, "skill:sort-photos")
+    assert action is not None and action.source == agent_skills.SOURCE
+    assert action.details == "Sort photos by date. Use for photos."
+    assert action.default_keys == () and callable(action.func)
+    assert registry.resolve(A.FILER, "skill:broken") is None
+    # The same skills again change nothing (the keymap keeps its cache) ...
+    generation = registry.generation
+    assert agent_skills.register_actions(registry, skills) is False
+    assert registry.generation == generation
+    # ... and a skill gone takes its action with it.
+    assert agent_skills.register_actions(registry, []) is True
+    assert registry.resolve(A.FILER, "skill:sort-photos") is None
+
+
+def test_a_skill_action_runs_the_skill():
+    from xefm import actions as A
+    registry = A._new_registry()
+    agent_skills.register_actions(registry, [agent_skills.Skill(Path("x"), "tidy", "Tidy.")])
+    ran = []
+    ctx = SimpleNamespace(_app=SimpleNamespace(run_skill=ran.append))
+    registry.resolve(A.FILER, "skill:tidy").func(ctx)
+    assert ran == ["tidy"]
+
+
+def test_a_config_action_keeps_its_name_over_a_skill():
+    from xefm import actions as A
+    registry = A._new_registry()
+    registry.register(A.Action(name="skill:tidy", func=lambda ctx: None, source="user"))
+    agent_skills.register_actions(registry, [agent_skills.Skill(Path("x"), "tidy", "Tidy.")])
+    assert registry.resolve(A.FILER, "skill:tidy").source == "user"
+
+
+def test_skill_request_is_how_each_agent_takes_a_skill():
+    claude = _entry("claude-code", ["claude"])
+    assert agents.skill_request(claude, "tidy") == "/xefm-user:tidy"
+    assert agents.skill_request(claude, "tidy", " these ") == "/xefm-user:tidy these"
+    for preset, command in (("codex", ["codex"]), ("antigravity", ["agy"])):
+        assert agents.skill_request(_entry(preset, command, terminal=False), "tidy") == "/tidy"
+        assert agents.skill_request(_entry(preset, command, terminal=True), "tidy") \
+            == "Use the `tidy` skill XeFM handed this session."
+    assert agents.skill_request(_entry("copilot", ["copilot"]), "tidy", "now") \
+        == "Use the `tidy` skill XeFM handed this session. now"

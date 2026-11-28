@@ -62,6 +62,38 @@ the new `SKILL.md` directly meanwhile. Extensions shipping skills
 (`[contributes.agent_skills]`) are left for later: the delivery takes a list
 of folders already.
 
+
+### Skills as file-list actions
+
+`agent_skills.register_actions()` makes each usable skill an `Action`
+`skill:<name>` in the `filer` context, `source="skill"`, `default_keys=()`,
+`details` = the description, `func` calling `XeFMApp.run_skill(name)`. Being
+in the registry is what gives the palette row, `KEY_BINDINGS`, the help
+dialog's "Your Skills" section and `xefmctl invoke` without code of their own;
+`_run_action` runs any registered action that carries a `func` (built-ins
+carry none), not only `source="user"` ones.
+
+It is called from `user_api._process_user_entries` (apply only), after
+`ACTIONS` so a config action of the same name wins, and before the keymap is
+built, so a binding reaches it - the same reason the user's actions are
+registered first (#662). `_palette_actions` calls it again on each open (with
+`usable()`, which does not log the skills that fail; `found()` does, once per
+load), so a skill written since the load is listed; it re-registers only when
+the set or a description changed, since each change bumps
+`registry.generation` and drops the keymap's cache. A key to a skill written
+since the load needs a reload: the keymap was built without it.
+
+`run_skill` checks the skill still exists, then `_pick_agent` and
+`_start_agent` as `ask_agent` does, with
+`agents.skill_request(entry, name)` wrapped by `prompt_with_context`. The
+request depends on the agent picked, so it is built inside the `_pick_agent`
+callback: `/xefm-user:<name>` for Claude Code (the user plugin's namespace),
+`/<name>` for a drawn Codex (`CodexProtocol` turns it into a `skill` input)
+or Antigravity, else a sentence naming the skill (Copilot has no command for a
+plugin's skill; a terminal Codex or Antigravity is not known to take one).
+`ask_agent` appends `usable()` to the saved prompts as rows with a `skill` key
+and sends those through `run_skill`.
+
 ## Entry points and availability
 
 Opening an agent parallels opening a shell: the action `agent` (`>` in
