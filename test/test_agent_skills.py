@@ -309,6 +309,36 @@ def test_claude_code_may_read_the_skill_folders_it_is_handed(tmp_path, mine):
     assert "allow" not in agents.CLAUDE_DEFAULT_SETTINGS["permissions"]  # not changed
 
 
+def test_claude_code_may_read_the_users_skills_where_they_are_kept(tmp_path, mine):
+    """Not only the copies: an agent that learns of ~/.xefm/skills/ (``xefmctl
+    skill list``) reads the original, and asked each time."""
+    import os
+    real = tmp_path / "real-config"
+    real.mkdir()
+    linked = tmp_path / "config"
+    elsewhere = tmp_path / "elsewhere"
+    try:
+        os.symlink(real, linked)  # ~/.xefm as a link
+        os.symlink(mine, real / "skills")
+    except OSError:
+        pytest.skip("no symbolic links here (Windows without the privilege)")
+    _skill(elsewhere, "far-away")
+    os.symlink(elsewhere / "far-away", mine / "far-away")  # a skill kept elsewhere
+    entry = _entry("claude-code", ["claude"])
+    values = agents.prepare(SimpleNamespace(), entry, root=tmp_path / "cache",
+                            version="t", user_skills=linked / "skills")
+    allow = _settings(values)["permissions"]["allow"]
+    for folder in (linked / "skills", linked / "skills" / "far-away"):
+        for spelled in (str(folder), os.path.realpath(folder)):
+            assert f"Read({agents._claude_path_rule(spelled)}/**)" in allow
+    # sort-photos lives in the folder: no rule of its own
+    assert not any("sort-photos" in rule for rule in allow)
+    # no folder of skills: nothing more than the copies
+    values = agents.prepare(SimpleNamespace(), entry, root=tmp_path / "cache2",
+                            version="t", user_skills=tmp_path / "none")
+    assert len(_settings(values)["permissions"]["allow"]) <= 4
+
+
 def test_an_entrys_own_settings_and_other_agents_are_left_alone(tmp_path, mine):
     own = {"permissions": {"deny": ["Bash(sudo:*)"]}}
     values = _prepare(tmp_path, _entry("claude-code", ["claude"], settings=own), mine)
