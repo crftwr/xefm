@@ -1059,6 +1059,8 @@ def _xft_header_text(path, avail: float, measure=len) -> str:
 #: state key they are kept under for the next run.
 _CLOSED_AGENTS_MAX = 20
 _CLOSED_AGENTS_KEY = "agents.closed"
+#: The session tabs open at the last exit, to reopen (RESTORE_SESSIONS).
+_SESSION_TABS_KEY = "sessions.tabs"
 
 
 def _tab_label(pane: dict) -> str:
@@ -2501,6 +2503,7 @@ class XeFMApp:
 
         # Everything the listing path needs is up: read the two directories.
         self._start_initial_listings()
+        self._restore_session_tabs()
 
     def _load_user_entries(self, config) -> None:
         """Install the config's ``ACTIONS`` / ``EVENT_HOOKS`` / ``SORT_KEYS`` /
@@ -3118,6 +3121,7 @@ class XeFMApp:
         if getattr(self, "file_monitor", None) is not None:
             self.file_monitor.stop_monitoring()
         self._close_edit_sessions()
+        self._save_session_tabs()
         self._close_terminal_sessions()
         if getattr(self, "_remote_server", None) is not None:
             self._remote_server.close()
@@ -6282,7 +6286,7 @@ class XeFMApp:
     def _start_session(self, argv: list, *, cwd: str | None, env: dict, name: str,
                        named: bool = False,
                        shell: bool, on_done=None, show: bool = True,
-                       policy: str | None = None, cleanup=None):
+                       policy: str | None = None, cleanup=None, start: bool = True):
         """Run ``argv`` as a new terminal session on a screen of its own, shown
         unless ``show`` is False (then it starts out of view). ``shell`` marks
         a shell (shell integration; its ``exit`` is never a failure once typed
@@ -6290,6 +6294,8 @@ class XeFMApp:
         and ``cleanup()`` then and when XeFM quits with it running.
         ``policy`` is what it may do through ``xefmctl``: the user's, unless an
         agent's session asked for it (:mod:`xefm.remote_dispatch`).
+        ``start=False`` leaves a hidden one's program to start when it is
+        first shown (a restored tab).
         The caller has checked :meth:`_terminal_ready`."""
         from xefm import shell_integration
         from xefm.terminal_sessions import PROGRAM, SHELL, Session, next_id
@@ -6312,12 +6318,12 @@ class XeFMApp:
         screen = self._add_session_screen(session, view)
         if show:
             self._show_screen(screen)
-        else:
+        elif start:
             # Hidden, it draws nothing, and PuiKit starts the program on the
             # first draw: start it now.
-            start = getattr(view, "start", None)
-            if start is not None:
-                start(self.panel)
+            begin = getattr(view, "start", None)
+            if begin is not None:
+                begin(self.panel)
         return session
 
     def _add_session_screen(self, session, view):
@@ -6376,7 +6382,8 @@ class XeFMApp:
         menu_h, strip_h, status_h = self._chrome_bands()
         return menu_h + strip_h, max(menu_h + strip_h, sh - status_h)
 
-    def _new_shell_session(self, cwd: str | None, *, show: bool = True, name: str = ""):
+    def _new_shell_session(self, cwd: str | None, *, show: bool = True, name: str = "",
+                           start: bool = True):
         """A new shell session in ``cwd`` (the home directory when None)."""
         if not self._terminal_ready():
             return None
@@ -6385,7 +6392,7 @@ class XeFMApp:
         name = name or os.path.splitext(os.path.basename(command[0]))[0] or "shell"
         return self._start_session(command, cwd=cwd, env=env, name=name, named=named,
                                    shell=True,
-                                   show=show)
+                                   show=show, start=start)
 
     # --- AI agent sessions (AGENTS, #880) ----------------------------------------
 
@@ -6553,10 +6560,12 @@ class XeFMApp:
                                           str(focused) if focused is not None else None)
 
     def _start_agent(self, entry: dict, prompt: str | None = None, *,
-                     resume=None) -> None:
+                     resume=None, lazy: bool = False) -> None:
         """Start ``entry`` in the active pane's folder, with ``prompt`` as its
         first message; ``resume`` (a closed conversation, #1019) goes back to
-        that conversation in its own folder instead."""
+        that conversation in its own folder instead. ``lazy`` (a drawn agent
+        resuming, a restored tab) makes its tab hidden and starts the agent
+        when the tab is first shown."""
         from xefm import agents
         from xefm.remote_dispatch import AGENT, USER
         if not agents.installed(entry):
@@ -6585,7 +6594,8 @@ class XeFMApp:
         env.update(agents.session_env(entry, values, env))
         if agents.drawn(entry):
             self._start_agent_chat(entry, values, cwd=str(cwd), env=env,
-                                   policy=policy, prompt=prompt, resume=resume)
+                                   policy=policy, prompt=prompt, resume=resume,
+                                   lazy=lazy and resume is not None)
             return
         self.log_info(f"Starting {entry['name']} in {cwd}")
         if is_desktop_mode():
@@ -6653,7 +6663,8 @@ class XeFMApp:
         return None
 
     def _start_agent_chat(self, entry: dict, values: dict, *, cwd: str, env: dict,
-                          policy: str, prompt: str | None = None, resume=None):
+                          policy: str, prompt: str | None = None, resume=None,
+                          lazy: bool = False):
         """Start (or go back to) a drawn agent session: a screen of its own,
         in the desktop app and in terminal mode alike, with the conversation
         drawn by :class:`xefm.agent_chat_view.ChatView`. A request
@@ -6682,7 +6693,8 @@ class XeFMApp:
         self._agent_started(values, str(sid), cwd)
         argv = agents.chat_argv(entry, values)
         name = self._sessions.next_name(entry["name"])
-        self.log_info(f"Starting {entry['name']} in {cwd}")
+        if not lazy:
+            self.log_info(f"Starting {entry['name']} in {cwd}")
         view = ChatView(
             argv, cwd=cwd, env=env, name=name,
             post=self._call_later,
@@ -6702,6 +6714,17 @@ class XeFMApp:
             cleanup=lambda: self._agent_ended(values),
             program=os.path.basename(entry["command"][0]), named=True))
         screen = self._add_session_screen(session, view)
+        if lazy:
+            # A restored tab: named now, the agent started when first shown.
+            session.title = resume.title
+            session.restore_record = resume
+
+            def begin() -> None:
+                session.restore_record = None
+                self._resume_into(session, view, resume)
+
+            session.pending_start = begin
+            return session
         self._show_screen(screen)
         if resume is None:
             view.start(self.panel)
@@ -7041,6 +7064,10 @@ class XeFMApp:
             screen.session.attention = None  # seen
             screen.session.view.closing = False
         screens.make_current(screen)
+        session = screen.session
+        if session is not None and session.pending_start is not None:
+            begin, session.pending_start = session.pending_start, None
+            begin()  # a restored tab's agent, first shown (RESTORE_SESSIONS)
         if screen.kind == FILES:
             self._relist_both()
         self.panel.render()
@@ -7358,14 +7385,20 @@ class XeFMApp:
         from xefm.terminal_sessions import AGENT
         view = session.view
         conv = getattr(view, "conversation", None)
-        if session.kind != AGENT or conv is None or not conv.session_id \
+        if session.kind == AGENT and session.restore_record is not None:
+            # A restored tab never shown: its conversation, as it was saved.
+            record = session.restore_record
+            record.closed_at = time.time()
+        elif session.kind != AGENT or conv is None or not conv.session_id \
                 or not any(getattr(i, "kind", "") == "user" for i in conv.items):
             return
-        closed = [r for r in self._closed_agents() if r.session_id != conv.session_id]
-        closed.insert(0, ClosedAgent(
-            agent=getattr(view, "entry_name", "") or session.name, cwd=session.cwd,
-            session_id=conv.session_id, title=session.title or session.name,
-            closed_at=time.time(), conversation=conv))
+        else:
+            record = ClosedAgent(
+                agent=getattr(view, "entry_name", "") or session.name, cwd=session.cwd,
+                session_id=conv.session_id, title=session.title or session.name,
+                closed_at=time.time(), conversation=conv)
+        closed = [r for r in self._closed_agents() if r.session_id != record.session_id]
+        closed.insert(0, record)
         del closed[_CLOSED_AGENTS_MAX:]
         self._closed_agent_list = closed
         self._save_closed_agents()
@@ -7581,6 +7614,73 @@ class XeFMApp:
 
         # A tab closing (#1019): the one shown before it comes on at once.
         finish()
+
+    def _save_session_tabs(self) -> None:
+        """At exit, before the sessions close: the session tabs to reopen next
+        time (``RESTORE_SESSIONS``), in tab order - nothing when it is off."""
+        from xefm.terminal_sessions import tab_state
+        tabs: list = []
+        if getattr(self.config, "RESTORE_SESSIONS", True):
+            for screen in self._screens.tabs():
+                if screen.session is None:
+                    continue
+                try:
+                    entry = tab_state(screen.session)
+                except Exception as e:
+                    getLogger("Terminal").error(
+                        f"Could not keep the tab of {screen.session.name}: {e}")
+                    continue
+                if entry is not None:
+                    tabs.append(entry)
+        try:
+            self.state_manager.set_state(_SESSION_TABS_KEY, tabs)
+        except Exception as e:
+            getLogger("Terminal").error(f"Could not keep the session tabs: {e}")
+
+    def _restore_session_tabs(self) -> None:
+        """At start: reopen the session tabs saved at the last exit, hidden,
+        each started the first time it is shown - a shell anew in its folder
+        (the home folder when that is gone), a drawn agent on its
+        conversation. A shell needs the desktop app's terminal, an agent its
+        ``AGENTS`` entry: a tab whose either is missing is left out."""
+        from xefm import agents
+        from xefm.terminal_sessions import AGENT, SHELL, saved_tabs
+        if not getattr(self.config, "RESTORE_SESSIONS", True):
+            return
+        try:
+            saved = saved_tabs(self.state_manager.get_state(_SESSION_TABS_KEY, []))
+        except Exception as e:
+            getLogger("Terminal").error(f"Could not read the session tabs: {e}")
+            return
+        if not saved:
+            return
+        terminal = is_desktop_mode() and self._terminal_unavailable() is None
+        drawn: dict = {}
+        if any(kind == AGENT for kind, *_ in saved) and not agents.turned_off(self.config):
+            drawn = {e["name"]: e for e in agents.available(self.config) if agents.drawn(e)}
+        restored = 0
+        for kind, *rest in saved:
+            try:
+                if kind == SHELL and terminal:
+                    cwd, name = rest
+                    if not os.path.isdir(cwd):
+                        cwd = os.path.expanduser("~")
+                    if self._new_shell_session(cwd, show=False, name=name,
+                                               start=False) is not None:
+                        restored += 1
+                elif kind == AGENT and rest[0].agent in drawn:
+                    record = rest[0]
+                    self._forget_closed(next(
+                        (r for r in self._closed_agents()
+                         if r.session_id == record.session_id), None))
+                    before = len(self._sessions)
+                    self._start_agent(drawn[record.agent], resume=record, lazy=True)
+                    restored += len(self._sessions) > before
+            except Exception as e:
+                getLogger("Terminal").error(f"Could not reopen a session tab: {e}")
+        if restored:
+            self.log_info(f"Reopened {restored} session tab{'s' if restored > 1 else ''} "
+                          f"from the last run")
 
     def _close_terminal_sessions(self) -> None:
         """At exit: hang up every session (the quit confirm said so). A

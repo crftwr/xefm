@@ -176,6 +176,7 @@ KEY_BINDINGS = {
 TEXT_EDITOR = ['code', '--wait']   # edit_file(s); a string, an argv list, or a dict
 TEXT_DIFF = ['code', '--diff']     # E in the diff viewers
 SUBSHELL = None                    # None = $SHELL, else the platform's
+RESTORE_SESSIONS = True            # reopen shell / AI chat tabs at the next start
 ```
 
 A string is split like a shell command line; a list is taken as argv, and is

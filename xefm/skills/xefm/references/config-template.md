@@ -1133,6 +1133,16 @@ class Config:
     # - List format: ['powershell', '-NoLogo'] (command with arguments)
     SUBSHELL = None
 
+    # Reopen the window's session tabs at the next start.
+    # True: the shell sessions and the AI agent conversations XeFM draws that
+    # were open when XeFM quit come back as tabs, in the same order. A shell
+    # opens anew in the folder it was in - nothing it was running runs again -
+    # and an agent goes back to its conversation. Neither starts until its
+    # tab is first shown. Terminal programs (an editor, a PROGRAMS entry, an
+    # agent run in the terminal) do not come back.
+    # False: every start has the file manager alone.
+    RESTORE_SESSIONS = True
+
     # Ctrl+C and Ctrl+V in the desktop app's terminal on Windows.
     # True: as in Windows Terminal, Ctrl+C copies the selected text (with
     # nothing selected it interrupts, as always) and Ctrl+V pastes.
