@@ -116,7 +116,7 @@ from xefm.choice_dialog import show_choice_dialog
 from xefm import favorites
 from xefm import attributes
 from xefm import layouts
-from xefm import tags
+from xefm import file_users, tags
 from xefm import trash
 from xefm import netmount
 from xefm import open_with
@@ -147,7 +147,7 @@ from xefm.str_format import abbreviate_path, format_size
 from xefm.tab_strip import NEW_TAB, Tab, TabStrip, strip_colors, tab_height
 from xefm.terminal_sessions import ClosedAgent
 from xefm.user_api import (ActionContext, PaneApi, hooks as _hooks,
-                           load_user_entries, menu_items as user_menu_items,
+                           load_user_entries, md_escape, menu_items as user_menu_items,
                            preview_notice, report_user_failure, run_guarded)
 from xefm.batch_rename_dialog import show_batch_rename
 from xefm.rename_check import obstacle
@@ -4477,6 +4477,7 @@ class XeFMApp:
                 "copy_log_all": (self.copy_log_all, True),
                 # --- dialogs and pickers ---
                 "file_details": (self.file_details, False),
+                "show_file_users": (self.show_file_users, False),
                 "drives": (self.show_drives, False),
                 "connect_server": (self.show_connect_server, False),
                 "find_files": (self.show_search, False),
@@ -5386,6 +5387,8 @@ class XeFMApp:
                 title="Open With")),
             MenuItem("Details…", on_select=self.file_details, when="entry",
                      shortcut=sc("file_details")),
+            MenuItem("Programs Using It…", on_select=self.show_file_users,
+                     when="entry", shortcut=sc("show_file_users")),
             MenuItem("Reveal in File Manager", on_select=self.reveal_in_os,
                      when="entry", shortcut=sc("reveal_in_os")),
             SEPARATOR,
@@ -8229,6 +8232,68 @@ class XeFMApp:
         self.themes = _build_theme_list(config)
         index = next((i for i, (n, _t) in enumerate(self.themes) if n == name), 0)
         self._apply_theme(index)
+
+    def _log_file_users(self, path) -> None:
+        """Name in the log who holds ``path`` open, after a single-file
+        operation (a rename) failed because it is in use (#916). The lookup
+        runs off the UI thread; nothing is logged when it finds no one."""
+        def worker() -> None:
+            try:
+                users = file_users.find_users([path], timeout=10.0)
+            except file_users.LookupUnavailable:
+                return
+            if users:
+                line = f"{path} is in use by {file_users.describe(users)}"
+                self._call_later(lambda: (self.log_info(line), self.panel.render()))
+
+        threading.Thread(target=worker, name="xefm-file-users", daemon=True).start()
+
+    def show_file_users(self, paths: list | None = None) -> None:
+        """List the programs that have the selection (or the cursor's item)
+        open — or, given ``paths``, those (#916). A directory counts what is
+        open inside it, a mount point what is open on the volume. The lookup
+        runs as a task (``lsof`` on a large tree takes a while) and its answer
+        comes up as a message box; only items on this computer are looked
+        up."""
+        if paths is None:
+            paths = self._selected_or_focused(self.active_pane())
+        local = [p for p in paths
+                 if file_users.is_local(p) and not self._is_archive(p)]
+        if not local:
+            self.log_info("Programs using it: only items on this computer "
+                          "can be looked up" if paths else "No item to look up")
+            self.panel.render()
+            return
+        what = (local[0].name or str(local[0])) if len(local) == 1 \
+            else f"{len(local)} items"
+        task = Task(f"Finding the programs using {what}", config=self.config,
+                    kind="file_users", busy_label="Looking…", exclusive=False)
+
+        def run(t: Task) -> dict:
+            try:
+                return {"users": file_users.find_users(local, cancelled=t.cancelled)}
+            except file_users.LookupUnavailable as exc:
+                return {"unavailable": str(exc)}
+
+        def on_done(res: dict) -> None:
+            if "users" not in res:
+                why = res.get("unavailable") or res.get("error") or "cancelled"
+                self.log_info(f"Cannot list the programs using {what}: {why}")
+                self.panel.render()
+                return
+            users = res["users"]
+            if users:
+                lines = [f"**{len(users)}** program(s) have {md_escape(what)} open:", ""]
+                lines += [f"- {md_escape(u.label())}" for u in users]
+                self.log_info(f"{what} is in use by {file_users.describe(users)}")
+            else:
+                lines = [f"No program has {md_escape(what)} open."]
+                self.log_info(f"No program has {what} open")
+            show_message_box(self.panel, "\n".join(lines), title="Programs Using It",
+                             icon="info", buttons=("OK",), markdown=True)
+            self.panel.render()
+
+        self.tasks.submit(task, self.panel, run=run, on_done=on_done)
 
     def file_details(self) -> None:
         """Show stat details for the focused entry — or an aggregate summary plus
@@ -11634,6 +11699,8 @@ class XeFMApp:
                 entry.rename(entry.parent / name)
             except OSError as exc:
                 self.log_info(f"Failed to rename '{original}': {exc}")
+                if file_users.is_local(entry) and file_users.may_be_in_use(exc, entry):
+                    self._log_file_users(entry)
             else:
                 self.log_info(f"Renamed '{original}' to '{name}'")
                 self._relist(pane, on_ready=lambda p: self._select_by_name(p, name))
@@ -12915,13 +12982,37 @@ class XeFMApp:
                     and str(pane["path"]) in dirs):
                 self._relist(pane)
 
-    def _report_op_failures(self, verb: str, result: dict, z: int = 70) -> None:
+    def _report_op_failures(self, verb: str, result: dict, z: int = 70, *,
+                            retry: bool = True) -> None:
         """Pop a message box naming the items that failed (and why), so a failure
-        buried in a long run of per-file log lines isn't missed."""
-        body = format_op_errors(verb, result)
-        if body is not None:
+        buried in a long run of per-file log lines isn't missed.
+
+        A file another program holds open says which program (#916), and the
+        box then offers **Retry**: the same operation again on what failed
+        that way, once the user has closed it. ``retry=False`` leaves the
+        button out — for a caller whose completion must run only once (the
+        ``ctx`` operations)."""
+        for name, users in (result.get("holders") or {}).items():
+            self.log_info(f"{name} is in use by {file_users.describe(users)}")
+        again = result.get("retry") if retry else None
+        if not callable(again):
+            again = None
+        body = format_op_errors(verb, result, retry=again is not None)
+        if body is None:
+            return
+        if again is None:
             show_message_box(self.panel, body, title=f"{verb} — errors",
                              icon="warning", buttons=("OK",), markdown=True, z=z)
+            return
+
+        def answered(label: str) -> None:
+            if label == "Retry":
+                again()
+            self.panel.render()
+
+        show_message_box(self.panel, body, title=f"{verb} — errors",
+                         icon="warning", buttons=("Retry", "OK"), default=0,
+                         cancel=1, on_result=answered, markdown=True, z=z)
 
     def _transfer(self, kind: str) -> bool:
         """Resolve the copy/move targets and destination from the panes, apply the
@@ -13013,7 +13104,7 @@ class XeFMApp:
                 changed |= {str(t.parent) for t in targets}
             self._relist_others_showing(changed, besides=None)
             self.log_info(format_op_summary(verb, result))
-            self._report_op_failures(verb, result)
+            self._report_op_failures(verb, result, retry=False)
             on_complete(result)
             self.panel.render()
 
@@ -13146,13 +13237,15 @@ class XeFMApp:
                          "the {trash} does not take. Download them first to "
                          "keep them recoverable.")
 
-    def _report_removal_failures(self, verb: str, result: dict) -> None:
+    def _report_removal_failures(self, verb: str, result: dict, *,
+                                 retry: bool = True) -> None:
         """Report a delete's or a trash's failures — leaving out what turned
         out to have no trash (#765), which is offered a permanent delete
         instead of being reported."""
         names = {str(t) for t in result.get("no_trash") or []}
         self._report_op_failures(verb, {**result, "errors": [
-            e for e in result.get("errors", []) if e[0] not in names]})
+            e for e in result.get("errors", []) if e[0] not in names]},
+            retry=retry)
 
     def _remove_for_api(self, kind: str, targets: list,
                         on_complete: "Callable[[dict], None]",
@@ -13175,7 +13268,7 @@ class XeFMApp:
         def settle(verb: str, result: dict) -> None:
             self._relist_others_showing(parents, besides=None)
             self.log_info(format_op_summary(verb, result))
-            self._report_removal_failures(verb, result)
+            self._report_removal_failures(verb, result, retry=False)
 
         def deleted(result: dict, first: dict | None = None) -> None:
             settle("Delete", result)
@@ -14845,6 +14938,7 @@ class XeFMApp:
             ("create_archive", "Create archive from selection"),
             ("extract_archive", "Extract the selected archive(s)"),
             ("file_details", "Show file details"),
+            ("show_file_users", "List the programs that have the selection open (File menu)"),
             ("edit_files", "Edit the selected file(s) in the configured TEXT_EDITOR"),
             ("subshell", "Go to the terminal sessions, or open a shell here"),
             ("new_shell", "Open another shell session here"),
@@ -15617,6 +15711,8 @@ class XeFMApp:
                      enabled=entry is not None),
             MenuItem("Delete Permanently", on_select=self.delete_permanently,
                      enabled=entry is not None),
+            MenuItem("Programs Using It…", on_select=self.show_file_users,
+                     enabled=entry is not None),
             SEPARATOR,
             MenuItem("Copy Name(s)", on_select=self.copy_names_to_clipboard,
                      enabled=entry is not None),
@@ -15653,6 +15749,10 @@ class XeFMApp:
             MenuItem("Subshell Here",
                      on_select=self.new_shell if is_desktop_mode() else self.subshell,
                      enabled=local),
+            # What keeps this folder (or the volume, at its root) busy (#916).
+            MenuItem("Programs Using It…",
+                     on_select=lambda: self.show_file_users([pane["path"]]),
+                     enabled=local and not self._is_archive(pane["path"])),
             SEPARATOR,
             MenuItem("Sort…", on_select=self.show_sort_menu),
             MenuItem("Show Hidden Files", on_select=lambda: self._menu("toggle_hidden"),

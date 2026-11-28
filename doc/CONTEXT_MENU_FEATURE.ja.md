@@ -17,13 +17,13 @@
 
 ## メニューの内容
 
-**項目メニュー** — Open、View File、Open With…（[アプリケーションを選んで開く](OPEN_WITH_FEATURE.ja.md)）、Select / Deselect、Rename…、Duplicate、Copy / Move to Other Pane、Copy to… / Move to…、Delete、Copy Name(s)、Copy Full Path(s)、Open as List、Add to Favorites…（その項目）、Show Hidden Files。Copy、Move、Delete は、それぞれのキーと同じく、選択されたファイルがあればそれらを対象にします。Select / Deselect は、次の行へ進む `toggle_select_down` と違い、カーソルをその項目に残したままにします。
+**項目メニュー** — Open、View File、Open With…（[アプリケーションを選んで開く](OPEN_WITH_FEATURE.ja.md)）、Select / Deselect、Rename…、Duplicate、Copy / Move to Other Pane、Copy to… / Move to…、Delete、Programs Using It…（[ファイルを使用中のプログラム](FILE_USERS_FEATURE.ja.md)）、Copy Name(s)、Copy Full Path(s)、Open as List、Add to Favorites…（その項目）、Show Hidden Files。Copy、Move、Delete は、それぞれのキーと同じく、選択されたファイルがあればそれらを対象にします。Select / Deselect は、次の行へ進む `toggle_select_down` と違い、カーソルをその項目に残したままにします。
 
 空のディレクトリには項目がないので、そこでは `context_menu` でディレクトリメニューが開きます。
 
-**ディレクトリメニュー** — New Directory…、New File…、Add to Favorites…（このディレクトリ）、Copy Full Path、Open in Finder / Explorer、Subshell Here、Sort…、Show Hidden Files。
+**ディレクトリメニュー** — New Directory…、New File…、Add to Favorites…（このディレクトリ）、Copy Full Path、Open in Finder / Explorer、Subshell Here、Programs Using It…（このディレクトリ）、Sort…、Show Hidden Files。
 
-検索結果やインポートしたリストにはそれ自身のディレクトリがないため、ディレクトリに関する項目はグレー表示になります。Open in Finder / Explorer と Subshell Here はローカルのディレクトリが必要なので、`ssh://`、`s3://`、アーカイブの中ではグレー表示になります。
+検索結果やインポートしたリストにはそれ自身のディレクトリがないため、ディレクトリに関する項目はグレー表示になります。Open in Finder / Explorer、Subshell Here、Programs Using It… はローカルのディレクトリが必要なので、`ssh://`、`s3://`、アーカイブの中ではグレー表示になります。
 
 ## ヘルプは F1 に移りました
 

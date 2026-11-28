@@ -637,6 +637,17 @@ _DETAILS: dict[str, str] = {
         "cursor, or a summary plus details for each selected item. For a "
         "directory the total size and item count are added up in the "
         "background, and the numbers climb while the dialog is open."),
+    "show_file_users": (
+        "Lists the programs that have the selected items — or the item under "
+        "the cursor — open: each one's name, process ID and window title, "
+        "the programs to close before a delete or a move can go through. For "
+        "a directory it lists what has any file inside it open; for a drive "
+        "or a mounted volume, anything open on it, which is what keeps it "
+        "from being ejected. On the directory's own context menu it looks at "
+        "the directory the pane shows.\n\n"
+        "It only names them: XeFM never ends another program. Remote and "
+        "archived items are skipped. When a delete or a move fails because a "
+        "file is open, the error already names who holds it and offers Retry."),
     "diff_files": (
         "Compares two files side by side, differences highlighted. Mark "
         "exactly two files first — both in one pane, or one in each."),
@@ -1104,6 +1115,7 @@ _FILER_ACTIONS = [
     _a("view_file", FILER, "View the focused file in the built-in viewer"),
     _a("view_files", FILER, "View the selected files"),
     _a("file_details", FILER, "Show details for the focused item"),
+    _a("show_file_users", FILER, "List the programs that have the selection open"),
     _a("diff_files", FILER, "Compare two files side by side"),
     _a("diff_directories", FILER, "Compare two directories recursively"),
     # Archives

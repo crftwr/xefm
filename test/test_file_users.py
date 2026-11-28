@@ -1,0 +1,314 @@
+"""Which processes hold a file (Discussion #916): the lookup's parsing and
+fallbacks, how a failed operation's errors are tagged, and how the error
+dialog names the holders."""
+
+import errno
+import os
+import subprocess
+import sys
+
+import pytest
+
+from xefm import file_users
+from xefm.file_operations import (OpError, _error, format_op_errors,
+                                  name_holders)
+from xefm.file_users import FileUser
+
+
+# --- which errors call for a lookup ----------------------------------------
+
+def test_ebusy_and_etxtbsy_are_in_use():
+    assert file_users.is_in_use_error(OSError(errno.EBUSY, "busy"))
+    assert file_users.is_in_use_error(OSError(errno.ETXTBSY, "text busy"))
+    assert not file_users.is_in_use_error(OSError(errno.ENOENT, "gone"))
+    assert not file_users.is_in_use_error(ValueError("nope"))
+
+
+def test_sharing_violation_is_in_use():
+    exc = OSError(errno.EACCES, "used by another process")
+    exc.winerror = 32
+    assert file_users.is_in_use_error(exc)
+    exc.winerror = 33
+    assert file_users.is_in_use_error(exc)
+
+
+def test_a_wrapped_error_is_followed_to_its_cause():
+    try:
+        try:
+            raise OSError(errno.EBUSY, "busy")
+        except OSError as inner:
+            raise RuntimeError("copy failed") from inner
+    except RuntimeError as outer:
+        assert file_users.is_in_use_error(outer)
+
+
+def test_access_denied_on_a_directory_is_worth_a_lookup_on_windows_only(tmp_path, monkeypatch):
+    exc = PermissionError(errno.EACCES, "Access is denied")
+    exc.winerror = 5
+    monkeypatch.setattr(file_users.sys, "platform", "win32")
+    assert file_users.may_be_in_use(exc, tmp_path)
+    (tmp_path / "f").write_text("x")
+    assert not file_users.may_be_in_use(exc, tmp_path / "f")
+    monkeypatch.setattr(file_users.sys, "platform", "darwin")
+    assert not file_users.may_be_in_use(exc, tmp_path)
+
+
+def test_remote_paths_are_not_looked_up(monkeypatch):
+    called = []
+    monkeypatch.setattr(file_users, "_posix_users", lambda *a: called.append(a) or [])
+    monkeypatch.setattr(file_users, "_windows_users", lambda *a: called.append(a) or [])
+    assert file_users.find_users(["sftp://host/x", "s3://bucket/y"]) == []
+    assert called == []
+
+
+# --- labels -----------------------------------------------------------------
+
+def test_label_names_the_window_title_when_it_says_more():
+    assert FileUser(12, "WINWORD.EXE", "report.docx - Word").label() == \
+        "WINWORD.EXE (PID 12) - report.docx - Word"
+    assert FileUser(12, "vim").label() == "vim (PID 12)"
+    assert FileUser(12, "vim", "vim").label() == "vim (PID 12)"
+    assert FileUser(7, "python3", is_self=True).label() == "XeFM (this app) (PID 7)"
+
+
+def test_describe_caps_the_list():
+    users = [FileUser(i, f"p{i}") for i in range(10)]
+    text = file_users.describe(users, limit=3)
+    assert text == "p0 (PID 0), p1 (PID 1), p2 (PID 2), 7 more"
+    assert file_users.describe([]) == ""
+
+
+def test_find_users_dedups_sorts_and_marks_itself(monkeypatch, tmp_path):
+    me = os.getpid()
+    monkeypatch.setattr(file_users.sys, "platform", "darwin")
+    monkeypatch.setattr(file_users, "_posix_users", lambda paths, t, c: [
+        FileUser(me, "python"), FileUser(30, "zed"), FileUser(20, "Alpha"),
+        FileUser(30, "zed")])
+    users = file_users.find_users([tmp_path / "f"])
+    assert [(u.pid, u.is_self) for u in users] == [(20, False), (30, False), (me, True)]
+
+
+# --- lsof -------------------------------------------------------------------
+
+def test_parse_lsof_reads_pid_and_command():
+    out = "p123\ncPreview\nf4\np456\ncMicrosoft Word\nf12\nf13\np789\n"
+    assert file_users.parse_lsof(out) == [
+        FileUser(123, "Preview"), FileUser(456, "Microsoft Word"), FileUser(789, "789")]
+    assert file_users.parse_lsof("") == []
+
+
+def test_lsof_args_by_kind(tmp_path):
+    f = tmp_path / "f"
+    f.write_text("x")
+    assert file_users._lsof_args(str(f)) == ["--", str(f)]
+    assert file_users._lsof_args(str(tmp_path)) == ["+D", str(tmp_path)]
+    assert file_users._lsof_args("/") == ["+f", "--", "/"]
+
+
+def test_lsof_run_and_nothing_found(monkeypatch, tmp_path):
+    monkeypatch.setattr(file_users, "_lsof_path", lambda: "/usr/sbin/lsof")
+    seen = []
+
+    def fake_run(cmd, **kw):
+        seen.append(cmd)
+        out = "p42\ncvim\n" if cmd[-1].endswith("held") else ""
+        return subprocess.CompletedProcess(cmd, 0 if out else 1, out, "")
+
+    monkeypatch.setattr(file_users.subprocess, "run", fake_run)
+    users = file_users._posix_users([str(tmp_path / "held"), str(tmp_path / "free")],
+                                    5.0, None)
+    assert users == [FileUser(42, "vim")]
+    assert seen[0][:6] == ["/usr/sbin/lsof", "-w", "+c", "0", "-F", "pc"]
+
+
+def test_lsof_timeout_is_skipped(monkeypatch, tmp_path):
+    monkeypatch.setattr(file_users, "_lsof_path", lambda: "/usr/sbin/lsof")
+
+    def slow(cmd, **kw):
+        raise subprocess.TimeoutExpired(cmd, kw.get("timeout"))
+
+    monkeypatch.setattr(file_users.subprocess, "run", slow)
+    assert file_users._posix_users([str(tmp_path)], 0.1, None) == []
+
+
+def test_no_lsof_on_macos_is_unavailable(monkeypatch):
+    monkeypatch.setattr(file_users, "_lsof_path", lambda: None)
+    monkeypatch.setattr(file_users.sys, "platform", "darwin")
+    with pytest.raises(file_users.LookupUnavailable):
+        file_users._posix_users(["/tmp/x"], 1.0, None)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="lsof is POSIX")
+def test_lsof_finds_this_process_holding_a_file(tmp_path):
+    if file_users._lsof_path() is None:
+        pytest.skip("no lsof here")
+    path = os.path.realpath(tmp_path / "held.txt")
+    with open(path, "w") as f:
+        f.write("x")
+        f.flush()
+        users = file_users.find_users([path])
+    assert any(u.is_self for u in users)
+
+
+# --- /proc fallback ----------------------------------------------------------
+
+@pytest.mark.skipif(sys.platform == "win32", reason="symlinks stand in for /proc")
+def test_proc_users_matches_fds_and_cwd(tmp_path):
+    root = os.path.realpath(tmp_path)
+    target_dir = os.path.join(root, "data")
+    os.makedirs(os.path.join(target_dir, "sub"))
+    held = os.path.join(target_dir, "sub", "a.txt")
+    open(held, "w").close()
+    other = os.path.join(root, "other.txt")
+    open(other, "w").close()
+    proc = os.path.join(root, "proc")
+
+    def process(pid, comm, cwd, fds):
+        base = os.path.join(proc, str(pid))
+        os.makedirs(os.path.join(base, "fd"))
+        with open(os.path.join(base, "comm"), "w") as f:
+            f.write(comm + "\n")
+        os.symlink(cwd, os.path.join(base, "cwd"))
+        for i, fd in enumerate(fds):
+            os.symlink(fd, os.path.join(base, "fd", str(i)))
+
+    process(10, "editor", root, [held])
+    process(11, "shell", target_dir, [])
+    process(12, "idle", root, [other])
+    os.makedirs(os.path.join(proc, "self"))  # not a PID: skipped
+
+    found = file_users.proc_users([held], proc=proc)
+    assert [(u.pid, u.name) for u in found] == [(10, "editor")]
+    found = file_users.proc_users([target_dir], proc=proc)
+    assert sorted(u.pid for u in found) == [10, 11]
+
+
+# --- Windows directory expansion -------------------------------------------
+
+def test_windows_expands_a_directory_to_its_files(tmp_path, monkeypatch):
+    (tmp_path / "d" / "e").mkdir(parents=True)
+    for name in ("d/a", "d/b", "d/e/c"):
+        (tmp_path / name).write_text("x")
+    files = file_users._expand_windows([str(tmp_path / "d"), str(tmp_path / "d" / "a")],
+                                       None)
+    assert sorted(os.path.relpath(f, tmp_path) for f in files) == sorted(
+        [os.path.join("d", "a"), os.path.join("d", "b"),
+         os.path.join("d", "e", "c"), os.path.join("d", "a")])
+    monkeypatch.setattr(file_users, "MAX_DIR_FILES", 2)
+    assert len(file_users._expand_windows([str(tmp_path / "d")], None)) == 2
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Restart Manager is Windows-only")
+def test_restart_manager_finds_this_process(tmp_path):
+    path = str(tmp_path / "held.txt")
+    with open(path, "w") as f:
+        f.write("x")
+        f.flush()
+        users = file_users.find_users([path])
+    assert any(u.is_self for u in users)
+
+
+# --- tagging a failed operation's errors -----------------------------------
+
+def test_error_tags_in_use_and_keeps_the_pair_shape(tmp_path):
+    e = _error(tmp_path / "a", OSError(errno.EBUSY, "Resource busy"))
+    name, msg = e
+    assert name == str(tmp_path / "a") and "busy" in msg
+    assert e.in_use and e.lookup
+    plain = _error(tmp_path / "a", OSError(errno.ENOSPC, "No space"), "No space")
+    assert plain == (str(tmp_path / "a"), "No space")
+    assert not plain.in_use and not plain.lookup
+
+
+def test_a_remote_error_is_never_looked_up():
+    e = _error("sftp://host/a", OSError(errno.EBUSY, "busy"))
+    assert e.in_use and not e.lookup
+
+
+def test_name_holders_records_holders_and_retry(monkeypatch):
+    held, free, other = "/x/held", "/x/free", "/x/other"
+    monkeypatch.setattr(file_users, "find_users", lambda paths, **kw:
+                        [FileUser(5, "Word")] if paths == [held] else [])
+    result = {
+        "errors": [OpError(held, "busy", in_use=True, lookup=True),
+                   OpError(free, "busy", in_use=True, lookup=True),
+                   OpError(other, "No space")],
+        "targets": [("held-target", None, "failed", [OpError(held, "busy", in_use=True, lookup=True)]),
+                    ("free-target", None, "failed", [OpError(free, "busy", in_use=True, lookup=True)]),
+                    ("other-target", None, "failed", [OpError(other, "No space")]),
+                    ("ok-target", None, "done", [])],
+    }
+    name_holders(result)
+    assert result["holders"] == {held: [FileUser(5, "Word")]}
+    # An in-use error found no holder (another user's process), but closing
+    # something may still help: it is retried too.
+    assert result["retry"] == ["held-target", "free-target"]
+
+
+def test_name_holders_does_nothing_without_in_use_errors(monkeypatch):
+    monkeypatch.setattr(file_users, "find_users",
+                        lambda *a, **k: pytest.fail("looked up"))
+    result = {"errors": [OpError("/a", "No space")], "targets": []}
+    name_holders(result)
+    assert "holders" not in result and "retry" not in result
+
+
+def test_name_holders_stops_when_lookup_is_unavailable(monkeypatch):
+    def unavailable(*a, **k):
+        raise file_users.LookupUnavailable(errno.ENOENT, "no lsof")
+    monkeypatch.setattr(file_users, "find_users", unavailable)
+    result = {"errors": [OpError("/a", "busy", in_use=True, lookup=True)],
+              "targets": [("t", None, "failed", [OpError("/a", "busy", in_use=True, lookup=True)])]}
+    name_holders(result)
+    assert result["holders"] == {}
+    assert result["retry"] == ["t"]
+
+
+# --- the error dialog --------------------------------------------------------
+
+def test_op_errors_body_names_the_holders():
+    result = {"errors": [("/x/a.docx", "in use"), ("/x/b", "No space")],
+              "holders": {"/x/a.docx": [FileUser(5, "WINWORD.EXE", "a.docx - Word")]}}
+    body = format_op_errors("Delete", result, retry=True)
+    assert "  - In use by WINWORD.EXE \\(PID 5\\) - a.docx - Word" in body
+    assert body.rstrip().endswith("then **Retry**.")
+    assert "Retry" not in format_op_errors("Delete", result)
+
+
+# --- end to end: a delete held open, then retried ----------------------------
+
+def test_delete_held_open_names_the_holder_and_retries(tmp_path, monkeypatch):
+    from xefm import _config
+    from xefm.file_operations import FileOperationService
+    from xefm.path import Path
+
+    cfg = _config.Config()
+    cfg.CONFIRM_DELETE = False
+    svc = FileOperationService(cfg)
+    held = tmp_path / "held.txt"
+    held.write_text("x")
+    target = Path(str(held))
+    real_unlink = type(target).unlink
+    locked = {"on": True}
+
+    def unlink(self, *a, **kw):
+        if locked["on"] and str(self) == str(held):
+            raise OSError(errno.EBUSY, "Resource busy", str(self))
+        return real_unlink(self, *a, **kw)
+
+    monkeypatch.setattr(type(target), "unlink", unlink)
+    monkeypatch.setattr(file_users, "find_users",
+                        lambda paths, **kw: [FileUser(9, "Word")])
+    results = []
+    svc.delete(None, [target], on_complete=results.append, background=False)
+    first = results[-1]
+    assert first["failed"] == 1
+    assert first["holders"] == {str(held): [FileUser(9, "Word")]}
+    assert callable(first["retry"])
+
+    locked["on"] = False  # the user closed Word
+    first["retry"]()
+    second = results[-1]
+    assert second is not first
+    assert second["done"] == 1 and not second["errors"]
+    assert not held.exists()
