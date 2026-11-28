@@ -286,7 +286,28 @@ def test_resolve_takes_a_tag_or_asks_the_os(monkeypatch):
     assert i18n.resolve("auto") == "ja"
     assert i18n.resolve("not valid!") == "ja"
     assert i18n.resolve("JA") == "ja"
-    assert i18n.resolve("pt_br") == "pt-br"
+    assert i18n.resolve("pt_br") == "pt-BR"
+
+
+@pytest.mark.parametrize("tag, chain", [
+    ("zh_CN", ["zh-Hans-CN", "zh-Hans", "zh"]),
+    ("zh-TW", ["zh-Hant-TW", "zh-Hant", "zh"]),
+    ("zh-Hant-TW", ["zh-Hant-TW", "zh-Hant", "zh"]),
+    ("zh_HK", ["zh-Hant-HK", "zh-Hant", "zh"]),
+    ("zh", ["zh-Hans", "zh"]),
+    ("pt_br", ["pt-BR", "pt"]),
+])
+def test_chinese_reaches_its_script_catalog(tag, chain):
+    assert i18n._fallbacks(i18n.normalize(tag)) == chain
+
+
+#: Every language the core ships, by its catalog's name.
+LANGUAGES = sorted(p.stem for p in i18n.CORE_LOCALES.glob("*.toml") if p.stem != "en")
+
+
+def test_the_shipped_languages():
+    assert set(LANGUAGES) >= {"ja", "zh-Hans", "zh-Hant", "ko", "es", "fr", "de",
+                              "pt-BR", "ru", "it"}
 
 
 # --- menus -----------------------------------------------------------------------
@@ -296,6 +317,13 @@ def test_a_translated_menu_item_keeps_the_english_mnemonic(language):
     item = MenuItem(i18n.core.menu("file"))
     assert item.label == "ファイル"
     assert item.mnemonic == "F"
+    # A cased script keeps its own first letter, as its menus do.
+    language("es")
+    assert MenuItem(i18n.core.menu("file")).mnemonic is None   # Archivo -> A
+    language("ru")
+    assert MenuItem(i18n.core.menu("file")).mnemonic is None   # Файл -> Ф
+    language("zh-Hans")
+    assert MenuItem(i18n.core.menu("file")).mnemonic == "F"
     # An English label needs none: its first letter already is one.
     language("en")
     assert MenuItem(i18n.core.menu("file")).mnemonic is None
@@ -443,3 +471,39 @@ class TestExtension:
         assert tr.lookup("action", "hello.greet", default="Say hello") == "Say hello"
         language("en")
         assert tr.message("greeting", name="XeFM") == "Hello, XeFM"
+
+
+@pytest.mark.parametrize("tag", LANGUAGES)
+def test_every_language_builds_the_menus_without_a_bare_id(tag):
+    """The real app in each shipped language: every menu item and title
+    comes from the catalog (none falls back to an ID)."""
+    from puikit.backends import create_backend
+    from xefm import app as xefm_app
+    from xefm.state_manager import XeFMStateManager
+    i18n.system_language = lambda: tag
+    dirs = [tempfile.mkdtemp() for _ in range(3)]
+    backend = create_backend("memory")
+    backend.open()
+    try:
+        app = xefm_app.XeFMApp(backend, dirs[0], dirs[1], left_provided=True,
+                               right_provided=True, state_manager=XeFMStateManager(
+                                   db_path=os.path.join(dirs[2], "state.db")))
+        app.file_monitor.stop_monitoring()
+
+        def walk(menu):
+            for item in menu.selectable:
+                yield item
+                if item.submenu is not None:
+                    yield from walk(item.submenu)
+        pane = app.active_pane()
+        en = i18n.read_source(i18n.CORE_LOCALES)["menu"]
+        for menu in (app._build_menu(), app._item_context_menu(pane),
+                     app._dir_context_menu(pane)):
+            for item in walk(menu):
+                assert str(item.label) not in en, f"{tag}: {item.label}"
+    finally:
+        i18n.system_language = lambda: i18n.SOURCE
+        i18n.set_language(i18n.SOURCE)
+        backend.close()
+        for d in dirs:
+            shutil.rmtree(d, ignore_errors=True)

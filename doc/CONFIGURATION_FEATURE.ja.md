@@ -53,7 +53,7 @@ KEY_BINDINGS = {
 ## 言語
 
 ```python
-LANGUAGE = 'auto'   # 'auto' follows the OS; 'en' or 'ja' chooses one
+LANGUAGE = 'auto'   # 'auto' follows the OS; 'en', 'ja', 'zh-Hans', 'es', ... chooses one
 ```
 
 メニューとアクションの説明、および翻訳を同梱している拡張機能の表示言語です。**ツール → 設定を再読み込み**（Tools → Reload Configuration）で反映されます。[表示言語](LOCALIZATION_FEATURE.ja.md)を参照してください。

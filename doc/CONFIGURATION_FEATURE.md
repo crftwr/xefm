@@ -72,7 +72,7 @@ as a `Config warning:`.
 ## Language
 
 ```python
-LANGUAGE = 'auto'   # 'auto' follows the OS; 'en' or 'ja' chooses one
+LANGUAGE = 'auto'   # 'auto' follows the OS; 'en', 'ja', 'zh-Hans', 'es', ... chooses one
 ```
 
 The language of the menus and the action descriptions, and of the extensions

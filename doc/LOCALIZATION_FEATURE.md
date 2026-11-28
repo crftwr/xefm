@@ -2,9 +2,27 @@
 
 English \| [日本語](LOCALIZATION_FEATURE.ja.md)
 
-XeFM's menus and action descriptions can be shown in Japanese as well as in
-English, and extensions can ship their own translations too. The language
-follows your OS unless you choose one.
+XeFM's menus and action descriptions can be shown in your language, and
+extensions can ship their own translations too. The language follows your OS
+unless you choose one.
+
+| Language | `LANGUAGE` |
+|---|---|
+| English | `'en'` |
+| 日本語 (Japanese) | `'ja'` |
+| 简体中文 (Chinese, Simplified) | `'zh-Hans'` |
+| 繁體中文 (Chinese, Traditional) | `'zh-Hant'` |
+| 한국어 (Korean) | `'ko'` |
+| Español (Spanish) | `'es'` |
+| Français (French) | `'fr'` |
+| Deutsch (German) | `'de'` |
+| Português do Brasil (Portuguese, Brazil) | `'pt-BR'` |
+| Русский (Russian) | `'ru'` |
+| Italiano (Italian) | `'it'` |
+
+The Japanese translation is reviewed; the others were drafted by machine and
+are waiting for native speakers' corrections - an issue or a pull request on
+`xefm/locales/<language>.toml` is welcome.
 
 ## What is translated
 
@@ -33,12 +51,12 @@ The `LANGUAGE` setting in `config.py`:
 ```python
 LANGUAGE = 'auto'   # follow the OS (the default)
 LANGUAGE = 'en'     # English
-LANGUAGE = 'ja'     # Japanese
+LANGUAGE = 'ja'     # Japanese - or any code in the table above
 ```
 
 With `'auto'`, XeFM uses the language of your OS. In a terminal, the locale
 variables come first (`LC_ALL`, `LC_MESSAGES`, `LANG`), so `LANG=ja_JP.UTF-8`
-gives Japanese. Without them, which is the usual case for the desktop app, XeFM
+gives Japanese, and `zh_TW` Traditional Chinese. Without them, which is the usual case for the desktop app, XeFM
 reads the OS's preferred language: the first language in **System Settings →
 General → Language & Region** on macOS, or the Windows display language. A
 language XeFM has no translation for shows English.
@@ -48,11 +66,13 @@ language XeFM has no translation for shows English.
 ## Menu letters
 
 In the terminal and in the Windows desktop app, `Alt` with a letter opens a menu
-and a letter picks an item, by the first letter of the English name. A
-Japanese menu keeps the same letters and shows each one after the name, the way
-Windows does: **ファイル(F)**, **反対側のペインへコピー(C)**. `Alt-F` opens the File
-menu in either language. The macOS menu bar shows no letters, as in other Mac
-apps.
+and a letter picks an item, by the first letter of its name. In a language
+written in an alphabet (Spanish, Russian, ...) that is the translated name's
+own first letter: Spanish **Archivo** is `Alt-A`. In Japanese, Chinese and
+Korean the menus keep the English letters and show each one after the name,
+the way Windows does: **ファイル(F)**, **反対側のペインへコピー(C)**, so `Alt-F` opens
+the File menu as in English. The macOS menu bar shows no letters, as in other
+Mac apps.
 
 ## Extensions
 

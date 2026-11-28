@@ -49,8 +49,17 @@ built, `reload_config` before the menu is rebuilt. Each call bumps a
 generation, and every `Translator` re-reads its catalogs on next use, so a
 reload also picks up a catalog edited meanwhile.
 
-A tag falls back through its prefixes: `pt-BR` reads `pt.toml`, then
-`pt-BR.toml` over it. `en` reads nothing but `en.toml`.
+`i18n.normalize` puts a tag in BCP 47 case (`pt-BR`, `zh-Hant-TW`) and
+gives Chinese its script when only a region names it - `zh_TW` / `zh-HK` →
+`zh-Hant`, `zh_CN` / `zh` → `zh-Hans` - because its catalogs are by script.
+A tag then falls back through its prefixes: `zh-Hant-TW` reads `zh.toml`,
+`zh-Hant.toml`, then `zh-Hant-TW.toml`, each over the one before. `en` reads
+nothing but `en.toml`.
+
+Shipped: `ja` (reviewed), `zh-Hans`, `zh-Hant`, `ko`, `es`, `fr`, `de`,
+`pt-BR`, `ru`, `it` (machine-drafted, each file's header says so).
+`test_every_language_builds_the_menus_without_a_bare_id` builds the real app
+in every one.
 
 `test/conftest.py` stubs `system_language` to English (keeping the real one as
 `i18n.real_system_language`), so a runner whose OS is Japanese builds English
@@ -96,9 +105,11 @@ and `trash.NAME` keep their English for the screens not yet converted.
 ## Mnemonics
 
 PuiKit's menus take an item's mnemonic from its label's first letter (Alt+F →
-File). A translated label has none, so `menu_when.MenuItem.__post_init__` sets
-`mnemonic` to the first letter of `label.english` when the label was
-translated. PuiKit 1.35.0 (`MenuItem.mnemonic`) matches on it and draws it the
+File). That still works for a translation in a cased script - Latin,
+Cyrillic, Greek: Spanish Archivo is Alt+A, as Spanish menus are. A label in an
+uncased script (Japanese, Chinese, Korean: `c.lower() == c.upper()` for its
+first character) has no letter to type, so `menu_when.MenuItem.__post_init__`
+sets `mnemonic` to the first letter of `label.english`. PuiKit 1.35.0 (`MenuItem.mnemonic`) matches on it and draws it the
 Windows way — `ファイル(F)`, `コピー(C)…` — in the drawn menu, marks it with `&` in
 Win32 menus, and ignores it on macOS. `menu_when.MenuItem` declares the field
 itself, so an older PuiKit still accepts it and just draws no letter.

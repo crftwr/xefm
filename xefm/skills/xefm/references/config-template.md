@@ -90,7 +90,8 @@ class Config:
     # The language of menus and action descriptions, and of the extensions
     # that ship a translation. 'auto' follows the OS (on macOS and Windows its
     # display language; in a terminal LANG / LC_ALL first); 'en' keeps XeFM in
-    # English; 'ja' is Japanese. Text with no translation stays English.
+    # English; or one of 'ja', 'zh-Hans', 'zh-Hant', 'ko', 'es', 'fr', 'de',
+    # 'pt-BR', 'ru', 'it'. Text with no translation stays English.
     # Applied on Reload Configuration.
     LANGUAGE = 'auto'
 
