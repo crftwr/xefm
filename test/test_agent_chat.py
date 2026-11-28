@@ -523,6 +523,25 @@ def test_single_choice_answers_with_the_row_or_its_number(q_panel):
     assert got == [["earth"]]
 
 
+def test_the_marks_are_puikits_radio_and_checkbox(q_panel, monkeypatch):
+    # PuiKit draws them: a circle or a box on a vector backend, the text mark
+    # on a grid - not "( )" drawn as text everywhere.
+    from puikit.panel import DrawContext
+    calls = []
+    for name in ("draw_radio_mark", "draw_check_mark"):
+        real = getattr(DrawContext, name)
+        monkeypatch.setattr(DrawContext, name, lambda self, *a, _n=name, _r=real, **k:
+                            (calls.append((_n, k.get("selected", k.get("checked")))),
+                             _r(self, *a, **k)))
+    _ask(q_panel)
+    radios = [on for n, on in calls if n == "draw_radio_mark"]
+    assert len(radios) == len(_OPTS) + 1 and radios[0] is True and not any(radios[1:])
+    q_panel.dispatch_event(_key("escape", "\x1b"))
+    calls.clear()
+    _ask(q_panel, multi=True)
+    assert {n for n, _ in calls} == {"draw_check_mark"}
+
+
 def test_multiple_choice_checks_several(q_panel):
     dialog, got = _ask(q_panel, multi=True)
     q_panel.dispatch_event(_key("space", " "))
