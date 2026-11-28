@@ -364,8 +364,12 @@ def prepare(config: Any, entry: dict, *, root: _FsPath | None = None,
     Code, its settings - and return the placeholders' values. ``cwd`` is the
     session's folder, ``channel`` its way to XeFM
     (:class:`xefm.mcp_server.Channel`), ``user_skills`` where the user's
-    skills are (``~/.xefm/skills/``)."""
+    skills are (``~/.xefm/skills/`` when None)."""
+    from xefm import agent_skills
     from xefm import extensions as ext
+    # Named here, not left to the readers below: the settings that let a
+    # session read the originals need the folder, and None gave them none.
+    user_skills = agent_skills.skills_dir() if user_skills is None else _FsPath(user_skills)
     version = version or ext.skill_version()
     root = _FsPath(root) if root is not None else cache_root()
     base = root / _safe(version)

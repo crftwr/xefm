@@ -403,3 +403,17 @@ def test_skill_request_is_how_each_agent_takes_a_skill():
             == "Use the `tidy` skill XeFM handed this session."
     assert agents.skill_request(_entry("copilot", ["copilot"]), "tidy", "now") \
         == "Use the `tidy` skill XeFM handed this session. now"
+
+
+def test_without_a_folder_given_the_session_may_read_the_users_skills_folder(
+        tmp_path, monkeypatch):
+    # The app names no folder: ~/.xefm/skills/ is the one, for the copies
+    # and for the settings that let the originals be read without asking.
+    root = tmp_path / "skills"
+    _skill(root, "tidy")
+    monkeypatch.setattr(agent_skills, "skills_dir", lambda: root)
+    entry = _entry("claude-code", ["claude"])
+    values = agents.prepare(SimpleNamespace(), entry, root=tmp_path / "cache", version="t")
+    assert [s[0] for s in values["user_skills"]] == ["tidy"]
+    allow = json.loads(Path(values["{settings_file}"]).read_text())["permissions"]["allow"]
+    assert f"Read({agents._claude_path_rule(str(root))}/**)" in allow
