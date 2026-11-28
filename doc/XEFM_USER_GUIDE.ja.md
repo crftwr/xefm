@@ -672,6 +672,7 @@ AWS の認証情報とバケットの権限を確認してください
 - [ファイルリストのレイアウト](FILE_LIST_LAYOUTS_FEATURE.ja.md) - 行に表示する列の選択と定義、フォルダーのサイズ、Git の状態などの独自の値
 - [アーカイブ](ARCHIVE_FEATURE.ja.md) - アーカイブの作成、展開、ブラウズ（パスワード付きも含む）
 - [ファイルの詳細](FILE_DETAILS_FEATURE.ja.md) - ファイルの詳しい情報の表示
+- [ファイルを使用中のプログラム](FILE_USERS_FEATURE.ja.md) - 削除や移動ができなかったファイルをどのプログラムが開いているか、そして Retry
 - [OS のインデックス検索](OS_INDEX_SEARCH_FEATURE.ja.md) - Spotlight と Windows Search の結果を一覧として表示
 - [ファイルリスト](FILE_LIST_IMPORT_FEATURE.ja.md) - クリップボード、ファイル、コマンドから得たパスの一覧をペインに表示
 - [テキストとしての文書](DOCUMENT_VIEWER_FEATURE.ja.md) - ビューアーと内容検索での PDF、Office、EPUB ファイル

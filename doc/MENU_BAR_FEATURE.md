@@ -83,6 +83,7 @@ see [Keymap Presets](KEYMAP_PRESETS_FEATURE.md#every-key-side-by-side).
 | Open With ▸ Default App | `open_with_os` |
 | Open With ▸ Choose App… | `open_with` — see [Open With](OPEN_WITH_FEATURE.md) |
 | Details… | `file_details` |
+| Programs Using It… | `show_file_users` — see [Programs Using a File](FILE_USERS_FEATURE.md) |
 | Reveal in File Manager | `reveal_in_os` |
 | New Folder… | `create_directory` *(when nothing is selected)* |
 | New File… | `create_file` |

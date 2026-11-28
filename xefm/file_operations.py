@@ -48,7 +48,7 @@ from puikit.focus import FocusContainer, move_focus
 from puikit.widgets import Button, Checkbox, MarkdownView, show_message_box
 from puikit.widgets.base import Widget
 
-from xefm import tags
+from xefm import file_users, tags
 from xefm.archive import (ArchiveInUseError, get_archive_cache,
                           get_member_archive_path, release_archives_under)
 from xefm.dialog_geometry import (OPEN_MS_VIEWER, animate_open, draw_title_bar,
@@ -57,9 +57,13 @@ from xefm.diff_viewer import show_diff_viewer
 from xefm.path import Path, concurrency, copy_to, move_to, readonly_lifted
 from xefm.progress_manager import OperationType, ProgressManager
 from xefm.str_format import format_size, format_timestamp
+from xefm.user_api import md_escape
 from xefm.task import Cancelled, Task, TaskManager
 from xefm.tree_walk import parallel_reads
 from xefm import trash as trash_mod
+from xefm.log_manager import getLogger
+
+logger = getLogger("FileOp")
 
 #: Operation kind -> (verb label, progress-manager op type).
 _VERB = {"copy": "Copy", "move": "Move", "delete": "Delete", "duplicate": "Duplicate",
@@ -229,6 +233,69 @@ def _item_list_md(targets: list, limit: int = 6) -> list:
     if len(targets) > limit:
         lines.append(f"- …and {len(targets) - limit} more")
     return lines
+
+
+class OpError(tuple):
+    """One failure in a result's ``errors``: the ``(name, message)`` pair every
+    reader unpacks, plus what the error was (#916). ``in_use``: the OS said
+    another process has the file open. ``lookup``: a lookup of who holds it
+    could explain the failure — an in-use error, or a Windows access denied
+    on a directory, which is how a directory with an open file inside fails to
+    move or go away. Remote and archive paths never ask for one."""
+
+    in_use: bool
+    lookup: bool
+
+    def __new__(cls, name: str, message: str, *, in_use: bool = False,
+                lookup: bool = False) -> "OpError":
+        self = super().__new__(cls, (name, message))
+        self.in_use = in_use
+        self.lookup = lookup
+        return self
+
+
+def _error(path: Any, exc: BaseException, message: Optional[str] = None) -> OpError:
+    """The :class:`OpError` for ``exc`` raised on ``path``."""
+    local = file_users.is_local(path)
+    return OpError(str(path), str(exc) if message is None else message,
+                   in_use=file_users.is_in_use_error(exc),
+                   lookup=local and file_users.may_be_in_use(exc, path))
+
+
+#: How many failed paths one operation looks up the holders of, at most —
+#: the number the error dialog lists.
+_HOLDER_LOOKUPS = 12
+#: Seconds one holder lookup may take after a failed operation.
+_HOLDER_TIMEOUT = 10.0
+
+
+def name_holders(result: dict, cancelled: Optional[Callable[[], bool]] = None) -> None:
+    """Look up who holds each failed path an in-use error was reported for
+    (#916), and record it in ``result``: ``holders`` maps a failed path to the
+    :class:`~xefm.file_users.FileUser` s found holding it, and ``retry`` lists
+    the top-level targets worth retrying once those programs are closed — each
+    one whose failure was an in-use error or found a holder. Runs on the
+    worker thread: a lookup can take a moment."""
+    wanted = [e for e in result.get("errors") or ()
+              if getattr(e, "lookup", False)][:_HOLDER_LOOKUPS]
+    if not wanted:
+        return
+    holders: dict = {}
+    for name, _msg in wanted:
+        if cancelled is not None and cancelled():
+            break
+        try:
+            users = file_users.find_users([name], timeout=_HOLDER_TIMEOUT,
+                                          cancelled=cancelled)
+        except file_users.LookupUnavailable as exc:
+            logger.warning(f"Cannot look up what holds {name}: {exc}")
+            break
+        if users:
+            holders[name] = users
+    result["holders"] = holders
+    result["retry"] = [
+        target for target, _dest, _status, errs in result.get("targets") or ()
+        if any(getattr(e, "in_use", False) or e[0] in holders for e in errs)]
 
 
 class FileOperationService:
@@ -408,7 +475,7 @@ class FileOperationService:
                 except Cancelled:
                     raise
                 except Exception as exc:  # noqa: BLE001 — record + go on
-                    errors.append((str(target), str(exc)))
+                    errors.append(_error(target, exc))
                     if log is not None:
                         log(f"Sync failed for {target.name}: {exc}")
                     ok = 0
@@ -520,10 +587,18 @@ class FileOperationService:
 
         def run(task: Task) -> dict:
             try:
-                return self._run(task, kind, targets, dest_dir, panel, log, z)
+                result = self._run(task, kind, targets, dest_dir, panel, log, z)
             finally:
                 for unpin in unpins:
                     unpin()
+            again = result.get("retry")
+            if again:
+                # Retrying is the same operation on what failed in use, with
+                # the same completion, and no second confirmation: the user
+                # confirmed it once and has now closed what held the files.
+                result["retry"] = lambda: self._submit(
+                    panel, kind, again, dest_dir, on_complete, log, z, background)
+            return result
 
         self.tasks.submit(task, panel, run=run, on_done=on_complete, z=z,
                           background=background, detached=detached)
@@ -611,7 +686,7 @@ class FileOperationService:
                     except Cancelled:
                         raise
                     except Exception as exc:  # noqa: BLE001 — unexpected; record + go on
-                        errors.append((str(target), str(exc)))
+                        errors.append(_error(target, exc))
                         if log is not None:
                             log(f"{_VERB[kind]} failed for {target.name}: {exc}")
                         ok = 0
@@ -634,6 +709,7 @@ class FileOperationService:
             for d in mutated:
                 self.monitor.release_path(d)
             prog.finish_operation()
+        name_holders(result, task.cancelled)
         return result
 
     @staticmethod
@@ -651,10 +727,10 @@ class FileOperationService:
                 for path in doomed:
                     release_archives_under(path)
             except ArchiveInUseError as exc:
-                result["errors"].append((str(target), str(exc)))
+                result["errors"].append(_error(target, exc))
                 result["failed"] += 1
                 result.setdefault("targets", []).append(
-                    (target, dest_base, "failed", [(str(target), str(exc))]))
+                    (target, dest_base, "failed", [_error(target, exc)]))
                 if log is not None:
                     log(f"{_VERB[kind]} failed for {target.name}: {exc}")
                 continue
@@ -792,12 +868,12 @@ class FileOperationService:
             try:
                 trash_mod.send(target)
             except trash_mod.NoTrashError as exc:
-                errors.append((str(target), exc.strerror or str(exc)))
+                errors.append(_error(target, exc, exc.strerror or str(exc)))
                 if no_trash is not None:
                     no_trash.append(target)
                 return 0
             except OSError as exc:
-                errors.append((str(target), exc.strerror or str(exc)))
+                errors.append(_error(target, exc, exc.strerror or str(exc)))
                 return 0
             if log is not None:
                 log(f"Moved to {trash_mod.NAME}: {target}")
@@ -810,7 +886,7 @@ class FileOperationService:
             except Cancelled:
                 raise
             except Exception as exc:  # noqa: BLE001
-                errors.append((str(target), str(exc)))
+                errors.append(_error(target, exc))
                 return 0
             if moved is None:
                 _log_kept(log, collide, target)
@@ -908,7 +984,7 @@ class FileOperationService:
                     except Cancelled:
                         raise
                     except Exception as exc:  # noqa: BLE001
-                        terr.append((str(target), str(exc)))
+                        terr.append(_error(target, exc))
                         continue
                     if moved is None:
                         _log_kept(log, collide, target)
@@ -932,7 +1008,7 @@ class FileOperationService:
                 except Cancelled:
                     raise
                 except Exception as exc:  # noqa: BLE001 — unexpected; record + go on
-                    terr.append((str(target), str(exc)))
+                    terr.append(_error(target, exc))
                     if log is not None:
                         log(f"{_VERB[kind]} failed for {target.name}: {exc}")
                 if kind == "move" and dir_target:
@@ -999,7 +1075,7 @@ class FileOperationService:
             except Cancelled:
                 raise
             except Exception as exc:  # noqa: BLE001 — one bad file, keep going
-                errors.append((str(src), str(exc)))
+                errors.append(_error(src, exc))
                 prog.file_end(slot)
                 return 0
             prog.file_end(slot)
@@ -1047,7 +1123,7 @@ class FileOperationService:
             except Cancelled:
                 raise
             except Exception as exc:  # noqa: BLE001 — can't copy into it; skip children
-                errors.append((str(src), str(exc)))
+                errors.append(_error(src, exc))
                 return 0
             prog.update_progress(src.name)  # counted once it exists, like files
             self._carry_tags(task, src, dest)  # a folder's tags, best-effort
@@ -1069,7 +1145,7 @@ class FileOperationService:
         except Cancelled:
             raise
         except Exception as exc:  # noqa: BLE001 — one bad file, keep going
-            errors.append((str(src), str(exc)))
+            errors.append(_error(src, exc))
             prog.file_end(slot)
             return 0
         prog.file_end(slot)
@@ -1317,7 +1393,7 @@ class FileOperationService:
             except Cancelled:
                 raise
             except Exception as exc:  # noqa: BLE001
-                errors.append((str(path), str(exc)))
+                errors.append(_error(path, exc))
                 return ok
             _log_del(log, path)
             return ok + 1
@@ -1328,7 +1404,7 @@ class FileOperationService:
         except Cancelled:
             raise
         except Exception as exc:  # noqa: BLE001
-            errors.append((str(path), str(exc)))
+            errors.append(_error(path, exc))
             return 0
         _log_del(log, path)
         return 1
@@ -1366,18 +1442,28 @@ def format_op_summary(verb: str, result: dict) -> str:
     return summary
 
 
-def format_op_errors(verb: str, result: dict, limit: int = 12) -> Optional[str]:
+def format_op_errors(verb: str, result: dict, limit: int = 12, *,
+                     retry: bool = False) -> Optional[str]:
     """Markdown body naming the items that failed (and why) for a message box, or
     ``None`` when nothing failed — so a failure in a large batch is shown, not
-    buried among the per-file log lines."""
+    buried among the per-file log lines. A failed path a lookup found held
+    open (#916) names who holds it; ``retry`` adds the line that goes with a
+    **Retry** button."""
     errors = result.get("errors") or []
     if not errors:
         return None
     shown = errors[:limit]
+    holders = result.get("holders") or {}
     lines = [f"**{verb}** failed for {len(errors)} item(s):", ""]
-    lines += [f"- {_code(name)} — {msg}" for name, msg in shown]
+    for name, msg in shown:
+        lines.append(f"- {_code(name)} — {msg}")
+        users = holders.get(name)
+        if users:
+            lines.append(f"  - In use by {md_escape(file_users.describe(users))}")
     if len(errors) > len(shown):
         lines.append(f"- …and {len(errors) - len(shown)} more")
+    if retry:
+        lines += ["", "Close the programs that have them open, then **Retry**."]
     return "\n".join(lines)
 
 

@@ -817,6 +817,7 @@ For detailed information about specific features, see these dedicated guides:
 - [File List Layouts](FILE_LIST_LAYOUTS_FEATURE.md) - Choose and define which columns a row shows, folder sizes, and your own values such as a Git status
 - [Archive Feature](ARCHIVE_FEATURE.md) - Create, extract, and browse archives (incl. password-protected)
 - [File Details Feature](FILE_DETAILS_FEATURE.md) - Viewing detailed file information
+- [Programs Using a File](FILE_USERS_FEATURE.md) - Which program holds a file a delete or move could not remove, and Retry
 - [Searching the OS Index](OS_INDEX_SEARCH_FEATURE.md) - Spotlight and Windows Search, results as a list
 - [File Lists](FILE_LIST_IMPORT_FEATURE.md) - Show a list of paths from the clipboard, a file, or a command in a pane
 - [Documents as Text](DOCUMENT_VIEWER_FEATURE.md) - PDF, Office and EPUB files in the viewer and in content search

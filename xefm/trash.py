@@ -141,8 +141,16 @@ def _trash_windows(path: str) -> None:
                          _FOF_ALLOWUNDO | _FOF_NOCONFIRMATION | _FOF_SILENT
                          | _FOF_NOERRORUI | _FOF_WANTNUKEWARNING, False, None, None)
     code = ctypes.windll.shell32.SHFileOperationW(ctypes.byref(op))
+    if code in _IN_USE_CODES:
+        # Named as in use, so the caller can look up who holds it (#916).
+        raise OSError(errno.EBUSY, "it is open in another program", path)
     if code != 0 or op.fAnyOperationsAborted:
         raise OSError(errno.EIO, f"the Recycle Bin refused it (code {code:#x})", path)
+
+
+#: What SHFileOperationW returns for a file another process has open: the
+#: Win32 sharing and lock violations, which it passes through as they are.
+_IN_USE_CODES = (32, 33)
 
 
 # --- freedesktop ----------------------------------------------------------------
