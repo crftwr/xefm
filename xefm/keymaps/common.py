@@ -137,6 +137,7 @@ def bindings() -> dict:
         'rename': [],                          # Rename selected file/directory
         'rename_in_editor': [],                # Rename the selection by editing a name list in TEXT_EDITOR
         'create_file': [],                     # Create new file (prompts for filename)
+        'create_from_template': [],            # New file or folder from ~/.xefm/templates
         'create_directory': [],                # Create new directory (only when no files selected)
         
         # === File Viewing & Editing ===

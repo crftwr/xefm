@@ -614,6 +614,15 @@ _DETAILS: dict[str, str] = {
     "create_file": (
         "Asks for a name and creates an empty file in the active pane's "
         "directory, with the cursor on it."),
+    "create_from_template": (
+        "Lists the files and folders in `~/.xefm/templates/`. Pick one, edit "
+        "the proposed name, and a copy is made in the active pane's directory "
+        "with the cursor on it. A folder is copied whole. `{{name}}`, "
+        "`{{date}}`, `{{time}}`, `{{user}}`, `{{clipboard}}` and the "
+        "`TEMPLATE_VARIABLES` of your config are filled in, in names and in "
+        "text files.\n\n"
+        "A leading sort prefix such as `01-` orders the list and is not "
+        "copied."),
     "create_directory": (
         "Asks for a name and creates a directory in the active pane's "
         "directory, with the cursor on it.\n\n"
@@ -1099,6 +1108,7 @@ _FILER_ACTIONS = [
        aliases=("rename_file",)),
     _a("rename_in_editor", FILER, "Rename the selection by editing its names in TEXT_EDITOR"),
     _a("create_file", FILER, "Create a new file"),
+    _a("create_from_template", FILER, "Create a file or folder from a template"),
     _a("create_directory", FILER, "Create a new directory"),
     # Viewing
     _a("view_file", FILER, "View the focused file in the built-in viewer"),

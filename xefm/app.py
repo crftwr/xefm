@@ -119,6 +119,7 @@ from xefm import layouts
 from xefm import tags
 from xefm import trash
 from xefm import netmount
+from xefm import templates as templates_mod
 from xefm import open_with
 from xefm.options import OptionSet
 from xefm.progressive_search_dialog import SearchFailed, show_progressive_search
@@ -4531,6 +4532,7 @@ class XeFMApp:
                 # --- file operations ---
                 "create_directory": (self.create_directory, False),
                 "create_file": (self.create_file, False),
+                "create_from_template": (self.create_from_template, False),
                 "rename": (self.rename, False),
                 "rename_in_editor": (self.rename_in_editor, False),
                 "copy_names": (self.copy_names_to_clipboard, True),
@@ -5391,6 +5393,8 @@ class XeFMApp:
             SEPARATOR,
             MenuItem("New Folder…", on_select=self.create_directory, shortcut=sc("create_directory")),
             MenuItem("New File…", on_select=self.create_file, shortcut=sc("create_file")),
+            MenuItem("New from Template…", on_select=self.create_from_template,
+                     shortcut=sc("create_from_template")),
             MenuItem("Rename", submenu=Menu(
                 MenuItem("Rename…", on_select=self.rename, when="entry",
                          shortcut=sc("rename")),
@@ -11591,6 +11595,107 @@ class XeFMApp:
                    region=self._active_pane_region())
         self.panel.render()
 
+    def create_from_template(self) -> None:
+        """Pick a template from ``~/.xefm/templates/``, name the copy, and
+        write it into the active pane with its ``{{variables}}`` expanded
+        (:mod:`xefm.templates`, discussion #917)."""
+        pane = self.active_pane()
+        if pane.get("virtual"):
+            self.log_info("A search-results pane has no folder to create in")
+            return
+        if self._is_archive(pane["path"]):
+            self.log_info("Cannot create a file inside a read-only archive")
+            return
+        folder = templates_mod.templates_dir(config_manager.config_dir)
+        found = templates_mod.list_templates(folder)
+        if not found:
+            try:
+                folder.mkdir(parents=True, exist_ok=True)
+            except OSError as exc:
+                self.log_info(f"Could not create {folder}: {exc}")
+            show_message_box(
+                self.panel,
+                f"No templates yet.\n\nPut the files and folders you want to "
+                f"start from in:\n\n`{folder}`",
+                title="New from Template", icon="info")
+            self.panel.render()
+            return
+        show_filter_list(
+            self.panel, found, title="New from Template",
+            to_label=lambda t: t.display,
+            on_accept=lambda t: self._name_from_template(pane, t),
+            region=self._active_pane_region())
+        self.panel.render()
+
+    def _name_from_template(self, pane: dict, template) -> None:
+        """The name prompt of :meth:`create_from_template`, seeded with the
+        template's own name with its extension left unselected."""
+        directory = pane["path"]
+        initial = templates_mod.proposed_name(template)
+
+        def validate(name: str) -> str | None:
+            name = name.strip()
+            if not name:
+                return "Name cannot be empty"
+            if "/" in name or "\\" in name:
+                return "Name cannot contain a path separator"
+            if (directory / name).exists():
+                return f"'{name}' already exists"
+            return None
+
+        def accept(name: str) -> None:
+            self._write_from_template(pane, directory, template, name.strip())
+
+        show_input(self.panel, title="New from Template", prompt="Name:",
+                   text=initial, on_accept=accept, validate=validate,
+                   select_range=_stem_selection(initial, template.is_dir),
+                   region=self._active_pane_region())
+        self.panel.render()
+
+    def _write_from_template(self, pane: dict, directory, template,
+                             name: str) -> None:
+        """Expand and write on a worker: the destination may be remote, and a
+        folder template may be many files. The clipboard is read here, before
+        the worker starts, since a backend's clipboard belongs to the UI
+        thread."""
+        try:
+            clipboard = self.panel.get_clipboard() or ""
+        except Exception as exc:
+            getLogger("Main").error(f"Could not read the clipboard: {exc}")
+            clipboard = ""
+        variables = templates_mod.make_variables(
+            name=templates_mod.name_stem(name, template.is_dir),
+            user=getattr(self.config, "TEMPLATE_VARIABLES", None),
+            clipboard=clipboard)
+        task = Task(f"Creating {name}", config=self.config,
+                    kind="create_from_template", exclusive=False)
+        dest = directory / name
+
+        def run(t: Task) -> dict:
+            try:
+                problems = templates_mod.materialize(
+                    template, dest, variables, checkpoint=t.checkpoint)
+            except Cancelled:
+                return {"cancelled": True}
+            except Exception as exc:
+                return {"error": exc}
+            return {"problems": problems}
+
+        def on_done(res: dict) -> None:
+            error = res.get("error")
+            if res.get("cancelled"):
+                self.log_info(f"Cancelled creating '{name}' - what was written stays")
+            elif error is not None:
+                self.log_info(f"Failed to create '{name}' from template: {error}")
+            else:
+                for problem in res.get("problems", []):
+                    self.log_info(f"Template {template.label}: {problem}")
+                self.log_info(f"Created {name} from template {template.display}")
+            self._relist(pane, on_ready=lambda p: self._select_by_name(p, name))
+            self.panel.render()
+
+        self.tasks.submit(task, self.panel, run=run, on_done=on_done)
+
     def rename(self) -> None:
         """Rename in the active pane. With more than one file selected this opens
         the batch-rename dialog; otherwise it prompts for the focused entry."""
@@ -14827,6 +14932,7 @@ class XeFMApp:
         ("File Operations", (
             ("create_directory", "Create new directory"),
             ("create_file", "Create new file"),
+            ("create_from_template", "Create a file or folder from a template (File menu)"),
             ("rename", "Rename file/directory"),
             ("rename_in_editor", "Rename the selection in the TEXT_EDITOR"),
             ("copy_files", "Copy selection to the other pane"),
@@ -15642,6 +15748,8 @@ class XeFMApp:
         return Menu(
             MenuItem("New Directory…", on_select=self.create_directory, enabled=has_dir),
             MenuItem("New File…", on_select=self.create_file, enabled=has_dir),
+            MenuItem("New from Template…", on_select=self.create_from_template,
+                     enabled=has_dir),
             SEPARATOR,
             MenuItem("Add to Favorites…",
                      on_select=lambda: self._name_favorite(pane["path"], False),

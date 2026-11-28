@@ -1091,6 +1091,21 @@ class Config:
     # desktop app: TEXT_DIFF = {'command': 'vimdiff', 'terminal': True}
     TEXT_DIFF = ['code', '--diff'] if is_desktop_mode() else 'vimdiff'
 
+    # New from Template (File > New from Template...). Each file or folder in
+    # ~/.xefm/templates/ is a template; {{name}}, {{date}}, {{time}},
+    # {{datetime}}, {{year}}, {{user}} and {{clipboard}} are expanded in its
+    # names and in the contents of its text files. Add your own here - text,
+    # or a function taking no arguments that returns text:
+    #
+    #     TEMPLATE_VARIABLES = {
+    #         'author': 'Jane Doe',
+    #         'week': lambda: __import__('datetime').date.today().strftime('%G-W%V'),
+    #     }
+    #
+    # An entry with a built-in's name replaces it. A {{placeholder}} naming
+    # no variable is left as written. See doc/NEW_FROM_TEMPLATE_FEATURE.md.
+    TEMPLATE_VARIABLES = {}
+
     # Subshell settings
     # Shell launched by the 'subshell' action, and by every shell session in
     # the desktop app's terminal.

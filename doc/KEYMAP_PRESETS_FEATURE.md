@@ -207,6 +207,7 @@ not listed: find it in the menus or the command palette, or give it a key in
 | `rename` | Rename the focused item, or batch-rename the selection | `R` | `Shift-F6`, `Ctrl-M` | `F2` | `cw` |
 | `rename_in_editor` | Rename the selection by editing its names in TEXT_EDITOR | `Shift-R` | — | — | — |
 | `create_file` | Create a new file | `Shift-E` | `Shift-F4` | — | — |
+| `create_from_template` | Create a file or folder from a template | — | — | — | — |
 | `create_directory` | Create a new directory | `M` (only with nothing marked) | `F7` | `F7`<br>macOS app: `Cmd-Shift-N`, `F7`<br>Windows app: `Ctrl-Shift-N`, `F7` | `F7` |
 | `create_archive` | Create an archive from the selection | `P` (only with items marked) | `Alt-F5` | — | — |
 | `extract_archive` | Extract the selected archive(s) | `U` | `Alt-F9`, `Alt-F6` | — | — |
