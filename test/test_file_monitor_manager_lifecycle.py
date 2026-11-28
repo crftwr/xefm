@@ -15,6 +15,7 @@ import time
 from pathlib import Path
 from unittest.mock import Mock, MagicMock, patch
 from xefm.file_monitor_manager import FileMonitorManager
+from monitor_wait import collect, settle
 
 
 class TestFileMonitorManagerLifecycle(unittest.TestCase):
@@ -116,6 +117,7 @@ class TestFileMonitorManagerLifecycle(unittest.TestCase):
         
         # Update monitored directory
         self.manager.update_monitored_directory('left', new_left_path)
+        self.manager.wait_for_idle()  # the re-point runs on the monitor worker
         time.sleep(0.1)
         
         # Check that path was updated
@@ -154,6 +156,36 @@ class TestFileMonitorManagerLifecycle(unittest.TestCase):
         self.assertIsNone(self.manager.monitoring_state['left']['path'])
         self.assertIsNone(self.manager.monitoring_state['right']['path'])
     
+    def test_nothing_is_posted_after_stop_monitoring(self):
+        """A coalesce timer that fired while stop_monitoring() held the lock, or
+        an event from an observer still winding down, posts nothing (#1020)."""
+        late = Mock()
+        with self.manager.state_lock:
+            self.manager.monitoring_state['left']['path'] = self.left_path
+            self.manager.coalesce_timers['left'] = late
+        self.manager.stop_monitoring()
+
+        # What a timer that cancel() came too late for runs next
+        self.manager._post_reload_request('left', timer=late)
+        self.assertTrue(self.file_manager.reload_queue.empty())
+
+        # A timer overtaken by a newer one posts nothing either; the newer does
+        newer = Mock()
+        with self.manager.state_lock:
+            self.manager.monitoring_state['left']['path'] = self.left_path
+            self.manager.coalesce_timers['left'] = newer
+        self.manager._post_reload_request('left', timer=late)
+        self.assertTrue(self.file_manager.reload_queue.empty())
+        self.manager._post_reload_request('left', timer=newer)
+        self.assertEqual(self.file_manager.reload_queue.get_nowait(), 'left')
+        self.assertIsNone(self.manager.coalesce_timers['left'])
+        with self.manager.state_lock:
+            self.manager.monitoring_state['left']['path'] = None
+
+        # An event delivered during the observer's stop arms no timer
+        self.manager._on_filesystem_event('left', 'created', 'late.txt')
+        self.assertIsNone(self.manager.coalesce_timers['left'])
+
     def test_is_monitoring_enabled(self):
         """Test is_monitoring_enabled status check"""
         self.assertTrue(self.manager.is_monitoring_enabled())
@@ -294,11 +326,7 @@ class TestFileMonitorManagerLifecycle(unittest.TestCase):
         """Test that event coalescing batches multiple events"""
         # Start monitoring
         self.manager.start_monitoring(self.left_path, self.right_path)
-        time.sleep(0.5)  # Wait for initialization events
-        
-        # Drain initialization events
-        while not self.file_manager.reload_queue.empty():
-            self.file_manager.reload_queue.get_nowait()
+        settle(self.manager, self.file_manager.reload_queue)  # start-up events
         
         # Create multiple files rapidly (within coalescing window)
         for i in range(5):
@@ -327,40 +355,26 @@ class TestFileMonitorManagerLifecycle(unittest.TestCase):
         """Test that left and right panes are monitored independently"""
         # Start monitoring
         self.manager.start_monitoring(self.left_path, self.right_path)
-        time.sleep(0.5)  # Wait for initialization events
-        
-        # Drain initialization events
-        while not self.file_manager.reload_queue.empty():
-            self.file_manager.reload_queue.get_nowait()
+        settle(self.manager, self.file_manager.reload_queue)  # start-up events
         
         # Create file in left pane
         left_file = self.left_path / "left_test.txt"
         left_file.write_text("left content")
         
-        # Wait for event processing
-        time.sleep(1.0)
-        
-        # Check if we got a reload request for left pane
-        if self.file_manager.reload_queue.empty():
+        # Wait for the reload, then one coalescing window more for a right
+        # pane reload that should not come
+        posted = collect(self.file_manager.reload_queue, {"left"}, linger=0.5)
+        if not posted:
             self.skipTest("Filesystem events not detected - may be system-specific timing issue")
-        
-        pane_name = self.file_manager.reload_queue.get_nowait()
-        self.assertEqual(pane_name, "left")
-        
-        # Queue should be empty now
-        self.assertTrue(self.file_manager.reload_queue.empty())
+        self.assertEqual(set(posted), {"left"})
         
         # Create file in right pane
         right_file = self.right_path / "right_test.txt"
         right_file.write_text("right content")
         
-        # Wait for event processing
-        time.sleep(1.0)
-        
-        # Should get reload request for right pane
-        if not self.file_manager.reload_queue.empty():
-            pane_name = self.file_manager.reload_queue.get_nowait()
-            self.assertEqual(pane_name, "right")
+        posted = collect(self.file_manager.reload_queue, {"right"}, linger=0.5)
+        if posted:
+            self.assertEqual(set(posted), {"right"})
 
 
 if __name__ == '__main__':

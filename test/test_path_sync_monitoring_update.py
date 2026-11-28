@@ -14,6 +14,7 @@ import time
 import queue
 from unittest.mock import Mock, MagicMock, patch
 from xefm.file_monitor_manager import FileMonitorManager
+from monitor_wait import collect, settle
 
 
 class TestPathSyncMonitoringUpdate(unittest.TestCase):
@@ -72,6 +73,7 @@ class TestPathSyncMonitoringUpdate(unittest.TestCase):
         # Simulate sync_other_to_current: right pane (other) syncs to left pane (current)
         # This should update right pane's monitoring to left_dir
         self.monitor_manager.update_monitored_directory('right', self.left_dir)
+        self.monitor_manager.wait_for_idle()  # the re-point runs on the monitor worker
         
         # Give time for update
         time.sleep(0.5)
@@ -103,6 +105,7 @@ class TestPathSyncMonitoringUpdate(unittest.TestCase):
         # Simulate sync_current_to_other: left pane (current) syncs to right pane (other)
         # This should update left pane's monitoring to right_dir
         self.monitor_manager.update_monitored_directory('left', self.right_dir)
+        self.monitor_manager.wait_for_idle()  # the re-point runs on the monitor worker
         
         # Give time for update
         time.sleep(0.5)
@@ -120,45 +123,24 @@ class TestPathSyncMonitoringUpdate(unittest.TestCase):
         """Test that after sync, both panes receive filesystem events."""
         # Start monitoring with different directories
         self.monitor_manager.start_monitoring(self.left_dir, self.right_dir)
-        
-        # Give observers time to start
-        time.sleep(0.5)
-        
-        # Drain any initialization events
-        while not self.file_manager.reload_queue.empty():
-            self.file_manager.reload_queue.get_nowait()
-        
-        # Sync right pane to left pane's directory
+        settle(self.monitor_manager, self.file_manager.reload_queue)  # start-up events
+
+        # Sync right pane to left pane's directory, and let its events run out
         self.monitor_manager.update_monitored_directory('right', self.left_dir)
-        
-        # Give time for update
-        time.sleep(0.5)
-        
-        # Drain any events from the sync
-        while not self.file_manager.reload_queue.empty():
-            self.file_manager.reload_queue.get_nowait()
-        
+        settle(self.monitor_manager, self.file_manager.reload_queue)
+
         # Create a file in the shared directory
         test_file = self.left_dir / "test_file.txt"
         test_file.write_text("test content")
-        
-        # Wait for event detection and coalescing
-        time.sleep(0.5)
-        
-        # Check reload queue - should have reload requests for both panes
-        reload_requests = []
-        while not self.file_manager.reload_queue.empty():
-            reload_requests.append(self.file_manager.reload_queue.get_nowait())
-        
+
         # Both panes should receive reload requests
-        self.assertGreaterEqual(len(reload_requests), 2,
-                               "Both panes should receive reload requests after sync")
+        reload_requests = collect(self.file_manager.reload_queue, {'left', 'right'})
         self.assertIn('left', reload_requests, "Left pane should receive reload request")
         self.assertIn('right', reload_requests, "Right pane should receive reload request")
-        
+
         # Clean up
         test_file.unlink()
-    
+
     def test_multiple_syncs_maintain_correct_monitoring(self):
         """Test that multiple path syncs maintain correct monitoring state."""
         # Start monitoring with different directories
@@ -169,6 +151,7 @@ class TestPathSyncMonitoringUpdate(unittest.TestCase):
         
         # Sync right to left
         self.monitor_manager.update_monitored_directory('right', self.left_dir)
+        self.monitor_manager.wait_for_idle()  # the re-point runs on the monitor worker
         time.sleep(0.5)
         
         # Verify both monitor left_dir
@@ -180,6 +163,7 @@ class TestPathSyncMonitoringUpdate(unittest.TestCase):
         
         # Now sync right back to right_dir (navigate away from shared directory)
         self.monitor_manager.update_monitored_directory('right', self.right_dir)
+        self.monitor_manager.wait_for_idle()  # the re-point runs on the monitor worker
         time.sleep(0.5)
         
         # Verify left still monitors left_dir and right monitors right_dir
