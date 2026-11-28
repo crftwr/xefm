@@ -100,10 +100,29 @@ _lock = threading.Lock()
 
 
 def normalize(tag: str) -> str:
-    """``tag`` in the form catalogs are named by: lowercase language,
-    ``-`` before the rest, which keeps its case (``pt-BR``, ``zh-Hant``)."""
+    """``tag`` in the form catalogs are named by (BCP 47 case): a lowercase
+    language, a titlecase script, an uppercase region, ``-`` between -
+    ``pt-BR``, ``zh-Hant-TW``. Chinese gets its script when only a region
+    says it (``zh-TW`` -> ``zh-Hant-TW``, ``zh-CN`` / ``zh`` -> ``zh-Hans``),
+    since its catalogs are by script: a Linux ``LANG=zh_TW`` and macOS's
+    ``zh-Hant-TW`` must reach the same one."""
     parts = re.split(r"[-_]", tag.strip())
-    return "-".join([parts[0].lower(), *parts[1:]])
+    out = [parts[0].lower()]
+    for part in parts[1:]:
+        if len(part) == 4 and part.isalpha():
+            out.append(part.title())
+        elif len(part) == 2 and part.isalpha():
+            out.append(part.upper())
+        else:
+            out.append(part)
+    if out[0] == "zh" and not any(p in ("Hans", "Hant") for p in out[1:]):
+        region = next((p for p in out[1:] if len(p) == 2 and p.isalpha()), "")
+        out.insert(1, "Hant" if region in _TRADITIONAL_REGIONS else "Hans")
+    return "-".join(out)
+
+
+#: Where Chinese is written in traditional characters.
+_TRADITIONAL_REGIONS = frozenset({"TW", "HK", "MO"})
 
 
 def is_tag(value) -> bool:
