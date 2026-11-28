@@ -212,8 +212,9 @@ video/trip.mov                    310.5M / 1.4G
 
 - **ディレクトリの作成**：**File → New Folder…**（`create_directory`。AFX style では、何も選択していないときの `move_files` と同じキー）を実行し、名前を入力して **Enter** を押します。
 - **ファイルの作成**：**File → New File…**（`create_file`）を実行し、ファイル名を入力して **Enter** を押します。新しい空のファイルが、設定したテキストエディターですぐに開きます。
+- **テンプレートからの作成**：**File → New from Template…**（`create_from_template`）は、`~/.xefm/templates/` にあるテンプレートを、名前や日付を埋め込んでコピーします。[テンプレートから新規作成](NEW_FROM_TEMPLATE_FEATURE.ja.md)を参照してください。
 
-どちらも、現在のディレクトリに書き込めるかを確認し、既存の名前を上書きすることは拒否します。
+いずれも、現在のディレクトリに書き込めるかを確認し、既存の名前を上書きすることは拒否します。
 
 ## カーソルの行き先
 

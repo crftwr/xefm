@@ -86,6 +86,7 @@ see [Keymap Presets](KEYMAP_PRESETS_FEATURE.md#every-key-side-by-side).
 | Reveal in File Manager | `reveal_in_os` |
 | New Folder… | `create_directory` *(when nothing is selected)* |
 | New File… | `create_file` |
+| New from Template… | `create_from_template` — see [New from Template](NEW_FROM_TEMPLATE_FEATURE.md) |
 | Rename ▸ Rename… | `rename` |
 | Rename ▸ Rename in Editor… | `rename_in_editor` |
 | Duplicate | `duplicate_files` |

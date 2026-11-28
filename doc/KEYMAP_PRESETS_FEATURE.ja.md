@@ -137,6 +137,7 @@ Vim や Vim 風のファイルマネージャーとの違いは次のとおり�
 | `rename` | カーソル位置の項目の名前を変更、選択項目は一括リネーム | `R` | `Shift-F6`、`Ctrl-M` | `F2` | `cw` |
 | `rename_in_editor` | 選択項目の名前を TEXT_EDITOR で編集して変更 | `Shift-R` | — | — | — |
 | `create_file` | 新しいファイルを作成 | `Shift-E` | `Shift-F4` | — | — |
+| `create_from_template` | テンプレートからファイルやフォルダーを作成 | — | — | — | — |
 | `create_directory` | 新しいディレクトリを作成 | `M`（選択項目がないときだけ） | `F7` | `F7`<br>macOS アプリ：`Cmd-Shift-N`、`F7`<br>Windows アプリ：`Ctrl-Shift-N`、`F7` | `F7` |
 | `create_archive` | 選択項目からアーカイブを作成 | `P`（選択項目があるときだけ） | `Alt-F5` | — | — |
 | `extract_archive` | 選択したアーカイブを展開 | `U` | `Alt-F9`、`Alt-F6` | — | — |
