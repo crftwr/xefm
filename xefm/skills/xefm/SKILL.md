@@ -1,6 +1,6 @@
 ---
 name: xefm
-description: Work with the XeFM file manager on the user's behalf - edit its configuration file (~/.xefm/config.py), write, check and install extension packages, and, in a terminal session XeFM started (XEFM_SESSION is set), see what the user is looking at, search, show results and change files through xefmctl. Use when the user wants to change how XeFM behaves or looks ("bind Ctrl-T to ...", "make the editor code --wait", "add a favorite", "open .log files with less", "add an external program", "use the function-key keymap", "define a theme"), or wants a new XeFM feature that can live outside the core ("add an XeFM action that...", "make an XeFM extension", "turn my config.py action into an extension"), asks to fix an extension that `xefm ext check` rejects, or wants a skill for XeFM's agent sessions only ("make an XeFM skill that...", "install it as an XeFM skill").
+description: Work with the XeFM file manager on the user's behalf - edit its configuration file (~/.xefm/config.py), write, check and install extension packages, and, in a terminal session XeFM started (XEFM_SESSION is set), see what the user is looking at, search, show results and change files through xefmctl. Use when the user wants to change how XeFM behaves or looks ("bind Ctrl-T to ...", "make the editor code --wait", "add a favorite", "open .log files with less", "add an external program", "use the function-key keymap", "define a theme", "use Codex as the AI agent"), or wants a new XeFM feature that can live outside the core ("add an XeFM action that...", "make an XeFM extension", "turn my config.py action into an extension"), asks to fix an extension that `xefm ext check` rejects, or wants a skill for XeFM's agent sessions only ("make an XeFM skill that...", "install it as an XeFM skill").
 metadata:
   xefm-version: "{XEFM_VERSION}"
 ---
@@ -119,6 +119,7 @@ its exit statuses: `references/xefmctl.md` (generated), or `xefmctl help`.
 | The user wants... | Read |
 |---|---|
 | a setting changed: keys, editor, diff tool, favorites, file associations, external programs, themes, confirmations, fonts, the keymap preset | `references/config.md` |
+| the AI agents XeFM starts: which agent CLIs, their options, rules for every session, saved requests (`AGENTS`, `AGENT_RULES`, `AGENT_PROMPTS`) | `references/config.md` (*AI agents*) |
 | a small function of their own bound to a key, in their config | `references/config.md` (*Actions*) |
 | an action's exact name, or which keys a preset already uses | `references/actions.md` (generated from XeFM) |
 | what a setting is called, its default, what it does | `references/config-template.md` (XeFM's template, generated) |

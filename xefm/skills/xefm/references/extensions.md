@@ -240,9 +240,10 @@ The public names:
 
 - `ctx.pane`, `ctx.other`, `ctx.left`, `ctx.right` — a `PaneApi`
 - `ctx.invoke(action_name)` — run any action, built-in or not
-- `ctx.run_program(command, *, terminal=False, cwd=None, env=None)` — run an
-  external program; `terminal=True` hands it the terminal (TUI) or opens a
-  terminal window (desktop)
+- `ctx.run_program(command, *, terminal=False, cwd=None, env=None,
+  on_done=None)` — run an external program; `terminal=True` hands it the
+  terminal (TUI) or runs it in a terminal session of XeFM's own (desktop).
+  `on_done(ctx, code)` (Preview) runs when it has exited
 - `ctx.terminal_backend_suspended()` (Preview) — a context manager: inside the
   `with`, XeFM's terminal backend steps aside and you run an interactive
   program yourself with `subprocess` — `input=`, `stdout=subprocess.PIPE` and
@@ -302,6 +303,92 @@ The public names:
 - `extension(__name__)` (Preview) — this package's handle (below); import it from
   `xefm.user_api`
 
+**Search and read anywhere XeFM can go** (all Preview). These do what the
+built-in commands do, on every storage XeFM opens — local disk, `ssh://`,
+`s3://`, archives, virtual folders — so never walk a tree with `os.walk` or
+`Path.rglob` instead. Each is a **generator that reads as it goes**: call it
+in the action, then iterate it inside `ctx.run_task`'s `work`, calling
+`job.checkpoint()` once per item so Cancel stops it. (`cancel=` takes a
+`threading.Event` of your own, for a search run outside `run_task`.)
+
+```python
+def find_psds(ctx):
+    """List the Photoshop files below this folder."""
+    found = ctx.find_files(ctx.pane.path, "*.psd")    # nothing read yet
+
+    def work(job):
+        paths = []
+        for p in found:
+            job.checkpoint()
+            paths.append(p)
+        return paths
+
+    def done(ctx, outcome):
+        if outcome.status == "done":
+            ctx.pane.open_list(outcome.value, title="PSD files")
+
+    ctx.run_task("Finding PSD files", work, on_done=done, read_only=True)
+```
+
+- `ctx.find_files(root, pattern, *, case=False, recursive=True, cancel=None)`
+  — the files below `root` whose names match (a glob such as `*.psd`, or a
+  part of the name), as paths; what `find_files` finds
+- `ctx.find_in_files(root, pattern, *, case=False, word=False, regex=False,
+  recursive=True, cancel=None)` — matching lines as `{'path', 'line', 'text'}`
+- `ctx.index_search(root, query, *, cancel=None)` — what the OS index
+  (Spotlight, Windows Search) finds below `root`; raises `OSError` where
+  there is no index
+- `ctx.entries(root, *, recursive=False, depth=None, cancel=None)` — what a
+  folder holds, as entries with `size` and `mtime` already read
+- `ctx.find_similar(roots, *, method, threshold=None, cancel=None)` — groups
+  of similar files below local folders, as **Find Similar Files** finds them
+  (`method`: `'identical'`, `'image'`, `'video'` or `'audio'`; `threshold`
+  0-1); yields `{'group', 'name', 'paths', 'similarity'}` once the scan ends
+- `ctx.path_schemes()` — the kinds of place XeFM opens besides the local
+  disk, as `SchemeInfo` (`name` such as `'ssh'`, `source`: `'builtin'`,
+  `'config'` or `'extension <id>'`)
+
+Show what they found with `pane.open_list(paths, title=...)` or
+`ctx.show_markdown`, not as a stream of `ctx.message` lines.
+
+**Show, rename, tag** (all Preview):
+
+- `ctx.view(path, *, line=None)` — open `path` (local, or a URI) in the
+  built-in viewer `view_file` would use; `line` scrolls a text file there
+- `ctx.rename(plan, *, on_done=None)` — rename items to names you chose:
+  `plan` is `(item, new_name)` pairs, which the user confirms in the review
+  **Rename in Editor** shows. `on_done` works as for `ctx.copy`. Never rename
+  with `Path.rename` instead
+- `ctx.tags()` — the tags XeFM knows, as `TagInfo` (`name`, `color`)
+- `ctx.add_tags(items, names, *, color=None, on_done=None)` /
+  `ctx.remove_tags(items, names, *, on_done=None)` — tag items, or take tags
+  off them, where the OS keeps tags; `color` for a tag new to XeFM
+- `ctx.attributes()` — every attribute XeFM knows, as `AttributeInfo`
+  (`name`, `label`, `type`, `compute`, `source`)
+- `ctx.get_attributes(items, names=None, *, cancel=None)` — attribute values
+  **computed now** (a folder's `size` is its total), yielded as
+  `{'path', 'values'}` a folder at a time; a generator like the searches.
+  To read only what XeFM already has, cheaply, use `entry.attr(name)`
+
+**Terminal sessions and screens** (all Preview):
+
+- `ctx.start_terminal_session(command=None, *, cwd=None, env=None, name=None,
+  show=True, on_done=None)` — a shell (no `command`) or a program in XeFM's
+  terminal. In the desktop app it gets a tab of its own and the call returns
+  at once (`show=False` keeps it out of view, running); in terminal mode
+  XeFM hands over its terminal and the call returns when the session ends.
+  `on_done(ctx, code)` runs when it ends, never before the call returns.
+  Returns a `TerminalSession`: `id`, `name`, `kind` (`"shell"`/`"program"`),
+  `cwd`, `directory` (where its shell is now), `state`, `running`,
+  `started_at`, `screen`, `close()` (ends it without asking)
+- `ctx.terminal_sessions()` — the sessions there are
+- `ctx.screens(order='recent')` / `ctx.current_screen` — the window's tabs
+  (the file manager's and each session's), the one on now first
+  (`order='started'` for the order they were made); each `Screen` has `id`,
+  `kind` (`"files"`/`"terminal"`), `name`, `shown`, `last_shown_at`,
+  `terminal_session` and `show()`. In terminal mode the file manager's is the
+  only one
+
 `PaneApi` (`ctx.pane`):
 
 - `name` (`"left"`/`"right"`), `is_active`, `activate()`
@@ -314,15 +401,24 @@ The public names:
 - `selected()` — **a method**: the selected entries, in listing order,
   `[]` when nothing is selected. It never falls back to `focused`; do that
   yourself: `selected() or [focused]`.
+- `selected_or_focused()` (Preview) — what an action works on: the selected
+  entries, or the one under the cursor when nothing is selected
 - `cursor` (read/write index)
 - `select(predicate=None)`, `unselect(predicate=None)` — return the count
+- `shows_list` (Preview) — whether the pane shows a list (search results,
+  `open_list`) rather than a folder
+- `pick(*, prompt=None, on_result)` (Preview) — let the user select in the
+  panes as usual until Enter (on_result gets the active pane's
+  `selected_or_focused()`) or Esc (on_result gets None)
 
 `EntryInfo`: `name` (as displayed — use it for matching), `path` (the real,
 absolute path, a `pathlib.Path`-like object; `str(entry.path)` gives the text,
 which for a remote or in-archive entry is a URI such as `ssh://host/dir/f`;
 use `path` for any file operation), `is_dir`, `is_link`, `is_file`,
 `stem`, `suffix`, `size`, `mtime`. `size`/`mtime` cost a `stat` on first
-access; a predicate that only reads names stays fast.
+access; a predicate that only reads names stays fast. `attr` (Preview),
+called as entry.attr('git'), reads an attribute value XeFM already has; it
+never computes one and never waits, so it is None until the value is there.
 
 `extension(__name__)` — your package's handle, found from the calling
 module's name. It works anywhere in the package, at any time: in an action, in
