@@ -411,7 +411,8 @@ def prepare(config: Any, entry: dict, *, root: _FsPath | None = None,
         settings = (ANTIGRAVITY_DEFAULT_SETTINGS if entry.get("preset") == ANTIGRAVITY
                     else CLAUDE_DEFAULT_SETTINGS)
     if entry.get("preset") == CLAUDE_CODE and not own:
-        settings = _with_skills_readable(settings, [plugin, user_plugin])
+        settings = _with_skills_readable(
+            settings, [plugin, user_plugin, *_skill_sources(user_skills, mine)])
     settings_file = session_dir / f"settings-{_safe(entry['name'])}.json"
     settings_file.write_text(json.dumps(settings, indent=2), encoding="utf-8")
     extra = {"channel": channel}
@@ -517,6 +518,22 @@ def _with_skills_readable(settings: dict, folders: list[_FsPath]) -> dict:
             rule = f"Read({_claude_path_rule(spelled)}/**)"
             if rule not in allow:
                 allow.append(rule)
+    return out
+
+
+def _skill_sources(root: _FsPath | None, mine: list) -> list[_FsPath]:
+    """Where the user's skills are kept, beside the copies a session is
+    handed: a session told of ``xefmctl skill list`` or ``~/.xefm/skills/``
+    reads the original, which asked each time (#1009). The folder, and each
+    skill whose folder is a link to somewhere else."""
+    if root is None or not _FsPath(root).is_dir():
+        return []
+    inside = os.path.realpath(root)
+    out = [_FsPath(root)]
+    for s in mine:
+        real = os.path.realpath(s.path)
+        if os.path.commonpath([real, inside]) != inside:
+            out.append(_FsPath(s.path))
     return out
 
 
