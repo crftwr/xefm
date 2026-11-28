@@ -38,7 +38,12 @@ would load it.
    - `name` matches the folder's name.
    - `description` (at most 1024 characters) says what the skill does **and
      when to use it**: the agent decides from this line alone whether to load
-     the rest.
+     the rest. It is also the line the user sees beside the skill in the
+     command palette and **Ask AI Agent About Selection...**.
+   - These two are all XeFM reads. There is no XeFM-specific field: a skill
+     that passes the check is handed to sessions and listed as `skill:<name>`
+     with nothing more. The other Agent Skills fields (`license`,
+     `compatibility`, `metadata`, ...) may be there and are left to the agent.
    - Keep `SKILL.md` short; put long material in files beside it
      (`references/*.md`, scripts) and name them from `SKILL.md` by relative
      path.

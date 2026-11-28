@@ -8,9 +8,9 @@ per question, in the
 options, each option's description muted after its label, then an
 **Other** row whose field takes a typed answer.
 
-- Single choice: ``( )`` rows. **Enter** (or a click, or the option's
+- Single choice: radio rows. **Enter** (or a click, or the option's
   number) answers with the row under the cursor.
-- Multiple choice: ``[ ]`` rows. **Space** (a click, the number) checks or
+- Multiple choice: checkbox rows. **Space** (a click, the number) checks or
   unchecks; **Enter** answers with what is checked - the row under the
   cursor when nothing is.
 - On the **Other** row typing goes into its field; Enter answers with it
@@ -39,6 +39,10 @@ _GRID_ROW_PITCH = 1.0
 _GUI_ROW_PITCH = 1.3
 _MAX_W = 96.0
 _OTHER = "Other:"
+#: The column a row's mark takes before its label: PuiKit's marks
+#: (``draw_radio_mark`` / ``draw_check_mark``) are a circle or a box on a
+#: vector backend and ``( )`` / ``[ ]`` on a grid, in the same slot.
+_MARK_W = 4.0
 
 
 def _wrap(text: str, width: float, measure) -> list[str]:
@@ -90,15 +94,24 @@ class QuestionDialog(FocusContainer, Widget):
     def _on_other(self) -> bool:
         return self.index == len(self.options)
 
-    def _mark(self, i: int) -> str:
-        if self.multi:
-            return "[x]" if i in self.checked else "[ ]"
-        return "(•)" if i == self.index else "( )"
-
     def _label(self, i: int) -> tuple[str, str]:
+        """Row ``i``'s label (numbered) and description; the mark is drawn
+        before it (:meth:`_draw_mark`)."""
         opt = self.options[i]
         num = f"{i + 1}. " if i < 9 else ""
-        return f"{self._mark(i)} {num}{opt['label']}", str(opt.get("description") or "")
+        return f"{num}{opt['label']}", str(opt.get("description") or "")
+
+    def _draw_mark(self, ctx, theme, y: float, row_h: float, on: bool, row: bool,
+                   row_bg) -> None:
+        """A row's mark at the row band from ``y``: a checkbox (checked when
+        ``on``) in a multiple-choice question, else a radio (selected on the
+        row under the cursor, ``row``)."""
+        if self.multi:
+            ctx.draw_check_mark(3.0, y, checked=on, focused=row, theme=theme,
+                                row_bg=row_bg, row_h=row_h)
+        else:
+            ctx.draw_radio_mark(3.0, y, selected=row, focused=row, theme=theme,
+                                row_bg=row_bg, row_h=row_h)
 
     def focus_children(self) -> list[Any]:
         return [self.other] if self._on_other else []
@@ -123,7 +136,7 @@ class QuestionDialog(FocusContainer, Widget):
         vector = panel.backend.capabilities.supports("vector_shapes")
         pitch = _GUI_ROW_PITCH if vector else _GRID_ROW_PITCH
         widest = max([measure(self.question) + 4.0, hints_width(self._hint(), measure) + 4.0]
-                     + [measure(self._label(i)[0] + "   " + self._label(i)[1]) + 6.0
+                     + [_MARK_W + measure(self._label(i)[0] + "   " + self._label(i)[1]) + 6.0
                         for i in range(len(self.options))])
         w = float(min(sw - 4.0, _MAX_W, max(48.0, widest)))
         lines = self._layout(measure, w)
@@ -161,9 +174,10 @@ class QuestionDialog(FocusContainer, Widget):
                 ctx.round_rect(2.0, y + vy - 0.1, w - 4.0, line_h + 0.2,
                                Style(bg=row_bg), radius=None, hints={"fill": True})
             label, desc = self._label(i)
-            ctx.draw_text(3.0, y + vy, label, Style(fg=theme.text, bg=row_bg))
+            self._draw_mark(ctx, theme, y, pitch, i in self.checked, sel, row_bg)
+            ctx.draw_text(3.0 + _MARK_W, y + vy, label, Style(fg=theme.text, bg=row_bg))
             if desc:
-                x = 3.0 + ctx.measure_text(label + "   ")
+                x = 3.0 + _MARK_W + ctx.measure_text(label + "   ")
                 room = w - 3.0 - x
                 while desc and ctx.measure_text(desc) > room:
                     desc = desc[:-2] + "…" if len(desc) > 2 else ""
@@ -178,12 +192,10 @@ class QuestionDialog(FocusContainer, Widget):
         if sel:
             ctx.round_rect(2.0, y - 0.1, w - 4.0, other_h + 0.2,
                            Style(bg=row_bg), radius=None, hints={"fill": True})
-        mark = ("[x]" if self.other.text.strip() else "[ ]") if self.multi else \
-            ("(•)" if sel else "( )")
-        label = f"{mark} {_OTHER}"
+        self._draw_mark(ctx, theme, y, other_h, bool(self.other.text.strip()), sel, row_bg)
         ty = y + (other_h - line_h) / 2.0
-        ctx.draw_text(3.0, ty, label, Style(fg=theme.text, bg=row_bg))
-        fx = 3.0 + ctx.measure_text(label + " ")
+        ctx.draw_text(3.0 + _MARK_W, ty, _OTHER, Style(fg=theme.text, bg=row_bg))
+        fx = 3.0 + _MARK_W + ctx.measure_text(_OTHER + " ")
         self.other.width = int(max(8.0, w - fx - 3.0))
         ctx.draw_child(self.other, fx, y, w - fx - 3.0, other_h, hints={"focused": sel})
         self._row_hits.append((len(self.options), y, y + other_h))
