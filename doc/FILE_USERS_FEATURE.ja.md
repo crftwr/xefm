@@ -23,7 +23,7 @@ Windows では、フォルダーの中のどれかのファイルが開かれて
 
 ## 必要なときに調べる
 
-**File → Programs Using It…**（使用中のプログラム）を選ぶか、[コンテキストメニュー](CONTEXT_MENU_FEATURE.ja.md)の **Programs Using It…** を選ぶか、[コマンドパレット](COMMAND_PALETTE_FEATURE.ja.md)から `show_file_users` を実行します。選択した項目（選択がなければカーソル位置の項目）を開いているプログラムが一覧表示されます。どのキーマッププリセットでもキーは割り当てられていません。よく使う場合は `KEY_BINDINGS` でキーを割り当ててください（[キーバインド](KEY_BINDINGS_FEATURE.ja.md)を参照）。
+**ファイル → 使用中のプログラム…**（File → Programs Using It…）を選ぶか、[コンテキストメニュー](CONTEXT_MENU_FEATURE.ja.md)の **Programs Using It…** を選ぶか、[コマンドパレット](COMMAND_PALETTE_FEATURE.ja.md)から `show_file_users` を実行します。選択した項目（選択がなければカーソル位置の項目）を開いているプログラムが一覧表示されます。どのキーマッププリセットでもキーは割り当てられていません。よく使う場合は `KEY_BINDINGS` でキーを割り当ててください（[キーバインド](KEY_BINDINGS_FEATURE.ja.md)を参照）。
 
 - **ファイル** — そのファイルを開いているプログラム。
 - **フォルダー** — その中のどれかのファイルを開いているプログラム。

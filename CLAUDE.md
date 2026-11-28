@@ -93,6 +93,21 @@ Use `--no-pager` for any git command that may page output: `diff`, `log`, `show`
 - Follow the style rules and glossary in `doc/dev/TRANSLATION.md`; run
   `make check-docs` before committing doc changes.
 
+### UI text
+
+The menus and action descriptions are translated (#882,
+`doc/dev/LOCALIZATION_IMPLEMENTATION.md`); the rest of the UI is converted
+round by round. Text in a converted part is an ID, never an English literal:
+
+- Ask by kind and an ID for the place: `_tr.menu("file.copy_to_other_pane")`.
+  Put its English in `xefm/locales/en.toml` - the only place English lives -
+  and its Japanese in `ja.toml` in the same commit, styled per
+  `doc/dev/TRANSLATION.md` ("UI text").
+- To reword English, edit `en.toml` and update `ja.toml`;
+  `make check-locales` lists translations whose English changed after them.
+- A built-in action's description is `[action]` in `en.toml`, keyed
+  `<context>.<name>` (`filer.copy_files`); a new action needs one.
+
 ---
 
 ## Coding standards

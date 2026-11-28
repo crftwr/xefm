@@ -55,6 +55,18 @@ class MenuItem(_MenuItem):
     hold too."""
 
     when: Any = None
+    #: The letter that picks the item from the keyboard. Left unset, it is
+    #: the first letter of the English label (#882), so a translated menu keeps
+    #: the Alt+F and the letters an English one has - ``ファイル(F)``. Declared
+    #: here as well as in PuiKit (1.35.0) so an older PuiKit, which draws no
+    #: mnemonic of its own, still takes the argument.
+    mnemonic: str | None = None
+
+    def __post_init__(self):
+        if self.mnemonic is None:
+            source = getattr(self.label, "english", None)
+            if source and source != self.label:
+                self.mnemonic = source.lstrip()[:1] or None
 
 
 def _conditions(when: Any) -> tuple:

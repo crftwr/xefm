@@ -14,7 +14,7 @@ XeFM は NAS やファイルサーバーに自分で接続します。macOS で�
 |-----|--|
 | `connect_server` | Connect to Server を直接開きます |
 | `drives` | Drives ダイアログ。最初の行が **Connect to Server…** です |
-| メニュー | **Go → Connect to Server…** |
+| メニュー | **移動 → サーバーへ接続…**（Go → Connect to Server…） |
 
 ## サーバーの一覧
 

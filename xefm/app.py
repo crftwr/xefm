@@ -78,6 +78,8 @@ from puikit.widgets import (BusyIndicator, LayoutView, LogView, MenuBar, Splitte
 from puikit.widgets.base import Widget
 
 from xefm import menu_when, surface_actions
+from xefm import i18n as _i18n
+from xefm.i18n import core as _tr, ids as _ids
 from xefm.menu_when import MenuItem
 from xefm import __version__ as _VERSION
 from xefm import actions as _ctx
@@ -973,9 +975,37 @@ _FONT_SIZE_MIN, _FONT_SIZE_MAX = 8, 72
 #: Between a search's banner and the root its rows are named from.
 #: The directory context menu's "open this directory in the OS" item, named
 #: for the file manager the platform actually has.
-_FILE_MANAGER_OPEN_LABEL = {"Darwin": "Open in Finder",
-                            "Windows": "Open in Explorer"}.get(
-                                platform.system(), "Open in File Manager")
+#: View > Show > <extra>: each state's menu row.
+_EXTRA_STATE_IDS = {"auto": _ids.menu("view.show.auto"), "on": _ids.menu("view.show.on"),
+                    "off": _ids.menu("view.show.off")}
+
+#: The built-ins of the menus listed from data (#882): sort modes, the
+#: default layout, the extras. A config's or an extension's own entries show
+#: the label they were given.
+_SORT_MENU_IDS = {"filename": _ids.menu("view.sort_by.filename"),
+                  "extension": _ids.menu("view.sort_by.extension"),
+                  "size": _ids.menu("view.sort_by.size"),
+                  "timestamp": _ids.menu("view.sort_by.timestamp")}
+_LAYOUT_MENU_IDS = {"default": _ids.menu("view.layout.default")}
+_EXTRA_MENU_IDS = {"tags": _ids.menu("view.show.tags")}
+
+
+def _builtin_label(table: dict, name: str, label: str, source: str = "builtin") -> str:
+    """``label`` translated by its ID in ``table`` when ``name`` is a
+    built-in there, else as given."""
+    ident = table.get(name) if source == "builtin" else None
+    return _tr.menu(ident) if ident else label
+
+
+def _file_manager_open_label() -> str:
+    """The directory context menu's "open this directory in the OS" item,
+    named for the file manager the platform actually has."""
+    system = platform.system()
+    if system == "Darwin":
+        return _tr.menu("context.dir.open_in_finder")
+    if system == "Windows":
+        return _tr.menu("context.dir.open_in_explorer")
+    return _tr.menu("context.dir.open_in_file_manager")
 
 _VIRTUAL_ROOT_SEP = "  ·  "
 
@@ -2167,6 +2197,8 @@ class XeFMApp:
         # Before anything is measured: the characters WIDE_CHARS names count as
         # two columns from the first layout on (#611).
         apply_wide_chars(self.config)
+        # The UI language (#882), before the first menu or label is built.
+        _i18n.set_language(getattr(self.config, "LANGUAGE", _i18n.AUTO))
         self.keys = KeyBindings(self.config.KEY_BINDINGS)
         # Central registry of running background tasks (file ops today; the seam
         # for future queued / non-modal tasks + a task-management UI).
@@ -5375,63 +5407,64 @@ class XeFMApp:
 
         tabs_open = lambda: len(self.pm.tabs[self.pm.active_pane]) > 1  # noqa: E731
         file_menu = Menu(
-            MenuItem("Open", on_select=lambda: self._menu("open_item"),
+            MenuItem(_tr.menu("file.open"), on_select=lambda: self._menu("open_item"),
                      when="entry", shortcut=sc("open_item")),
             # Which program opens it — XeFM's viewer, the text editor, the
             # system's choice — one level down: Open itself (Enter) is the one
             # reached for most, and File has to fit 23 rows with room for
             # MENU_ITEMS.
-            MenuItem("Open With", submenu=Menu(
-                MenuItem("Viewer", on_select=self.view_file,
+            MenuItem(_tr.menu("file.open_with"), submenu=Menu(
+                MenuItem(_tr.menu("file.open_with.viewer"), on_select=self.view_file,
                          when="entry", shortcut=sc("view_file")),
-                MenuItem("Text Editor", on_select=self.edit_files,
+                MenuItem(_tr.menu("file.open_with.text_editor"), on_select=self.edit_files,
                          when="entry", shortcut=sc("edit_files")),
-                MenuItem("Default App", on_select=self.open_with_os,
+                MenuItem(_tr.menu("file.open_with.default_app"), on_select=self.open_with_os,
                          when="entry", shortcut=sc("open_with_os")),
-                MenuItem("Choose App…", on_select=self.open_with,
+                MenuItem(_tr.menu("file.open_with.choose_app"), on_select=self.open_with,
                          when="entry", shortcut=sc("open_with")),
-                title="Open With")),
-            MenuItem("Details…", on_select=self.file_details, when="entry",
+                title=_tr.menu("file.open_with"))),
+            MenuItem(_tr.menu("file.details"), on_select=self.file_details, when="entry",
                      shortcut=sc("file_details")),
-            MenuItem("Programs Using It…", on_select=self.show_file_users,
+            MenuItem(_tr.menu("file.programs_using_it"), on_select=self.show_file_users,
                      when="entry", shortcut=sc("show_file_users")),
-            MenuItem("Reveal in File Manager", on_select=self.reveal_in_os,
+            MenuItem(_tr.menu("file.reveal_in_file_manager"), on_select=self.reveal_in_os,
                      when="entry", shortcut=sc("reveal_in_os")),
             SEPARATOR,
-            MenuItem("New Folder…", on_select=self.create_directory, shortcut=sc("create_directory")),
-            MenuItem("New File…", on_select=self.create_file, shortcut=sc("create_file")),
-            MenuItem("New from Template…", on_select=self.create_from_template,
+            MenuItem(_tr.menu("file.new_folder"), on_select=self.create_directory, shortcut=sc("create_directory")),
+            MenuItem(_tr.menu("file.new_file"), on_select=self.create_file, shortcut=sc("create_file")),
+            MenuItem(_tr.menu("file.new_from_template"), on_select=self.create_from_template,
                      shortcut=sc("create_from_template")),
-            MenuItem("Rename", submenu=Menu(
-                MenuItem("Rename…", on_select=self.rename, when="entry",
+            MenuItem(_tr.menu("file.rename"), submenu=Menu(
+                MenuItem(_tr.menu("file.rename.rename"), on_select=self.rename, when="entry",
                          shortcut=sc("rename")),
-                MenuItem("Rename in Editor…", on_select=self.rename_in_editor,
+                MenuItem(_tr.menu("file.rename.rename_in_editor"), on_select=self.rename_in_editor,
                          when="entry", shortcut=sc("rename_in_editor")),
-                title="Rename")),
-            MenuItem("Duplicate", on_select=self.duplicate_files,
+                title=_tr.menu("file.rename"))),
+            MenuItem(_tr.menu("file.duplicate"), on_select=self.duplicate_files,
                      when="entry", shortcut=sc("duplicate_files")),
-            MenuItem("Copy to Other Pane", on_select=self.copy_files,
+            MenuItem(_tr.menu("file.copy_to_other_pane"), on_select=self.copy_files,
                      when="entry", shortcut=sc("copy_files")),
-            MenuItem("Move to Other Pane", on_select=self.move_files,
+            MenuItem(_tr.menu("file.move_to_other_pane"), on_select=self.move_files,
                      when="entry", shortcut=sc("move_files")),
-            MenuItem("Copy to…", on_select=self.copy_files_to,
+            MenuItem(_tr.menu("file.copy_to"), on_select=self.copy_files_to,
                      when="entry", shortcut=sc("copy_files_to")),
-            MenuItem("Move to…", on_select=self.move_files_to,
+            MenuItem(_tr.menu("file.move_to"), on_select=self.move_files_to,
                      when="entry", shortcut=sc("move_files_to")),
-            MenuItem(f"Move to {trash.NAME}…", on_select=self.delete_files,
+            MenuItem(_tr.menu("file.move_to_recycle_bin") if sys.platform == "win32"
+                     else _tr.menu("file.move_to_trash"), on_select=self.delete_files,
                      when="entry", shortcut=sc("delete_files")),
-            MenuItem("Delete Permanently…", on_select=self.delete_permanently,
+            MenuItem(_tr.menu("file.delete_permanently"), on_select=self.delete_permanently,
                      when="entry", shortcut=sc("delete_permanently")),
-            MenuItem("Archive", submenu=Menu(
-                MenuItem("Create…", on_select=self.create_archive,
+            MenuItem(_tr.menu("file.archive"), submenu=Menu(
+                MenuItem(_tr.menu("file.archive.create"), on_select=self.create_archive,
                          when="entry", shortcut=sc("create_archive")),
-                MenuItem("Extract…", on_select=self.extract_archive,
+                MenuItem(_tr.menu("file.archive.extract"), on_select=self.extract_archive,
                          when="entry", shortcut=sc("extract_archive")),
-                title="Archive")),
+                title=_tr.menu("file.archive"))),
             *self._user_menu_items("file"),
             SEPARATOR,
-            MenuItem("Quit", on_select=self.confirm_quit, shortcut=sc("quit")),
-            title="File",
+            MenuItem(_tr.menu("file.quit"), on_select=self.confirm_quit, shortcut=sc("quit")),
+            title=_tr.menu("file"),
         )
         # Everything that ends on the clipboard, in the menu users look in for
         # it: the file-name / path copies that used to sit in File, and the log
@@ -5444,42 +5477,42 @@ class XeFMApp:
         # activation renders nothing on its own, so the line would sit
         # unpainted until the next event (#253).
         edit_menu = Menu(
-            MenuItem("Copy", on_select=lambda: self._menu("clipboard_copy"),
+            MenuItem(_tr.menu("edit.copy"), on_select=lambda: self._menu("clipboard_copy"),
                      when="entry", shortcut=sc("clipboard_copy")),
-            MenuItem("Cut", on_select=lambda: self._menu("clipboard_cut"),
+            MenuItem(_tr.menu("edit.cut"), on_select=lambda: self._menu("clipboard_cut"),
                      when="entry", shortcut=sc("clipboard_cut")),
-            MenuItem("Paste", on_select=lambda: self._menu("clipboard_paste"),
+            MenuItem(_tr.menu("edit.paste"), on_select=lambda: self._menu("clipboard_paste"),
                      when=lambda: self.clipboard.contents() is not None,
                      shortcut=sc("clipboard_paste")),
-            MenuItem("Show Clipboard…", on_select=lambda: self._menu("clipboard_show"),
+            MenuItem(_tr.menu("edit.show_clipboard"), on_select=lambda: self._menu("clipboard_show"),
                      shortcut=sc("clipboard_show")),
-            MenuItem("Clear Clipboard", on_select=lambda: self._menu("clipboard_clear"),
+            MenuItem(_tr.menu("edit.clear_clipboard"), on_select=lambda: self._menu("clipboard_clear"),
                      when=lambda: bool(self.clipboard.paths),
                      shortcut=sc("clipboard_clear")),
             SEPARATOR,
-            MenuItem("Copy Name(s)", on_select=lambda: self._menu("copy_names"),
+            MenuItem(_tr.menu("edit.copy_names"), on_select=lambda: self._menu("copy_names"),
                      when="entry", shortcut=sc("copy_names")),
-            MenuItem("Copy Full Path(s)", on_select=lambda: self._menu("copy_paths"),
+            MenuItem(_tr.menu("edit.copy_full_paths"), on_select=lambda: self._menu("copy_paths"),
                      when="entry", shortcut=sc("copy_paths")),
             SEPARATOR,
-            MenuItem("Copy Log Selection",
+            MenuItem(_tr.menu("edit.copy_log_selection"),
                      on_select=lambda: self._menu("copy_log_selection"),
                      when=has_log_selection, shortcut=sc("copy_log_selection")),
-            MenuItem("Copy All Logs", on_select=lambda: self._menu("copy_log_all"),
+            MenuItem(_tr.menu("edit.copy_all_logs"), on_select=lambda: self._menu("copy_log_all"),
                      when=has_log_lines, shortcut=sc("copy_log_all")),
-            title="Edit",
+            title=_tr.menu("edit"),
         )
         go_menu = Menu(
-            MenuItem("Parent Directory", on_select=lambda: self._menu("go_parent"),
+            MenuItem(_tr.menu("go.parent_directory"), on_select=lambda: self._menu("go_parent"),
                      shortcut=sc("go_parent")),
-            MenuItem("Root Directory", on_select=lambda: self._menu("go_root"),
+            MenuItem(_tr.menu("go.root_directory"), on_select=lambda: self._menu("go_root"),
                      shortcut=sc("go_root")),
-            MenuItem("Go to Favorite…", on_select=self.show_favorites, shortcut=sc("favorites")),
-            MenuItem("Add to Favorites…", on_select=self.add_favorite,
+            MenuItem(_tr.menu("go.go_to_favorite"), on_select=self.show_favorites, shortcut=sc("favorites")),
+            MenuItem(_tr.menu("go.add_to_favorites"), on_select=self.add_favorite,
                      shortcut=sc("add_favorite")),
-            MenuItem("Jump to Path…", on_select=self.jump_to_path, shortcut=sc("jump_to_path")),
-            MenuItem("Drives…", on_select=self.show_drives, shortcut=sc("drives")),
-            MenuItem("Connect to Server…", on_select=self.show_connect_server,
+            MenuItem(_tr.menu("go.jump_to_path"), on_select=self.jump_to_path, shortcut=sc("jump_to_path")),
+            MenuItem(_tr.menu("go.drives"), on_select=self.show_drives, shortcut=sc("drives")),
+            MenuItem(_tr.menu("go.connect_to_server"), on_select=self.show_connect_server,
                      shortcut=sc("connect_server"),
                      # The cheap platform test rather than
                      # ``netmount.is_supported()``: this predicate runs while
@@ -5487,9 +5520,9 @@ class XeFMApp:
                      # framework the user may never need. The action itself
                      # asks properly, and says so if the answer is no.
                      when=lambda: platform.system() in ("Darwin", "Windows")),
-            MenuItem("History…", on_select=self.show_history, shortcut=sc("history")),
-            MenuItem("Back", on_select=self.go_back, shortcut=sc("go_back")),
-            MenuItem("Forward", on_select=self.go_forward, shortcut=sc("go_forward")),
+            MenuItem(_tr.menu("go.history"), on_select=self.show_history, shortcut=sc("history")),
+            MenuItem(_tr.menu("go.back"), on_select=self.go_back, shortcut=sc("go_back")),
+            MenuItem(_tr.menu("go.forward"), on_select=self.go_forward, shortcut=sc("go_forward")),
             SEPARATOR,
             # Folder tabs (#563), per pane, all five together. Not in File,
             # where Finder and the browsers open and close theirs: File is the
@@ -5497,37 +5530,37 @@ class XeFMApp:
             # 80x24 terminal has under the bar, so its pulldown covered the bar.
             # Switching panes heads the group: it moves between the two
             # panes as the tab items move within one.
-            MenuItem("Switch Pane", on_select=lambda: self._menu("switch_pane"),
+            MenuItem(_tr.menu("go.switch_pane"), on_select=lambda: self._menu("switch_pane"),
                      shortcut=sc("switch_pane")),
-            MenuItem("New Folder Tab", on_select=lambda: self._menu("new_tab"),
+            MenuItem(_tr.menu("go.new_folder_tab"), on_select=lambda: self._menu("new_tab"),
                      shortcut=sc("new_tab")),
-            MenuItem("Open in New Folder Tab", on_select=lambda: self._menu("open_in_new_tab"),
+            MenuItem(_tr.menu("go.open_in_new_folder_tab"), on_select=lambda: self._menu("open_in_new_tab"),
                      when="entry", shortcut=sc("open_in_new_tab")),
-            MenuItem("Close Folder Tab", on_select=lambda: self._menu("close_tab"),
+            MenuItem(_tr.menu("go.close_folder_tab"), on_select=lambda: self._menu("close_tab"),
                      when=tabs_open, shortcut=sc("close_tab")),
-            MenuItem("Next Folder Tab", on_select=lambda: self._menu("next_tab"),
+            MenuItem(_tr.menu("go.next_folder_tab"), on_select=lambda: self._menu("next_tab"),
                      when=tabs_open, shortcut=sc("next_tab")),
-            MenuItem("Previous Folder Tab", on_select=lambda: self._menu("prev_tab"),
+            MenuItem(_tr.menu("go.previous_folder_tab"), on_select=lambda: self._menu("prev_tab"),
                      when=tabs_open, shortcut=sc("prev_tab")),
             SEPARATOR,
             # A list of paths in place of a directory (#453): where the pane
             # goes, like everything above, and left again with Parent
             # Directory. One submenu for the three sources rather than three
             # rows each starting "Open List from".
-            MenuItem("Open List", submenu=Menu(
-                MenuItem("From Clipboard",
+            MenuItem(_tr.menu("go.open_list"), submenu=Menu(
+                MenuItem(_tr.menu("go.open_list.from_clipboard"),
                          on_select=lambda: self._menu("open_list_from_clipboard"),
                          shortcut=sc("open_list_from_clipboard")),
-                MenuItem("From Command…", on_select=self.open_list_from_command,
+                MenuItem(_tr.menu("go.open_list.from_command"), on_select=self.open_list_from_command,
                          shortcut=sc("open_list_from_command")),
-                MenuItem("From File",
+                MenuItem(_tr.menu("go.open_list.from_file"),
                          on_select=lambda: self._menu("open_list_from_file"),
                          when="entry", shortcut=sc("open_list_from_file")),
             )),
-            title="Go",
+            title=_tr.menu("go"),
         )
         tools_menu = Menu(
-            MenuItem("Command Palette…", on_select=self.show_command_palette,
+            MenuItem(_tr.menu("tools.command_palette"), on_select=self.show_command_palette,
                      shortcut=sc("command_palette"), when="always"),
             # One group each: the terminal's screens, the AI agents', the
             # switch between screens - then what runs work and where that
@@ -5537,10 +5570,10 @@ class XeFMApp:
                                   self._terminal_menu(sc)) if group
               for entry in (SEPARATOR, *group)],
             SEPARATOR,
-            MenuItem("External Programs…", on_select=self.show_programs, shortcut=sc("programs")),
-            MenuItem("Find Similar Files…", on_select=self.find_similar,
+            MenuItem(_tr.menu("tools.external_programs"), on_select=self.show_programs, shortcut=sc("programs")),
+            MenuItem(_tr.menu("tools.find_similar_files"), on_select=self.find_similar,
                      shortcut=sc("find_similar")),
-            MenuItem("Background Jobs…", on_select=self.show_jobs,
+            MenuItem(_tr.menu("tools.background_jobs"), on_select=self.show_jobs,
                      when=("always", lambda: bool(self.tasks.background_tasks())),
                      shortcut=sc("jobs")),
             SEPARATOR,
@@ -5548,127 +5581,130 @@ class XeFMApp:
             # XeFM goes round, so they stay at the top. What is set up once or
             # now and then — the keymap, extensions, Python packages — waits
             # one level down.
-            MenuItem("Edit Configuration…", on_select=self.edit_config,
+            MenuItem(_tr.menu("tools.edit_configuration"), on_select=self.edit_config,
                      shortcut=sc("edit_config"), when="always"),
-            MenuItem("Reload Configuration", on_select=self.reload_config,
+            MenuItem(_tr.menu("tools.reload_configuration"), on_select=self.reload_config,
                      shortcut=sc("reload_config"), when="always"),
             # The setup there serves every screen, but for Install
             # Extension, which starts from the file under the cursor.
-            MenuItem("Advanced", when="always", submenu=Menu(
+            MenuItem(_tr.menu("tools.advanced"), when="always", submenu=Menu(
                 # A preset is how the keys work, not how things look, so it
                 # sits with the configuration rather than the theme.
                 # The presets' names say little alone; the dialog shows what
                 # each one does.
-                MenuItem("Keymap…", on_select=self.choose_keymap,
+                MenuItem(_tr.menu("tools.advanced.keymap"), on_select=self.choose_keymap,
                          shortcut=sc("choose_keymap")),
                 SEPARATOR,
-                MenuItem("Extensions…", on_select=self.show_extensions,
+                MenuItem(_tr.menu("tools.advanced.extensions"), on_select=self.show_extensions,
                          shortcut=sc("extensions")),
-                MenuItem("Check for Extension Updates…",
+                MenuItem(_tr.menu("tools.advanced.check_for_extension_updates"),
                          on_select=self.check_extension_updates,
                          when=lambda: not self._ext_updates_busy,
                          shortcut=sc("check_extension_updates")),
-                MenuItem("Install Extension…", on_select=self.install_extension,
+                MenuItem(_tr.menu("tools.advanced.install_extension"), on_select=self.install_extension,
                          when=("files", lambda: not self._ext_fetch_busy),
                          shortcut=sc("install_extension")),
-                MenuItem("Sync Python Packages", on_select=self.sync_python_packages,
+                MenuItem(_tr.menu("tools.advanced.sync_python_packages"), on_select=self.sync_python_packages,
                          when=lambda: not self._python_packages_syncing,
                          shortcut=sc("sync_python_packages")),
             )),
-            title="Tools",
+            title=_tr.menu("tools"),
         )
         select_menu = Menu(
-            MenuItem("Toggle Selection", on_select=lambda: self._menu("toggle_select_down"),
+            MenuItem(_tr.menu("select.toggle_selection"), on_select=lambda: self._menu("toggle_select_down"),
                      when="entry", shortcut=sc("toggle_select_down")),
-            MenuItem("Select to Cursor", on_select=lambda: self._menu("select_range"),
+            MenuItem(_tr.menu("select.select_to_cursor"), on_select=lambda: self._menu("select_range"),
                      when="selection",
                      shortcut=sc("select_range")),
-            MenuItem("Select All Items", on_select=lambda: self._menu("select_all"),
+            MenuItem(_tr.menu("select.select_all_items"), on_select=lambda: self._menu("select_all"),
                      shortcut=sc("select_all")),
-            MenuItem("Clear Selection", on_select=lambda: self._menu("unselect_all"),
+            MenuItem(_tr.menu("select.clear_selection"), on_select=lambda: self._menu("unselect_all"),
                      when="selection",
                      shortcut=sc("unselect_all")),
-            MenuItem("Select by Pattern…", on_select=lambda: self._menu("select_by_pattern"),
+            MenuItem(_tr.menu("select.select_by_pattern"), on_select=lambda: self._menu("select_by_pattern"),
                      when="entry", shortcut=sc("select_by_pattern")),
-            MenuItem("Unselect by Pattern…", on_select=lambda: self._menu("unselect_by_pattern"),
+            MenuItem(_tr.menu("select.unselect_by_pattern"), on_select=lambda: self._menu("unselect_by_pattern"),
                      when="selection",
                      shortcut=sc("unselect_by_pattern")),
-            MenuItem("Select Same Extension",
+            MenuItem(_tr.menu("select.select_same_extension"),
                      on_select=lambda: self._menu("select_same_extension"),
                      when="entry", shortcut=sc("select_same_extension")),
-            MenuItem("Compare and Select…", on_select=self.compare_selection,
+            MenuItem(_tr.menu("select.compare_and_select"), on_select=self.compare_selection,
                      when="entry", shortcut=sc("compare_selection")),
             SEPARATOR,
-            MenuItem("Compare Selected Files…", on_select=self.diff_files, shortcut=sc("diff_files")),
-            MenuItem("Compare Directories…", on_select=self.diff_directories,
+            MenuItem(_tr.menu("select.compare_selected_files"), on_select=self.diff_files, shortcut=sc("diff_files")),
+            MenuItem(_tr.menu("select.compare_directories"), on_select=self.diff_directories,
                      shortcut=sc("diff_directories")),
-            title="Select",
+            title=_tr.menu("select"),
         )
         view_menu = Menu(
-            MenuItem("Find…", on_select=self.enter_isearch, when="entry", shortcut=sc("isearch")),
-            MenuItem("Filter…", on_select=self.enter_filter, shortcut=sc("filter")),
-            MenuItem("Search Files…", on_select=self.show_search, shortcut=sc("find_files")),
-            MenuItem("Search Content…", on_select=self.show_content_search, shortcut=sc("find_in_files")),
+            MenuItem(_tr.menu("view.find"), on_select=self.enter_isearch, when="entry", shortcut=sc("isearch")),
+            MenuItem(_tr.menu("view.filter"), on_select=self.enter_filter, shortcut=sc("filter")),
+            MenuItem(_tr.menu("view.search_files"), on_select=self.show_search, shortcut=sc("find_files")),
+            MenuItem(_tr.menu("view.search_content"), on_select=self.show_content_search, shortcut=sc("find_in_files")),
             # The OS index (#579): named for what it is on this platform.
-            MenuItem(f"Search {os_index.engine() or 'Index'}…",
+            MenuItem(_tr.menu("view.search_spotlight") if os_index.engine() == "Spotlight"
+                     else _tr.menu("view.search_windows_search")
+                     if os_index.engine() == "Windows Search"
+                     else _tr.menu("view.search_index"),
                      on_select=lambda: self._menu("index_search"),
                      when=lambda: os_index.engine() is not None,
                      shortcut=sc("index_search")),
-            MenuItem("Search Tags…", on_select=lambda: self._menu("find_by_tag"),
+            MenuItem(_tr.menu("view.search_tags"), on_select=lambda: self._menu("find_by_tag"),
                      when=lambda: tags.store_for(self.active_pane()["path"]) is not None,
                      shortcut=sc("find_by_tag")),
             SEPARATOR,
-            MenuItem("Reread", on_select=lambda: self._menu("reread"),
+            MenuItem(_tr.menu("view.reread"), on_select=lambda: self._menu("reread"),
                      shortcut=sc("reread")),
-            MenuItem("Show Hidden Files", on_select=lambda: self._menu("toggle_hidden"),
+            MenuItem(_tr.menu("view.show_hidden_files"), on_select=lambda: self._menu("toggle_hidden"),
                      checked=lambda: self.flm.show_hidden, shortcut=sc("toggle_hidden")),
-            MenuItem("Layout", submenu=self._layout_menu()),
-            MenuItem("Show", submenu=self._extras_menu()),
-            MenuItem("Resolve Attribute…", on_select=lambda: self._menu("resolve_attribute"),
+            MenuItem(_tr.menu("view.layout"), submenu=self._layout_menu()),
+            MenuItem(_tr.menu("view.show"), submenu=self._extras_menu()),
+            MenuItem(_tr.menu("view.resolve_attribute"), on_select=lambda: self._menu("resolve_attribute"),
                      when="entry", shortcut=sc("resolve_attribute")),
-            MenuItem("Sort By", submenu=sort_menu),
+            MenuItem(_tr.menu("view.sort_by"), submenu=sort_menu),
             SEPARATOR,
-            MenuItem("Theme", submenu=self._theme_menu(sc), when="always"),
+            MenuItem(_tr.menu("view.theme"), submenu=self._theme_menu(sc), when="always"),
             *self._font_size_menu(sc),
             SEPARATOR,
-            MenuItem("Quick View", on_select=lambda: self._menu("quick_view"),
+            MenuItem(_tr.menu("view.quick_view"), on_select=lambda: self._menu("quick_view"),
                      checked=lambda: self._quick_view is not None,
                      shortcut=sc("quick_view")),
             # How the folder is shown, not where the pane goes: beside Quick
             # View rather than in Go.
-            MenuItem("Flat View", on_select=lambda: self._menu("flat_view"),
+            MenuItem(_tr.menu("view.flat_view"), on_select=lambda: self._menu("flat_view"),
                      checked=lambda: (self.active_pane().get("virtual") or {})
                      .get("kind") == "flat",
                      shortcut=sc("flat_view")),
-            title="View",
+            title=_tr.menu("view"),
         )
         help_menu = Menu(
-            MenuItem("Keyboard Shortcuts…", on_select=self.show_help, shortcut=sc("help"),
+            MenuItem(_tr.menu("help.keyboard_shortcuts"), on_select=self.show_help, shortcut=sc("help"),
                      when="always"),
-            MenuItem("Tip of the Day…", on_select=self.show_tips, when="always"),
+            MenuItem(_tr.menu("help.tip_of_the_day"), on_select=self.show_tips, when="always"),
             SEPARATOR,
-            MenuItem("XeFM Documentation", on_select=lambda: self._menu("open_documentation"),
+            MenuItem(_tr.menu("help.xefm_documentation"), on_select=lambda: self._menu("open_documentation"),
                      shortcut=sc("open_documentation"), when="always"),
-            MenuItem("Release Notes", on_select=lambda: self._menu("release_notes"),
+            MenuItem(_tr.menu("help.release_notes"), on_select=lambda: self._menu("release_notes"),
                      shortcut=sc("release_notes"), when="always"),
-            MenuItem("Report an Issue…", on_select=lambda: self._menu("report_issue"),
+            MenuItem(_tr.menu("help.report_an_issue"), on_select=lambda: self._menu("report_issue"),
                      shortcut=sc("report_issue"), when="always"),
             SEPARATOR,
             # Not where the Microsoft Store keeps XeFM current.
-            *([MenuItem("Check for Updates…", on_select=lambda: self._menu("check_for_updates"),
+            *([MenuItem(_tr.menu("help.check_for_updates"), on_select=lambda: self._menu("check_for_updates"),
                         shortcut=sc("check_for_updates"), when="always")]
               if updates.offers_update_check() else []),
-            MenuItem("About XeFM", on_select=self.show_about, when="always"),
-            title="Help",
+            MenuItem(_tr.menu("help.about_xefm"), on_select=self.show_about, when="always"),
+            title=_tr.menu("help"),
         )
         bar = Menu(
-            MenuItem("File", submenu=file_menu),
-            MenuItem("Edit", submenu=edit_menu),
-            MenuItem("Go", submenu=go_menu),
-            MenuItem("Select", submenu=select_menu),
-            MenuItem("View", submenu=view_menu),
-            MenuItem("Tools", submenu=tools_menu),
-            MenuItem("Help", submenu=help_menu),
+            MenuItem(_tr.menu("file"), submenu=file_menu),
+            MenuItem(_tr.menu("edit"), submenu=edit_menu),
+            MenuItem(_tr.menu("go"), submenu=go_menu),
+            MenuItem(_tr.menu("select"), submenu=select_menu),
+            MenuItem(_tr.menu("view"), submenu=view_menu),
+            MenuItem(_tr.menu("tools"), submenu=tools_menu),
+            MenuItem(_tr.menu("help"), submenu=help_menu),
         )
         menu_when.apply_bar(bar, self._menu_presets())
         return bar
@@ -5700,15 +5736,45 @@ class XeFMApp:
         shows the key when one is."""
         items = []
         for entry in user_menu_items(menu):
+            # An extension's label is translated by its action's name in
+            # the package's catalogs, the manifest's English the fallback.
+            tr = self._owner_translator("MENU_ITEMS", entry.action)
             items.append(MenuItem(
-                entry.label, on_select=lambda name=entry.action: self._menu(name),
+                tr.lookup("menu", entry.action, default=entry.label) if tr else entry.label,
+                on_select=lambda name=entry.action: self._menu(name),
                 enabled=self._menu_condition(entry.when),
                 shortcut=self._menu_shortcut(entry.action)))
         if len(items) > self._USER_MENU_INLINE:
             # More than a few would push the menu past what a terminal shows
             # (File is near its 23 rows), so they gather one level down.
-            items = [MenuItem("Custom", submenu=Menu(*items, title="Custom"))]
+            items = [MenuItem(_tr.menu("custom"), submenu=Menu(*items, title=_tr.menu("custom")))]
         return [SEPARATOR, *items] if items else []
+
+    @staticmethod
+    def _owner_translator(table: str, key: str):
+        """The translator of the extension that contributed ``key`` to
+        ``table`` (``MENU_ITEMS``, ``ACTIONS``), or None for config.py's own
+        entries, which are written in the language their author reads (#882)."""
+        from xefm import extensions as _ext
+        report = getattr(config_manager, "extension_report", None)
+        owner = report.owners.get((table, key)) if report else None
+        if owner is None:
+            return None
+        manifest = next((m for m in report.loaded if m.id == owner), None)
+        root = getattr(manifest, "root", None)
+        return _ext.translator_for(root) if root is not None else None
+
+    def _action_description(self, action) -> str:
+        """``action``'s one-line description as the screen shows it: a
+        built-in's from the core catalog, an extension's from its own (#882),
+        config.py's and a skill's as written."""
+        text = action.description
+        if not text:
+            return ""
+        if action.source == "builtin":
+            return _tr.action(_i18n.action_id(action.name, action.context))
+        tr = self._owner_translator("ACTIONS", action.name)
+        return tr.lookup("action", action.name, default=text) if tr else text
 
     #: How many MENU_ITEMS a menu lists inline before they go under Custom ▸.
     _USER_MENU_INLINE = 3
@@ -6511,14 +6577,14 @@ class XeFMApp:
         terminal screens, or starts another shell (#1019); terminal mode hands
         its terminal to a subshell."""
         if not is_desktop_mode():
-            return [MenuItem("Subshell Here", on_select=self.subshell,
+            return [MenuItem(_tr.menu("tools.subshell_here"), on_select=self.subshell,
                              shortcut=sc("subshell"))]
         # "Go to": the terminal screen used last - a shell or a program in
         # it - and a new shell only when there is none; "New ... Here" always
         # starts one. The terminal is the group, a shell one kind in it.
         return [
-            MenuItem("Go to Terminal", on_select=self.subshell, shortcut=sc("subshell")),
-            MenuItem("New Shell Here", on_select=self.new_shell, shortcut=sc("new_shell")),
+            MenuItem(_tr.menu("tools.go_to_terminal"), on_select=self.subshell, shortcut=sc("subshell")),
+            MenuItem(_tr.menu("tools.new_shell_here"), on_select=self.new_shell, shortcut=sc("new_shell")),
         ]
 
     def _agent_menu(self, sc) -> list:
@@ -6532,15 +6598,15 @@ class XeFMApp:
         return [
             # Starting one is the file manager's: it starts in the active
             # pane's folder (a session's screen has the tabs' + for that).
-            MenuItem("Go to AI Agent", on_select=self.open_agent, shortcut=sc("agent"),
+            MenuItem(_tr.menu("tools.go_to_ai_agent"), on_select=self.open_agent, shortcut=sc("agent"),
                      when=self._agent_installed),
-            MenuItem("New AI Agent Here", on_select=self.new_agent, shortcut=sc("new_agent"),
+            MenuItem(_tr.menu("tools.new_ai_agent_here"), on_select=self.new_agent, shortcut=sc("new_agent"),
                      when=self._agent_installed),
-            MenuItem("Resume AI Conversation…", on_select=self.resume_agent,
+            MenuItem(_tr.menu("tools.resume_ai_conversation"), on_select=self.resume_agent,
                      shortcut=sc("resume_agent"),
                      when=("always", lambda: self._agent_installed()
                            and bool(self._closed_agents()))),
-            MenuItem("Ask AI Agent About Selection…", on_select=self.ask_agent,
+            MenuItem(_tr.menu("tools.ask_ai_agent_about_selection"), on_select=self.ask_agent,
                      shortcut=sc("ask_agent"), when=self._agent_installed),
         ]
 
@@ -8083,10 +8149,11 @@ class XeFMApp:
         def is_current(name):
             return lambda: layouts.layout_of(self.active_pane()).name == name
         return Menu(*[
-            MenuItem(layout.label,
+            MenuItem(_builtin_label(_LAYOUT_MENU_IDS, layout.name, layout.label,
+                                    layout.source),
                      on_select=(lambda n=layout.name: self._set_layout(self.active_pane(), n)),
                      checked=is_current(layout.name))
-            for layout in layouts.all_layouts()], title="Layout")
+            for layout in layouts.all_layouts()], title=_tr.menu("view.layout"))
 
     @staticmethod
     def _saved_extras(saved) -> dict:
@@ -8119,13 +8186,14 @@ class XeFMApp:
         def item(extra):
             def is_state(state):
                 return lambda: layouts.extra_state(self.active_pane(), extra.name) == state
-            return MenuItem(extra.label, submenu=Menu(*[
-                MenuItem(state.capitalize(),
+            label = _builtin_label(_EXTRA_MENU_IDS, extra.name, extra.label, extra.source)
+            return MenuItem(label, submenu=Menu(*[
+                MenuItem(_tr.menu(_EXTRA_STATE_IDS[state]),
                          on_select=(lambda st=state: self._set_extra(
                              self.active_pane(), extra.name, st)),
                          checked=is_state(state))
-                for state in layouts.EXTRA_STATES], title=extra.label))
-        return Menu(*[item(e) for e in layouts.all_extras()], title="Show")
+                for state in layouts.EXTRA_STATES], title=label))
+        return Menu(*[item(e) for e in layouts.all_extras()], title=_tr.menu("view.show"))
 
     def choose_extras(self) -> None:
         """Pick an extra, then Auto / On / Off for it in this tab — the same
@@ -8256,6 +8324,9 @@ class XeFMApp:
         # the picker and the cycle without a restart (#708).
         self._reload_themes(new_config)
         self._apply_base_font(old_config, new_config)
+        # The language, and the catalogs read again: the menu rebuilt with the
+        # keymap below comes up in it (#882).
+        _i18n.set_language(getattr(new_config, "LANGUAGE", _i18n.AUTO))
         # Rebuild the keymap from the (possibly rebound) KEY_BINDINGS, with
         # the keymap preset laid over it again.
         self._rebuild_keymap()
@@ -8265,9 +8336,9 @@ class XeFMApp:
                        self.left_view, self.right_view):
             holder.config = new_config
 
-        self.log_info("Configuration reloaded — key bindings, themes, fonts "
-                      "and file settings applied; layout and UI_FONT_NAME "
-                      "changes take effect on the next launch.")
+        self.log_info("Configuration reloaded — key bindings, themes, fonts, "
+                      "language and file settings applied; layout and "
+                      "UI_FONT_NAME changes take effect on the next launch.")
         self.panel.render()
 
     def _apply_base_font(self, old_config, new_config) -> None:
@@ -8947,13 +9018,15 @@ class XeFMApp:
         a config registered appears here as well as in the dialog. The menu is
         rebuilt on demand, which is what makes a config reload show up in it."""
         return Menu(*[
-            MenuItem(label, on_select=(lambda m=mode: self._set_sort(m)),
+            MenuItem(_builtin_label(_SORT_MENU_IDS, mode, label,
+                                    "user" if (sort_keys.get(mode) or {}).get("label") else "builtin"),
+                     on_select=(lambda m=mode: self._set_sort(m)),
                      checked=(lambda m=mode: self.active_pane()["sort_mode"] == m))
             for mode, label, _hotkey in sort_keys.rows()
         ], SEPARATOR,
-            MenuItem("Reverse Sort", on_select=self._toggle_reverse,
+            MenuItem(_tr.menu("view.sort_by.reverse"), on_select=self._toggle_reverse,
                      checked=lambda: self.active_pane()["sort_reverse"]),
-            title="Sort By")
+            title=_tr.menu("view.sort_by"))
 
     def show_sort_menu(self) -> None:
         """Open the sort dialog over the active pane (the 's' key): Up/Down pick
@@ -9042,13 +9115,13 @@ class XeFMApp:
         ``checked`` predicate marking the active one (mirrors ``_sort_menu``).
         ``sc`` gives an action's shortcut label."""
         return Menu(
-            MenuItem("Next Theme", on_select=lambda: self._menu("toggle_color_scheme"),
+            MenuItem(_tr.menu("view.theme.next"), on_select=lambda: self._menu("toggle_color_scheme"),
                      shortcut=sc("toggle_color_scheme")),
             SEPARATOR,
             *[MenuItem(name, on_select=(lambda i=i: self._select_theme(i)),
                        checked=(lambda i=i: self._theme_index == i))
               for i, (name, _theme) in enumerate(self.themes)],
-            title="Theme")
+            title=_tr.menu("view.theme"))
 
     def _has_screens(self) -> bool:
         """Whether there are screens to switch between: always in the desktop
@@ -9070,9 +9143,9 @@ class XeFMApp:
         if not self._has_screens():
             return []
         return [
-            MenuItem("Switch Screen", on_select=self.switch_screen,
+            MenuItem(_tr.menu("tools.switch_screen"), on_select=self.switch_screen,
                      shortcut=sc("switch_screen"), when="always"),
-            MenuItem("Screens…", on_select=self.screens,
+            MenuItem(_tr.menu("tools.screens"), on_select=self.screens,
                      shortcut=sc("screens"), when="always"),
         ]
 
@@ -9081,15 +9154,15 @@ class XeFMApp:
         own font, so there is nothing for it to change there."""
         if not is_desktop_mode():
             return []
-        return [MenuItem("Font Size", when="always", submenu=Menu(
-            MenuItem("Larger", on_select=lambda: self._menu("increase_font_size"),
+        return [MenuItem(_tr.menu("view.font_size"), when="always", submenu=Menu(
+            MenuItem(_tr.menu("view.font_size.larger"), on_select=lambda: self._menu("increase_font_size"),
                      shortcut=sc("increase_font_size")),
-            MenuItem("Smaller", on_select=lambda: self._menu("decrease_font_size"),
+            MenuItem(_tr.menu("view.font_size.smaller"), on_select=lambda: self._menu("decrease_font_size"),
                      shortcut=sc("decrease_font_size")),
-            MenuItem("Default Size", on_select=lambda: self._menu("reset_font_size"),
+            MenuItem(_tr.menu("view.font_size.default_size"), on_select=lambda: self._menu("reset_font_size"),
                      when=lambda: self._font_size_override is not None,
                      shortcut=sc("reset_font_size")),
-            title="Font Size"))]
+            title=_tr.menu("view.font_size")))]
 
     def _apply_theme(self, index: int) -> None:
         """Switch the active palette. One assignment recolors every widget: the
@@ -15370,10 +15443,10 @@ class XeFMApp:
         # Over the surface it was opened from: a child of it in the layer tree.
         with self._over_top_layer():
             show_filter_list(
-                self.panel, rows, title="Command Palette",
+                self.panel, rows, title=_tr.title("command_palette"),
                 to_label=lambda a: a.name,
                 to_right=keys,
-                to_detail=lambda a: a.description,
+                to_detail=self._action_description,
                 to_help=self._action_page,
                 on_accept=accept, z=70)
         self.panel.render()
@@ -15465,7 +15538,7 @@ class XeFMApp:
         Shared by the two surfaces that explain an action — the command
         palette (F1 on a row) and the Help dialog (a row's link) — and owned
         by neither: the page is the action's, built from the registry."""
-        paragraphs = [action.description or action.name]
+        paragraphs = [self._action_description(action) or action.name]
         if action.details:
             paragraphs.append(action.details)
         # The facts as labelled lines in one paragraph, joined by hard breaks:
@@ -15900,38 +15973,39 @@ class XeFMApp:
         entry = self._focused_entry()
         selected = entry is not None and str(entry) in pane["selected_files"]
         return Menu(
-            MenuItem("Open", on_select=lambda: self._menu("open_item")),
-            MenuItem("View File", on_select=self.view_file, enabled=entry is not None),
-            MenuItem("Open With…", on_select=self.open_with, enabled=entry is not None),
-            MenuItem("Deselect" if selected else "Select",
+            MenuItem(_tr.menu("context.item.open"), on_select=lambda: self._menu("open_item")),
+            MenuItem(_tr.menu("context.item.view_file"), on_select=self.view_file, enabled=entry is not None),
+            MenuItem(_tr.menu("context.item.open_with"), on_select=self.open_with, enabled=entry is not None),
+            MenuItem(_tr.menu("context.item.deselect") if selected else _tr.menu("context.item.select"),
                      on_select=self._toggle_select_in_place),
             SEPARATOR,
-            MenuItem("Rename…", on_select=self.rename, enabled=entry is not None),
-            MenuItem("Duplicate", on_select=self.duplicate_files, enabled=entry is not None),
+            MenuItem(_tr.menu("context.item.rename"), on_select=self.rename, enabled=entry is not None),
+            MenuItem(_tr.menu("context.item.duplicate"), on_select=self.duplicate_files, enabled=entry is not None),
             SEPARATOR,
-            MenuItem("Copy to Other Pane", on_select=self.copy_files, enabled=entry is not None),
-            MenuItem("Move to Other Pane", on_select=self.move_files, enabled=entry is not None),
-            MenuItem("Copy to…", on_select=self.copy_files_to, enabled=entry is not None),
-            MenuItem("Move to…", on_select=self.move_files_to, enabled=entry is not None),
-            MenuItem(f"Move to {trash.NAME}", on_select=self.delete_files,
+            MenuItem(_tr.menu("context.item.copy_to_other_pane"), on_select=self.copy_files, enabled=entry is not None),
+            MenuItem(_tr.menu("context.item.move_to_other_pane"), on_select=self.move_files, enabled=entry is not None),
+            MenuItem(_tr.menu("context.item.copy_to"), on_select=self.copy_files_to, enabled=entry is not None),
+            MenuItem(_tr.menu("context.item.move_to"), on_select=self.move_files_to, enabled=entry is not None),
+            MenuItem(_tr.menu("context.item.move_to_recycle_bin") if sys.platform == "win32"
+                     else _tr.menu("context.item.move_to_trash"), on_select=self.delete_files,
                      enabled=entry is not None),
-            MenuItem("Delete Permanently", on_select=self.delete_permanently,
+            MenuItem(_tr.menu("context.item.delete_permanently"), on_select=self.delete_permanently,
                      enabled=entry is not None),
-            MenuItem("Programs Using It…", on_select=self.show_file_users,
+            MenuItem(_tr.menu("context.item.programs_using_it"), on_select=self.show_file_users,
                      enabled=entry is not None),
             SEPARATOR,
-            MenuItem("Copy Name(s)", on_select=self.copy_names_to_clipboard,
+            MenuItem(_tr.menu("context.item.copy_names"), on_select=self.copy_names_to_clipboard,
                      enabled=entry is not None),
-            MenuItem("Copy Full Path(s)", on_select=self.copy_paths_to_clipboard,
+            MenuItem(_tr.menu("context.item.copy_full_paths"), on_select=self.copy_paths_to_clipboard,
                      enabled=entry is not None),
-            MenuItem("Open as List", on_select=lambda: self._menu("open_list_from_file"),
+            MenuItem(_tr.menu("context.item.open_as_list"), on_select=lambda: self._menu("open_list_from_file"),
                      enabled=entry is not None),
             *self._user_menu_items("context"),
             SEPARATOR,
-            MenuItem("Add to Favorites…", on_select=self._add_cursor_favorite,
+            MenuItem(_tr.menu("context.item.add_to_favorites"), on_select=self._add_cursor_favorite,
                      enabled=entry is not None),
             SEPARATOR,
-            MenuItem("Show Hidden Files", on_select=lambda: self._menu("toggle_hidden"),
+            MenuItem(_tr.menu("context.item.show_hidden_files"), on_select=lambda: self._menu("toggle_hidden"),
                      checked=lambda: self.flm.show_hidden),
         )
 
@@ -15942,28 +16016,28 @@ class XeFMApp:
         has_dir = not pane.get("virtual")
         local = has_dir and self._is_local(pane["path"])
         return Menu(
-            MenuItem("New Directory…", on_select=self.create_directory, enabled=has_dir),
-            MenuItem("New File…", on_select=self.create_file, enabled=has_dir),
-            MenuItem("New from Template…", on_select=self.create_from_template,
+            MenuItem(_tr.menu("context.dir.new_directory"), on_select=self.create_directory, enabled=has_dir),
+            MenuItem(_tr.menu("context.dir.new_file"), on_select=self.create_file, enabled=has_dir),
+            MenuItem(_tr.menu("context.dir.new_from_template"), on_select=self.create_from_template,
                      enabled=has_dir),
             SEPARATOR,
-            MenuItem("Add to Favorites…",
+            MenuItem(_tr.menu("context.dir.add_to_favorites"),
                      on_select=lambda: self._name_favorite(pane["path"], False),
                      enabled=has_dir),
-            MenuItem("Copy Full Path", on_select=lambda: self._copy_dir_path(pane),
+            MenuItem(_tr.menu("context.dir.copy_full_path"), on_select=lambda: self._copy_dir_path(pane),
                      enabled=has_dir),
-            MenuItem(_FILE_MANAGER_OPEN_LABEL,
+            MenuItem(_file_manager_open_label(),
                      on_select=lambda: self._open_dir_in_os(pane), enabled=local),
-            MenuItem("Subshell Here",
+            MenuItem(_tr.menu("context.dir.subshell_here"),
                      on_select=self.new_shell if is_desktop_mode() else self.subshell,
                      enabled=local),
             # What keeps this folder (or the volume, at its root) busy (#916).
-            MenuItem("Programs Using It…",
+            MenuItem(_tr.menu("context.dir.programs_using_it"),
                      on_select=lambda: self.show_file_users([pane["path"]]),
                      enabled=local and not self._is_archive(pane["path"])),
             SEPARATOR,
-            MenuItem("Sort…", on_select=self.show_sort_menu),
-            MenuItem("Show Hidden Files", on_select=lambda: self._menu("toggle_hidden"),
+            MenuItem(_tr.menu("context.dir.sort"), on_select=self.show_sort_menu),
+            MenuItem(_tr.menu("context.dir.show_hidden_files"), on_select=lambda: self._menu("toggle_hidden"),
                      checked=lambda: self.flm.show_hidden),
         )
 

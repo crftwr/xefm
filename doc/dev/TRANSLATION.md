@@ -101,21 +101,59 @@ A page with no translation gets none of this and stays English.
   フォルダー, ユーザー, サーバー, ビューアー, フィルター; but ディレクトリ,
   メモリ, エントリ.
 
+### Menu labels
+
+XeFM's menus are translated (#882, `xefm/locales/`), and `LANGUAGE` follows the
+OS, so a Japanese reader most likely sees them in Japanese, though some run
+XeFM in English. Write a menu path with the Japanese labels from
+`xefm/locales/ja.toml`, then the English in parentheses, so it can be found in
+either:
+**ファイル → 反対側のペインへコピー**（File → Copy to Other Pane）. An action name
+or another note joins the English inside the same parentheses:
+**ファイル → 反対側のペインへコピー**（File → Copy to Other Pane、`copy_files`）.
+
 ### Not translated
 
-XeFM's interface is English only, so anything the reader has to find on screen
-or type stays exactly as in the English page:
+What the interface still shows in English, and what the reader types, stays
+exactly as in the English page:
 
 - key names and bindings — `Enter`, `Shift-F`, `Ctrl-SPACE`
-- menu, dialog and button labels — **Tools → Edit Configuration…**, **Run anyway**
+- dialog and button labels, until the dialogs are translated — **Run anyway**
 - action names, config names and values, theme names — `copy`, `KEY_BINDINGS`, **Dracula**
 - code, commands, file names, paths, URLs, environment variables
 - product names — XeFM, PuiKit, Spotlight, Windows Terminal
 - code blocks, comments in them included — a reader copies them into
   `config.py` as they are
 
-Where a label needs explaining, add the Japanese after it once:
-**Tools → Edit Configuration…**（設定ファイルを編集）.
+Where a dialog or button label needs explaining, add the Japanese after it
+once: **Run anyway**（このまま実行）.
+
+## UI text (xefm/locales)
+
+The interface's own text follows the rules above too, plus one rule per kind -
+the table it sits in, in `xefm/locales/ja.toml`:
+
+| Kind | What | Japanese style |
+|---|---|---|
+| `menu` | menu items and titles | short form, no です・ます: コピー, 名前の変更…, 開く |
+| `button` | dialog buttons | noun form: キャンセル, 上書き |
+| `title` | dialog and window titles | noun form: コマンドパレット |
+| `label` | field labels, column headers, short names | noun form: ファイル名, 更新日時 |
+| `action` | an action's one-line description | short form, no です・ます: 選択項目を反対側のペインへコピー, フォルダータブを閉じる |
+| `message` | status, log and notification sentences | です・ます: 3 個のファイルをコピーしました |
+| `prompt` | questions a dialog asks | です・ます: 上書きしますか？ |
+
+- Short form: end on the noun where the verb is a する-noun (コピー, 選択,
+  表示 - not コピーする), else on the dictionary form (開く, 閉じる, 戻る).
+- Keep the English `…` where it is: it says the item asks something first.
+- Keep every `{name}` field the English has; move it where Japanese wants it.
+  A field the English does not have is refused and the English shown.
+- An ID names one place, so the same English in two places can read
+  differently in each. Translate the place, not the word.
+- `make check-locales` lists untranslated IDs and the translations whose
+  English changed after them (from git history); `test/test_i18n.py` fails on
+  an ID the code uses that `en.toml` does not define, or one the menus and
+  descriptions leave untranslated.
 
 ## Glossary
 

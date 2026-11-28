@@ -862,6 +862,7 @@ For detailed information about specific features, see these dedicated guides:
 - [Mouse & Interaction Feature](MOUSE_EVENT_SUPPORT_FEATURE.md) - Mouse, double-click, and drag-and-drop
 - [Color Schemes & Visual Effects](COLOR_SCHEMES_FEATURE.md) - Themes, background animations, and motion
 - [Wide Character Support Feature](WIDE_CHARACTER_SUPPORT_FEATURE.md) - International character display
+- [Interface Language](LOCALIZATION_FEATURE.md) - Menus and action descriptions in English or Japanese
 - [Desktop Mode Guide](DESKTOP_MODE_GUIDE.md) - Native desktop app setup and options
 
 ### Configuration and Customization

@@ -50,6 +50,14 @@ KEY_BINDINGS = {
 
 編集した設定に Python のエラーがあっても、XeFM はクラッシュせず、エラーをログに記録して内蔵の既定に戻ります。範囲外の値はそのまま適用されますが、`Config warning:` としてログに記録されます。
 
+## 言語
+
+```python
+LANGUAGE = 'auto'   # 'auto' follows the OS; 'en' or 'ja' chooses one
+```
+
+メニューとアクションの説明、および翻訳を同梱している拡張機能の表示言語です。**ツール → 設定を再読み込み**（Tools → Reload Configuration）で反映されます。[表示言語](LOCALIZATION_FEATURE.ja.md)を参照してください。
+
 ## 外観
 
 ### フォント（GUI／デスクトップモードのみ）
@@ -64,7 +72,7 @@ FONT_SIZE      = 12    # point size applied to BOTH faces (8-72)
 
 `MONO_FONT_NAME` には等幅フォントを指定する必要があります。画面のグリッドの列幅は、このフォントから決まります。行の高さは 2 つのフォントのどちらも収まる高さになり、どちらのフォントの文字も同じベースラインに並ぶので、どの組み合わせでも行の中で揃います。`UI_FONT_NAME` のフォントが等幅フォントより背が高いと、行が高くなります。`MONO_FONT_NAME` と `FONT_SIZE` の変更は設定を再読み込みすると反映され、`UI_FONT_NAME` の変更は次回の起動時に反映されます。
 
-`config.py` を編集せずに、しばらくのあいだ文字を大きくしたり小さくしたりするには、**View → Font Size**（**Larger**、**Smaller**、**Default Size**）を使います。キーは[キーマッププリセット](KEYMAP_PRESETS_FEATURE.ja.md#すべてのキーの一覧)にあります。大きさは 1 ポイントずつ、8 から 72 の範囲で変わり、保存はされません。次回の起動時には `FONT_SIZE` の大きさに戻ります。`FONT_SIZE` を変更して再読み込みした場合も、その大きさに置き換わります。ターミナルではこのメニューはありません。ターミナル自身のフォント設定を使ってください。
+`config.py` を編集せずに、しばらくのあいだ文字を大きくしたり小さくしたりするには、**表示 → 文字サイズ**（View → Font Size）の **大きく**、**小さく**、**既定のサイズ**（Larger、Smaller、Default Size）を使います。キーは[キーマッププリセット](KEYMAP_PRESETS_FEATURE.ja.md#すべてのキーの一覧)にあります。大きさは 1 ポイントずつ、8 から 72 の範囲で変わり、保存はされません。次回の起動時には `FONT_SIZE` の大きさに戻ります。`FONT_SIZE` を変更して再読み込みした場合も、その大きさに置き換わります。ターミナルではこのメニューはありません。ターミナル自身のフォント設定を使ってください。
 
 ### ターミナルのフォントが全角幅で描く記号（上級者向け）
 
@@ -84,7 +92,7 @@ WIDE_CHARS = '○□★●'   # a string, or a list of single characters
 
 ### テーマ／色
 
-XeFM には内蔵テーマ（Dark+、Monokai、Dracula、Nord、Solarized、Gruvbox Dark、Light+、Solarized Light）が付属しています。実行中に **View → Theme** または **View → Theme ▸ Next Theme** で切り替えられます。XeFM は Dark+ で起動し、最後に使ったテーマを再起動後も覚えています。`COLOR_SCHEME` のような文字列の設定項目はありません。代わりに、名前を付けた独自のテーマを登録します。
+XeFM には内蔵テーマ（Dark+、Monokai、Dracula、Nord、Solarized、Gruvbox Dark、Light+、Solarized Light）が付属しています。実行中に **表示 → テーマ**（View → Theme）または **表示 → テーマ ▸ 次のテーマ**（View → Theme ▸ Next Theme）で切り替えられます。XeFM は Dark+ で起動し、最後に使ったテーマを再起動後も覚えています。`COLOR_SCHEME` のような文字列の設定項目はありません。代わりに、名前を付けた独自のテーマを登録します。
 
 ```python
 THEMES = {
@@ -110,7 +118,7 @@ MAX_EXTENSION_LENGTH    = 5      # longer extensions stay with the filename
 
 実行中は `[`／`]` でペインの分割位置を、`{`／`}` でログペインの高さを調整できます。`DEFAULT_LOG_HEIGHT_RATIO` は、ドラッグや `{`／`}` で調整していない間のログペインの高さを決めます。手で設定した高さは再起動後も保持され、設定より優先されます。`reset_log_height` アクションで設定した既定に戻ります（高さも再び設定に従うようになります）。レイアウトの比率は起動時に読み込まれるので、設定で変更したものは次の起動時に反映されます。
 
-`DATE_FORMAT` は、ファイルペインでの更新日時の表示形式を選びます。`'short'` は `YY-MM-DD HH:mm`（コンパクトで秒なし）、`'full'` は `YYYY-MM-DD HH:mm:ss`（4 桁の年と秒あり）です。どちらも ISO-8601 の順序で、長い形式では日付の列が自動で広がります。設定項目を編集したあと、**Tools → Reload Configuration** を実行すれば再起動せずに反映されます。
+`DATE_FORMAT` は、ファイルペインでの更新日時の表示形式を選びます。`'short'` は `YY-MM-DD HH:mm`（コンパクトで秒なし）、`'full'` は `YYYY-MM-DD HH:mm:ss`（4 桁の年と秒あり）です。どちらも ISO-8601 の順序で、長い形式では日付の列が自動で広がります。設定項目を編集したあと、**ツール → 設定を再読み込み**（Tools → Reload Configuration）を実行すれば再起動せずに反映されます。
 
 ## インクリメンタルサーチ（Migemo）
 
@@ -136,7 +144,7 @@ DEFAULT_SORT_MODE    = 'filename'  # 'filename', 'extension', 'size', 'timestamp
 DEFAULT_SORT_REVERSE = False
 ```
 
-実行中は、**View → Sort By ▸**、ソートダイアログ（`sort`）、`quick_sort_*` アクションでソートを変更できます。
+実行中は、**表示 → 並べ替え ▸**（View → Sort By ▸）、ソートダイアログ（`sort`）、`quick_sort_*` アクションでソートを変更できます。
 
 名前のソートは**自然順**（英数字順）です。名前に含まれる数字は数値として比較されるので、`file2` は `file10` より前に並び、先頭にゼロが付いた名前（`Report001`、`Report010`）も期待どおりの順になります。大文字と小文字は区別せず、`'filename'` のソートモードでは常に適用され、無効にはできません。`'size'` と `'timestamp'` のモードには影響しません。ソートモードにかかわらず、ディレクトリは常にファイルより前に表示されます。
 
@@ -196,7 +204,7 @@ FAVORITES = [
 ]
 ```
 
-お気に入りは **Go → Go to Favorite…**（`favorites`）で開きます。[ナビゲーションダイアログ](NAVIGATION_DIALOGS_FEATURE.ja.md)を参照してください。
+お気に入りは **移動 → お気に入りへ移動…**（Go → Go to Favorite…、`favorites`）で開きます。[ナビゲーションダイアログ](NAVIGATION_DIALOGS_FEATURE.ja.md)を参照してください。
 
 ## ドライブの場所
 
@@ -204,7 +212,7 @@ FAVORITES = [
 DRIVE_LOCATIONS = None   # built-in: Home, Root, Documents, Downloads, Desktop
 ```
 
-ドライブダイアログ（**Go → Drives…**）の上部に並ぶ固定の場所です。リストを設定すると独自の場所に置き換わり、`[]` にするとマウント済みのボリュームだけが表示されます。
+ドライブダイアログ（**移動 → ドライブ…**（Go → Drives…））の上部に並ぶ固定の場所です。リストを設定すると独自の場所に置き換わり、`[]` にするとマウント済みのボリュームだけが表示されます。
 
 ```python
 DRIVE_LOCATIONS = [
@@ -251,7 +259,7 @@ PROGRAMS = [
 ]
 ```
 
-各エントリは `name`、`command`（リストまたは文字列）、省略可能な `options`（`vim` や `less` のような全画面のプログラムには `{'terminal': True}` など）を持ちます。プログラムは **Tools → External Programs…**（`programs`）で開きます。[外部プログラム](EXTERNAL_PROGRAMS_FEATURE.ja.md)を参照してください。
+各エントリは `name`、`command`（リストまたは文字列）、省略可能な `options`（`vim` や `less` のような全画面のプログラムには `{'terminal': True}` など）を持ちます。プログラムは **ツール → 外部プログラム…**（Tools → External Programs…、`programs`）で開きます。[外部プログラム](EXTERNAL_PROGRAMS_FEATURE.ja.md)を参照してください。
 
 ### AI エージェント
 
@@ -265,7 +273,7 @@ AGENT_PROMPTS = {  # requests listed in Ask AI Agent About Selection...
 }
 ```
 
-**Tools → Go to AI Agent**（`agent`）、**New AI Agent Here**（`new_agent`）、**Ask AI Agent About Selection…**（`ask_agent`）が起動するエージェントと、それにできることを設定します。[AI エージェントのセッション](AI_AGENT_SESSIONS_FEATURE.ja.md)を参照してください。
+**ツール → AI エージェントへ移動**（Tools → Go to AI Agent、`agent`）、**New AI Agent Here**（`new_agent`）、**Ask AI Agent About Selection…**（`ask_agent`）が起動するエージェントと、それにできることを設定します。[AI エージェントのセッション](AI_AGENT_SESSIONS_FEATURE.ja.md)を参照してください。
 
 ### ファイルの関連付け
 

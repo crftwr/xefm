@@ -1,0 +1,122 @@
+# Interface Language
+
+English \| [日本語](LOCALIZATION_FEATURE.ja.md)
+
+XeFM's menus and action descriptions can be shown in Japanese as well as in
+English, and extensions can ship their own translations too. The language
+follows your OS unless you choose one.
+
+## What is translated
+
+In this release:
+
+- the menu bar, its submenus, and the context menus of a file and of a folder
+- the one-line description of each action, which the **Command Palette** and an
+  action's help page show
+
+Dialogs, messages in the log pane, the status bar and the **Keyboard
+Shortcuts** help are still in English. They will be translated in later
+releases. Anything not translated yet is shown in English, so a partly
+translated screen mixes the two languages.
+
+Some things always stay in English:
+
+- action names (`copy_files`), setting names (`KEY_BINDINGS`), theme names and
+  key names, which you type in `config.py`
+- what XeFM writes to a terminal or a file: the `xefm` commands, the log file
+  and what `xefmctl` reports to an AI agent
+
+## Choosing the language
+
+The `LANGUAGE` setting in `config.py`:
+
+```python
+LANGUAGE = 'auto'   # follow the OS (the default)
+LANGUAGE = 'en'     # English
+LANGUAGE = 'ja'     # Japanese
+```
+
+With `'auto'`, XeFM uses the language of your OS. In a terminal, the locale
+variables come first (`LC_ALL`, `LC_MESSAGES`, `LANG`), so `LANG=ja_JP.UTF-8`
+gives Japanese. Without them, which is the usual case for the desktop app, XeFM
+reads the OS's preferred language: the first language in **System Settings →
+General → Language & Region** on macOS, or the Windows display language. A
+language XeFM has no translation for shows English.
+
+**Tools → Reload Configuration** applies a change without restarting.
+
+## Menu letters
+
+In the terminal and in the Windows desktop app, `Alt` with a letter opens a menu
+and a letter picks an item, by the first letter of the English name. A
+Japanese menu keeps the same letters and shows each one after the name, the way
+Windows does: **ファイル(F)**, **反対側のペインへコピー(C)**. `Alt-F` opens the File
+menu in either language. The macOS menu bar shows no letters, as in other Mac
+apps.
+
+## Extensions
+
+An extension shows its menu items and action descriptions in your language when
+it ships a translation for it, and English otherwise.
+
+### Translating your extension
+
+Put the text in catalogs in a `locales/` folder beside `xefm-extension.toml`:
+`en.toml` holds the English, and each other language has a file named for it
+(`ja.toml`). Each entry has an ID, grouped in tables by the kind of text:
+`menu`, `button`, `title`, `label`, `action`, `message`, `prompt`.
+
+```toml
+# locales/en.toml
+[message]
+"hash.done" = "Hashed {count} files"
+
+[prompt]
+"hash.overwrite" = "Overwrite {name}?"
+```
+
+```toml
+# locales/ja.toml
+[menu]
+"hash.compute" = "ハッシュを計算…"     # your [contributes.menus] label
+
+[action]
+"hash.compute" = "選択したファイルのハッシュを計算"   # its description
+
+[message]
+"hash.done" = "{count} 個のファイルのハッシュを計算しました"
+
+[prompt]
+"hash.overwrite" = "{name} を上書きしますか？"
+```
+
+Get the text in your code from your package's translator, `tr`:
+
+```python
+from xefm.user_api import extension
+
+def compute(ctx):
+    tr = extension(__name__).tr
+    ...
+    ctx.message(tr.message("hash.done", count=len(paths)))
+```
+
+Each kind has a method of its own (`tr.menu`, `tr.button`, … `tr.prompt`). It
+takes the ID and the values for the `{…}` fields, and returns the text in the
+user's language, or the English when that language has no translation.
+
+The label and description in your manifest are already English, so they need
+no entry in `en.toml`. A translation names them by the action's name: `[menu]`
+for its menu label and `[action]` for its description.
+
+`xefm ext check` reports an ID your code uses that `en.toml` lacks (it would
+show as the bare ID), an entry nothing uses, and text a language does not
+translate yet. When the package is a git checkout, it also reports translations
+whose English was changed after them.
+
+## Related
+
+- [Configuration](CONFIGURATION_FEATURE.md)
+- [Extensions](EXTENSIONS_FEATURE.md)
+- [Menu Bar](MENU_BAR_FEATURE.md)
+- [Command Palette](COMMAND_PALETTE_FEATURE.md)

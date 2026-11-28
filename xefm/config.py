@@ -1000,6 +1000,11 @@ class ConfigManager:
         if not isinstance(config.FONT_SIZE, int) or config.FONT_SIZE < 8 or config.FONT_SIZE > 72:
             errors.append("FONT_SIZE must be an integer between 8 and 72")
 
+        from xefm import i18n
+        if not i18n.is_valid_setting(getattr(config, "LANGUAGE", i18n.AUTO)):
+            errors.append("LANGUAGE must be 'auto' or a language code such as "
+                          "'en' or 'ja' - following the OS instead")
+
         # Validate ratios
         if not (0.1 <= config.DEFAULT_LEFT_PANE_RATIO <= 0.9):
             errors.append("DEFAULT_LEFT_PANE_RATIO must be between 0.1 and 0.9")

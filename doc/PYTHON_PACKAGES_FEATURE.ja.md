@@ -14,7 +14,7 @@ rawpy
 xefm deps sync
 ```
 
-XeFM の中からなら **Tools → Advanced → Sync Python Packages** です（コマンドパレットでは `sync_python_packages`）。同期はバックグラウンドで実行され、pip の出力はログペインに表示され、終わると設定が再読み込みされます。
+XeFM の中からなら **ツール → 詳細設定 → Python パッケージを同期**（Tools → Advanced → Sync Python Packages）です（コマンドパレットでは `sync_python_packages`）。同期はバックグラウンドで実行され、pip の出力はログペインに表示され、終わると設定が再読み込みされます。
 
 これはどのインストール方法でも同じように動きます。macOS アプリ（DMG または Homebrew cask）、Windows アプリ（zip または Microsoft Store）、Homebrew formula、pipx / uv / pip のいずれもです。ライブラリは XeFM 自体のインストール先ではなく `~/.xefm/site-packages/` に置かれるので、XeFM をアップグレードしても残ります。
 

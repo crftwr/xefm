@@ -25,7 +25,12 @@
 # PuiKit is XeFM's UI/rendering framework (the TUI/GUI backend layer), published
 # on PyPI as of 1.0. For co-development against a local checkout, ``make venv``
 # additionally installs it editable from ../puikit, which overrides this pin.
-# 1.34.2 is the floor for Markdown emphasis (puikit#250): an underscore inside
+# 1.35.0 is the floor for menu letters in a translated menu (puikit#251,
+# #882): MenuItem.mnemonic keeps a Japanese menu on the English letters and
+# shows them after the name -- ファイル(F) -- so Alt-F still opens it. Soft:
+# on 1.34.2 the menus are translated but show no letter, and Alt+letter
+# opens no menu whose label is Japanese.
+# 1.34.2 was the floor before for Markdown emphasis (puikit#250): an underscore inside
 # a word no longer opens italics, so a file name such as agent_skills.py in an
 # agent's question or reply does not turn the rest of the paragraph italic.
 # Soft: on 1.34.1 that text is drawn italic as before.
@@ -357,7 +362,7 @@
 # itself from under a covering confirm box -- issue #333), and
 # ``MenuBar.open_menu`` / ``open_menu_mnemonic`` (keyboard menu activation --
 # issue #304).
-puikit>=1.34.2
+puikit>=1.35.0
 pygments
 boto3
 watchdog

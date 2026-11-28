@@ -6,7 +6,7 @@
 
 ## 使い方
 
-**File → Open With ▸ Choose App…**（アプリケーションを選ぶ）を選ぶか、[コンテキストメニュー](CONTEXT_MENU_FEATURE.ja.md)の **Open With…** を選ぶか、[コマンドパレット](COMMAND_PALETTE_FEATURE.ja.md)から `open_with` を実行します。どのキーマッププリセットでもキーは割り当てられていません。よく使う場合は `KEY_BINDINGS` でキーを割り当ててください（[キーバインド](KEY_BINDINGS_FEATURE.ja.md)を参照）。
+**ファイル → このアプリで開く ▸ アプリを選択…**（File → Open With ▸ Choose App…）を選ぶか、[コンテキストメニュー](CONTEXT_MENU_FEATURE.ja.md)の **Open With…** を選ぶか、[コマンドパレット](COMMAND_PALETTE_FEATURE.ja.md)から `open_with` を実行します。どのキーマッププリセットでもキーは割り当てられていません。よく使う場合は `KEY_BINDINGS` でキーを割り当ててください（[キーバインド](KEY_BINDINGS_FEATURE.ja.md)を参照）。
 
 アクティブなペインの上にアプリケーションの一覧が開きます。文字を入力すると絞り込まれ、`Enter` を押すと、選択されたファイル（選択がなければカーソル位置のファイル）を強調表示中のアプリケーションで開きます。一覧の下の行には、実行するコマンドかアプリケーションの場所が表示されます。そのファイルの OS の既定のアプリケーションには、右側に `default` と表示されます。
 
