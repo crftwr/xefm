@@ -640,6 +640,11 @@ class FileMonitorManager:
             with self.state_lock:
                 state = self.monitoring_state[pane_name]
 
+                # Monitoring stopped: an observer winding down can still deliver
+                # an event, which must not arm a timer that outlives the stop.
+                if state['path'] is None:
+                    return
+
                 # One of our own file operations is mutating this directory:
                 # drop the event before it costs anything (no coalesce timer —
                 # a thread per event — and no re-list). The operation's
@@ -676,13 +681,16 @@ class FileMonitorManager:
                     # Set up coalescing timer
                     coalesce_delay_s = self.config.FILE_MONITORING_COALESCE_DELAY_MS / 1000.0
                     
-                    def coalesced_reload(pane_to_reload=pane):
+                    timer_box = []  # this timer, for the closure to know itself
+
+                    def coalesced_reload(pane_to_reload=pane, box=timer_box):
                         try:
-                            self._post_reload_request(pane_to_reload)
+                            self._post_reload_request(pane_to_reload, timer=box[0])
                         except Exception as e:
                             self.logger.error(f"Error posting reload request for {pane_to_reload} pane: {e}")
                     
                     timer = threading.Timer(coalesce_delay_s, coalesced_reload)
+                    timer_box.append(timer)
                     self.coalesce_timers[pane] = timer
                     timer.start()
         
@@ -716,7 +724,7 @@ class FileMonitorManager:
         
         return True
     
-    def _post_reload_request(self, pane_name: str) -> None:
+    def _post_reload_request(self, pane_name: str, timer=None) -> None:
         """
         Post a reload request to the file manager's reload queue.
         
@@ -724,9 +732,18 @@ class FileMonitorManager:
         
         Args:
             pane_name: "left" or "right"
+            timer: the coalesce timer posting it, if any; it posts only while
+                it is still the pane's timer
         """
         with self.state_lock:
             state = self.monitoring_state[pane_name]
+
+            # Stopped or overtaken while the timer waited for state_lock:
+            # cancel() cannot recall a timer that has already fired (#1020).
+            if timer is not None:
+                if self.coalesce_timers[pane_name] is not timer:
+                    return
+                self.coalesce_timers[pane_name] = None
 
             # A coalesce timer armed just before suppress_path() was called can
             # still fire mid-operation; drop it here too rather than re-list a

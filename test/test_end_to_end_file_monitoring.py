@@ -28,6 +28,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from xefm.file_monitor_manager import FileMonitorManager
 from xefm.log_manager import getLogger
+from monitor_wait import collect, settle
 
 
 class MockConfig:
@@ -200,65 +201,43 @@ class TestDualPaneMonitoring(unittest.TestCase):
         """Test that changes in left pane only trigger left pane reload."""
         # Start monitoring both panes
         self.manager.start_monitoring(self.left_path, self.right_path)
-        time.sleep(0.5)  # Wait for initialization events
-        
-        # Drain initialization events
-        while not self.file_manager.reload_queue.empty():
-            self.file_manager.reload_queue.get_nowait()
+        settle(self.manager, self.file_manager.reload_queue)  # start-up events
         
         # Create file in left pane
         left_file = self.left_path / "left_test.txt"
         left_file.write_text("left content")
         
-        # Wait for event processing
-        time.sleep(1.0)
-        
-        # Verify only left pane reload was requested
-        if self.file_manager.reload_queue.empty():
+        # Wait for the reload, then one coalescing window more for a
+        # right pane reload that should not come
+        posted = collect(self.file_manager.reload_queue, {"left"}, linger=0.5)
+        if not posted:
             self.skipTest("Filesystem events not detected - may be system-specific timing issue")
         
-        pane_name = self.file_manager.reload_queue.get_nowait()
-        self.assertEqual(pane_name, "left")
-        
-        # Queue should be empty (no right pane reload)
-        self.assertTrue(self.file_manager.reload_queue.empty())
+        self.assertEqual(set(posted), {"left"})
     
     def test_right_pane_change_only_reloads_right(self):
         """Test that changes in right pane only trigger right pane reload."""
         # Start monitoring both panes
         self.manager.start_monitoring(self.left_path, self.right_path)
-        time.sleep(0.5)  # Wait for initialization events
-        
-        # Drain initialization events
-        while not self.file_manager.reload_queue.empty():
-            self.file_manager.reload_queue.get_nowait()
+        settle(self.manager, self.file_manager.reload_queue)  # start-up events
         
         # Create file in right pane
         right_file = self.right_path / "right_test.txt"
         right_file.write_text("right content")
         
-        # Wait for event processing
-        time.sleep(1.0)
-        
-        # Verify only right pane reload was requested
-        if self.file_manager.reload_queue.empty():
+        # Wait for the reload, then one coalescing window more for a
+        # left pane reload that should not come
+        posted = collect(self.file_manager.reload_queue, {"right"}, linger=0.5)
+        if not posted:
             self.skipTest("Filesystem events not detected - may be system-specific timing issue")
         
-        pane_name = self.file_manager.reload_queue.get_nowait()
-        self.assertEqual(pane_name, "right")
-        
-        # Queue should be empty (no left pane reload)
-        self.assertTrue(self.file_manager.reload_queue.empty())
+        self.assertEqual(set(posted), {"right"})
     
     def test_both_panes_change_triggers_both_reloads(self):
         """Test that changes in both panes trigger both pane reloads."""
         # Start monitoring both panes
         self.manager.start_monitoring(self.left_path, self.right_path)
-        time.sleep(0.5)  # Wait for initialization events
-        
-        # Drain initialization events
-        while not self.file_manager.reload_queue.empty():
-            self.file_manager.reload_queue.get_nowait()
+        settle(self.manager, self.file_manager.reload_queue)  # start-up events
         
         # Create files in both panes
         left_file = self.left_path / "left_test.txt"
@@ -267,17 +246,9 @@ class TestDualPaneMonitoring(unittest.TestCase):
         right_file = self.right_path / "right_test.txt"
         right_file.write_text("right content")
         
-        # Wait for event processing
-        time.sleep(1.0)
-        
-        # Verify both pane reloads were requested
-        if self.file_manager.reload_queue.empty():
+        reload_requests = collect(self.file_manager.reload_queue, {"left", "right"})
+        if not reload_requests:
             self.skipTest("Filesystem events not detected - may be system-specific timing issue")
-        
-        # Collect all reload requests
-        reload_requests = []
-        while not self.file_manager.reload_queue.empty():
-            reload_requests.append(self.file_manager.reload_queue.get_nowait())
         
         # Should have both left and right
         self.assertIn("left", reload_requests)
@@ -318,6 +289,7 @@ class TestDirectoryNavigation(unittest.TestCase):
         
         # Navigate to new directory
         self.manager.update_monitored_directory('left', self.new_left_path)
+        self.manager.wait_for_idle()  # the re-point runs on the monitor worker
         time.sleep(0.2)
         
         # Verify monitoring updated
@@ -350,6 +322,7 @@ class TestDirectoryNavigation(unittest.TestCase):
         
         # Navigate to new directory
         self.manager.update_monitored_directory('left', self.new_left_path)
+        self.manager.wait_for_idle()  # the re-point runs on the monitor worker
         time.sleep(0.2)
 
         # Discard anything already queued: macOS FSEvents can replay the setUp
@@ -377,6 +350,7 @@ class TestDirectoryNavigation(unittest.TestCase):
         # Measure transition time
         start_time = time.time()
         self.manager.update_monitored_directory('left', self.new_left_path)
+        self.manager.wait_for_idle()  # the re-point runs on the monitor worker
         
         # Wait for observer to start
         time.sleep(0.1)
@@ -478,9 +452,10 @@ class TestRuntimeToggle(unittest.TestCase):
         self.manager.start_monitoring(self.left_path, self.right_path)
         time.sleep(0.2)
         
-        # Stop monitoring
+        # Stop monitoring. A reload posted before the stop is fair; none may
+        # come after it (#1020).
         self.manager.stop_monitoring()
-        time.sleep(0.1)
+        settle(self.manager, self.file_manager.reload_queue, quiet=0.1)
         
         # Verify observers were stopped
         self.assertIsNone(self.manager.monitoring_state['left']['observer'])
@@ -657,11 +632,7 @@ class TestEventCoalescing(unittest.TestCase):
         """Test that rapid changes are coalesced into single reload."""
         # Start monitoring
         self.manager.start_monitoring(self.left_path, self.right_path)
-        time.sleep(0.5)  # Wait for initialization events
-        
-        # Drain initialization events
-        while not self.file_manager.reload_queue.empty():
-            self.file_manager.reload_queue.get_nowait()
+        settle(self.manager, self.file_manager.reload_queue)  # start-up events
         
         # Create multiple files rapidly (within coalescing window)
         for i in range(5):

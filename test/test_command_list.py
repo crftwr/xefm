@@ -317,7 +317,9 @@ class AppCommand(unittest.TestCase):
     def test_a_remote_pane_refuses(self):
         self.pane["path"] = Path("s3://bucket/dir")
         self.app.open_list_from_command()
-        self.assertIn("run in a local directory", self._logs()[-1])
+        # Any line, not the last: another log write can land after it (#1020).
+        self.assertTrue(any("run in a local directory" in line for line in self._logs()),
+                        self._logs())
 
 
 if __name__ == "__main__":
