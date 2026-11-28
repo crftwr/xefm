@@ -10,11 +10,11 @@
 | `unselect_by_pattern` | Select → Unselect by Pattern… | パターンを尋ね、一致するファイルをすべて選択から外します |
 | `select_same_extension` | Select → Select Same Extension | カーソル位置のファイルと同じ拡張子のファイルをすべて選択に加えます |
 
-キーはキーマッププリセットによって異なります。[キーマッププリセット](KEYMAP_PRESETS_FEATURE.ja.md#すべてのキーの一覧)を参照してください。3 つともコマンドパレット（**Tools → Command Palette…**）からも実行できます。ほとんどのプリセットでは `select_same_extension` にキーが割り当てられていません。[キー](#キー)を参照してください。
+キーはキーマッププリセットによって異なります。[キーマッププリセット](KEYMAP_PRESETS_FEATURE.ja.md#すべてのキーの一覧)を参照してください。3 つともコマンドパレット（**ツール → コマンドパレット…**（Tools → Command Palette…））からも実行できます。ほとんどのプリセットでは `select_same_extension` にキーが割り当てられていません。[キー](#キー)を参照してください。
 
 ## パターン
 
-パターンの書き方は **Filter**（**View → Filter…**）とまったく同じです。
+パターンの書き方は **Filter**（**表示 → フィルター…**（View → Filter…））とまったく同じです。
 
 - ワイルドカードのパターン：`*.jpg`、`report_202?.*`、`[ab]*`。
 - スペース（または `;`）で区切って複数指定：`*.jpg *.png *.gif`。どれか 1 つに一致すれば対象になります。

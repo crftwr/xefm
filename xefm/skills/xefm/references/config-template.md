@@ -87,6 +87,13 @@ class Config:
     # https://docs.python.org/3/library/codecs.html#standard-encodings
     TEXT_ENCODINGS = ['utf-8', 'cp932', 'euc-jp', 'iso-2022-jp', 'latin-1']
 
+    # The language of menus and action descriptions, and of the extensions
+    # that ship a translation. 'auto' follows the OS (on macOS and Windows its
+    # display language; in a terminal LANG / LC_ALL first); 'en' keeps XeFM in
+    # English; 'ja' is Japanese. Text with no translation stays English.
+    # Applied on Reload Configuration.
+    LANGUAGE = 'auto'
+
     # Display settings
     SHOW_HIDDEN_FILES = False  # dot-names anywhere, plus the hidden attribute on Windows
     DEFAULT_LEFT_PANE_RATIO = 0.5  # 0.1 to 0.9

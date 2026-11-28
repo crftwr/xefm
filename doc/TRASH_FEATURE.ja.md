@@ -2,12 +2,12 @@
 
 [English](TRASH_FEATURE.md) \| 日本語
 
-**File → Move to Trash…**（`delete_files`、`Delete` キーでも実行できます）はファイルをシステムの**ゴミ箱**（Windows ではごみ箱）へ移動するので、誤って削除しても元に戻せます。ほかの場所で削除したファイルと同じように、Finder（*戻す*）、ごみ箱、またはデスクトップのゴミ箱から復元してください。
+**ファイル → ゴミ箱へ移動…**（File → Move to Trash…、`delete_files`、`Delete` キーでも実行できます）はファイルをシステムの**ゴミ箱**（Windows ではごみ箱）へ移動するので、誤って削除しても元に戻せます。ほかの場所で削除したファイルと同じように、Finder（*戻す*）、ごみ箱、またはデスクトップのゴミ箱から復元してください。
 
 | アクション | メニュー | 動作 |
 |---|---|---|
-| `delete_files` | **File → Move to Trash…**（Windows では **Move to Recycle Bin…**） | 選択項目（またはカーソル位置の項目）をゴミ箱へ移動 |
-| `delete_permanently` | **File → Delete Permanently…** | ゴミ箱を使わずに完全に削除 |
+| `delete_files` | **ファイル → ゴミ箱へ移動…**（File → Move to Trash…、Windows では **Move to Recycle Bin…**） | 選択項目（またはカーソル位置の項目）をゴミ箱へ移動 |
+| `delete_permanently` | **ファイル → 完全に削除…**（File → Delete Permanently…） | ゴミ箱を使わずに完全に削除 |
 
 `Delete` と `Shift-Delete` はどのプリセットでもこの 2 つを実行します。それ以外のキーはキーマッププリセットによって異なります。[キーマッププリセット](KEYMAP_PRESETS_FEATURE.ja.md#すべてのキーの一覧)を参照してください。何もマークしていないとき、メニューのコマンドと、AFX style 以外のプリセットのキーはカーソル位置の項目に対して動作します。AFX style では、`Delete` と `Shift-Delete` を含めてキーはマークした項目があるときだけ働きます。何もマークしていなければ何も起きないので、先に項目をマークするか、メニューを使ってください。
 

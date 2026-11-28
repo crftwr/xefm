@@ -433,6 +433,18 @@ in `config.py`.
 - `state` — `get(key, default=None)`, `set(key, value)`, `delete(key)`,
   `keys()`; JSON-serialisable values, kept across restarts
 - `data_dir` — a `pathlib.Path` for your own files, created on first use
+- `tr` (#882) — your translator. Text lives in catalogs in `locales/` beside
+  `xefm-extension.toml`: `en.toml` holds the English of each ID, `ja.toml`
+  (or any language tag) its translation, in tables by kind — `menu`,
+  `button`, `title`, `label`, `action`, `message`, `prompt`. Ask by kind and
+  ID: `tr.message("hash.done", count=n)` returns the user's language, else
+  the English. Name it `tr` (`tr = extension(__name__).tr`): `xefm ext check`
+  finds the IDs from calls on `tr`, and reports an ID `en.toml` lacks (an
+  error: it would show as the ID), unused IDs and untranslated text. The
+  manifest's menu label and action description stay English in the manifest;
+  translate them as `[menu] "<action name>"` and `[action] "<action name>"`.
+  Style per kind, for Japanese: menu/button/title/label/action short form
+  (コピー, 開く), message/prompt です・ます.
 
 ### Long work: `ctx.run_task`
 

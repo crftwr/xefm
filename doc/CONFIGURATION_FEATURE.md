@@ -69,6 +69,16 @@ If your edited config has a Python error, XeFM logs it and falls back to built-i
 defaults rather than crashing; out-of-range values are still applied but logged
 as a `Config warning:`.
 
+## Language
+
+```python
+LANGUAGE = 'auto'   # 'auto' follows the OS; 'en' or 'ja' chooses one
+```
+
+The language of the menus and the action descriptions, and of the extensions
+that ship a translation. **Tools → Reload Configuration** applies it. See
+[Interface Language](LOCALIZATION_FEATURE.md).
+
 ## Appearance
 
 ### Fonts (GUI / desktop mode only)

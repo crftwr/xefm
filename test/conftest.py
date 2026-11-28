@@ -44,6 +44,12 @@ def pytest_configure(config):
     # sets it would have a delete in a test land in its own trash (#843).
     _saved_home_env["XDG_DATA_HOME"] = os.environ.get("XDG_DATA_HOME")
     os.environ["XDG_DATA_HOME"] = os.path.join(_fake_home, ".local", "share")
+    # LANGUAGE defaults to 'auto' (#882): on a runner whose OS is in Japanese
+    # every app a test builds would come up in Japanese. The OS is asked
+    # nothing; a test of the detection itself patches what it needs.
+    from xefm import i18n
+    i18n.real_system_language = i18n.system_language
+    i18n.system_language = lambda: i18n.SOURCE
 
 
 def pytest_unconfigure(config):

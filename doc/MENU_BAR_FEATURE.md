@@ -51,7 +51,9 @@ While a menu is open:
 - **↑/↓** move within the open menu;
 - **a letter by itself** picks items by first letter: a unique match runs
   immediately, several matches step the highlight through them (press Enter
-  on the one you mean);
+  on the one you mean). In a translated menu the letters stay those of the
+  English names and are shown after each name, as **ファイル(F)** (see
+  [Interface Language](LOCALIZATION_FEATURE.md#menu-letters));
 - **→** on an item with a submenu opens the submenu, **←** backs out of it;
 - **Enter** runs the highlighted item;
 - **Esc** (or the `menu` key again, or a click elsewhere) closes the menu.

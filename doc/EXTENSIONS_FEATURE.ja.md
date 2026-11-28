@@ -38,9 +38,9 @@ xefm ext upgrade compute-hash # just this one
 
 XeFM の中では次のように操作します。
 
-- インストールするには、**Tools ▸ Advanced ▸ Install Extension…** を選び、パッケージの場所を貼り付けます。`github:crftwr/xefm-extensions/compute-hash`、`https://` の zip の URL、パスなど、`xefm ext install` が受け付けるものなら何でも使えます。カーソルがパッケージのフォルダーや `.zip` の上にあれば、そのパスがすでに入力されているので、Enter でインストールできます。相対パスはアクティブなペインのフォルダーを基準にします。
-- **Tools ▸ Advanced ▸ Extensions…** は、どのパッケージが読み込まれたか、読み込まれなかったものはその理由を表示します。
-- **Tools ▸ Advanced ▸ Check for Extension Updates…** は新しいバージョンを探し、アップグレードを提案します。
+- インストールするには、**ツール ▸ 詳細設定 ▸ 拡張機能をインストール…**（Tools ▸ Advanced ▸ Install Extension…） を選び、パッケージの場所を貼り付けます。`github:crftwr/xefm-extensions/compute-hash`、`https://` の zip の URL、パスなど、`xefm ext install` が受け付けるものなら何でも使えます。カーソルがパッケージのフォルダーや `.zip` の上にあれば、そのパスがすでに入力されているので、Enter でインストールできます。相対パスはアクティブなペインのフォルダーを基準にします。
+- **ツール ▸ 詳細設定 ▸ 拡張機能…**（Tools ▸ Advanced ▸ Extensions…） は、どのパッケージが読み込まれたか、読み込まれなかったものはその理由を表示します。
+- **ツール ▸ 詳細設定 ▸ 拡張機能の更新を確認…**（Tools ▸ Advanced ▸ Check for Extension Updates…） は新しいバージョンを探し、アップグレードを提案します。
 
 ### 新しいバージョン
 
@@ -54,7 +54,7 @@ XeFM が自分から確認しに行くことはありません。確認には Gi
 
 インストールの前に、XeFM はパッケージを検査し、各項目がどのコードを実行するかも含めて、追加されるものをすべて表示します。拡張機能はあなたの権限で XeFM の中で動作し、サンドボックスはありません。信頼できるパッケージだけをインストールしてください。
 
-シェルからパッケージをインストール、アップグレード、または有効化した後は、設定を再読み込みする（**Tools ▸ Reload Configuration**）か、XeFM を再起動してください。XeFM の中から行った場合は、設定は自動的に再読み込みされます。
+シェルからパッケージをインストール、アップグレード、または有効化した後は、設定を再読み込みする（**ツール ▸ 設定を再読み込み**（Tools ▸ Reload Configuration））か、XeFM を再起動してください。XeFM の中から行った場合は、設定は自動的に再読み込みされます。
 
 ### 自分の config.py が常に優先されます
 

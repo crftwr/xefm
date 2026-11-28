@@ -2,7 +2,7 @@
 
 [English](QUICK_VIEW_FEATURE.md) \| 日本語
 
-**View → Quick View**（`quick_view`）を実行すると、**反対側のペインが、カーソル位置の項目のプレビューになります**。カーソルを動かすとプレビューもついてきます。もう一度実行するか、`Esc` を押すと閉じます。キーはキーマッププリセットによって異なります。[キーマッププリセット](KEYMAP_PRESETS_FEATURE.ja.md#すべてのキーの一覧)を参照してください。
+**表示 → クイックビュー**（View → Quick View、`quick_view`）を実行すると、**反対側のペインが、カーソル位置の項目のプレビューになります**。カーソルを動かすとプレビューもついてきます。もう一度実行するか、`Esc` を押すと閉じます。キーはキーマッププリセットによって異なります。[キーマッププリセット](KEYMAP_PRESETS_FEATURE.ja.md#すべてのキーの一覧)を参照してください。
 
 | カーソル位置の項目 | プレビューの表示内容 |
 |-----------------------|-------------------|
@@ -31,5 +31,5 @@
 
 ## 関連項目
 
-- [テキストビューアー](TEXT_VIEWER_FEATURE.ja.md)と[画像ビューアー](IMAGE_VIEWER_FEATURE.ja.md)：フル機能のビューアー（**File → Open With ▸ Viewer**）
-- [ファイルの詳細](FILE_DETAILS_FEATURE.ja.md)：ディスク上のサイズなど（**File → Details…**）
+- [テキストビューアー](TEXT_VIEWER_FEATURE.ja.md)と[画像ビューアー](IMAGE_VIEWER_FEATURE.ja.md)：フル機能のビューアー（**ファイル → このアプリで開く ▸ ビューアー**（File → Open With ▸ Viewer））
+- [ファイルの詳細](FILE_DETAILS_FEATURE.ja.md)：ディスク上のサイズなど（**ファイル → 詳細…**（File → Details…））

@@ -59,9 +59,10 @@ include = ["xefm*"]
 
 [tool.setuptools.package-data]
 # End-user external programs invoked by XeFM (xefm/tools/*), and the AI-agent
-# skill for XeFM (xefm/skills/, see `xefm skill`) with its references/. The
+# skill for XeFM (xefm/skills/, see `xefm skill`) with its references/, and the
+# UI translations (xefm/locales/, see xefm/i18n.py). The
 # ``_config.py`` template ships automatically as a package .py module.
-xefm = ["tools/*", "skills/*/*", "skills/*/*/*", "assets/*/*"]
+xefm = ["tools/*", "skills/*/*", "skills/*/*/*", "assets/*/*", "locales/*.toml"]
 
 [tool.setuptools.dynamic]
 version = { attr = "xefm.__version__" }

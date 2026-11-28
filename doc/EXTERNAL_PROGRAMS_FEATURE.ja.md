@@ -8,7 +8,7 @@
 
 ## キーバインド
 
-- `programs`（**Tools → External Programs…**）：外部プログラムのダイアログを開く
+- `programs`（**ツール → 外部プログラム…**（Tools → External Programs…））：外部プログラムのダイアログを開く
 - `subshell`：サブシェル（コマンドライン）モードに入る（別の機能です）
 
 キーはキーマッププリセットによって異なります。[キーマッププリセット](KEYMAP_PRESETS_FEATURE.ja.md#すべてのキーの一覧)を参照してください。
@@ -67,7 +67,7 @@ if len(selected) != 2:          # or: require a real selection
 
 ## 使い方
 
-1. **Tools → External Programs…**（`programs`）でプログラムのダイアログを開きます
+1. **ツール → 外部プログラム…**（Tools → External Programs…、`programs`）でプログラムのダイアログを開きます
 2. 検索できる一覧でプログラムを探して選びます
 3. Enter を押して起動します
 
@@ -168,7 +168,7 @@ XeFM には、実際の外部ツールをメニューに組み込む方法を示
 
 ## クイックリファレンス
 
-- `programs`（**Tools → External Programs…**）：外部プログラムのダイアログを開く
+- `programs`（**ツール → 外部プログラム…**（Tools → External Programs…））：外部プログラムのダイアログを開く
 - `subshell`：サブシェルモードを開く（別の機能）
 - 手早く済む特定の作業には外部プログラムを使う
 - 対話的なコマンドライン作業にはサブシェルモードを使う

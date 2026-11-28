@@ -76,7 +76,7 @@ brew install crftwr/tap/xefm
 
 デスクトップ版のパッケージは、それぞれの経路でアップグレードします。Microsoft Store 版は自動で更新されます。macOS では、新しい DMG を古いアプリの上にインストールします（Homebrew でインストールした場合は `brew upgrade --cask xefm` を実行します）。すでに *アプリケーション* にある DMG 版のコピーは、`brew install --cask --adopt crftwr/tap/xefm` で Homebrew の管理に移せます。
 
-**Help → Check for Updates…**（アップデートを確認）は、新しい XeFM が出ているかを PyPI に問い合わせ、出ていれば、このコピーのインストール方法に合うこの表の行を表示します（DMG と Windows の zip ではダウンロード先を表示します）。ネットワークに接続するのは、この項目を選んだときだけです。XeFM が自分から確認することはありません。Microsoft Store 版にはこの項目がありません。Store が最新に保つからです。
+**ヘルプ → アップデートを確認…**（Help → Check for Updates…）は、新しい XeFM が出ているかを PyPI に問い合わせ、出ていれば、このコピーのインストール方法に合うこの表の行を表示します（DMG と Windows の zip ではダウンロード先を表示します）。ネットワークに接続するのは、この項目を選んだときだけです。XeFM が自分から確認することはありません。Microsoft Store 版にはこの項目がありません。Store が最新に保つからです。
 
 ### インストールのトラブルシューティング
 
@@ -84,7 +84,7 @@ brew install crftwr/tap/xefm
 - pip から `error: externally-managed-environment` と表示される — [PEP 668](https://peps.python.org/pep-0668/) がシステムの Python（Homebrew、Debian/Ubuntu）を保護しています。pipx、uv、または virtualenv を使ってください
 - `uv tool upgrade xefm` から `` `xefm` is not installed `` と表示される — uv が管理するのは `uv tool install` でインストールしたものだけなので、そのコピーは pipx か pip の管理下にあります（または `uvx` がインストールせずに実行しました）。インストールしたときと同じツールでアップグレードしてください。上の表を参照してください
 
-**初回起動時：** XeFM が使うキーマッププリセットを尋ねます（[キーマッププリセット](KEYMAP_PRESETS_FEATURE.ja.md)を参照）。そのあとは矢印キーで移動、`Tab` でペインの切り替え、`F1` でヘルプ、**File → Quit** で終了です。
+**初回起動時：** XeFM が使うキーマッププリセットを尋ねます（[キーマッププリセット](KEYMAP_PRESETS_FEATURE.ja.md)を参照）。そのあとは矢印キーで移動、`Tab` でペインの切り替え、`F1` でヘルプ、**ファイル → 終了**（File → Quit）で終了です。
 
 ---
 
@@ -196,7 +196,7 @@ XeFM を初めて起動すると、次のものが表示されます。
 - `help`：ヘルプダイアログを表示。ほかのすべてのアクションのキーもここでわかります
 
 最初に `F1`（`help`）を押してください。このダイアログは自分の `KEY_BINDINGS` から作られるので、常にその設定に合ったキーの一覧です。
-- `quit`：XeFM を終了（**File → Quit**）
+- `quit`：XeFM を終了（**ファイル → 終了**（File → Quit））
 
 ---
 
@@ -222,6 +222,7 @@ XeFM を初めて起動すると、次のものが表示されます。
 **詳しいドキュメント**：
 - [配色](COLOR_SCHEMES_FEATURE.ja.md)
 - [全角文字への対応](WIDE_CHARACTER_SUPPORT_FEATURE.ja.md)
+- [表示言語](LOCALIZATION_FEATURE.ja.md) - メニューとアクションの説明を英語または日本語で表示
 
 ---
 
@@ -259,7 +260,7 @@ XeFM を初めて起動すると、次のものが表示されます。
 
 範囲の反対の端までカーソルを移動するには、矢印キーだけでなく検索も使えます。`isearch` を実行して名前を必要なだけ入力し、`isearch.accept`（Enter）を押すと、見つかったファイルにカーソルを置いたまま検索を終了します。そこで `select_range` を実行すれば範囲が選択されます。検索バーには意図的に範囲選択のキーがありません。検索バーのカーソルはマッチした項目にありますが、先に印を付けた項目はマッチしていないので、そこで範囲を選択すると、パターンにマッチしなかったファイルまで含まれてしまうからです。先に検索を終了すれば、キーは文字どおりの意味で動作します。
 
-既定のキーは `Shift-Space` ですが、ターミナルはこのキーを伝えられません。印字可能なキーには修飾キーを載せる余地がないので、POSIX のターミナルは単なるスペースとして伝え、1 つの項目の選択を切り替えてしまいます。Terminal.app、iTerm2、Linux のターミナルでは、ターミナルが伝えられるキーの組み合わせに割り当てるか、**Select → Select to Cursor** を使ってください。
+既定のキーは `Shift-Space` ですが、ターミナルはこのキーを伝えられません。印字可能なキーには修飾キーを載せる余地がないので、POSIX のターミナルは単なるスペースとして伝え、1 つの項目の選択を切り替えてしまいます。Terminal.app、iTerm2、Linux のターミナルでは、ターミナルが伝えられるキーの組み合わせに割り当てるか、**選択 → カーソル位置まで選択**（Select → Select to Cursor）を使ってください。
 
 ```python
 KEY_BINDINGS = {
@@ -481,7 +482,7 @@ s3://my-bucket/path/to/files/
 
 そのほかの表示の設定（ソート、隠しファイル、テーマ）も、メニューバーの **View** にあります。
 
-配色のテーマはメニューバー（**View → Theme**）で切り替えます。キーボードで順に切り替えたい場合は、`~/.xefm/config.py` で `toggle_color_scheme` にキーを割り当ててください。
+配色のテーマはメニューバー（**表示 → テーマ**（View → Theme））で切り替えます。キーボードで順に切り替えたい場合は、`~/.xefm/config.py` で `toggle_color_scheme` にキーを割り当ててください。
 
 ### 進捗のアニメーション
 ファイルの検索のような時間のかかる操作の間、XeFM は進捗をアニメーションで表示します。
@@ -494,7 +495,7 @@ s3://my-bucket/path/to/files/
 
 ### 設定ファイル
 XeFM は初回起動時に `~/.xefm/config.py` を作成します。次の方法で開けます。
-- メニューバーの **Tools → Edit Configuration…**
+- メニューバーの **ツール → 設定を編集…**（Tools → Edit Configuration…）
 - または `~/.xefm/config.py` を直接編集
 
 **設定の詳しいドキュメント**は、使えるすべてのオプション、例、おすすめの使い方を網羅した **[設定機能ガイド](CONFIGURATION_FEATURE.ja.md)** を参照してください。
@@ -539,7 +540,7 @@ KEY_BINDINGS = {
 **詳しいドキュメント**：[キーバインド](KEY_BINDINGS_FEATURE.ja.md)
 
 ### テーマ
-XeFM には複数の内蔵テーマ（Dark+、Light+、Monokai、Dracula、Nord、Solarized、Gruvbox Dark、Solarized Light）が付属していて、最後に使ったテーマを覚えています。実行中は **View → Theme ▸ Next Theme** で順に切り替えるか、**View → Theme** から選びます。独自のテーマは設定の `THEMES` 辞書で定義します。
+XeFM には複数の内蔵テーマ（Dark+、Light+、Monokai、Dracula、Nord、Solarized、Gruvbox Dark、Solarized Light）が付属していて、最後に使ったテーマを覚えています。実行中は **表示 → テーマ ▸ 次のテーマ**（View → Theme ▸ Next Theme）で順に切り替えるか、**表示 → テーマ**（View → Theme）から選びます。独自のテーマは設定の `THEMES` 辞書で定義します。
 
 **詳しいドキュメント**：[配色](COLOR_SCHEMES_FEATURE.ja.md)
 
@@ -643,7 +644,7 @@ AWS の認証情報とバケットの権限を確認してください
 
 ### ヘルプ
 - **F1** を押すと内蔵のヘルプが表示されます
-- **Tools → Command Palette…** で[コマンドパレット](COMMAND_PALETTE_FEATURE.ja.md)が開きます。どのアクションも名前で探して、キーを確かめ、実行できます
+- **ツール → コマンドパレット…**（Tools → Command Palette…）で[コマンドパレット](COMMAND_PALETTE_FEATURE.ja.md)が開きます。どのアクションも名前で探して、キーを確かめ、実行できます
 - 下の機能ドキュメントを確認してください
 - コマンドラインオプションの `--help` を使ってください
 - [XeFM wiki](https://github.com/crftwr/xefm/wiki) にはレシピとコミュニティの拡張機能がまとめられています
@@ -776,7 +777,7 @@ KEY_BINDINGS = {
 ### 効率よく使うためのヒント
 1. **Tab をよく使う**：ペインのすばやい切り替えが効率の鍵です
 2. **複数選択を覚える**：`toggle_select_down` で複数のファイルを選択してから操作します
-3. **インクリメンタルサーチを使う**：`isearch`（**View → Find…**）を実行して入力を始めると、ファイルが絞り込まれます
+3. **インクリメンタルサーチを使う**：`isearch`（**表示 → 検索…**（View → Find…））を実行して入力を始めると、ファイルが絞り込まれます
 4. **キーバインドをカスタマイズする**：XeFM を自分の作業の流れに合わせます
 5. **お気に入りを使う**：よく開くディレクトリをブックマークしておきます
 
@@ -786,12 +787,12 @@ KEY_BINDINGS = {
 1. 左ペインで移動元のディレクトリに移動します
 2. 右ペインで移動先に移動します
 3. `toggle_select_down` でファイルを選択します
-4. **File → Copy to Other Pane** でコピー、**File → Move to Other Pane** で移動します
+4. **ファイル → 反対側のペインへコピー**（File → Copy to Other Pane）でコピー、**ファイル → 反対側のペインへ移動**（File → Move to Other Pane）で移動します
 
 #### 開発の作業
 1. プロジェクトのディレクトリをお気に入りに登録します
 2. git の操作には外部プログラムを使います
-3. `edit_files`（**File → Open With ▸ Text Editor**）でファイルを編集します
+3. `edit_files`（**ファイル → このアプリで開く ▸ テキストエディター**（File → Open With ▸ Text Editor））でファイルを編集します
 4. 内容検索でコードを探します
 
 #### S3 のデータ管理

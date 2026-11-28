@@ -60,6 +60,7 @@ never drift; the new dotted actions declare theirs here.
 from dataclasses import dataclass
 from typing import Callable, Iterable
 
+from xefm import i18n as _i18n
 from xefm.log_manager import getLogger
 from xefm.search_options import SEARCH_OPTIONS
 from xefm.search_filters import SEARCH_FILTERS
@@ -404,9 +405,20 @@ def _new_registry() -> ActionRegistry:
 # when a key matches both, and the order the generated help lists them. Actions
 # whose ``default_keys`` are omitted read them from the AFX keymap table.
 
-def _a(name, context, description, **kw) -> Action:
+#: The built-in actions' one-line descriptions, in English: ``[action]`` of the
+#: core's ``en.toml``, keyed by :func:`xefm.i18n.action_id` (#882). The screen
+#: shows them in the user's language; this English is what the CLI, xefmctl and
+#: ``ctx.actions()`` report.
+_DESCRIPTIONS: dict[str, str] = _i18n.read_source(_i18n.CORE_LOCALES).get("action", {})
+
+
+def _a(name, context, **kw) -> Action:
     if context in (FILER, COMMON):
         kw.setdefault("details", _DETAILS.get(name, ""))
+    description = _DESCRIPTIONS.get(_i18n.action_id(name, context), "")
+    if not description:
+        logger.warning(f"No description for the built-in action {name!r} "
+                       f"({context}) in en.toml")
     return Action(name=name, context=context, description=description, **kw)
 
 
@@ -1011,53 +1023,53 @@ _DETAILS: dict[str, str] = {
 
 
 _COMMON_ACTIONS = [
-    _a("quit", COMMON, "Quit XeFM — or close the open viewer"),
+    _a("quit", COMMON),
     # The platform's way to quit (Cmd-Q, Alt-F4, the close button): from
     # anywhere — a dialog or a viewer open too — and asking only while a task
     # runs. ``quit`` always asks, and in a viewer closes the viewer.
-    _a("quit_app", COMMON, "Quit XeFM from anywhere, asking first only while a task is running"),
-    _a("help", COMMON, "Show the key bindings for what is on screen"),
-    _a("isearch", COMMON, "Incremental search",
+    _a("quit_app", COMMON),
+    _a("help", COMMON),
+    _a("isearch", COMMON,
        aliases=("search",)),
-    _a("edit_file", COMMON, "Edit the focused file in the configured text editor"),
-    _a("edit_files", COMMON, "Edit the selected files in the configured text editor"),
+    _a("edit_file", COMMON),
+    _a("edit_files", COMMON),
 ]
 
 _FILER_ACTIONS = [
     # Navigation
-    _a("cursor_up", FILER, "Move the cursor up one item"),
-    _a("cursor_down", FILER, "Move the cursor down one item"),
-    _a("page_up", FILER, "Move the cursor up one page"),
-    _a("page_down", FILER, "Move the cursor down one page"),
+    _a("cursor_up", FILER),
+    _a("cursor_down", FILER),
+    _a("page_up", FILER),
+    _a("page_down", FILER),
     # Vim's Ctrl-D / Ctrl-U (#587): half of what the pane shows.
-    _a("half_page_up", FILER, "Move the cursor up half a screen"),
-    _a("half_page_down", FILER, "Move the cursor down half a screen"),
-    _a("cursor_top", FILER, "Move the cursor to the first item"),
-    _a("cursor_bottom", FILER, "Move the cursor to the last item"),
-    _a("open_item", FILER, "Open the file, or enter the directory"),
-    _a("open_with_os", FILER, "Open with the OS default application"),
-    _a("open_items_with_os", FILER, "Open the selection with the OS default applications"),
-    _a("open_with", FILER, "Choose the application that opens the selection"),
-    _a("reveal_in_os", FILER, "Reveal in the OS file manager"),
-    _a("go_parent", FILER, "Go to the parent directory"),
-    _a("go_root", FILER, "Go to the root of the current drive or location"),
-    _a("switch_pane", FILER, "Switch between the left and right panes"),
-    _a("nav_left", FILER, "Focus the left pane, or go to the parent"),
-    _a("nav_right", FILER, "Focus the right pane, or go to the parent"),
-    _a("focus_left", FILER, "Focus the left pane"),
-    _a("focus_right", FILER, "Focus the right pane"),
+    _a("half_page_up", FILER),
+    _a("half_page_down", FILER),
+    _a("cursor_top", FILER),
+    _a("cursor_bottom", FILER),
+    _a("open_item", FILER),
+    _a("open_with_os", FILER),
+    _a("open_items_with_os", FILER),
+    _a("open_with", FILER),
+    _a("reveal_in_os", FILER),
+    _a("go_parent", FILER),
+    _a("go_root", FILER),
+    _a("switch_pane", FILER),
+    _a("nav_left", FILER),
+    _a("nav_right", FILER),
+    _a("focus_left", FILER),
+    _a("focus_right", FILER),
     # Selection
-    _a("toggle_select_down", FILER, "Toggle selection and move down",
+    _a("toggle_select_down", FILER,
        aliases=("select_file",)),
-    _a("toggle_select_up", FILER, "Toggle selection and move up",
+    _a("toggle_select_up", FILER,
        aliases=("select_file_up",)),
     # vifm's t (#587): mark or unmark, and stay.
-    _a("toggle_select_in_place", FILER, "Toggle selection without moving the cursor"),
-    _a("select_all", FILER, "Select every item"),
-    _a("unselect_all", FILER, "Clear the selection"),
-    _a("toggle_select_files", FILER, "Toggle selection of every file",
+    _a("toggle_select_in_place", FILER),
+    _a("select_all", FILER),
+    _a("unselect_all", FILER),
+    _a("toggle_select_files", FILER,
        aliases=("select_all_files",)),
-    _a("toggle_select_items", FILER, "Toggle selection of every item",
+    _a("toggle_select_items", FILER,
        aliases=("select_all_items",)),
     # The keyboard's Shift-click: mark one item, move the cursor, and this fills
     # the span between them. Shift is what other applications spend on a range,
@@ -1069,193 +1081,179 @@ _FILER_ACTIONS = [
     # Deliberate, and documented for rebinding — the desktop app and the Windows
     # console, where the gesture is a convention users already have, are worth
     # more than a key no surface reads as "range".
-    _a("select_range", FILER, "Select from the nearest selected item to the cursor"),
+    _a("select_range", FILER),
     # Vim's n / N (#587): the last incremental search's pattern, again, with
     # the bar closed.
-    _a("search_next", FILER, "Go to the next match of the last incremental search"),
-    _a("search_prev", FILER, "Go to the previous match of the last incremental search"),
+    _a("search_next", FILER),
+    _a("search_prev", FILER),
     # #544. ' and " (Shift-') are cfiler's keys for the same thing, next to the
     # filter's ; and : — see the File Selection block of _config.py.
-    _a("select_by_pattern", FILER, "Select the files matching a pattern"),
-    _a("unselect_by_pattern", FILER, "Unselect the files matching a pattern"),
+    _a("select_by_pattern", FILER),
+    _a("unselect_by_pattern", FILER),
     # Unbound: the Select menu and the palette carry it.
-    _a("select_same_extension", FILER,
-       "Select every file with the cursor file's extension", default_keys=()),
-    _a("cursor_next_selected", FILER, "Jump to the next selected item"),
-    _a("cursor_prev_selected", FILER, "Jump to the previous selected item"),
+    _a("select_same_extension", FILER, default_keys=()),
+    _a("cursor_next_selected", FILER),
+    _a("cursor_prev_selected", FILER),
     # Clipboard
-    _a("copy_names", FILER, "Copy the file name(s) to the clipboard"),
-    _a("copy_paths", FILER, "Copy the full path(s) to the clipboard"),
+    _a("copy_names", FILER),
+    _a("copy_paths", FILER),
     # File operations
-    _a("copy_files", FILER, "Copy the selection to the other pane"),
-    _a("move_files", FILER, "Move the selection to the other pane"),
-    _a("copy_files_to", FILER, "Copy the selection to a directory typed in a prompt"),
-    _a("move_files_to", FILER, "Move the selection to a directory typed in a prompt"),
-    _a("duplicate_files", FILER, "Duplicate the selection in place",
+    _a("copy_files", FILER),
+    _a("move_files", FILER),
+    _a("copy_files_to", FILER),
+    _a("move_files_to", FILER),
+    _a("duplicate_files", FILER,
        default_keys=()),
-    _a("delete_files", FILER, "Move the selection to the Trash (or delete it where there is none)"),
-    _a("delete_permanently", FILER, "Delete the selection for good, skipping the Trash"),
-    _a("rename", FILER, "Rename the focused item, or batch-rename the selection",
+    _a("delete_files", FILER),
+    _a("delete_permanently", FILER),
+    _a("rename", FILER,
        aliases=("rename_file",)),
-    _a("rename_in_editor", FILER, "Rename the selection by editing its names in TEXT_EDITOR"),
-    _a("create_file", FILER, "Create a new file"),
-    _a("create_directory", FILER, "Create a new directory"),
+    _a("rename_in_editor", FILER),
+    _a("create_file", FILER),
+    _a("create_directory", FILER),
     # Viewing
-    _a("view_file", FILER, "View the focused file in the built-in viewer"),
-    _a("view_files", FILER, "View the selected files"),
-    _a("file_details", FILER, "Show details for the focused item"),
-    _a("diff_files", FILER, "Compare two files side by side"),
-    _a("diff_directories", FILER, "Compare two directories recursively"),
+    _a("view_file", FILER),
+    _a("view_files", FILER),
+    _a("file_details", FILER),
+    _a("diff_files", FILER),
+    _a("diff_directories", FILER),
     # Archives
-    _a("create_archive", FILER, "Create an archive from the selection"),
-    _a("extract_archive", FILER, "Extract the selected archive(s)"),
+    _a("create_archive", FILER),
+    _a("extract_archive", FILER),
     # Search and filter
-    _a("find_files", FILER, "Search for files by name",
+    _a("find_files", FILER,
        aliases=("search_dialog",)),
-    _a("find_in_files", FILER, "Search inside files",
+    _a("find_in_files", FILER,
        aliases=("search_content",)),
-    _a("filter", FILER, "Filter the listing by a filename pattern"),
-    _a("clear_filter", FILER, "Clear the filename filter"),
+    _a("filter", FILER),
+    _a("clear_filter", FILER),
     # Sorting
-    _a("sort", FILER, "Open the sort dialog",
+    _a("sort", FILER,
        aliases=("sort_menu",)),
-    _a("quick_sort_name", FILER, "Sort by name"),
-    _a("quick_sort_ext", FILER, "Sort by extension"),
-    _a("quick_sort_size", FILER, "Sort by size"),
-    _a("quick_sort_date", FILER, "Sort by modification date"),
+    _a("quick_sort_name", FILER),
+    _a("quick_sort_ext", FILER),
+    _a("quick_sort_size", FILER),
+    _a("quick_sort_date", FILER),
     # Directory navigation
-    _a("favorites", FILER, "Go to a favorite directory or file"),
-    _a("add_favorite", FILER,
-       "Add a favorite, or tag the selection"),
+    _a("favorites", FILER),
+    _a("add_favorite", FILER),
     # The right-click menus from the keyboard, cfiler's pair: the item's, and
     # the directory's.
-    _a("context_menu", FILER, "Open the context menu for the item under the cursor"),
-    _a("context_menu_dir", FILER, "Open the context menu for the current directory"),
-    _a("jump_to_path", FILER, "Jump to a typed path"),
-    _a("history", FILER, "Go to a recently visited directory"),
-    _a("go_back", FILER, "Go back to the directory shown before"),
-    _a("go_forward", FILER, "Go forward again after going back"),
-    _a("drives", FILER, "Show drives and volumes",
+    _a("context_menu", FILER),
+    _a("context_menu_dir", FILER),
+    _a("jump_to_path", FILER),
+    _a("history", FILER),
+    _a("go_back", FILER),
+    _a("go_forward", FILER),
+    _a("drives", FILER,
        aliases=("drives_dialog",)),
-    _a("connect_server", FILER, "Connect to a network server",
+    _a("connect_server", FILER,
        aliases=("connect_to_server",)),
     # Every file below the directory as one list (#547). Shift-B rather than
     # Ctrl-B, which is tmux's prefix and would never reach XeFM inside it.
-    _a("flat_view", FILER, "Show every file below this directory as one list"),
+    _a("flat_view", FILER),
     # A list of paths in place of a directory (Go > Open List), "open" as
     # open_item opens an archive: the pane shows something else, and
     # go_parent leaves it. Unbound. Not "paste" -- nothing is written, and a
     # paste-like key is what #342's paste will want.
-    _a("open_list_from_clipboard", FILER,
-       "Open the paths on the clipboard as the pane's list", default_keys=()),
-    _a("open_list_from_command", FILER,
-       "Open the paths a command prints as the pane's list", default_keys=()),
+    _a("open_list_from_clipboard", FILER, default_keys=()),
+    _a("open_list_from_command", FILER, default_keys=()),
     _a("open_list_from_file", FILER,
-       "Open the list file under the cursor as the pane's list",
        default_keys=()),
     # The OS search index (#579): Spotlight on macOS, Windows Search on Windows.
-    _a("index_search", FILER, "Search the OS index under this folder"),
-    _a("find_by_tag", FILER, "Find the files with a tag under this folder"),
+    _a("index_search", FILER),
+    _a("find_by_tag", FILER),
     # The file clipboard (#577): copy / cut now, paste wherever you go next.
     # Letters (Y, Shift-Y, G) as well as chords, so it is an expert path too.
-    _a("clipboard_copy", FILER, "Copy files to the clipboard"),
-    _a("clipboard_cut", FILER, "Cut files to the clipboard"),
-    _a("clipboard_paste", FILER, "Paste the clipboard into this folder"),
-    _a("clipboard_clear", FILER, "Empty the file clipboard", default_keys=()),
-    _a("clipboard_show", FILER, "Show what the file clipboard holds", default_keys=()),
+    _a("clipboard_copy", FILER),
+    _a("clipboard_cut", FILER),
+    _a("clipboard_paste", FILER),
+    _a("clipboard_clear", FILER, default_keys=()),
+    _a("clipboard_show", FILER, default_keys=()),
     # Quick view (#569): the other pane previews the cursor item.
-    _a("quick_view", FILER, "Preview the item under the cursor in the other pane"),
+    _a("quick_view", FILER),
     # Background jobs (#567). Ctrl-G: a plain Ctrl+letter every terminal sends
     # and nothing else uses.
-    _a("jobs", FILER, "List background jobs"),
+    _a("jobs", FILER),
     # Similar-file scans (#571), run by similar-files as their own process.
     # Unbound: the Tools menu and the palette reach it.
-    _a("find_similar", FILER, "Find identical files, or similar images, videos or audio",
+    _a("find_similar", FILER,
        default_keys=()),
     # Folder tabs (#563), per pane. All on keys a terminal delivers: Ctrl-TAB
     # never arrives there, so next/previous are Ctrl-PAGE_DOWN / Ctrl-PAGE_UP.
-    _a("new_tab", FILER, "Open a new folder tab in this pane, at the same place"),
-    _a("open_in_new_tab", FILER, "Open the directory under the cursor in a new folder tab"),
-    _a("close_tab", FILER, "Close this pane's current folder tab"),
-    _a("next_tab", FILER, "Show this pane's next folder tab"),
-    _a("prev_tab", FILER, "Show this pane's previous folder tab"),
-    _a("move_tab_left", FILER, "Move this pane's current folder tab one place left"),
-    _a("move_tab_right", FILER, "Move this pane's current folder tab one place right"),
+    _a("new_tab", FILER),
+    _a("open_in_new_tab", FILER),
+    _a("close_tab", FILER),
+    _a("next_tab", FILER),
+    _a("prev_tab", FILER),
+    _a("move_tab_left", FILER),
+    _a("move_tab_right", FILER),
     # Panes
-    _a("sync_current_to_other", FILER, "Go to the other pane's directory"),
-    _a("sync_other_to_current", FILER, "Send this directory to the other pane"),
-    _a("compare_selection", FILER, "Select by comparison with the other pane"),
-    _a("adjust_pane_left", FILER, "Make the left pane smaller"),
-    _a("adjust_pane_right", FILER, "Make the left pane larger"),
-    _a("reset_pane_boundary", FILER, "Reset the pane split to 50 / 50"),
+    _a("sync_current_to_other", FILER),
+    _a("sync_other_to_current", FILER),
+    _a("compare_selection", FILER),
+    _a("adjust_pane_left", FILER),
+    _a("adjust_pane_right", FILER),
+    _a("reset_pane_boundary", FILER),
     # Log pane
-    _a("adjust_log_up", FILER, "Make the log pane larger"),
-    _a("adjust_log_down", FILER, "Make the log pane smaller"),
-    _a("reset_log_height", FILER, "Reset the log pane height"),
-    _a("scroll_log_up", FILER, "Scroll the log up one line"),
-    _a("scroll_log_down", FILER, "Scroll the log down one line"),
-    _a("scroll_log_page_up", FILER, "Scroll the log up one page"),
-    _a("scroll_log_page_down", FILER, "Scroll the log down one page"),
+    _a("adjust_log_up", FILER),
+    _a("adjust_log_down", FILER),
+    _a("reset_log_height", FILER),
+    _a("scroll_log_up", FILER),
+    _a("scroll_log_down", FILER),
+    _a("scroll_log_page_up", FILER),
+    _a("scroll_log_page_down", FILER),
     # Both reach into the log without needing focus, exactly as the seven above
     # do — see XeFMApp.copy_log_selection. The selection one carries the copy
     # chord it has always answered (Cmd-C / Ctrl-C, issue #360); the whole-log
     # one ships unbound and is reached from the Edit menu.
-    _a("copy_log_selection", FILER,
-       "Copy the log pane's selected text to the clipboard"),
-    _a("copy_log_all", FILER, "Copy the whole log to the clipboard"),
+    _a("copy_log_selection", FILER),
+    _a("copy_log_all", FILER),
     # Appearance
-    _a("toggle_hidden", FILER, "Show or hide hidden files"),
-    _a("toggle_color_scheme", COMMON, "Cycle to the next color theme"),
-    _a("increase_font_size", COMMON, "Make the text larger until XeFM quits"),
-    _a("decrease_font_size", COMMON, "Make the text smaller until XeFM quits"),
-    _a("reset_font_size", COMMON, "Put the text back to FONT_SIZE"),
-    _a("choose_layout", FILER, "Choose how the pane presents its rows", default_keys=()),
-    _a("choose_extras", FILER, "Turn an extra such as Git status on or off in this tab",
+    _a("toggle_hidden", FILER),
+    _a("toggle_color_scheme", COMMON),
+    _a("increase_font_size", COMMON),
+    _a("decrease_font_size", COMMON),
+    _a("reset_font_size", COMMON),
+    _a("choose_layout", FILER, default_keys=()),
+    _a("choose_extras", FILER,
        default_keys=()),
     _a("resolve_attribute", FILER,
-       "Work out an attribute that takes time, such as a folder's total size",
        default_keys=()),
-    _a("redraw", FILER, "Redraw the screen"),
-    _a("reread", FILER, "Re-read both panes' directories", default_keys=()),
-    _a("menu", FILER, "Open the menu bar"),
+    _a("redraw", FILER),
+    _a("reread", FILER, default_keys=()),
+    _a("menu", FILER),
     # Every action of the file list, searchable and runnable — the long tail
     # the menu bar deliberately leaves out (discussion #550).
     # Common since #900: the palette opens over a viewer or the terminal too,
     # offering that surface's actions first.
-    _a("command_palette", COMMON, "Search every action by name and run it"),
-    _a("choose_keymap", COMMON, "Choose the keymap preset"),
+    _a("command_palette", COMMON),
+    _a("choose_keymap", COMMON),
     # External programs and configuration
-    _a("programs", FILER, "Run an external program"),
-    _a("subshell", FILER,
-       "Go to the terminal screen used last (a shell or a program), or open a shell in this directory"),
-    _a("new_shell", FILER, "Open another shell session in this directory"),
-    _a("screens", COMMON,
-       "List every screen, to go to, close or rename one"),
-    _a("switch_screen", COMMON,
-       "Switch between the file manager and the screen used last"),
-    _a("next_screen", COMMON, "Go to the window's next tab"),
-    _a("prev_screen", COMMON, "Go to the window's previous tab"),
-    _a("move_screen_left", COMMON, "Move the window's current tab one place left"),
-    _a("move_screen_right", COMMON, "Move the window's current tab one place right"),
-    _a("agent", FILER,
-       "Go to the AI agent session used last, or open one in this directory"),
-    _a("new_agent", FILER, "Open another AI agent session in this directory"),
-    _a("resume_agent", COMMON, "Pick up an AI conversation closed in XeFM"),
-    _a("ask_agent", FILER, "Ask an AI agent about the selection"),
-    _a("edit_config", COMMON, "Edit config.py, then reload it"),
-    _a("reload_config", COMMON, "Re-read config.py and apply it live"),
-    _a("install_extension", FILER,
-       "Install an extension package from a folder, a .zip, a URL or GitHub"),
-    _a("extensions", FILER, "List the extension packages and whether they loaded"),
-    _a("check_extension_updates", FILER,
-       "Look for newer versions of the installed extension packages"),
-    _a("sync_python_packages", FILER,
-       "Install the Python packages ~/.xefm/requirements.txt lists"),
+    _a("programs", FILER),
+    _a("subshell", FILER),
+    _a("new_shell", FILER),
+    _a("screens", COMMON),
+    _a("switch_screen", COMMON),
+    _a("next_screen", COMMON),
+    _a("prev_screen", COMMON),
+    _a("move_screen_left", COMMON),
+    _a("move_screen_right", COMMON),
+    _a("agent", FILER),
+    _a("new_agent", FILER),
+    _a("resume_agent", COMMON),
+    _a("ask_agent", FILER),
+    _a("edit_config", COMMON),
+    _a("reload_config", COMMON),
+    _a("install_extension", FILER),
+    _a("extensions", FILER),
+    _a("check_extension_updates", FILER),
+    _a("sync_python_packages", FILER),
     # Help
-    _a("open_documentation", FILER, "Open the XeFM documentation in the browser"),
-    _a("release_notes", FILER, "Open the release notes of this XeFM version"),
-    _a("report_issue", FILER, "Open a bug report with this XeFM's details filled in"),
-    _a("check_for_updates", FILER, "Look for a newer version of XeFM"),
+    _a("open_documentation", FILER),
+    _a("release_notes", FILER),
+    _a("report_issue", FILER),
+    _a("check_for_updates", FILER),
 ]
 
 _TEXT_VIEWER_ACTIONS = [
@@ -1266,105 +1264,97 @@ _TEXT_VIEWER_ACTIONS = [
     # is then a no-op for every existing config — same name, another handler,
     # the way ``copy_files`` already works in both ``filer`` and ``dir_diff``.
     # Qualifying them would have spent the very names that makes possible.
-    _a("toggle_wrap", TEXT_VIEWER, "Toggle line wrapping"),
-    _a("toggle_view_mode", TEXT_VIEWER, "Toggle the rendered / raw view"),
-    _a("change_encoding", TEXT_VIEWER, "Choose the text encoding"),
+    _a("toggle_wrap", TEXT_VIEWER),
+    _a("toggle_view_mode", TEXT_VIEWER),
+    _a("change_encoding", TEXT_VIEWER),
     # XeFM's terminal (#900)
-    _a("terminal.close", TERMINAL,
-       "Close the terminal and return to the panes, stopping a program still running"),
-    _a("terminal.screens", TERMINAL,
-       "List every screen, to go to, close or rename one"),
-    _a("terminal.switch_screen", TERMINAL, "Go back to the file manager"),
-    _a("terminal.new", TERMINAL, "Start another session: a shell or an AI agent"),
+    _a("terminal.close", TERMINAL),
+    _a("terminal.screens", TERMINAL),
+    _a("terminal.switch_screen", TERMINAL),
+    _a("terminal.new", TERMINAL),
     # The AI agent conversation XeFM draws (#959): the same moves as the
     # terminal's, under its own names.
-    _a("agent_chat.close", AGENT_CHAT,
-       "Close the conversation and return to the panes (it can be resumed)"),
-    _a("agent_chat.screens", AGENT_CHAT,
-       "List every screen, to go to, close or rename one"),
-    _a("agent_chat.switch_screen", AGENT_CHAT, "Go back to the file manager"),
-    _a("agent_chat.new", AGENT_CHAT, "Start another session: a shell or an AI agent"),
-    _a("text_viewer.scroll_up", TEXT_VIEWER, "Scroll up one line",
+    _a("agent_chat.close", AGENT_CHAT),
+    _a("agent_chat.screens", AGENT_CHAT),
+    _a("agent_chat.switch_screen", AGENT_CHAT),
+    _a("agent_chat.new", AGENT_CHAT),
+    _a("text_viewer.scroll_up", TEXT_VIEWER,
        default_keys=("UP",)),
-    _a("text_viewer.scroll_down", TEXT_VIEWER, "Scroll down one line",
+    _a("text_viewer.scroll_down", TEXT_VIEWER,
        default_keys=("DOWN",)),
-    _a("text_viewer.page_up", TEXT_VIEWER, "Scroll up one page",
+    _a("text_viewer.page_up", TEXT_VIEWER,
        default_keys=("PAGE_UP",)),
-    _a("text_viewer.page_down", TEXT_VIEWER, "Scroll down one page",
+    _a("text_viewer.page_down", TEXT_VIEWER,
        default_keys=("PAGE_DOWN",)),
-    _a("text_viewer.scroll_top", TEXT_VIEWER, "Go to the top",
+    _a("text_viewer.scroll_top", TEXT_VIEWER,
        default_keys=("HOME",)),
-    _a("text_viewer.scroll_bottom", TEXT_VIEWER, "Go to the bottom",
+    _a("text_viewer.scroll_bottom", TEXT_VIEWER,
        default_keys=("END",)),
-    _a("text_viewer.scroll_left", TEXT_VIEWER, "Scroll left (unwrapped only)",
+    _a("text_viewer.scroll_left", TEXT_VIEWER,
        default_keys=("LEFT",)),
-    _a("text_viewer.scroll_right", TEXT_VIEWER, "Scroll right (unwrapped only)",
+    _a("text_viewer.scroll_right", TEXT_VIEWER,
        default_keys=("RIGHT",)),
     # Qualified, unlike the file list's 'search_next': the Vim style's 'n' is
     # that one, and the diff viewer's 'n' jumps blocks. Unbound by default;
     # the Orthodox and OS native presets give them their viewers' keys (#737).
-    _a("text_viewer.search_next", TEXT_VIEWER,
-       "Find the next match of the last search", default_keys=()),
-    _a("text_viewer.search_prev", TEXT_VIEWER,
-       "Find the previous match of the last search", default_keys=()),
+    _a("text_viewer.search_next", TEXT_VIEWER, default_keys=()),
+    _a("text_viewer.search_prev", TEXT_VIEWER, default_keys=()),
 ]
 
 _IMAGE_VIEWER_ACTIONS = [
     # 'pan_*', not 'scroll_*': these move the viewport over a zoomed image,
     # which the code (``_pan_by``) and the help have always called panning.
-    _a("image_viewer.zoom_in", IMAGE_VIEWER, "Zoom in",
+    _a("image_viewer.zoom_in", IMAGE_VIEWER,
        aliases=("image_zoom_in",)),
-    _a("image_viewer.zoom_out", IMAGE_VIEWER, "Zoom out",
+    _a("image_viewer.zoom_out", IMAGE_VIEWER,
        aliases=("image_zoom_out",)),
-    _a("image_viewer.zoom_reset", IMAGE_VIEWER, "Fit the whole image to the window",
+    _a("image_viewer.zoom_reset", IMAGE_VIEWER,
        aliases=("image_zoom_reset",)),
-    _a("image_viewer.next", IMAGE_VIEWER, "Next image in the file list",
+    _a("image_viewer.next", IMAGE_VIEWER,
        aliases=("image_next",)),
-    _a("image_viewer.prev", IMAGE_VIEWER, "Previous image in the file list",
+    _a("image_viewer.prev", IMAGE_VIEWER,
        aliases=("image_prev",)),
-    _a("image_viewer.pan_up", IMAGE_VIEWER, "Pan up (while zoomed in)",
+    _a("image_viewer.pan_up", IMAGE_VIEWER,
        aliases=("image_scroll_up",)),
-    _a("image_viewer.pan_down", IMAGE_VIEWER, "Pan down (while zoomed in)",
+    _a("image_viewer.pan_down", IMAGE_VIEWER,
        aliases=("image_scroll_down",)),
-    _a("image_viewer.pan_left", IMAGE_VIEWER, "Pan left (while zoomed in)",
+    _a("image_viewer.pan_left", IMAGE_VIEWER,
        aliases=("image_scroll_left",)),
-    _a("image_viewer.pan_right", IMAGE_VIEWER, "Pan right (while zoomed in)",
+    _a("image_viewer.pan_right", IMAGE_VIEWER,
        aliases=("image_scroll_right",)),
-    _a("image_viewer.first", IMAGE_VIEWER, "First image in the file list",
+    _a("image_viewer.first", IMAGE_VIEWER,
        default_keys=("HOME",)),
-    _a("image_viewer.last", IMAGE_VIEWER, "Last image in the file list",
+    _a("image_viewer.last", IMAGE_VIEWER,
        default_keys=("END",)),
 ]
 
 _FILE_DIFF_ACTIONS = [
-    _a("file_diff.next_block", FILE_DIFF, "Next diff block",
+    _a("file_diff.next_block", FILE_DIFF,
        default_keys=("n",)),
     # 'Shift-N', not 'N': a bare letter token means the unshifted key (see
     # KeyBindings._parse_key_expression), so 'N' would be the same binding as
     # 'n'. The shifted form is what the raw ``event.char == "N"`` test this
     # replaced actually matched.
-    _a("file_diff.prev_block", FILE_DIFF, "Previous diff block",
+    _a("file_diff.prev_block", FILE_DIFF,
        default_keys=("Shift-N",)),
-    _a("file_diff.scroll_up", FILE_DIFF, "Scroll up one line",
+    _a("file_diff.scroll_up", FILE_DIFF,
        default_keys=("UP",)),
-    _a("file_diff.scroll_down", FILE_DIFF, "Scroll down one line",
+    _a("file_diff.scroll_down", FILE_DIFF,
        default_keys=("DOWN",)),
-    _a("file_diff.page_up", FILE_DIFF, "Scroll up one page",
+    _a("file_diff.page_up", FILE_DIFF,
        default_keys=("PAGE_UP",)),
-    _a("file_diff.page_down", FILE_DIFF, "Scroll down one page",
+    _a("file_diff.page_down", FILE_DIFF,
        default_keys=("PAGE_DOWN",)),
-    _a("file_diff.scroll_top", FILE_DIFF, "Go to the top",
+    _a("file_diff.scroll_top", FILE_DIFF,
        default_keys=("HOME",)),
-    _a("file_diff.scroll_bottom", FILE_DIFF, "Go to the bottom",
+    _a("file_diff.scroll_bottom", FILE_DIFF,
        default_keys=("END",)),
-    _a("file_diff.scroll_left", FILE_DIFF, "Scroll left",
+    _a("file_diff.scroll_left", FILE_DIFF,
        default_keys=("LEFT",)),
-    _a("file_diff.scroll_right", FILE_DIFF, "Scroll right",
+    _a("file_diff.scroll_right", FILE_DIFF,
        default_keys=("RIGHT",)),
-    _a("file_diff.search_next", FILE_DIFF,
-       "Find the next match of the last search", default_keys=()),
-    _a("file_diff.search_prev", FILE_DIFF,
-       "Find the previous match of the last search", default_keys=()),
+    _a("file_diff.search_next", FILE_DIFF, default_keys=()),
+    _a("file_diff.search_prev", FILE_DIFF, default_keys=()),
 ]
 
 _DIR_DIFF_ACTIONS = [
@@ -1372,49 +1362,48 @@ _DIR_DIFF_ACTIONS = [
     # Registered here under the same names the file list uses, so one rebind of
     # 'copy_files' moves both. The focused node stands in for a selection, hence
     # the 'required' bindings still firing.
-    _a("copy_files", DIR_DIFF, "Copy the focused node to the other side"),
-    _a("move_files", DIR_DIFF, "Move the focused node to the other side"),
-    _a("delete_files", DIR_DIFF, "Delete the focused node"),
-    _a("view_file", DIR_DIFF, "Open the focused node's file diff"),
-    _a("dir_diff.cursor_up", DIR_DIFF, "Move the cursor up",
+    _a("copy_files", DIR_DIFF),
+    _a("move_files", DIR_DIFF),
+    _a("delete_files", DIR_DIFF),
+    _a("view_file", DIR_DIFF),
+    _a("dir_diff.cursor_up", DIR_DIFF,
        default_keys=("UP",)),
-    _a("dir_diff.cursor_down", DIR_DIFF, "Move the cursor down",
+    _a("dir_diff.cursor_down", DIR_DIFF,
        default_keys=("DOWN",)),
-    _a("dir_diff.page_up", DIR_DIFF, "Move the cursor up one page",
+    _a("dir_diff.page_up", DIR_DIFF,
        default_keys=("PAGE_UP",)),
-    _a("dir_diff.page_down", DIR_DIFF, "Move the cursor down one page",
+    _a("dir_diff.page_down", DIR_DIFF,
        default_keys=("PAGE_DOWN",)),
-    _a("dir_diff.cursor_top", DIR_DIFF, "Go to the first row",
+    _a("dir_diff.cursor_top", DIR_DIFF,
        default_keys=("HOME",)),
-    _a("dir_diff.cursor_bottom", DIR_DIFF, "Go to the last row",
+    _a("dir_diff.cursor_bottom", DIR_DIFF,
        default_keys=("END",)),
-    _a("dir_diff.expand", DIR_DIFF, "Expand the focused directory",
+    _a("dir_diff.expand", DIR_DIFF,
        default_keys=("RIGHT",)),
-    _a("dir_diff.collapse", DIR_DIFF, "Collapse it, or go to its parent",
+    _a("dir_diff.collapse", DIR_DIFF,
        default_keys=("LEFT",)),
-    _a("dir_diff.activate", DIR_DIFF, "Expand a directory, or diff a file",
+    _a("dir_diff.activate", DIR_DIFF,
        default_keys=("ENTER",)),
-    _a("dir_diff.switch_side", DIR_DIFF, "Switch the active side",
+    _a("dir_diff.switch_side", DIR_DIFF,
        default_keys=("TAB",)),
-    _a("dir_diff.next_change", DIR_DIFF, "Next difference",
+    _a("dir_diff.next_change", DIR_DIFF,
        default_keys=("n",)),
-    _a("dir_diff.prev_change", DIR_DIFF, "Previous difference",
+    _a("dir_diff.prev_change", DIR_DIFF,
        default_keys=("Shift-N",)),
-    _a("dir_diff.rescan", DIR_DIFF, "Rescan both trees",
+    _a("dir_diff.rescan", DIR_DIFF,
        default_keys=("r",)),
-    _a("dir_diff.split_left", DIR_DIFF, "Move the centre split left",
+    _a("dir_diff.split_left", DIR_DIFF,
        default_keys=("[",)),
-    _a("dir_diff.split_right", DIR_DIFF, "Move the centre split right",
+    _a("dir_diff.split_right", DIR_DIFF,
        default_keys=("]",)),
     # Sync (#560): s opens a plan from the active side and, pressed again,
     # runs it; Space changes one node's action. Not f: that is isearch, which
     # every surface inherits from common.
-    _a("dir_diff.sync", DIR_DIFF, "Sync: plan from the active side, or run it",
+    _a("dir_diff.sync", DIR_DIFF,
        default_keys=("s",)),
-    _a("dir_diff.cycle_sync_action", DIR_DIFF, "Change the focused node's sync action",
+    _a("dir_diff.cycle_sync_action", DIR_DIFF,
        default_keys=("SPACE",)),
-    _a("dir_diff.toggle_identical", DIR_DIFF,
-       "Show or hide the items that are the same on both sides", default_keys=("d",)),
+    _a("dir_diff.toggle_identical", DIR_DIFF, default_keys=("d",)),
 ]
 
 _ISEARCH_ACTIONS = [
@@ -1450,15 +1439,13 @@ _ISEARCH_ACTIONS = [
     # about is a promise this surface should not make. 'isearch.accept' (Enter)
     # keeps the cursor on the current match, so the range is one keystroke away
     # in the surface that owns it.
-    _a("isearch.next_match", ISEARCH, "Move to the next match",
+    _a("isearch.next_match", ISEARCH,
        default_keys=("DOWN",)),
-    _a("isearch.prev_match", ISEARCH, "Move to the previous match",
+    _a("isearch.prev_match", ISEARCH,
        default_keys=("UP",)),
     _a("isearch.toggle_select_down", ISEARCH,
-       "Toggle selection and move to the next match",
        default_keys=("Ctrl-SPACE",)),
     _a("isearch.toggle_select_up", ISEARCH,
-       "Toggle selection and move to the previous match",
        default_keys=()),
     # Named for what it selects: the file list's own 'select_all' means every
     # *item* in the pane, and the dotted form of a shorter name is how a config
@@ -1471,11 +1458,11 @@ _ISEARCH_ACTIONS = [
     # It costs the pattern field its select-all-text chord on Windows and in the
     # terminal — a one-line field, where Esc and retyping is the shorter move —
     # and leaves Cmd-A doing exactly that on macOS.
-    _a("isearch.select_matches", ISEARCH, "Select every match (again: clear them)",
+    _a("isearch.select_matches", ISEARCH,
        default_keys=("Ctrl-A",)),
-    _a("isearch.accept", ISEARCH, "Stop at the current match",
+    _a("isearch.accept", ISEARCH,
        default_keys=("ENTER",)),
-    _a("isearch.cancel", ISEARCH, "Cancel and restore the cursor",
+    _a("isearch.cancel", ISEARCH,
        default_keys=("ESCAPE",)),
 ]
 
@@ -1492,7 +1479,6 @@ _FILTER_LIST_ACTIONS = [
     # reader guessing which of the two they are binding. Nothing here touches the
     # filesystem — only the remembered list.
     _a("remove_list_item", FILTER_LIST,
-       "Remove the highlighted entry from the list",
        default_keys=("Shift-DELETE",)),
     # "Tell me about the highlighted entry" — a different question from
     # ``help`` ("which keys does this screen answer to"), so a name of its own
@@ -1502,13 +1488,11 @@ _FILTER_LIST_ACTIONS = [
     # ``help``, and it claims this key by action, ahead of the query field.
     # Offered only by a picker that can describe its rows (``to_help``).
     _a("describe_list_item", FILTER_LIST,
-       "Show help for the highlighted entry",
        default_keys=("F1",)),
     # Named for the operation like the two above. F2 is the rename key of
     # Windows Explorer and of most file managers, and a terminal sends it.
     # Offered only by a picker whose rows can be renamed (Screens, #1019).
     _a("rename_list_item", FILTER_LIST,
-       "Rename the highlighted entry",
        default_keys=("F2",)),
 ]
 
@@ -1537,7 +1521,7 @@ _SEARCH_ACTIONS = [
     # on a keyboard where it is a plain function key it reads as "the options
     # next to the menu", and where it is not (macOS ships F-keys as media keys)
     # Ctrl-O is the one that works.
-    _a("options", SEARCH, "Open the search options",
+    _a("options", SEARCH,
        default_keys=("Ctrl-O", "F9")),
 ] + [
     # One unbound action per declared option, so the default keymap stays a
@@ -1545,7 +1529,7 @@ _SEARCH_ACTIONS = [
     # changes hourly ('search.toggle_case': ['Ctrl-A']). Generated from the
     # declarations rather than written out, because a hand-written list would be
     # the one place that silently fell behind when an option is added.
-    _a(f"toggle_{option.name}", SEARCH, f"Change: {option.label}",
+    _a(f"toggle_{option.name}", SEARCH,
        default_keys=())
     for option in SEARCH_OPTIONS + SEARCH_FILTERS
 ]

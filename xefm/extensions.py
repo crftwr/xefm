@@ -669,6 +669,7 @@ def check_manifest(manifest: Manifest, *, others: Iterable[Manifest] = (),
 
     problems.extend(lint_code(manifest.root))
     problems.extend(deprecated_uses(manifest))
+    problems.extend(check_locales(manifest))
 
     own = python_top_level(manifest.root)
     if manifest.runs_code and not own:
@@ -693,6 +694,63 @@ def check_manifest(manifest: Manifest, *, others: Iterable[Manifest] = (),
             err("(layout)", f"top-level module '{name}' is also provided by "
                 f"'{other.id or other.root.name}' - one process has one "
                 f"'{name}'; rename it (e.g. vendor it under your own package)")
+    return problems
+
+
+def translatable_text(manifest: Manifest) -> tuple[dict[str, set[str]], dict[str, set[str]]]:
+    """The IDs the package asks a translator for, by kind (#882), and those
+    of them whose English the manifest already holds: ``(wanted, defaults)``.
+
+    A menu entry's label is ``[menu]`` ID ``<action name>``, an action's
+    description ``[action]`` ID ``<action name>`` - the manifest's English is
+    their source, so ``locales/en.toml`` need not repeat it. Every literal
+    ``tr.<kind>("id")`` call in the package's Python files is wanted too."""
+    from xefm import i18n
+    wanted: dict[str, set[str]] = {}
+    defaults: dict[str, set[str]] = {}
+    contributes = manifest.contributes
+    for name, value in (contributes.get("menus", {}) or {}).items():
+        if isinstance(value, dict) and isinstance(value.get("label"), str):
+            for table in (wanted, defaults):
+                table.setdefault("menu", set()).add(name)
+    for name, value in (contributes.get("actions", {}) or {}).items():
+        if isinstance(value, dict) and isinstance(value.get("description"), str):
+            for table in (wanted, defaults):
+                table.setdefault("action", set()).add(name)
+    files = [p for p in sorted(manifest.root.rglob("*.py"))
+             if not any(part.startswith(".") for part in p.relative_to(manifest.root).parts)]
+    for use in i18n.uses_in_files(files, manifest.root):
+        wanted.setdefault(use.kind, set()).add(use.ident)
+    return wanted, defaults
+
+
+def check_locales(manifest: Manifest) -> list[Problem]:
+    """The package's text and its ``locales/*.toml`` catalogs (#882).
+
+    Errors: an entry that cannot be used, a ``tr.<kind>("id")`` call whose ID
+    ``en.toml`` does not define (it would show as the ID), a translation using
+    a value its English does not provide. Warnings: an ID nothing asks for,
+    text a language does not translate, and - when the package is a git
+    checkout - a translation whose English changed after it. A package that
+    asks for no text and has no ``locales/`` gets nothing."""
+    from xefm import i18n
+    folder = manifest.root / LOCALES
+    wanted, defaults = translatable_text(manifest)
+    asks = any(wanted.get(kind, set()) - defaults.get(kind, set()) for kind in wanted)
+    if not folder.is_dir() and not asks:
+        return []
+    problems: list[Problem] = []
+    where = lambda p: f"{LOCALES}/{p.where}"  # noqa: E731
+    errors_, warnings_ = i18n.check_locales(folder, wanted, defaults=defaults)
+    problems += [Problem("error", where(p), p.message) for p in errors_]
+    problems += [Problem("warning", where(p), p.message) for p in warnings_]
+    if folder.is_dir():
+        for path in sorted(folder.iterdir()):
+            if path.suffix != ".toml" and not path.name.startswith("."):
+                problems.append(Problem("warning", f"{LOCALES}/{path.name}",
+                                        "is not a catalog - name each one <language>.toml"))
+        problems += [Problem("warning", where(p), p.message)
+                     for p in i18n.stale_translations(folder) or []]
     return problems
 
 
@@ -2062,9 +2120,28 @@ class ExtensionState:
         return [k[len(self._prefix):] for k in self._sm.get_all_states(self._prefix)]
 
 
+#: The directory beside ``xefm-extension.toml`` that holds a package's
+#: translations, one ``<language>.toml`` catalog each (#882, :mod:`xefm.i18n`).
+LOCALES = "locales"
+
+#: Package root -> its translator, so each catalog is read once per language.
+_translators: dict[Path, "i18n.Translator"] = {}
+
+
+def translator_for(root: Path):
+    """The :class:`xefm.i18n.Translator` over the package at ``root``'s
+    ``locales/`` - English throughout when it has none."""
+    from xefm import i18n
+    root = Path(root)
+    found = _translators.get(root)
+    if found is None:
+        found = _translators[root] = i18n.Translator(root / LOCALES)
+    return found
+
+
 class ExtensionHandle:
     """What ``xefm.user_api.extension(__name__)`` returns to a package's code:
-    its own id, version, settings, state and data directory."""
+    its own id, version, settings, state, data directory and translator."""
 
     def __init__(self, manifest: Manifest, layout: Layout, state_manager=None):
         self.id = manifest.id
@@ -2086,6 +2163,11 @@ class ExtensionHandle:
         path = self._layout.data_dir(self.id)
         path.mkdir(parents=True, exist_ok=True)
         return path
+
+    @property
+    def tr(self):
+        """The package's translator, over its ``locales/`` catalogs."""
+        return translator_for(self._manifest.root)
 
 
 #: The state manager handles are given; the app sets it once it has one.

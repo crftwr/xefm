@@ -158,7 +158,7 @@ class Config:
 
 ### アクションの説明：docstring
 
-自分のアクションは、キーに割り当てているかどうかにかかわらず、すべてコマンドパレット（**Tools → Command Palette…**）に並びます。そのため、月に 1 度しか実行しないアクションにはキーが要りません。そこでの説明は docstring で、Python の通常の方法で分けて使われます。
+自分のアクションは、キーに割り当てているかどうかにかかわらず、すべてコマンドパレット（**ツール → コマンドパレット…**（Tools → Command Palette…））に並びます。そのため、月に 1 度しか実行しないアクションにはキーが要りません。そこでの説明は docstring で、Python の通常の方法で分けて使われます。
 
 ```python
 def open_in_vscode(ctx):
@@ -200,7 +200,7 @@ ACTIONS = {
 | `ctx.message(text)` | ログペインに 1 行書き出す |
 | `ctx.show_markdown(title, source)` | （プレビュー）Markdown をスクロールできるダイアログに表示し、各コードブロックに Copy ボタンを付ける。`on_close=` はダイアログが閉じたあとに呼ばれる — 後述 |
 | `ctx.copy_text(text)` | （プレビュー）テキストをクリップボードに置く |
-| `ctx.diff(left, right)` | （プレビュー）**Select → Compare Selected Files…** と同じように 2 つのファイルを比べる。選択は不要。どちらも SSH、S3、アーカイブ、仮想フォルダの中のファイルでよく、`left_title=` / `right_title=` で左右の見出しを付けられる。`on_close=` は比較が閉じたあとに呼ばれる |
+| `ctx.diff(left, right)` | （プレビュー）**選択 → 選択したファイルを比較…**（Select → Compare Selected Files…）と同じように 2 つのファイルを比べる。選択は不要。どちらも SSH、S3、アーカイブ、仮想フォルダの中のファイルでよく、`left_title=` / `right_title=` で左右の見出しを付けられる。`on_close=` は比較が閉じたあとに呼ばれる |
 | `ctx.view(path)` | （プレビュー）`view_file` が使う内蔵ビューアーで `path` を開く。`line=` でテキストファイルをその行までスクロールする。ローカルのパスでも URI でもよい |
 | `ctx.find_files(root, pattern)` | （プレビュー）`root` の下で名前が一致するファイルを、`find_files` と同じ方法で、どのストレージでも探す。ジェネレーターなので `ctx.run_task` の中で回す。`case=`、`recursive=`、`cancel=`（`threading.Event`） |
 | `ctx.find_in_files(root, pattern)` | （プレビュー）`root` の下で一致する行を、`find_in_files` と同じ方法で `{'path', 'line', 'text'}` として返す。`find_files` と同じくジェネレーター。`case=`、`word=`、`regex=`、`recursive=`、`cancel=` |
@@ -218,10 +218,10 @@ ACTIONS = {
 | `ctx.choose(title, items, on_result=fn)` | （プレビュー）リストから選んでもらう（インデックス、または `None`）。`type='filter'` で検索できるリストになる |
 | `ctx.confirm(prompt, on_result=fn)` | （プレビュー）はい / いいえ |
 | `ctx.run_program(command, terminal=False, on_done=None)` | 外部プログラムを実行 — 後述（`on_done` は Preview） |
-| `ctx.copy(items, dest, on_done=fn)` | （Preview）**File → Copy to Other Pane** と同じように（確認、競合ダイアログ、進捗付きで）ファイルをコピーし、それぞれの結果を受け取る — 後述 |
+| `ctx.copy(items, dest, on_done=fn)` | （Preview）**ファイル → 反対側のペインへコピー**（File → Copy to Other Pane）と同じように（確認、競合ダイアログ、進捗付きで）ファイルをコピーし、それぞれの結果を受け取る — 後述 |
 | `ctx.move(items, dest, on_done=fn)` | （Preview）同じく移動 |
-| `ctx.trash(items, on_done=fn)` | （Preview）**File → Move to Trash…** と同じようにファイルをゴミ箱に移動し、それぞれの結果を受け取る — 後述 |
-| `ctx.delete(items, on_done=fn)` | （Preview）同じく、**File → Delete Permanently…** のように完全に削除 |
+| `ctx.trash(items, on_done=fn)` | （Preview）**ファイル → ゴミ箱へ移動…**（File → Move to Trash…）と同じようにファイルをゴミ箱に移動し、それぞれの結果を受け取る — 後述 |
+| `ctx.delete(items, on_done=fn)` | （Preview）同じく、**ファイル → 完全に削除…**（File → Delete Permanently…）のように完全に削除 |
 | `ctx.terminal_backend_suspended()` | （Preview）`subprocess` で対話的なプログラムを自分で実行するための `with` ブロック — 後述 |
 | `ctx.program_env()` | （Preview）`subprocess` に渡す `{'cwd': ..., 'env': ...}`。`run_program` がプログラムに渡すものと同じ |
 | `ctx.is_terminal_backend` | （Preview）XeFM がターミナルで動いていて、引き渡すターミナルがあるかどうか |
@@ -332,7 +332,7 @@ class Config:
 
 ### キーから外部プログラムを実行する
 
-`PROGRAMS` のエントリは **Tools → External Programs…** の選択画面から起動します。プログラムに専用のキーを割り当てるには、アクションから `ctx.run_program()` で呼び出します。
+`PROGRAMS` のエントリは **ツール → 外部プログラム…**（Tools → External Programs…）の選択画面から起動します。プログラムに専用のキーを割り当てるには、アクションから `ctx.run_program()` で呼び出します。
 
 ```python
 def massren(ctx):
@@ -452,7 +452,7 @@ class Config:
 
 ### ファイルのコピーと移動（Preview）
 
-`ctx.copy(items, dest)` と `ctx.move(items, dest)` は、**File → Copy to Other Pane** や **File → Move to Other Pane** と同じ操作を実行します。確認、名前が既にある場合の競合ダイアログ、**Cancel** と **Run in background** の付いた進捗ダイアログも同じです。対象のアイテムとコピー先は自分で決めます。
+`ctx.copy(items, dest)` と `ctx.move(items, dest)` は、**ファイル → 反対側のペインへコピー**（File → Copy to Other Pane）や **ファイル → 反対側のペインへ移動**（File → Move to Other Pane）と同じ操作を実行します。確認、名前が既にある場合の競合ダイアログ、**Cancel** と **Run in background** の付いた進捗ダイアログも同じです。対象のアイテムとコピー先は自分で決めます。
 
 ```python
 def backup_selection(ctx):
@@ -472,7 +472,7 @@ def backup_selection(ctx):
 
 ### ファイルの削除（Preview）
 
-`ctx.trash(items)` はファイルをシステムのゴミ箱に移動し、`ctx.delete(items)` は完全に削除します。**File → Move to Trash…** や **File → Delete Permanently…** と同じ操作を実行します。確認（完全な削除では **Cancel** が選ばれた状態で開きます）と、**Cancel** の付いた進捗ダイアログも同じです。対象のアイテムは自分で決めます。
+`ctx.trash(items)` はファイルをシステムのゴミ箱に移動し、`ctx.delete(items)` は完全に削除します。**ファイル → ゴミ箱へ移動…**（File → Move to Trash…）や **ファイル → 完全に削除…**（File → Delete Permanently…）と同じ操作を実行します。確認（完全な削除では **Cancel** が選ばれた状態で開きます）と、**Cancel** の付いた進捗ダイアログも同じです。対象のアイテムは自分で決めます。
 
 ```python
 def clear_logs(ctx):
@@ -486,8 +486,8 @@ def clear_logs(ctx):
 ```
 
 - `items` と `on_done` は、前述の `ctx.copy` と同じです。各結果の `r.dest` は `None` で、ゴミ箱に移動せず完全に削除したアイテムでは `r.permanent` が `True` になります。
-- ゴミ箱がない場所（ゴミ箱を持たないストレージ）では、`ctx.trash` は確認でそのことを伝え、すべてを完全に削除します。実行中にゴミ箱に入らないとわかったアイテム（クラウドストレージのオンラインだけのファイル）には、**File → Move to Trash…** と同じく、あとで完全に削除するかどうかを尋ねます。断ったアイテムは `'skipped'` になります。[ゴミ箱への削除](TRASH_FEATURE.ja.md)を参照してください。
-- `DELETE_TO_TRASH` は **File → Move to Trash…** の設定で、ここには効きません。`ctx.trash` は常にゴミ箱を試します。
+- ゴミ箱がない場所（ゴミ箱を持たないストレージ）では、`ctx.trash` は確認でそのことを伝え、すべてを完全に削除します。実行中にゴミ箱に入らないとわかったアイテム（クラウドストレージのオンラインだけのファイル）には、**ファイル → ゴミ箱へ移動…**（File → Move to Trash…）と同じく、あとで完全に削除するかどうかを尋ねます。断ったアイテムは `'skipped'` になります。[ゴミ箱への削除](TRASH_FEATURE.ja.md)を参照してください。
+- `DELETE_TO_TRASH` は **ファイル → ゴミ箱へ移動…**（File → Move to Trash…）の設定で、ここには効きません。`ctx.trash` は常にゴミ箱を試します。
 - アーカイブの中のアイテムは、呼び出した時点でエラーになります。
 
 ### 自分のファイルリストを開く（Preview）
@@ -568,7 +568,7 @@ SORT_KEYS = {
 }
 ```
 
-これで、ソートダイアログ（`sort`）と **View → Sort By** メニューに、4 つの組み込みの行と並んで **Size, then name** の行が追加されます。
+これで、ソートダイアログ（`sort`）と **表示 → 並べ替え**（View → Sort By）メニューに、4 つの組み込みの行と並んで **Size, then name** の行が追加されます。
 
 ### 受け取るものと返すもの
 
@@ -616,7 +616,7 @@ SORT_KEYS = {"filename": {"key": by_system_order, "override": True}}
 
 ## 自分のフィルター：`FILTERS`
 
-ペインのフィルター（**View → Filter…**）はワイルドカードのパターン（1 つ、またはスペースで区切った複数のパターン、`*.jpg *.png`）を受け付けますが、パターンで尋ねられるのは名前のことだけです。「画像ファイル」「今日触ったもの」「100 MB を超えるもの」は*ファイル*についての問いで、パターンでは表せません。そこで、フィルターも自分で書けるようにしています。
+ペインのフィルター（**表示 → フィルター…**（View → Filter…））はワイルドカードのパターン（1 つ、またはスペースで区切った複数のパターン、`*.jpg *.png`）を受け付けますが、パターンで尋ねられるのは名前のことだけです。「画像ファイル」「今日触ったもの」「100 MB を超えるもの」は*ファイル*についての問いで、パターンでは表せません。そこで、フィルターも自分で書けるようにしています。
 
 各エントリは Filter ダイアログの固定の行になり、**clear filter** のすぐ下、以前にそこで入力したパターンの上に並びます。そのため、自分で定義したフィルターは、もともと属していない履歴の中で古くなって下へ流れていくことはなく、常に同じ場所にあります。
 
@@ -652,7 +652,7 @@ FILTERS = {
 
 ### 名前が表示される場所
 
-フィルターは名前で記憶されるので、ステータスバーには裏にあるパターンではなく `Filter: Images` と表示されます。また、フィルターが有効な間に始めた内容検索（**View → Search Content…**）は、ペインに表示されているファイル（`match` 関数による絞り込みも含みます）だけを正確に対象にします。名前には `*`、`?`、`[` を含められません。XeFM は*入力した*フィルターをパターンそのものとして記憶するので、どちらとも読める名前は区別がつかなくなるからです。ワイルドカードは `pattern` に書き、フィルターにはふつうの名前を付けてください。
+フィルターは名前で記憶されるので、ステータスバーには裏にあるパターンではなく `Filter: Images` と表示されます。また、フィルターが有効な間に始めた内容検索（**表示 → 内容検索…**（View → Search Content…））は、ペインに表示されているファイル（`match` 関数による絞り込みも含みます）だけを正確に対象にします。名前には `*`、`?`、`[` を含められません。XeFM は*入力した*フィルターをパターンそのものとして記憶するので、どちらとも読める名前は区別がつかなくなるからです。ワイルドカードは `pattern` に書き、フィルターにはふつうの名前を付けてください。
 
 自分で定義した名前は、フィルターの入力欄の履歴にも入りません。すでに行があるので、記録すると 2 回表示されてしまうからです。
 
@@ -811,7 +811,7 @@ class Config:
 
 このディレクトリがなければ、XeFM が起動時に作成します。
 
-**設定を再読み込みすると、これらも import し直されます。** モジュールを編集して **Tools ▸ Reload Configuration** を実行すれば、編集したコードが実行されます。再起動は不要です。
+**設定を再読み込みすると、これらも import し直されます。** モジュールを編集して **ツール ▸ 設定を再読み込み**（Tools ▸ Reload Configuration） を実行すれば、編集したコードが実行されます。再起動は不要です。
 
 **名前が衝突したときは Python 自身のモジュールが優先されます。** このディレクトリは import パスの*末尾*に追加されるので、ここに置いた `email.py` や `queue.py` が XeFM のほかの部分で標準ライブラリを壊すことはありません。ただし、それらを import することもできません。名前を変えてください。
 

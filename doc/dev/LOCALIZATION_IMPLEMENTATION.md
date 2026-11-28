@@ -1,0 +1,164 @@
+# Localization — Implementation
+
+How XeFM and its extensions show text in more than one language (#882,
+Discussion #882). User-facing: [LOCALIZATION_FEATURE.md](../LOCALIZATION_FEATURE.md).
+Translation style: [TRANSLATION.md](TRANSLATION.md), "UI text".
+
+## Model
+
+- **IDs, English in `en.toml` only.** Code names text by an ID; the English
+  lives in `locales/en.toml` and nowhere else, each other language in
+  `locales/<tag>.toml` keyed by the same IDs. Rewording English is an edit to
+  `en.toml`, never to code.
+- **One ID per place used.** `[menu]` `file.copy_to_other_pane` and
+  `context.item.copy_to_other_pane` are two IDs even though the English is
+  the same, so each place can be translated for where it stands. The ID says
+  where the text appears, which is what a translator needs to know.
+- **Kinds are tables.** `menu`, `button`, `title`, `label`, `action`, `message`,
+  `prompt` (`i18n.KINDS`). Each has one style rule, so a translator decides per
+  kind rather than per word. The kind is part of the lookup: `tr.menu(id)`
+  reads `[menu]`.
+- **English is the fallback.** A language without an entry shows the English;
+  an ID that `en.toml` lacks shows the ID. The checks keep the latter from
+  shipping.
+
+The decisions and the alternatives weighed (English text as the key, gettext,
+recording the source English beside each translation) are in Discussion #882.
+
+## Files
+
+| File | What |
+|---|---|
+| `xefm/i18n.py` | language resolution, `Translator`, `Text`, the `ids` marker, `action_id`, the checks, git-based staleness |
+| `xefm/locales/en.toml` | the core's English |
+| `xefm/locales/ja.toml` | the core's Japanese |
+| `tools/check_locales.py` | `make check-locales`: the checks plus staleness |
+| `test/test_i18n.py` | the checks as tests, the Japanese app, an extension's catalogs |
+
+`pyproject.toml` ships `locales/*.toml` as package data and `MANIFEST.in` puts
+it in the sdist.
+
+## Language
+
+`LANGUAGE` in `config.py` (`'auto'`, the default, or a tag). `i18n.set_language`
+resolves it — `'auto'` through `system_language()`: `LC_ALL` / `LC_MESSAGES` /
+`LANG` (and GNU `LANGUAGE` beside a real locale), then CoreFoundation's
+`CFLocaleCopyPreferredLanguages` on macOS and `GetUserDefaultUILanguage` on
+Windows, then English. `XeFMApp.__init__` calls it before the first menu is
+built, `reload_config` before the menu is rebuilt. Each call bumps a
+generation, and every `Translator` re-reads its catalogs on next use, so a
+reload also picks up a catalog edited meanwhile.
+
+A tag falls back through its prefixes: `pt-BR` reads `pt.toml`, then
+`pt-BR.toml` over it. `en` reads nothing but `en.toml`.
+
+`test/conftest.py` stubs `system_language` to English (keeping the real one as
+`i18n.real_system_language`), so a runner whose OS is Japanese builds English
+apps.
+
+## Text
+
+`Translator.lookup(kind, id, default=None, **values)` returns a `Text`: a `str`
+of the shown text with `.english` beside it. The menu reads `.english` for the
+mnemonic (below). Values fill both with `str.format`. A translation using a
+field its English lacks is dropped at load, and one that fails to format falls
+back to the English, each logged once. `default` is the English when
+`en.toml` has none — an extension's manifest label.
+
+## What is translated now
+
+Round one covers the menus and the action descriptions:
+
+- **Menus.** Every `MenuItem` label and `Menu` title in `app.py` is
+  `_tr.menu("<place>.<item>")`: `file.*`, `edit.*`, `go.*`, `select.*`,
+  `view.*`, `tools.*`, `help.*`, `context.item.*`, `context.dir.*`. Labels
+  that were composed from a value got one ID per value
+  (`file.move_to_trash` / `file.move_to_recycle_bin`, `view.search_spotlight` /
+  `view.search_windows_search`), because each OS has its own word in each
+  language. Menus listed from data (sort modes, layouts, extras) translate
+  their built-ins by tables of IDs marked with `_ids.menu(...)`
+  (`_SORT_MENU_IDS`, `_LAYOUT_MENU_IDS`, `_EXTRA_MENU_IDS`); a config's or an
+  extension's own entries show their label.
+- **Action descriptions.** `[action]` holds every built-in's one-line
+  description, keyed `i18n.action_id(name, context)`: the name when it is
+  already qualified (`file_diff.next_block`), else `<context>.<name>`
+  (`filer.copy_files`, `dir_diff.copy_files`). `actions._a` reads the English
+  from `en.toml` at import (`i18n.read_source`) into `Action.description`,
+  which stays English for the CLI, `xefmctl` and `ctx.actions()`.
+  `XeFMApp._action_description` translates it where the screen shows it: the
+  palette's detail line and the action's help page.
+
+The rest — dialogs, buttons, messages, the status bar, the help dialog's own
+table (`_HELP_SECTIONS`, worded apart from the descriptions) — is still English
+literals, converted in later rounds. Data such as `sort_keys.BUILTIN` labels
+and `trash.NAME` keep their English for the screens not yet converted.
+
+## Mnemonics
+
+PuiKit's menus take an item's mnemonic from its label's first letter (Alt+F →
+File). A translated label has none, so `menu_when.MenuItem.__post_init__` sets
+`mnemonic` to the first letter of `label.english` when the label was
+translated. PuiKit 1.35.0 (`MenuItem.mnemonic`) matches on it and draws it the
+Windows way — `ファイル(F)`, `コピー(C)…` — in the drawn menu, marks it with `&` in
+Win32 menus, and ignores it on macOS. `menu_when.MenuItem` declares the field
+itself, so an older PuiKit still accepts it and just draws no letter.
+
+## Extensions
+
+- **Catalogs** in `<package>/locales/`, like the core's.
+- **Code** asks `extension(__name__).tr` (`ExtensionHandle.tr`,
+  `extensions.translator_for(root)`, one `Translator` per package root).
+- **Manifest text** keeps its English in the manifest. Its translation is
+  `[menu] <action name>` for a `[contributes.menus]` label and
+  `[action] <action name>` for a description. `XeFMApp._owner_translator`
+  finds the contributing package from `extension_report.owners` and looks the
+  text up with the manifest's English as `default`. config.py's own
+  `MENU_ITEMS` and `ACTIONS` are shown as written.
+- **`xefm ext check`** (`extensions.check_locales`): errors for an ID the code
+  uses that `en.toml` lacks and for broken entries; warnings for unused IDs,
+  untranslated text and, in a git checkout, stale translations.
+
+## The checks
+
+`i18n.uses_in_source` reads the IDs code asks for from the AST: every
+`<x>.<kind>("literal")` call whose receiver is named `tr`, `_tr`, `ids` or
+`_ids` (`TRANSLATOR_NAMES`), so `ctx.message("hi")`, an API that shares a
+kind's name, is not one. A non-literal ID cannot be checked: write the IDs out
+with `ids.<kind>(...)` where one is chosen at run time.
+
+`i18n.check_locales(locales, wanted, defaults=...)`:
+
+- error: an ID in `wanted` that `en.toml` lacks and `defaults` does not cover;
+  an unreadable or malformed entry; a catalog not named for a language; a
+  translation using a field its English lacks
+- warning: an `en.toml` ID nothing wants; a translated ID `en.toml` lacks; a
+  wanted ID a language does not translate
+
+The core's test treats the warnings for `menu`, `title`, `label` and `action`
+as failures: those kinds are translated completely. The others join that list
+as their round lands.
+
+## Stale translations
+
+An ID outlives a change to its English, so a translation can go stale with
+nothing failing. `i18n.stale_translations(locales)` compares `git blame
+--line-porcelain` of `en.toml` and each `<tag>.toml`, per `(kind, id)` line: a
+translation is stale when its English line was committed after it. A line not
+yet committed counts as newer than any commit (as `tools/check_translations.py`
+counts a doc edit in progress), so retranslating clears it before the commit,
+and a catalog not yet added to git counts as all new. Outside a work tree — an
+installed extension — it returns `None` and nothing is compared.
+
+It runs in `make check-locales` and `xefm ext check`, not in the test suite: a
+release test runs from an sdist, which has no history.
+
+## Adding text
+
+1. Pick the kind and an ID for the place: `tr.message("archive.extracted",
+   count=n)`.
+2. Add the English to `en.toml` under `[message]`.
+3. Add the translation to `ja.toml` (or leave it: English shows until then).
+4. `python -m pytest test/test_i18n.py`, then `make check-locales`.
+
+Changing an English string: edit `en.toml`, then update `ja.toml`'s entry —
+`make check-locales` lists it as stale until you do.

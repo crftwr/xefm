@@ -2,7 +2,7 @@
 
 [English](COMMAND_PALETTE_FEATURE.md) \| 日本語
 
-**Ctrl-T**（または **Tools → Command Palette…**）を押すと、ファイルリストが扱えるすべてのアクションを検索し、選んだものを実行できます。
+**Ctrl-T**（または **ツール → コマンドパレット…**（Tools → Command Palette…））を押すと、ファイルリストが扱えるすべてのアクションを検索し、選んだものを実行できます。
 
 ```
 ┌ Command Palette ───────────────────────────────────────┐

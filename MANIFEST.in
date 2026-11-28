@@ -5,6 +5,7 @@
 include requirements.txt
 recursive-include xefm/tools *
 recursive-include xefm/skills *
+recursive-include xefm/locales *.toml
 
 # Development trees and build byproducts — kept out of the sdist.
 prune tools

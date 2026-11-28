@@ -136,7 +136,7 @@ KEY_SEQUENCE_TIMEOUT = None   # no timeout: g runs when the next key is not g
 
 ### キーマッププリセット
 
-すべてのキーは**プリセット**（完全なキーマップ）から来ています。AFX 風、Orthodox、OS ネイティブ、Vim 風のいずれかです。XeFM は初回起動時にどれを使うか尋ね、**Tools → Advanced → Keymap…**（または `config.py` の `KEY_PRESET`）で切り替えられます。`KEY_BINDINGS` には自分の変更だけを書き、各エントリはどのプリセットでもそのアクションのキーを置き換えます。自分で割り当てたキーは、プリセットがそのキーを割り当てていたアクションから外されるので、そちらのアクションを空にする必要はありません。[キーマッププリセット](KEYMAP_PRESETS_FEATURE.ja.md#自分のキーバインドが優先される)を参照してください。
+すべてのキーは**プリセット**（完全なキーマップ）から来ています。AFX 風、Orthodox、OS ネイティブ、Vim 風のいずれかです。XeFM は初回起動時にどれを使うか尋ね、**ツール → 詳細設定 → キーマップ…**（Tools → Advanced → Keymap…、または `config.py` の `KEY_PRESET`）で切り替えられます。`KEY_BINDINGS` には自分の変更だけを書き、各エントリはどのプリセットでもそのアクションのキーを置き換えます。自分で割り当てたキーは、プリセットがそのキーを割り当てていたアクションから外されるので、そちらのアクションを空にする必要はありません。[キーマッププリセット](KEYMAP_PRESETS_FEATURE.ja.md#自分のキーバインドが優先される)を参照してください。
 
 ### ターミナルで送れるキー
 
@@ -160,7 +160,7 @@ KEY_SEQUENCE_TIMEOUT = None   # no timeout: g runs when the next key is not g
 さらに、XeFM を動かしているものが、XeFM に届く前にキーの組み合わせを取ってしまうことがあります。そうなっても何もログには残りません。XeFM にはキーが押されたことが伝わらないので、キーバインドは単に何もしません。知っておく価値があるもの：
 
 - **Windows Terminal** は `Ctrl-Shift-P`（コマンドパレット）、`Ctrl-Shift-F`（検索）、`Ctrl-Shift-T`/`N`/`D`/`W`（タブ、ウィンドウ、ペイン）、`Ctrl-Shift-A`/`V`/`M`/`K`（すべて選択、貼り付け、マークモード、クリア）、`Ctrl-Shift-<arrow>`/`HOME`/`END`/`PAGE_UP`/`PAGE_DOWN`（スクロールバック）、`Ctrl-Shift-SPACE`、`Ctrl-Shift-TAB`、`Ctrl-Shift-<digit>`、`Ctrl-Alt-<digit>`、`Alt-ENTER`、`F11` を取ります。コピーの組み合わせ（`Ctrl-Shift-C`、`Ctrl-INSERT`、`ENTER`）は、*ターミナル上で*テキストが選択されているときだけ発動し、何も選択されていなければそのまま通過します。
-- **VS Code の統合ターミナル**は、`terminal.integrated.commandsToSkipShell` に列挙されたコマンドを自分で処理し、シェルには送りません。その中にはコマンドパレット（`Cmd-Shift-P` / `Ctrl-Shift-P`）と Quick Open（Windows と Linux では `Ctrl-P` と `Ctrl-E`）が含まれます。そのため、`Ctrl-P` の `copy_paths` は既定値の中で唯一の意図的な妥協です。どのターミナルでも動きますが、VS Code のターミナルだけは例外で、代わりに Quick Open が開きます。そこでは割り当てを変えるか、**Edit → Copy Full Path(s)** を使ってください。
+- **VS Code の統合ターミナル**は、`terminal.integrated.commandsToSkipShell` に列挙されたコマンドを自分で処理し、シェルには送りません。その中にはコマンドパレット（`Cmd-Shift-P` / `Ctrl-Shift-P`）と Quick Open（Windows と Linux では `Ctrl-P` と `Ctrl-E`）が含まれます。そのため、`Ctrl-P` の `copy_paths` は既定値の中で唯一の意図的な妥協です。どのターミナルでも動きますが、VS Code のターミナルだけは例外で、代わりに Quick Open が開きます。そこでは割り当てを変えるか、**編集 → フルパスをコピー**（Edit → Copy Full Path(s)）を使ってください。
 - **tmux と screen** は、自分のプレフィックスキー（`Ctrl-B`、`Ctrl-A`）とそのあとに入力されたものを取ります。
 
 ### 移動した既定値

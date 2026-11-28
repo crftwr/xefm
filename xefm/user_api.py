@@ -846,9 +846,23 @@ def extension(module: str):
     It returns a handle with ``id``, ``version``, ``settings`` (the package's
     defaults overlaid with the plain ``config.py`` class named after it, e.g.
     ``ComputeHashConfig``), ``state`` (a key-value store in XeFM's state
-    database, safe from any thread) and ``data_dir`` (its own directory under
-    ``~/.xefm/extension-data/``). ``None`` for code that is not in a loaded
-    package — ``config.py`` itself, or a hand-written module.
+    database, safe from any thread), ``data_dir`` (its own directory under
+    ``~/.xefm/extension-data/``) and ``tr`` (its translator, over the
+    ``locales/<language>.toml`` catalogs beside its manifest, #882)::
+
+        tr = extension(__name__).tr
+        ctx.message(tr.message("hash.done", count=len(paths)))
+        if ctx.confirm(tr.prompt("hash.overwrite", name=entry.name),
+                       title=tr.title("hash.confirm")):
+            ...
+
+    ``tr`` has one method per kind of text - ``menu``, ``button``, ``title``,
+    ``label``, ``action``, ``message``, ``prompt`` - each taking an ID and the
+    values to fill in. ``locales/en.toml`` holds the English of every ID
+    (``[message] "hash.done" = "Hashed {count} files"``), another language's
+    catalog its translation; the user's ``LANGUAGE`` picks one, English when it
+    has none. ``None`` for code that is not in a loaded package — ``config.py``
+    itself, or a hand-written module.
 
     The package is found from the module's own name, not from what is running
     at the moment, so the answer is the same in an action, a prompt's callback,
