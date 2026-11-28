@@ -176,7 +176,7 @@ AGENT_RULES = "Never touch ~/Documents/Taxes. Answer in Japanese."
 
 自分のスキルは、それぞれファイル一覧のアクション `skill:<name>`（`skill:sort-photos`）にもなります。セッションを開いて打ち込まなくても、次の方法で実行できます。
 
-- **Ask AI Agent About Selection…** は、登録した依頼の後ろに自分のスキルを `skill` の印つきで並べます。
+- **Ask AI Agent About Selection…** は、登録した依頼の後ろに自分のスキルを `skill` の印つきで並べます（登録した依頼の印は `prompt` です）。
 - **コマンドパレット**は `skill:<name>` をスキルの説明つきで並べます。書いたばかりのスキルも、次に開いたときから出てきます。
 - **キー**：ほかのアクションと同じく `KEY_BINDINGS` で割り当てます。XeFM の起動後に書いたスキルへの割り当ては、次に設定を再読み込みしたときから効きます。
 

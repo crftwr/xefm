@@ -6422,7 +6422,10 @@ class XeFMApp:
         show_filter_list(
             self.panel, saved, title="Ask AI Agent",
             to_label=lambda p: p["name"],
-            to_right=lambda p: "skill" if p.get("skill") else p["agent"] or "",
+            # What a row is: a skill, or a saved request (with the agent it
+            # goes to, when it names one).
+            to_right=lambda p: "skill" if p.get("skill") else
+                     f"prompt · {p['agent']}" if p["agent"] else "prompt",
             to_detail=lambda p: p["prompt"],
             on_accept=accept,
             on_accept_text=send,

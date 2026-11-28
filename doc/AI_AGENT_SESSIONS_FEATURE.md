@@ -392,7 +392,7 @@ Each of your skills is also an action of the file list, `skill:<name>`
 (`skill:sort-photos`), so you need not open a session and type it:
 
 - **Ask AI Agent About Selection…** lists your skills after your saved
-  requests, marked `skill`.
+  requests, marked `skill` (a saved request is marked `prompt`).
 - The **command palette** lists `skill:<name>` with the skill's
   description; a skill you just wrote is there the next time it opens.
 - **A key**: bind one in `KEY_BINDINGS`, as for any action. A binding to a

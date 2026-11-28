@@ -1227,7 +1227,8 @@ def test_ask_agent_offers_the_saved_prompts(monkeypatch, tmp_path):
     app.ask_agent()
     dialog = switcher.last
     assert [dialog.kw["to_label"](p) for p in dialog.items] == ["Summarize", "Review"]
-    assert dialog.kw["to_right"](dialog.items[1]) == "Codex"
+    assert dialog.kw["to_right"](dialog.items[0]) == "prompt"
+    assert dialog.kw["to_right"](dialog.items[1]) == "prompt · Codex"
     dialog.kw["on_accept"](dialog.items[1])  # names its agent: no question
     [view] = app.made
     assert view.argv[0] == "codex" and view.argv[-1].startswith("Review the diff.")
