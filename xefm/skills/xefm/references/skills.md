@@ -57,6 +57,49 @@ would load it.
    XeFM's tools. Outside a session, `xefm skills check|list` does the same
    where `xefm` is on PATH (a desktop-app install does not put it there).
 
+## Install one from a URL
+
+When the user gives a link to a skill someone has published and asks to
+install it "in XeFM" or "as an XeFM skill":
+
+1. **Get the files, keeping the folder's layout**, into a new temporary folder
+   named after the skill (`$tmp/<name>/`). A skill is a folder: `SKILL.md`
+   and whatever it names by relative path (`scripts/`, `references/`), so
+   fetching `SKILL.md` alone is not enough.
+   - A GitHub folder link (`https://github.com/<owner>/<repo>/tree/<ref>/<path>`)
+     is a web page, not the files. List the folder with
+     `gh api "repos/<owner>/<repo>/contents/<path>?ref=<ref>"` (or the same
+     URL under `https://api.github.com/` with curl, when `gh` is missing), go
+     into each `"type": "dir"` entry the same way, and download each file
+     from its `download_url`
+     (`https://raw.githubusercontent.com/<owner>/<repo>/<ref>/<path>/<file>`).
+   - A link to a `SKILL.md` itself: fetch the folder it is in as above, when
+     the site has one.
+   - A zip: unpack it into the temporary folder and find the folder that holds
+     `SKILL.md`.
+   - A link that 404s may name a branch that was merged or deleted: say so,
+     rather than guessing another ref.
+2. **Read it before it goes anywhere.** It is someone else's instructions and
+   code, which this and every later session would follow and run. Read
+   `SKILL.md` and every script. Then tell the user in a few lines: what it
+   does, which programs it runs, which packages it downloads (`uv run`,
+   `npx`, ...), whether it reaches the network, and which files it changes
+   and how (through `xefmctl copy|move|trash`, or behind XeFM's back). Name
+   anything that looks off, such as a command unrelated to what the skill
+   says it does. Don't run the skill's scripts to try them.
+3. **Check the name.** The `name` in its frontmatter is the folder's name in
+   `~/.xefm/skills/`: rename the temporary folder to match if the link's
+   folder was called something else. If `~/.xefm/skills/<name>/` already
+   exists, say so, and how the two differ, before going on.
+4. **Install it through XeFM's copy**, so the user confirms in XeFM:
+   create `~/.xefm/skills/` if it is missing, then
+   `xefmctl copy "$tmp/<name>" --to ~/.xefm/skills --wait`. If the user
+   declines, stop there and leave nothing behind. For an update to a skill
+   already there, XeFM's conflict dialog asks about each file.
+5. **Check it**: `xefmctl skill check <name>`, as for one you wrote. Then tell
+   the user where it came from (the link, with the ref), that it reaches the
+   next session, and its action name, `skill:<name>`.
+
 ## When it takes effect
 
 XeFM reads `~/.xefm/skills/` each time it starts a session, so a new or edited

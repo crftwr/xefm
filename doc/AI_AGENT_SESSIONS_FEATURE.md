@@ -373,6 +373,17 @@ The agent writes the folder and checks it. A skill is a plain
 matches the folder's and a `description` of when to use it, and any files
 beside it. You can write one by hand, or copy one in.
 
+To install a skill someone has published, give a session its link:
+
+> Install the skill at https://github.com/crftwr/xefm-extensions/tree/main/skills/image-resize
+> as an XeFM skill.
+
+The agent fetches the whole folder, reads it and tells you what it does,
+what it runs and what it changes, and installs it through XeFM's copy, so
+you confirm it in XeFM. Skills run with your permissions: install only ones
+you trust. The wiki's [AI skills](https://github.com/crftwr/xefm/wiki/AI-skills)
+page lists some.
+
 - A new or changed skill reaches the **next** session; no reload is needed.
   The session that wrote it reads it directly if you want to use it at once.
 - In Claude Code they appear as `xefm-user:<name>`, apart from XeFM's own

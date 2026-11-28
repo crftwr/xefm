@@ -167,6 +167,13 @@ AGENT_RULES = "Never touch ~/Documents/Taxes. Answer in Japanese."
 
 エージェントがフォルダーを書き、チェックします。スキルはふつうの [Agent Skills](https://agentskills.io) のフォルダーです。フォルダー名と同じ `name` と、いつ使うかを書いた `description` を持つ `SKILL.md` と、その横に置くファイルからなります。手で書くことも、ほかからコピーしてくることもできます。
 
+公開されているスキルをインストールするには、そのリンクをセッションに渡します。
+
+> Install the skill at https://github.com/crftwr/xefm-extensions/tree/main/skills/image-resize
+> as an XeFM skill.
+
+エージェントはフォルダー全体を取ってきて読み、何をするか、何を実行するか、何を変更するかを伝えてから、XeFM のコピーでインストールします。そのため XeFM で確認できます。スキルはあなたの権限で動くので、信頼できるものだけをインストールしてください。Wiki の [AI skills](https://github.com/crftwr/xefm/wiki/AI-skills) のページにいくつか載っています。
+
 - 新しいスキルや変更したスキルは、**次の**セッションから使われます。設定の再読み込みはいりません。スキルを書いたセッションですぐ使いたいときは、そのセッションが直接読みます。
 - Claude Code では `xefm-user:<name>` として出てきて、XeFM 自身の `xefm:xefm` とは分かれます。プリセットのあるエージェントにはすべて渡ります。ターミナルセッションの Codex には、ルールの中で各スキルとその場所を伝えます。
 - `xefmctl skill list` は自分のスキルと、それがセッションに渡るかどうかを表示します。`xefmctl skill check <name>` は、スキルの問題を表示します。この 2 つは、XeFM をどの方法でインストールしても、どのセッションでも使えます。`xefm` が PATH にある場合（pip や Homebrew でインストールした場合）は、どのシェルからでも `xefm skills list|check` で同じことができます。チェックに通らないスキルは渡しません（ログに警告が出ます）。`xefm` という名前は XeFM 自身のスキルが使っています。

@@ -126,7 +126,7 @@ its exit statuses: `references/xefmctl.md` (generated), or `xefmctl help`.
 | a feature to package, share, or keep apart from their config; anything with settings of its own, tests, or several files | `references/extensions.md` |
 | an extension fixed that `xefm ext check` rejects | `references/extensions.md` |
 | to know what the user is looking at, search where XeFM can go, show them something, or change files with their confirmation, from a session XeFM started | `references/xefmctl.md` (generated from XeFM) |
-| a skill of their own that only the agent sessions XeFM starts get ("an XeFM skill") | `references/skills.md` |
+| a skill of their own that only the agent sessions XeFM starts get ("an XeFM skill"): to write one, or to install one from a link | `references/skills.md` |
 | to see a change work in XeFM itself - an extension's dialogs, a key a config edit bound - or a recorded demo | `references/try.md` |
 
 **`config.py` or an extension?** Edit `config.py` for the user's own settings
