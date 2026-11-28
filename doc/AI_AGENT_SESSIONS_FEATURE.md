@@ -36,7 +36,8 @@ CLI) are set up out of the box; other agents are on the wiki (see
 - **New AI Agent Here** (`new_agent`) starts another session in the active
   pane's directory, even when one is open.
 - **Ask AI Agent About Selection…** (`ask_agent`) asks for a request first - one of your
-  [saved requests](#saved-requests-agent_prompts), or one you type - then
+  [saved requests](#saved-requests-agent_prompts), one of
+  [your skills](#run-a-skill-from-the-file-manager), or one you type - then
   starts the agent with it, the directory, and the selected items (or the
   item under the cursor).
 
@@ -66,7 +67,7 @@ command palette opens on its key too.
 A session is named after what it is about, so a list of them says at a
 glance which one to go back to and which one can go. Once its first turn is
 over, it takes the title the agent gives the conversation, where the agent
-gives one, or else the start of your first request (**Fix the login bug**).
+gives one, or else the start of your first request (**Fix the login bug**); a [skill you ran](#run-a-skill-from-the-file-manager) names it by the skill (**sort-photos**).
 For an agent in a terminal session, it is the first title the agent sets
 that says more than its own name. The name then stays: it is what the
 session's tab and its row in **Screens…** show, and only you change it, with
@@ -384,6 +385,33 @@ beside it. You can write one by hand, or copy one in.
   install). A skill that fails the check is left out (with a warning in the
   log), and the name `xefm` is taken by XeFM's own.
 - To remove one, move its folder to the trash.
+
+#### Run a skill from the file manager
+
+Each of your skills is also an action of the file list, `skill:<name>`
+(`skill:sort-photos`), so you need not open a session and type it:
+
+- **Ask AI Agent About Selection…** lists your skills after your saved
+  requests, marked `skill`.
+- The **command palette** lists `skill:<name>` with the skill's
+  description; a skill you just wrote is there the next time it opens.
+- **A key**: bind one in `KEY_BINDINGS`, as for any action. A binding to a
+  skill written since XeFM started takes effect at the next config reload.
+
+  ```python
+  KEY_BINDINGS = {
+      'skill:sort-photos': ['Ctrl-P'],
+  }
+  ```
+
+Either way the agent is started - or the session already open in that
+directory is used - with the skill asked for by name, the directory and the
+selected items, as **Ask AI Agent About Selection…** sends them. Claude Code gets
+`/xefm-user:<name>`, Codex and Antigravity in XeFM's conversation `/<name>`;
+Copilot, and an agent in a terminal session, get a sentence naming the
+skill. A session opened before the skill was written does not have it: start
+a new one. `xefmctl invoke skill:<name>` runs it too. With `AGENTS = []`,
+the palette leaves the skills out.
 
 ### Saved requests: `AGENT_PROMPTS`
 

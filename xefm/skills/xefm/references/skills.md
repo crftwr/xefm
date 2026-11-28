@@ -61,6 +61,12 @@ right away, read its `SKILL.md` yourself and follow it.
 
 In Claude Code the skill is `xefm-user:<name>` (XeFM's own is `xefm:xefm`).
 
+Each skill is also a file-list action, `skill:<name>`: the user runs it from
+**Ask AI Agent About Selection...** or the command palette, or binds a key to it in
+`KEY_BINDINGS` (`'skill:sort-photos': ['Ctrl-P']`; a key to a skill written
+since XeFM started needs `xefmctl invoke reload_config`). The session it
+starts gets the skill's name, the folder and the selection.
+
 ## Change or remove one
 
 Edit the files in place; the next session gets the new version. To remove a

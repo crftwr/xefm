@@ -4582,7 +4582,9 @@ class XeFMApp:
         Returns whether the screen needs a repaint.
         """
         user = _action_registry.resolve(context, action)
-        if (user is not None and user.is_user and user.func is not None
+        # A config's action, or one of the user's agent skills (skill:<name>):
+        # the built-ins carry no func.
+        if (user is not None and user.func is not None
                 and action not in self._user_ctx._invoking):
             ctx = ctx if ctx is not None else self._user_ctx
             self._user_ctx._invoking.add(action)
@@ -6395,10 +6397,14 @@ class XeFMApp:
         """``ask_agent``: a request - one of ``AGENT_PROMPTS``, or typed - then
         the agent started with it and what the active pane shows (its
         folder, the selection)."""
-        from xefm import agents
+        from xefm import agent_skills, agents
         if not self._agents_ready():
             return
         saved = agents.prompts(self.config)
+        # The user's skills follow the saved requests: one is asked for by
+        # name, the way the agent picked takes it (run_skill).
+        saved += [{"name": s.name, "prompt": " ".join(s.description.split()),
+                   "agent": None, "skill": s.name} for s in agent_skills.usable()]
 
         def send(text: str, agent: str | None = None) -> None:
             if not text.strip():
@@ -6407,18 +6413,39 @@ class XeFMApp:
             self._pick_agent(lambda entry: self._start_agent(entry, prompt=request),
                              prefer=agent)
 
+        def accept(p: dict) -> None:
+            if p.get("skill"):
+                self.run_skill(p["skill"])
+            else:
+                send(p["prompt"], p["agent"])
+
         show_filter_list(
             self.panel, saved, title="Ask AI Agent",
             to_label=lambda p: p["name"],
-            to_right=lambda p: p["agent"] or "",
+            to_right=lambda p: "skill" if p.get("skill") else p["agent"] or "",
             to_detail=lambda p: p["prompt"],
-            on_accept=lambda p: send(p["prompt"], p["agent"]),
+            on_accept=accept,
             on_accept_text=send,
             field_label="Prompt:",
             placeholder=("Type a request, or pick one below" if saved
                          else "Type a request"),
             z=70)
         self.panel.render()
+
+    def run_skill(self, name: str) -> None:
+        """``skill:<name>``: an agent session asked to use the user's skill
+        ``name`` (``~/.xefm/skills/``) on what the active pane shows - the
+        session already open in the folder when there is one."""
+        from xefm import agent_skills, agents
+        if not self._agents_ready():
+            return
+        if name not in {s.name for s in agent_skills.usable()}:
+            self.log_info(f"No skill {name} in {agent_skills.skills_dir()} "
+                          f"(or it fails `xefm skills check {name}`)")
+            self.panel.render()
+            return
+        self._pick_agent(lambda entry: self._start_agent(
+            entry, prompt=self._agent_request(agents.skill_request(entry, name))))
 
     def _agents_ready(self) -> bool:
         """Whether an ``AGENTS`` entry can start; when none can, the log pane
@@ -15099,13 +15126,20 @@ class XeFMApp:
         the running frontend refuses (``_BACKEND_GATED``) is left out for the
         same reason the help leaves it out. The palette itself is left out
         too — opening it from inside it would only stack a second one."""
+        from xefm import agent_skills, agents
+        # Skills written since the config was loaded are listed too: the
+        # folder is read each time the palette opens.
+        agent_skills.register_actions()
+        skills_off = agents.turned_off(self.config)
         handlers = self._filer_handlers()
         rows = []
         for action in _action_registry.actions(_ctx.FILER):
             name = action.name
             if name == "command_palette":
                 continue
-            if not action.is_user and name not in handlers:
+            if action.source == agent_skills.SOURCE and skills_off:
+                continue
+            if action.func is None and name not in handlers:
                 continue
             gate = self._BACKEND_GATED.get(name)
             if gate is not None and not gate(self):
@@ -15145,6 +15179,8 @@ class XeFMApp:
                          "while items are marked")
         if action.is_user:
             facts.append(f"**Defined in:** {self._action_origin(action)}")
+        elif action.func is not None:  # a skill (xefm.agent_skills)
+            facts.append("**Defined in:** your skills folder, `~/.xefm/skills/`")
         if action.aliases:
             old = ", ".join(f"`{a}`" for a in action.aliases)
             facts.append(f"**Formerly:** {old}")
@@ -15286,11 +15322,18 @@ class XeFMApp:
         defines none. A user who binds a key deserves to find it in the same
         place as every built-in one; the description is the action's docstring
         summary (or an explicit ``description`` entry)."""
+        from xefm import agent_skills
         user = _action_registry.user_actions(_ctx.FILER)
-        if not user:
-            return ()
-        return (("Your Actions (config.py)",
-                 tuple((a.name, a.description) for a in user)),)
+        skills = [a for a in _action_registry.actions(_ctx.FILER)
+                  if a.source == agent_skills.SOURCE]
+        sections = []
+        if user:
+            sections.append(("Your Actions (config.py)",
+                             tuple((a.name, a.description) for a in user)))
+        if skills:
+            sections.append(("Your Skills (~/.xefm/skills/)",
+                             tuple((a.name, a.details or a.description) for a in skills)))
+        return tuple(sections)
 
     @staticmethod
     def _about_text() -> str:

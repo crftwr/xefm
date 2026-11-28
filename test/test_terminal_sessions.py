@@ -897,7 +897,7 @@ def test_xefmctl_parses_by_the_table():
     assert caught.value.code == 0 and "--focus" in str(caught.value)
 
 
-_AGENT_METHODS = ("open_agent", "ask_agent", "_pick_agent", "_agent_request",
+_AGENT_METHODS = ("open_agent", "ask_agent", "run_skill", "_pick_agent", "_agent_request",
                   "_start_agent", "_agents_ready", "_agent_installed")
 
 
@@ -1202,6 +1202,18 @@ def test_ask_agent_takes_a_typed_request_with_the_selection(monkeypatch, tmp_pat
     assert app.remote_policies[-1] == "user"  # restrict: False
 
 
+def test_the_selection_goes_as_a_markdown_list():
+    # The drawn conversation shows the request as Markdown: plain lines would
+    # run together, and a line right after the list would join its last item.
+    from xefm import agents
+    text = agents.prompt_with_context("Tidy.", "/d", ["/d/a", "/d/b"], None)
+    assert "Selected there (2):\n\n- /d/a\n- /d/b\n\nRun `xefmctl state`" in text
+    many = agents.prompt_with_context("Tidy.", "/d", [f"/d/{i}" for i in range(25)], None)
+    assert "- ... and 5 more (xefmctl pane selected)\n\nRun" in many
+    alone = agents.prompt_with_context("Tidy.", "/d", [], "/d/x")
+    assert alone.endswith("the cursor is on /d/x.\nRun `xefmctl state` for more.)")
+
+
 def test_ask_agent_offers_the_saved_prompts(monkeypatch, tmp_path):
     app = _agent_app(monkeypatch, tmp_path, [
         {"name": "Claude Code", "command": ["claude"]},
@@ -1219,6 +1231,47 @@ def test_ask_agent_offers_the_saved_prompts(monkeypatch, tmp_path):
     dialog.kw["on_accept"](dialog.items[1])  # names its agent: no question
     [view] = app.made
     assert view.argv[0] == "codex" and view.argv[-1].startswith("Review the diff.")
+
+
+def _my_skill(monkeypatch, tmp_path, name="sort-photos"):
+    from xefm import agent_skills
+    root = tmp_path / "my-skills"
+    (root / name).mkdir(parents=True)
+    (root / name / "SKILL.md").write_text(
+        f"---\nname: {name}\ndescription: Sort photos by date.\n---\n", encoding="utf-8")
+    monkeypatch.setattr(agent_skills, "skills_dir", lambda: root)
+
+
+def test_ask_agent_lists_the_skills_after_the_saved_prompts(monkeypatch, tmp_path):
+    _my_skill(monkeypatch, tmp_path)
+    app = _agent_app(monkeypatch, tmp_path, [
+        {"name": "Claude Code", "command": ["claude"], "preset": "claude-code",
+         "terminal": True}])
+    app.config.AGENT_PROMPTS = {"Summarize": "Summarize these."}
+    switcher = _Switcher(monkeypatch)
+    app.ask_agent()
+    dialog = switcher.last
+    assert [dialog.kw["to_label"](p) for p in dialog.items] == ["Summarize", "sort-photos"]
+    skill = dialog.items[1]
+    assert dialog.kw["to_right"](skill) == "skill"
+    assert dialog.kw["to_detail"](skill) == "Sort photos by date."
+    dialog.kw["on_accept"](skill)
+    [view] = app.made
+    prompt = view.argv[-1]
+    # Claude Code takes the user's plugin skill by its namespaced command.
+    assert prompt.startswith("/xefm-user:sort-photos\n") and "/tmp/a.jpg" in prompt
+
+
+def test_run_skill_names_the_skill_the_way_the_agent_takes_it(monkeypatch, tmp_path):
+    _my_skill(monkeypatch, tmp_path)
+    app = _agent_app(monkeypatch, tmp_path, [
+        {"name": "Codex", "command": ["codex"], "preset": "codex", "terminal": True}])
+    app.run_skill("sort-photos")
+    [view] = app.made
+    # Codex in a terminal has no command for it: a sentence names it.
+    assert view.argv[-1].startswith("Use the `sort-photos` skill XeFM handed this session.")
+    app.run_skill("no-such-skill")
+    assert len(app.made) == 1 and "No skill no-such-skill" in app.logged[-1]
 
 
 def test_without_an_installed_agent_the_menu_is_off_and_the_key_says_why(monkeypatch,

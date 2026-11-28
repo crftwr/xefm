@@ -162,3 +162,63 @@ def found(root: Path | None = None) -> list[Skill]:
             logger.warning(f"Skill {skill.path.name} left out of agent sessions: "
                            + "; ".join(skill.problems))
     return out
+
+
+# --- run from the file manager -----------------------------------------------------
+#
+# Each skill is also an action of the file list, ``skill:<name>``: the command
+# palette lists it, KEY_BINDINGS binds a key to it and ``xefmctl invoke`` runs
+# it. Running one starts an agent session (or goes to the one open in the
+# folder) with the skill asked for by name and what the active pane shows -
+# the same request **Ask AI Agent About Selection...** sends.
+
+#: What a skill's action name starts with.
+ACTION_PREFIX = "skill:"
+
+#: The registry ``source`` of those actions: dropped and rebuilt together.
+SOURCE = "skill"
+
+
+def action_name(name: str) -> str:
+    """The file-list action that runs skill ``name``."""
+    return ACTION_PREFIX + name
+
+
+def usable(root: Path | None = None) -> list[Skill]:
+    """The skills that pass the check, without a warning for the ones that do
+    not: for the lists read each time they open (:func:`found` warns, once
+    per load)."""
+    return [s for s in scan(root) if s.ok]
+
+
+def _runner(name: str):
+    def run(ctx) -> None:
+        ctx._app.run_skill(name)
+    run.__name__ = f"run_skill_{name.replace('-', '_')}"
+    return run
+
+
+def register_actions(registry=None, skills: list[Skill] | None = None) -> bool:
+    """Make the actions ``skill:<name>`` the ``skills`` given (the usable
+    ones when None), replacing the ones made before; returns whether anything
+    changed. Left as they are when the same skills are there, so opening the
+    palette does not throw away the keymap's cache each time."""
+    from xefm import actions
+    registry = registry if registry is not None else actions.registry
+    skills = usable() if skills is None else skills
+    wanted = {action_name(s.name): " ".join(s.description.split()) for s in skills}
+    have = {a.name: a.details for a in registry.actions(actions.FILER) if a.source == SOURCE}
+    if wanted == have:
+        return False
+    registry.unregister_source(SOURCE)
+    for s in skills:
+        name = action_name(s.name)
+        if registry.resolve(actions.FILER, name) is not None:
+            logger.warning(f"Skill {s.name}: the action {name} is taken; not added")
+            continue
+        registry.register(actions.Action(
+            name=name, context=actions.FILER,
+            description=f"Ask an AI agent to use your skill {s.name}",
+            default_keys=(), func=_runner(s.name), source=SOURCE,
+            details=wanted[name]))
+    return True

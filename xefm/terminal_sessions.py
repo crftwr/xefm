@@ -297,11 +297,20 @@ def _short(path: str) -> str:
 TITLE_MAX = 40
 
 
+#: A slash command at the start of a request, its plugin namespace apart.
+_COMMAND = re.compile(r"/(?:[\w.-]+:)?([\w.-]+)(?=\s|$)")
+
+
 def title_from_request(text: str, limit: int = TITLE_MAX) -> str:
     """A session's title from a request: its first line that says something,
-    spaces run together, cut at a word to ``limit`` characters with ``…``."""
+    spaces run together, cut at a word to ``limit`` characters with ``…``. A
+    command (``/xefm-user:image-tiles``, a skill run from the file manager)
+    is named without its slash and plugin: ``image-tiles``."""
     line = next((ln.strip() for ln in (text or "").splitlines() if ln.strip()), "")
     line = " ".join(line.split())
+    command = _COMMAND.match(line)
+    if command:
+        line = command.group(1) + line[command.end():]
     if len(line) <= limit:
         return line
     cut = line[:limit - 1]
