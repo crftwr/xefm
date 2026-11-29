@@ -146,7 +146,17 @@ Round one covers the menus and the action descriptions:
   compares is a `_tr.button` and compared with `is_button`. Still English:
   the tips, an extension's install details, `format_op_errors`.
 
-The rest — log messages and `Action.details`
+- **Log messages** (round 2). `log_info` takes `_tr.message("log.<method>.<words>", ...)`
+  (file operations: `op.*`); the pane shows the translation and the event
+  log - what tests, tools and agents read - gets `i18n.english(message)`.
+  For that to hold through composition, `lookup` fills the English with each
+  value's English, and `i18n.join` joins translated parts keeping theirs. A
+  count that changes the English picks one of two IDs (`..._one` /
+  `..._many`); `uses_in_source` counts both literals of
+  `tr.message("a" if n == 1 else "b")`. Verbs passed around as English keys
+  (`"Copy"`, `"Trash"`) are shown through `file_operations.shown_verb`.
+
+The rest — an extension's install details, the tips and `Action.details`
 (the long explanation on an action's page, ~5,000 words) — is still English
 literals, converted in later rounds. Data such as `sort_keys.BUILTIN` labels
 and `trash.NAME` keep their English for the screens not yet converted.

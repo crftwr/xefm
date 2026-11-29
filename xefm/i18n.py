@@ -323,6 +323,13 @@ def english(text: str) -> str:
     return getattr(text, "english", text)
 
 
+def join(separator: str, texts) -> "Text":
+    """``separator.join(texts)``, keeping the English beside it: a list of
+    translated parts joined into one value stays English on that side."""
+    texts = list(texts)
+    return Text(separator.join(texts), separator.join(english(t) for t in texts))
+
+
 def placeholders(text: str) -> set[str] | None:
     """The named fields ``text`` takes, or None when it is not a valid
     format string."""
@@ -431,7 +438,11 @@ class Translator:
         if kind == "menu":
             source, source_letter = take_mnemonic(source)
         try:
-            shown_english = source.format(**values) if values else source
+            # A value that is itself translated text fills the English with
+            # its English, so a message built of messages stays English
+            # throughout on that side.
+            shown_english = (source.format(**{k: english(v) for k, v in values.items()})
+                             if values else source)
         except (KeyError, IndexError, ValueError) as e:
             self._warn(kind, ident, f"the English does not fit its values ({e})")
             shown_english = source
@@ -556,19 +567,31 @@ def _is_translator(node: ast.AST) -> bool:
 def uses_in_source(source: str, file: str = "<source>") -> list[Use]:
     """Every ``tr.<kind>("literal", ...)`` call in ``source`` - how a
     translator is asked, and how :data:`ids` marks an ID - with the literal as
-    the ID (see :data:`TRANSLATOR_NAMES`). A call whose first argument is not
-    a literal cannot be checked and is skipped."""
+    the ID (see :data:`TRANSLATOR_NAMES`). The first argument may also choose
+    between literals - ``tr.message("x.one" if n == 1 else "x.many", ...)`` -
+    and each branch counts. A call whose ID is computed otherwise cannot be
+    checked and is skipped."""
     try:
         tree = ast.parse(source, filename=file)
     except SyntaxError:
         return []
+
+    def literals(node: ast.AST) -> list[str] | None:
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            return [node.value]
+        if isinstance(node, ast.IfExp):
+            body, orelse = literals(node.body), literals(node.orelse)
+            if body is not None and orelse is not None:
+                return body + orelse
+        return None
+
     found = []
     for node in ast.walk(tree):
         if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
                 and node.func.attr in KINDS and _is_translator(node.func.value)
-                and node.args and isinstance(node.args[0], ast.Constant)
-                and isinstance(node.args[0].value, str)):
-            found.append(Use(node.func.attr, node.args[0].value, file, node.lineno))
+                and node.args):
+            for ident in literals(node.args[0]) or ():
+                found.append(Use(node.func.attr, ident, file, node.lineno))
     return found
 
 

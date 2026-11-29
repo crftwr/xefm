@@ -587,3 +587,18 @@ def test_widget_text_follows_the_language(language):
     kind = search_filters.SEARCH_FILTERS[0]
     assert kind.choice_label(search_filters.IMAGE) == "画像"
     assert dict((m, l) for m, l, _h in sort_keys.rows())["filename"] == "ファイル名"
+
+
+def test_uses_in_source_counts_both_branches_of_a_chosen_id():
+    src = 'tr.message("x.one" if n == 1 else "x.many", count=n)\n'
+    assert {u.ident for u in i18n.uses_in_source(src)} == {"x.one", "x.many"}
+
+
+def test_a_log_line_is_translated_on_screen_and_english_in_the_event_log(language):
+    """The pane shows the language in force; what the event log keeps - for
+    tests, tools and agents - is the English (#882)."""
+    from xefm import file_operations
+    language("ja")
+    summary = file_operations.format_op_summary("Copy", {"done": 2})
+    assert summary == "コピー: 2 個完了"
+    assert i18n.english(summary) == "Copy: 2 done"
