@@ -8528,13 +8528,13 @@ class XeFMApp:
                 if scan.cancelled and not totals.done:
                     counts = "*" + _tr.label("details.na") + "*"
                 else:
-                    counts = _tr.label("details.counts", files=f"{totals.files:,}", folders=f"{totals.dirs:,}")
+                    counts = _tr.label('details.counts', files=f"{totals.files:,}", folders=f"{totals.dirs:,}")
                 # The unreadable-directories note belongs to the pair of size
                 # rows once, not to each of them.
-                out = [f"| {_tr.label("details.total_size")} | {_size_cell(totals.bytes, totals.done, totals.errors)} |"]
+                out = [f"| {_tr.label('details.total_size')} | {_size_cell(totals.bytes, totals.done, totals.errors)} |"]
                 if on_disk_row:
-                    out.append(f"| {_tr.label("details.on_disk")} | {_alloc_cell(totals.on_disk, totals.done)} |")
-                out.append(f"| {_tr.label("details.contents")} | {counts} |")
+                    out.append(f"| {_tr.label('details.on_disk')} | {_alloc_cell(totals.on_disk, totals.done)} |")
+                out.append(f"| {_tr.label('details.contents')} | {counts} |")
                 return "\n".join(out)
             return rows
 
@@ -8571,7 +8571,7 @@ class XeFMApp:
                         out.append(f"| {_md_escape(attributes.shown_label(attr))} | "
                                    f"{_md_escape(layouts.words(attr, value))} |")
                 if pending and not fill["done"]:
-                    out.append(f"| {_tr.label("details.attributes")} | *{_tr.label("details.reading")}* |")
+                    out.append(f"| {_tr.label('details.attributes')} | *{_tr.label('details.reading')}* |")
                 return "\n".join(out)
             return rows
 
@@ -8607,23 +8607,23 @@ class XeFMApp:
                 kind = _tr.label("details.kind.symlink") if is_symlink else _tr.label("details.kind.file")
             mtime = _dt.datetime.fromtimestamp(st.st_mtime).strftime("%Y-%m-%d %H:%M:%S")
             out += [
-                f"| {_tr.label("details.field")} | {_tr.label("details.value")} |",
+                f"| {_tr.label('details.field')} | {_tr.label('details.value')} |",
                 "| --- | --- |",
-                f"| {_tr.label("details.path")} | `{entry}` |",
-                f"| {_tr.label("details.type")} | {kind} |",
-                f"| {_tr.label("details.size")} | {_tr.label("details.bytes", count=f"{st.st_size:,}")} |",
+                f"| {_tr.label('details.path')} | `{entry}` |",
+                f"| {_tr.label('details.type')} | {kind} |",
+                f"| {_tr.label('details.size')} | {_tr.label('details.bytes', count=f'{st.st_size:,}')} |",
             ]
             if str(entry) in scan.totals:
                 out.append(_usage_rows(entry))
             out += [
-                f"| {_tr.label("details.modified")} | {mtime} |",
-                f"| {_tr.label("details.permissions")} | `{_stat.filemode(st.st_mode)}` |",
+                f"| {_tr.label('details.modified')} | {mtime} |",
+                f"| {_tr.label('details.permissions')} | `{_stat.filemode(st.st_mode)}` |",
             ]
             # On a content search-results pane, surface the matched line as extra
             # metadata (kept in virtual['meta']; not shown in the list itself).
             m = match_meta.get(str(entry))
             if m is not None:
-                out.append(f"| {_tr.label("details.match")} | {_tr.label("details.match_line", line=m['line'])}: `{_md_escape(m['text'])}` |")
+                out.append(f"| {_tr.label('details.match')} | {_tr.label('details.match_line', line=m['line'])}: `{_md_escape(m['text'])}` |")
             # Last in the table: the rows come and go as values land, and an
             # empty line here would end the table early only where nothing
             # follows it.

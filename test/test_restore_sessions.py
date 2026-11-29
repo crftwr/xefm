@@ -28,9 +28,14 @@ def _restore_app(monkeypatch, **kw):
 
 def test_a_running_shell_is_saved_as_the_folder_it_is_in_now(tmp_path):
     view = _View()
-    view.pwd = f"file://localhost{tmp_path}"
+    # What a shell's OSC 7 sends: file://host/ and the path, / separated (on
+    # Windows that reads file://localhost/C:/Users/...).
+    view.pwd = "file://localhost/" + tmp_path.as_posix().lstrip("/")
     shell = Session(view=view, kind=SHELL, name="zsh", cwd="/start")
-    assert tab_state(shell) == {"kind": SHELL, "cwd": str(tmp_path)}
+    saved = tab_state(shell)
+    assert saved["kind"] == SHELL
+    assert os.path.normcase(os.path.normpath(saved["cwd"])) == \
+        os.path.normcase(os.path.normpath(str(tmp_path)))
     # A chosen name goes with it; a shell over ssh keeps where it started.
     named = Session(view=_View(), kind=SHELL, name="build", cwd="/start", named=True)
     named.view.pwd = "file://some-other-machine.example/home/me"

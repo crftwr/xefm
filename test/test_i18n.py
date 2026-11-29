@@ -227,7 +227,19 @@ def _git(cwd, *args, when=None):
                    capture_output=True)
 
 
-@pytest.mark.skipif(shutil.which("git") is None, reason="needs git")
+def _git_works() -> bool:
+    """A git that runs - not merely one on PATH: macOS ships a stub that only
+    offers to install the command line tools (the qa-mac guest has it)."""
+    if shutil.which("git") is None:
+        return False
+    try:
+        return subprocess.run(["git", "--version"], capture_output=True,
+                              timeout=30).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+@pytest.mark.skipif(not _git_works(), reason="needs a working git")
 def test_a_translation_older_than_its_english_is_stale(tmp_path):
     locales = tmp_path / "locales"
     _write(locales, "en.toml", '[menu]\n"copy" = "Copy"\n"paste" = "Paste"\n')
