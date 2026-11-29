@@ -126,11 +126,10 @@ PuiKit already has `create_window()` → `WindowHandle`, bound with
 
 - **Top screen** = the backend's main window = the Activity's View on the
   default display.
-- **Bottom screen** = an `AndroidWindowHandle`: the app's bridge opens an
-  Android `Presentation` on the secondary display (`bridge.openWindow(id)`)
-  with its own `PocketView`, and returns that surface's bridge. With no
-  secondary display it returns null and `create_window` raises
-  `CapabilityNotSupported`.
+- **Bottom screen** = an `AndroidWindowHandle`: the app's bridge places the
+  surface (`bridge.openWindow(id, spec)`) and returns its bridge — an Android
+  `Presentation` with its own `PocketView` on the secondary display, or a
+  `PocketView` docked under the main one.
 - The web backend keeps one surface's state in `_back` / `_canvas_px` /
   `_server` / `_pending_key_t`; `_window_scope` parks the active surface's copy
   and loads the target's, the main window included. Window events are queued as
@@ -143,21 +142,30 @@ window's handler (a bottom-screen button updating the top screen) drew into the
 secondary window. The macOS and Windows backends route the same way and had the
 same bug.
 
-### Proposal: the control-panel slot is a PuiKit intent, not an XeFM branch
+### Decided: the control-panel slot is `create_window`, with one Android option
 
 The concept wants one logical "control panel" slot placed per environment:
-the full bottom screen on a dual-screen device, a docked collapsible strip on a
-single screen, hidden while a physical keyboard is attached. By the PuiKit
-boundary (CLAUDE.md, "What belongs in the core") that choice must not be an
-XeFM `if dual_screen:` — it is a placement decision of the backend.
+the full bottom screen on a dual-screen device, a docked strip on a single
+screen. By the PuiKit boundary (CLAUDE.md, "What belongs in the core") that
+choice must not be an XeFM `if dual_screen:`; it is the backend's.
 
-So: a PuiKit intent such as `backend.create_companion_surface()` (name open)
-returning a `WindowHandle`-like surface whose placement the backend decides —
-a second display, a docked region of the main window, or hidden until summoned.
-Desktop backends can realize it as a docked region or a tool window, which also
-gives desktop XeFM a way to try the control panel. XeFM only builds the
-panel's contents. `create_window()` is what the prototype uses until this is
-decided.
+It stays inside the existing API: **no Android-specific call is added**.
+XeFM asks for a secondary window with `create_window(width, height)` as on any
+backend, and `AndroidBackend.create_window` takes one optional, Android-only
+keyword, `display`, for the rare caller that needs to say more:
+
+| `display` | Where the window goes |
+|---|---|
+| `None` (default) | the secondary (presentation) display when the device has one; otherwise docked along the bottom of the main screen, `height` base units tall |
+| `"secondary"` | only a secondary display; `CapabilityNotSupported` without one |
+| `"main"` | docked on the main screen even when a secondary display exists |
+
+`width` is ignored (a window takes the full width of where it goes), and
+`title` / `style` are accepted and ignored (no frame to apply them to). A
+docked window shrinks the main window, which receives a `RESIZE` like any
+resize. Further platform needs follow the same rule: an optional keyword on the
+existing call, not a new call. Hiding the panel while a physical keyboard is
+attached is the app's choice (it just does not open the window, or closes it).
 
 ---
 
@@ -214,7 +222,21 @@ still to come; emulator numbers only show the order of magnitude.
 - **PuiKit on Android.** PuiKit's demo catalog runs **unchanged** on
   `AndroidBackend`: labels, CJK text, emoji (system fallback), vector check
   boxes and radio buttons, list views.
-- **Two windows.** A tap on a bottom-screen Button updates the top screen.
+- **Two windows.** A tap on a bottom-screen Button updates the top screen. With
+  `display="main"` (or no secondary display) the same window docks under the
+  main one.
+- **XeFM itself** runs on the backend with no change to XeFM: the prototype's
+  entry point replaces `xefm.app.create_backend` and calls `xefm.app.main()`.
+  The keymap chooser, both panes, the log pane, the status bars, menus and the
+  Markdown tip dialog all draw; keys work (~107 ops a frame, ~0.8 ms to
+  serialize, 12-18 ms key-to-draw). XeFM's dependencies install from PyPI,
+  except `watchdog`, whose pure-Python Linux build PyPI ships only as a
+  manylinux x86_64 wheel; Chaquopy's pip takes binaries only, so the prototype
+  installs that wheel retagged `py3-none-any`.
+- **Text must be drawn unhinted.** The View scales its canvas by the density,
+  so hinted text (advances rounded to whole pixels at the dp size) drifted from
+  Python's widths - a space before a bold or code run vanished.
+  `Paint.isLinearText` fixes it.
 - **Numbers.**
 
   | Measure | Result |
@@ -230,27 +252,26 @@ The prototype app (a Gradle project: Kotlin `MainActivity` / `PocketView`, a
 Python entry point, PuiKit packed from its worktree) is not in the tree yet;
 where it lives is decided once its shape settles.
 
-Gaps in the prototype: images (the `img` op needs an asset channel), the IME,
-the system navigation bar overlapping the bottom row (needs immersive mode),
-real gamepad input, and the JSON transport's cost against a binary one.
+The prototype runs full screen (immersive; the system bars return on an edge
+swipe). Gaps: images (the `img` op needs an asset channel), the IME, real
+gamepad input, and the JSON transport's cost against a binary one.
 
 ---
 
 ## 7. Next steps
 
-1. Run XeFM itself on the backend; the `sys.platform` audit, missing optional
-   dependencies and storage permissions surface here.
-2. Immersive mode; images over an asset channel; the gamepad on a real
-   controller (the emulator can forward a host gamepad).
-3. Real devices (Thor / Pocket Duo): startup, key-to-photon, the IME on the
+1. XeFM's control panel: open it with `create_window()` when the backend
+   supports `multi_window` and the device calls for it; its pages (§6 of the
+   concept) as XeFM widgets.
+2. `--backend android` in XeFM's own `main()` instead of the prototype's
+   override; the `sys.platform` audit; storage permissions.
+3. Images over an asset channel; the gamepad on a real controller (the
+   emulator can forward a host gamepad).
+4. Real devices (Thor / Pocket Duo): startup, key-to-photon, the IME on the
    bottom screen.
-4. Decide the companion-surface intent (§3) before XeFM builds on
-   `create_window()` directly.
 
 ## Open questions
 
-- The name and API of the companion-surface intent, and whether it is
-  `create_window` with a style hint or a new call.
 - Binary op format vs JSON, after measuring JSON on a device.
 - Where the app project lives: this repository (`android_app/`, beside
   `macos_app/` and `windows_app/`) or a repository of its own.
