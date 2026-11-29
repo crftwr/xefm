@@ -224,7 +224,9 @@ def _posix_users(paths: list[str], timeout: float,
                  cancelled: Optional[Callable[[], bool]]) -> list[FileUser]:
     lsof = _lsof_path()
     if lsof is None:
-        if sys.platform.startswith("linux") and os.path.isdir("/proc"):
+        # Android runs the Linux kernel: the same /proc (sys.platform is
+        # "android" there since Python 3.13).
+        if (sys.platform.startswith("linux") or sys.platform == "android") and os.path.isdir("/proc"):
             return proc_users(paths, cancelled=cancelled)
         raise LookupUnavailable(errno.ENOENT, "lsof was not found")
     users: list[FileUser] = []

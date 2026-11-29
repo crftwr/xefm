@@ -26,6 +26,9 @@ _DESKTOP_BACKEND_NAMES = frozenset({
     # fonts, mouse, pointer), so XeFM treats it as desktop mode too — the config
     # picks its GUI-appropriate settings (proportional UI font, GUI editor, ...).
     'web', 'webbrowser', 'browser',
+    # The Android app draws in a window of its own, with no terminal around
+    # it: programs run in XeFM's own terminal, as in the desktop app.
+    'android',
 })
 
 

@@ -16398,7 +16398,15 @@ class XeFMApp:
 # "curses", the escape hatch now that "tui" resolves to the VT backend
 # everywhere (mapping it to "tui" here would silently take that hatch away).
 _BACKENDS = {"tui": "tui", "gui": "gui", "macos": "gui",
-             "web": "web", "webbrowser": "web", "browser": "web"}
+             "web": "web", "webbrowser": "web", "browser": "web",
+             "android": "android"}
+
+#: The backends that draw XeFM in a window of their own (a native window, a
+#: browser tab, an Android app) rather than in the terminal it was started
+#: from: they take the pixel fonts and the title, and never ask about a nested
+#: launch. "android" is created by name once the app's launcher has given
+#: PuiKit its bridge (puikit.backends.android_backend.set_bridge).
+_WINDOWED_BACKENDS = ("gui", "web", "android")
 
 
 def _curses_backend_notice(backend_name: str, platform: str) -> str | None:
@@ -16612,7 +16620,7 @@ def main() -> None:
     # monospaced; MONO_FONT_NAME=None falls back to PuiKit's bundled Noto Sans
     # Mono. Both the native GUI and the browser backend read it; the TUI has one
     # terminal font and no base_font parameter, so this is skipped there.
-    if backend_name in ("gui", "web"):
+    if backend_name in _WINDOWED_BACKENDS:
         cfg = get_config()
         # Name the window / tab (and, on native GUI, the macOS app menu, e.g.
         # "Quit XeFM"); without this the backend falls back to its default "PuiKit".
@@ -16625,7 +16633,7 @@ def main() -> None:
         # UI font if the bundled files are unavailable; size comes from base_font
         # (both share FONT_SIZE).
         backend_kwargs["ui_font"] = Font(family=cfg.UI_FONT_NAME)
-    if backend_name not in ("gui", "web") and not _confirm_nested_launch():
+    if backend_name not in _WINDOWED_BACKENDS and not _confirm_nested_launch():
         return
     backend = create_backend(backend_name, **backend_kwargs)
     with backend:
