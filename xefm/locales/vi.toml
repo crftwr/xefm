@@ -299,6 +299,7 @@
 "sort_dialog.title" = "Sắp xếp theo"
 "tips_dialog.title" = "Mẹo trong ngày"
 "ext_install.cannot_install" = "Không cài được {name}"
+"control_panel.title" = "Bảng điều khiển"
 
 [action]
 "common.quit" = "Thoát XeFM, hoặc đóng trình xem đang mở"
@@ -1157,6 +1158,11 @@
 "log.files_label" = "{count} tệp"
 "op.verb.trash_recycle_bin" = "Thùng rác"
 "ext_install.nothing" = "(không có)"
+"control_panel.page.navigation" = "Điều hướng"
+"control_panel.page.operations" = "Thao tác"
+"control_panel.page.jobs" = "Tác vụ"
+"control_panel.selected" = "Đã chọn {count}"
+"control_panel.no_jobs" = "Không có tác vụ nền"
 
 [message]
 "help.libarchive_missing" = "7z, RAR, ISO, CAB, cpio và RPM do **libarchive** cung cấp, nhưng ở đây không có ({reason})."
@@ -1686,6 +1692,21 @@
 "similar.scan" = "Quét"
 "similar.scan_both" = "Quét cả hai ngăn"
 "similar.scan_this" = "Quét ngăn này"
+"control_panel.up" = "↑ Lên"
+"control_panel.down" = "↓ Xuống"
+"control_panel.open" = "Mở"
+"control_panel.select" = "Chọn"
+"control_panel.parent" = "Thư mục cha"
+"control_panel.switch" = "Đổi ngăn"
+"control_panel.copy" = "Sao chép"
+"control_panel.move" = "Di chuyển"
+"control_panel.rename" = "Đổi tên"
+"control_panel.delete" = "Xóa"
+"control_panel.new_folder" = "Thư mục mới"
+"control_panel.view" = "Xem"
+"control_panel.edit" = "Sửa"
+"control_panel.terminal" = "Terminal"
+"control_panel.jobs" = "Tác vụ"
 
 [prompt]
 "dlg.agent_chat_close_request.message" = "{name} đang làm việc. Dừng và đóng phiên?"

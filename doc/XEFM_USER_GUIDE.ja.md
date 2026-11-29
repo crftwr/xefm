@@ -674,6 +674,7 @@ AWS の認証情報とバケットの権限を確認してください
 - [アーカイブ](ARCHIVE_FEATURE.ja.md) - アーカイブの作成、展開、ブラウズ（パスワード付きも含む）
 - [ファイルの詳細](FILE_DETAILS_FEATURE.ja.md) - ファイルの詳しい情報の表示
 - [ファイルを使用中のプログラム](FILE_USERS_FEATURE.ja.md) - 削除や移動ができなかったファイルをどのプログラムが開いているか、そして Retry
+- [操作パネル](CONTROL_PANEL_FEATURE.ja.md) - タッチで操作するための 2 つ目のウィンドウ。ペインの情報、操作のボタン、バックグラウンドジョブ
 - [OS のインデックス検索](OS_INDEX_SEARCH_FEATURE.ja.md) - Spotlight と Windows Search の結果を一覧として表示
 - [ファイルリスト](FILE_LIST_IMPORT_FEATURE.ja.md) - クリップボード、ファイル、コマンドから得たパスの一覧をペインに表示
 - [テキストとしての文書](DOCUMENT_VIEWER_FEATURE.ja.md) - ビューアーと内容検索での PDF、Office、EPUB ファイル

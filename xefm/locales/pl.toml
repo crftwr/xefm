@@ -299,6 +299,7 @@
 "sort_dialog.title" = "Sortuj według"
 "tips_dialog.title" = "Wskazówka dnia"
 "ext_install.cannot_install" = "Nie można zainstalować {name}"
+"control_panel.title" = "Panel sterowania"
 
 [action]
 "common.quit" = "Zakończ XeFM lub zamknij otwartą przeglądarkę"
@@ -1157,6 +1158,11 @@
 "log.files_label" = "pliki: {count}"
 "op.verb.trash_recycle_bin" = "Kosz"
 "ext_install.nothing" = "(nic)"
+"control_panel.page.navigation" = "Nawigacja"
+"control_panel.page.operations" = "Operacje"
+"control_panel.page.jobs" = "Zadania"
+"control_panel.selected" = "Zaznaczono: {count}"
+"control_panel.no_jobs" = "Brak zadań w tle"
 
 [message]
 "help.libarchive_missing" = "7z, RAR, ISO, CAB, cpio i RPM obsługuje **libarchive**, która nie jest tu dostępna ({reason})."
@@ -1686,6 +1692,21 @@
 "similar.scan" = "Skanuj"
 "similar.scan_both" = "Skanuj oba panele"
 "similar.scan_this" = "Skanuj ten panel"
+"control_panel.up" = "↑ W górę"
+"control_panel.down" = "↓ W dół"
+"control_panel.open" = "Otwórz"
+"control_panel.select" = "Zaznacz"
+"control_panel.parent" = "Nadrzędny"
+"control_panel.switch" = "Przełącz panel"
+"control_panel.copy" = "Kopiuj"
+"control_panel.move" = "Przenieś"
+"control_panel.rename" = "Zmień nazwę"
+"control_panel.delete" = "Usuń"
+"control_panel.new_folder" = "Nowy folder"
+"control_panel.view" = "Podgląd"
+"control_panel.edit" = "Edytuj"
+"control_panel.terminal" = "Terminal"
+"control_panel.jobs" = "Zadania"
 
 [prompt]
 "dlg.agent_chat_close_request.message" = "{name} pracuje. Zatrzymać i zamknąć sesję?"

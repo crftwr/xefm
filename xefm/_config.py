@@ -1135,6 +1135,16 @@ class Config:
     # False: every start has the file manager alone.
     RESTORE_SESSIONS = True
 
+    # A second window of touch controls for the file manager: what each pane
+    # is on, the common operations as buttons, the background jobs. On a
+    # dual-screen device it takes the other screen; on a single touch screen
+    # it sits under the panes; on the desktop it is a window of its own.
+    # 'auto': open it where the screen takes touch and the app can open a
+    # second window (a touch device - not the desktop or a terminal).
+    # True: always open it (where a second window can be opened at all).
+    # False: never.
+    CONTROL_PANEL = 'auto'
+
     # Ctrl+C and Ctrl+V in the desktop app's terminal on Windows.
     # True: as in Windows Terminal, Ctrl+C copies the selected text (with
     # nothing selected it interrupts, as always) and Ctrl+V pastes.

@@ -299,6 +299,7 @@
 "sort_dialog.title" = "Sortera efter"
 "tips_dialog.title" = "Dagens tips"
 "ext_install.cannot_install" = "{name} kan inte installeras"
+"control_panel.title" = "Kontrollpanel"
 
 [action]
 "common.quit" = "Avsluta XeFM, eller stäng den öppna visaren"
@@ -1157,6 +1158,11 @@
 "log.files_label" = "{count} filer"
 "op.verb.trash_recycle_bin" = "Papperskorgen"
 "ext_install.nothing" = "(inget)"
+"control_panel.page.navigation" = "Navigera"
+"control_panel.page.operations" = "Åtgärder"
+"control_panel.page.jobs" = "Jobb"
+"control_panel.selected" = "{count} markerade"
+"control_panel.no_jobs" = "Inga bakgrundsjobb"
 
 [message]
 "help.libarchive_missing" = "7z, RAR, ISO, CAB, cpio och RPM kommer från **libarchive**, som inte är tillgängligt här ({reason})."
@@ -1686,6 +1692,21 @@
 "similar.scan" = "Sök igenom"
 "similar.scan_both" = "Sök igenom båda panelerna"
 "similar.scan_this" = "Sök igenom den här panelen"
+"control_panel.up" = "↑ Upp"
+"control_panel.down" = "↓ Ned"
+"control_panel.open" = "Öppna"
+"control_panel.select" = "Markera"
+"control_panel.parent" = "Överordnad"
+"control_panel.switch" = "Byt panel"
+"control_panel.copy" = "Kopiera"
+"control_panel.move" = "Flytta"
+"control_panel.rename" = "Byt namn"
+"control_panel.delete" = "Ta bort"
+"control_panel.new_folder" = "Ny mapp"
+"control_panel.view" = "Visa"
+"control_panel.edit" = "Redigera"
+"control_panel.terminal" = "Terminal"
+"control_panel.jobs" = "Jobb"
 
 [prompt]
 "dlg.agent_chat_close_request.message" = "{name} arbetar. Stoppa och stänga sessionen?"

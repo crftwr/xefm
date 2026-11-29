@@ -260,9 +260,11 @@ gamepad input, and the JSON transport's cost against a binary one.
 
 ## 7. Next steps
 
-1. XeFM's control panel: open it with `create_window()` when the backend
-   supports `multi_window` and the device calls for it; its pages (§6 of the
-   concept) as XeFM widgets.
+1. ~~XeFM's control panel~~ — done: `CONTROL_PANEL` (`'auto'` = touch +
+   `multi_window`) opens it through `create_window()`; see
+   [CONTROL_PANEL_IMPLEMENTATION.md](CONTROL_PANEL_IMPLEMENTATION.md). On the
+   emulator it lands on the bottom screen and drives the panes by tap and
+   swipe.
 2. `--backend android` in XeFM's own `main()` instead of the prototype's
    override; the `sys.platform` audit; storage permissions.
 3. Images over an asset channel; the gamepad on a real controller (the

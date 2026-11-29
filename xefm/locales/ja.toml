@@ -309,6 +309,7 @@
 "sort_dialog.title" = "並べ替え"
 "tips_dialog.title" = "今日のヒント"
 "ext_install.cannot_install" = "{name} はインストールできません"
+"control_panel.title" = "操作パネル"
 
 [action]
 "common.quit" = "XeFM を終了（ビューアーを開いているときはビューアーを閉じる）"
@@ -1177,6 +1178,11 @@
 "log.files_label" = "ファイル {count} 件"
 "op.verb.trash_recycle_bin" = "ごみ箱"
 "ext_install.nothing" = "（なし）"
+"control_panel.page.navigation" = "ナビゲーション"
+"control_panel.page.operations" = "操作"
+"control_panel.page.jobs" = "ジョブ"
+"control_panel.selected" = "選択中 {count}"
+"control_panel.no_jobs" = "バックグラウンドジョブなし"
 
 [message]
 "help.libarchive_missing" = "7z、RAR、ISO、CAB、cpio、RPM は **libarchive** が扱いますが、この環境では使えません（{reason}）。"
@@ -1706,6 +1712,21 @@
 "similar.scan" = "走査"
 "similar.scan_both" = "両方のペインを走査"
 "similar.scan_this" = "このペインを走査"
+"control_panel.up" = "↑ 上へ"
+"control_panel.down" = "↓ 下へ"
+"control_panel.open" = "開く"
+"control_panel.select" = "選択"
+"control_panel.parent" = "親フォルダー"
+"control_panel.switch" = "ペイン切り替え"
+"control_panel.copy" = "コピー"
+"control_panel.move" = "移動"
+"control_panel.rename" = "名前の変更"
+"control_panel.delete" = "削除"
+"control_panel.new_folder" = "新規フォルダー"
+"control_panel.view" = "表示"
+"control_panel.edit" = "編集"
+"control_panel.terminal" = "ターミナル"
+"control_panel.jobs" = "ジョブ"
 
 [prompt]
 "dlg.agent_chat_close_request.message" = "{name} は作業中です。停止してセッションを閉じますか？"

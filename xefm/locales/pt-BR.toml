@@ -299,6 +299,7 @@
 "sort_dialog.title" = "Ordenar por"
 "tips_dialog.title" = "Dica do dia"
 "ext_install.cannot_install" = "{name} não pode ser instalado"
+"control_panel.title" = "Painel de controle"
 
 [action]
 "common.quit" = "Sair do XeFM, ou fechar o visualizador aberto"
@@ -1157,6 +1158,11 @@
 "log.files_label" = "{count} arquivos"
 "op.verb.trash_recycle_bin" = "Lixeira"
 "ext_install.nothing" = "(nada)"
+"control_panel.page.navigation" = "Navegar"
+"control_panel.page.operations" = "Operar"
+"control_panel.page.jobs" = "Tarefas"
+"control_panel.selected" = "{count} selecionado(s)"
+"control_panel.no_jobs" = "Nenhuma tarefa em segundo plano"
 
 [message]
 "help.libarchive_missing" = "7z, RAR, ISO, CAB, cpio e RPM vêm da **libarchive**, que não está disponível aqui ({reason})."
@@ -1686,6 +1692,21 @@
 "similar.scan" = "Verificar"
 "similar.scan_both" = "Verificar os dois painéis"
 "similar.scan_this" = "Verificar este painel"
+"control_panel.up" = "↑ Acima"
+"control_panel.down" = "↓ Abaixo"
+"control_panel.open" = "Abrir"
+"control_panel.select" = "Selecionar"
+"control_panel.parent" = "Pasta acima"
+"control_panel.switch" = "Trocar painel"
+"control_panel.copy" = "Copiar"
+"control_panel.move" = "Mover"
+"control_panel.rename" = "Renomear"
+"control_panel.delete" = "Excluir"
+"control_panel.new_folder" = "Nova pasta"
+"control_panel.view" = "Visualizar"
+"control_panel.edit" = "Editar"
+"control_panel.terminal" = "Terminal"
+"control_panel.jobs" = "Tarefas"
 
 [prompt]
 "dlg.agent_chat_close_request.message" = "{name} está trabalhando. Pará-lo e fechar a sessão?"

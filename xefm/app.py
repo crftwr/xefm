@@ -16342,6 +16342,14 @@ class XeFMApp:
 
     def run(self) -> None:
         self.panel.render()
+        # The control panel (CONTROL_PANEL): a second window of touch controls,
+        # opened against the drawn main window so it can follow its repaints.
+        from xefm import control_panel
+        self._control_panel = None
+        if control_panel.wanted(self.config, self.backend.capabilities):
+            panel = control_panel.ControlPanel(self)
+            if panel.open():
+                self._control_panel = panel
         # 'startup' fires against a fully live app — panes listed, panel drawn —
         # which is the whole reason the event exists: a config's module body runs
         # long before any of that is true.

@@ -299,6 +299,7 @@
 "sort_dialog.title" = "Sorteren op"
 "tips_dialog.title" = "Tip van de dag"
 "ext_install.cannot_install" = "{name} kan niet worden geïnstalleerd"
+"control_panel.title" = "Bedieningspaneel"
 
 [action]
 "common.quit" = "XeFM afsluiten, of de geopende viewer sluiten"
@@ -1157,6 +1158,11 @@
 "log.files_label" = "{count} bestanden"
 "op.verb.trash_recycle_bin" = "Prullenbak"
 "ext_install.nothing" = "(niets)"
+"control_panel.page.navigation" = "Navigeren"
+"control_panel.page.operations" = "Bewerken"
+"control_panel.page.jobs" = "Taken"
+"control_panel.selected" = "{count} geselecteerd"
+"control_panel.no_jobs" = "Geen achtergrondtaken"
 
 [message]
 "help.libarchive_missing" = "7z, RAR, ISO, CAB, cpio en RPM komen van **libarchive**, dat hier niet beschikbaar is ({reason})."
@@ -1686,6 +1692,21 @@
 "similar.scan" = "Scannen"
 "similar.scan_both" = "Beide panelen scannen"
 "similar.scan_this" = "Dit paneel scannen"
+"control_panel.up" = "↑ Omhoog"
+"control_panel.down" = "↓ Omlaag"
+"control_panel.open" = "Openen"
+"control_panel.select" = "Selecteren"
+"control_panel.parent" = "Bovenliggend"
+"control_panel.switch" = "Wissel paneel"
+"control_panel.copy" = "Kopiëren"
+"control_panel.move" = "Verplaatsen"
+"control_panel.rename" = "Hernoemen"
+"control_panel.delete" = "Verwijderen"
+"control_panel.new_folder" = "Nieuwe map"
+"control_panel.view" = "Bekijken"
+"control_panel.edit" = "Bewerken"
+"control_panel.terminal" = "Terminal"
+"control_panel.jobs" = "Taken"
 
 [prompt]
 "dlg.agent_chat_close_request.message" = "{name} is bezig. Stoppen en de sessie sluiten?"

@@ -299,6 +299,7 @@
 "sort_dialog.title" = "Urutkan Menurut"
 "tips_dialog.title" = "Kiat Hari Ini"
 "ext_install.cannot_install" = "{name} tidak dapat dipasang"
+"control_panel.title" = "Panel Kontrol"
 
 [action]
 "common.quit" = "Keluar dari XeFM, atau tutup penampil yang terbuka"
@@ -1157,6 +1158,11 @@
 "log.files_label" = "{count} berkas"
 "op.verb.trash_recycle_bin" = "Recycle Bin"
 "ext_install.nothing" = "(tidak ada)"
+"control_panel.page.navigation" = "Navigasi"
+"control_panel.page.operations" = "Operasi"
+"control_panel.page.jobs" = "Tugas"
+"control_panel.selected" = "{count} dipilih"
+"control_panel.no_jobs" = "Tidak ada tugas latar belakang"
 
 [message]
 "help.libarchive_missing" = "7z, RAR, ISO, CAB, cpio, dan RPM disediakan oleh **libarchive**, yang tidak tersedia di sini ({reason})."
@@ -1686,6 +1692,21 @@
 "similar.scan" = "Pindai"
 "similar.scan_both" = "Pindai kedua panel"
 "similar.scan_this" = "Pindai panel ini"
+"control_panel.up" = "↑ Atas"
+"control_panel.down" = "↓ Bawah"
+"control_panel.open" = "Buka"
+"control_panel.select" = "Pilih"
+"control_panel.parent" = "Induk"
+"control_panel.switch" = "Ganti Panel"
+"control_panel.copy" = "Salin"
+"control_panel.move" = "Pindahkan"
+"control_panel.rename" = "Ganti Nama"
+"control_panel.delete" = "Hapus"
+"control_panel.new_folder" = "Folder Baru"
+"control_panel.view" = "Lihat"
+"control_panel.edit" = "Edit"
+"control_panel.terminal" = "Terminal"
+"control_panel.jobs" = "Tugas"
 
 [prompt]
 "dlg.agent_chat_close_request.message" = "{name} sedang bekerja. Hentikan dan tutup sesi?"

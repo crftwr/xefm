@@ -1,0 +1,58 @@
+# Control Panel — Implementation
+
+User-facing: [CONTROL_PANEL_FEATURE.md](../CONTROL_PANEL_FEATURE.md). Context:
+XeFM Pocket, [ANDROID_APP_SYSTEM.md](ANDROID_APP_SYSTEM.md) §3 (crftwr/xefm#1059).
+
+## Shape
+
+`xefm/control_panel.py`, one module:
+
+- `wanted(config, capabilities)` — `CONTROL_PANEL`: `'auto'` is
+  `supports("touch") and supports("multi_window")`, a capability test rather
+  than a platform one (CLAUDE.md, "Generalize rather than solve one case");
+  `True` / `False` force it.
+- `ControlPanel` — opens the window with the ordinary
+  `backend.create_window(WINDOW_WIDTH, WINDOW_HEIGHT)` and binds a `Panel` to
+  it (`Panel(backend, window=...)`, the main panel's theme). Nothing in XeFM
+  knows where the window lands: on Android the backend puts it on the
+  secondary display or docks it under the main screen; on the desktop it is an
+  OS window. No Android-specific call is made.
+- `_ControlPanelView` — one widget that draws the whole window: page tabs, the
+  page, page dots. It keeps the hit rectangles of its last draw and resolves a
+  tap against them; a horizontal drag of `SWIPE_UNITS` or more turns the page.
+
+`XeFMApp.run` opens it after the first render, so the window can follow a live
+main panel. Failure to open (a backend without `multi_window`, a platform
+refusal) is a logged warning and no panel.
+
+## Pages are a table
+
+`PAGES` lists each page's id, its tab label ID and its button rows; a button is
+`(label ID, action name)`. A tap runs the action through `XeFMApp._menu` —
+`dispatch` + render — so a button behaves exactly like the key bound to the
+same action: user overrides, selection handling, confirmations, the quick-view
+guard. Adding a button is adding a row entry and its `[button]` text.
+
+The label IDs are written literally inside `ids.button(...)` / `ids.label(...)`
+so `test_i18n`'s source scan finds them (an f-string ID is invisible to it).
+
+## Keeping in step with the main window
+
+The main window repaints from some three hundred places. Rather than touch
+them, `ControlPanel.open` wraps the main panel's `render` on the instance:
+every main repaint is followed by the control panel's. The panel's own events
+(`window.on_event`) dispatch to its `Panel` and repaint it.
+
+A main-window repaint triggered from the control panel's handler must draw into
+the main window. That needs PuiKit's fix that makes `Panel.render` always enter
+`_window_scope` (PuiKit branch `android-backend`, commit 917ed94); before it, on
+macOS and Windows the main frame was drawn into the control panel window.
+The PuiKit floor in `requirements.txt` moves to the release carrying it before
+this ships.
+
+## Not yet
+
+- Gamepad page turning (L2/R2) and the rest of the concept's mapping belong to a
+  keymap preset for the device, not to this module.
+- Session tabs, the terminal keyboard page, the AI approval page.
+- Automatic page switching (to Jobs when a transfer starts).

@@ -299,6 +299,7 @@
 "sort_dialog.title" = "Сортировка"
 "tips_dialog.title" = "Совет дня"
 "ext_install.cannot_install" = "{name} нельзя установить"
+"control_panel.title" = "Панель управления"
 
 [action]
 "common.quit" = "Выйти из XeFM или закрыть открытый просмотрщик"
@@ -1157,6 +1158,11 @@
 "log.files_label" = "файлов: {count}"
 "op.verb.trash_recycle_bin" = "Корзина"
 "ext_install.nothing" = "(ничего)"
+"control_panel.page.navigation" = "Навигация"
+"control_panel.page.operations" = "Операции"
+"control_panel.page.jobs" = "Задания"
+"control_panel.selected" = "Выбрано: {count}"
+"control_panel.no_jobs" = "Нет фоновых заданий"
 
 [message]
 "help.libarchive_missing" = "7z, RAR, ISO, CAB, cpio и RPM обеспечивает **libarchive**, которая здесь недоступна ({reason})."
@@ -1686,6 +1692,21 @@
 "similar.scan" = "Сканировать"
 "similar.scan_both" = "Сканировать обе панели"
 "similar.scan_this" = "Сканировать эту панель"
+"control_panel.up" = "↑ Вверх"
+"control_panel.down" = "↓ Вниз"
+"control_panel.open" = "Открыть"
+"control_panel.select" = "Выбрать"
+"control_panel.parent" = "Наверх"
+"control_panel.switch" = "Сменить панель"
+"control_panel.copy" = "Копировать"
+"control_panel.move" = "Переместить"
+"control_panel.rename" = "Переименовать"
+"control_panel.delete" = "Удалить"
+"control_panel.new_folder" = "Новая папка"
+"control_panel.view" = "Просмотр"
+"control_panel.edit" = "Правка"
+"control_panel.terminal" = "Терминал"
+"control_panel.jobs" = "Задания"
 
 [prompt]
 "dlg.agent_chat_close_request.message" = "{name} работает. Остановить и закрыть сеанс?"

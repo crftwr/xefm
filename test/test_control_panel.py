@@ -1,0 +1,96 @@
+"""The control panel (CONTROL_PANEL, xefm/control_panel.py): a second window
+of touch controls, opened through backend.create_window."""
+
+import os
+import types
+
+import pytest
+
+from xefm import control_panel
+
+
+def _caps(*names):
+    return types.SimpleNamespace(supports=lambda name: name in names)
+
+
+@pytest.mark.parametrize("setting, caps, expected", [
+    ("auto", ("touch", "multi_window"), True),
+    ("auto", ("multi_window",), False),        # the desktop: windows, no touch
+    ("auto", ("touch",), False),               # touch, but nowhere to open it
+    (True, (), True),
+    (False, ("touch", "multi_window"), False),
+])
+def test_wanted_is_a_capability_test(setting, caps, expected):
+    config = types.SimpleNamespace(CONTROL_PANEL=setting)
+    assert control_panel.wanted(config, _caps(*caps)) is expected
+
+
+def test_wanted_defaults_to_auto():
+    assert control_panel.wanted(types.SimpleNamespace(), _caps("touch", "multi_window"))
+
+
+@pytest.fixture
+def app(tmp_path):
+    from puikit.backends import create_backend
+    from xefm import app as xefm_app
+    from xefm.state_manager import XeFMStateManager
+    root = os.path.realpath(str(tmp_path))
+    for name in ("a.txt", "b.txt", "c.txt"):
+        open(os.path.join(root, name), "w").close()
+    backend = create_backend("memory")
+    backend.open()
+    a = xefm_app.XeFMApp(backend, root, root, left_provided=True, right_provided=True,
+                         state_manager=XeFMStateManager(db_path=os.path.join(root, "state.db")))
+    a.file_monitor.stop_monitoring()
+    a.file_monitor.enabled = False
+    a._settle_listings()
+    yield a
+    backend.close()
+
+
+def _window_text(panel):
+    return "\n".join("".join(row) for row in panel.window.snapshot())
+
+
+def _opened(app):
+    panel = control_panel.ControlPanel(app)
+    assert panel.open()
+    return panel
+
+
+def test_opens_a_secondary_window_with_the_pages(app):
+    panel = _opened(app)
+    text = _window_text(panel)
+    assert "Navigate" in text and "Operate" in text and "Jobs" in text
+    assert "a.txt" in text                    # the focused entry of a pane
+
+
+def test_a_button_runs_its_action_and_both_windows_follow(app):
+    from puikit import Event, EventType
+
+    panel = _opened(app)
+    view = panel.view
+    before = app.active_pane()["focused_index"]
+    hit = next(h for h in view._hits if h[4] == ("action", "cursor_down"))
+    x, y = hit[0] + hit[2] / 2, hit[1] + hit[3] / 2
+    panel._on_event(Event(EventType.MOUSE_DOWN, x=x, y=y, button="left"))
+    panel._on_event(Event(EventType.MOUSE_UP, x=x, y=y, button="left"))
+    assert app.active_pane()["focused_index"] == before + 1
+    assert "b.txt" in _window_text(panel)     # repainted with the new cursor
+
+
+def test_a_swipe_turns_the_page(app):
+    from puikit import Event, EventType
+
+    panel = _opened(app)
+    panel._on_event(Event(EventType.MOUSE_DOWN, x=30, y=6, button="left"))
+    panel._on_event(Event(EventType.MOUSE_UP, x=10, y=6, button="left"))
+    assert panel.view.page == 1
+    assert "Rename" in _window_text(panel)
+
+
+def test_main_window_repaints_reach_the_panel(app):
+    panel = _opened(app)
+    app.active_pane()["focused_index"] = 2
+    app.panel.render()
+    assert "c.txt" in _window_text(panel)

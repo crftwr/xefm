@@ -299,6 +299,7 @@
 "sort_dialog.title" = "เรียงตาม"
 "tips_dialog.title" = "เคล็ดลับประจำวัน"
 "ext_install.cannot_install" = "ติดตั้ง {name} ไม่ได้"
+"control_panel.title" = "แผงควบคุม"
 
 [action]
 "common.quit" = "ออกจาก XeFM หรือปิดโปรแกรมดูที่เปิดอยู่"
@@ -1157,6 +1158,11 @@
 "log.files_label" = "{count} ไฟล์"
 "op.verb.trash_recycle_bin" = "ถังรีไซเคิล"
 "ext_install.nothing" = "(ไม่มี)"
+"control_panel.page.navigation" = "นำทาง"
+"control_panel.page.operations" = "การดำเนินการ"
+"control_panel.page.jobs" = "งาน"
+"control_panel.selected" = "เลือก {count} รายการ"
+"control_panel.no_jobs" = "ไม่มีงานเบื้องหลัง"
 
 [message]
 "help.libarchive_missing" = "7z, RAR, ISO, CAB, cpio และ RPM มาจาก **libarchive** ซึ่งไม่มีในที่นี้ ({reason})"
@@ -1686,6 +1692,21 @@
 "similar.scan" = "สแกน"
 "similar.scan_both" = "สแกนทั้งสองบาน"
 "similar.scan_this" = "สแกนบานนี้"
+"control_panel.up" = "↑ ขึ้น"
+"control_panel.down" = "↓ ลง"
+"control_panel.open" = "เปิด"
+"control_panel.select" = "เลือก"
+"control_panel.parent" = "โฟลเดอร์แม่"
+"control_panel.switch" = "สลับบานหน้าต่าง"
+"control_panel.copy" = "คัดลอก"
+"control_panel.move" = "ย้าย"
+"control_panel.rename" = "เปลี่ยนชื่อ"
+"control_panel.delete" = "ลบ"
+"control_panel.new_folder" = "โฟลเดอร์ใหม่"
+"control_panel.view" = "ดู"
+"control_panel.edit" = "แก้ไข"
+"control_panel.terminal" = "เทอร์มินัล"
+"control_panel.jobs" = "งาน"
 
 [prompt]
 "dlg.agent_chat_close_request.message" = "{name} กำลังทำงาน หยุดและปิดเซสชัน?"

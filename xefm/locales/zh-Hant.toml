@@ -299,6 +299,7 @@
 "sort_dialog.title" = "排序方式"
 "tips_dialog.title" = "每日提示"
 "ext_install.cannot_install" = "無法安裝 {name}"
+"control_panel.title" = "控制面板"
 
 [action]
 "common.quit" = "結束 XeFM，或關閉開啟中的檢視器"
@@ -1157,6 +1158,11 @@
 "log.files_label" = "{count} 個檔案"
 "op.verb.trash_recycle_bin" = "資源回收筒"
 "ext_install.nothing" = "（無）"
+"control_panel.page.navigation" = "導覽"
+"control_panel.page.operations" = "操作"
+"control_panel.page.jobs" = "工作"
+"control_panel.selected" = "已選 {count} 項"
+"control_panel.no_jobs" = "沒有背景工作"
 
 [message]
 "help.libarchive_missing" = "7z、RAR、ISO、CAB、cpio 和 RPM 由 **libarchive** 提供，但此處無法使用（{reason}）。"
@@ -1686,6 +1692,21 @@
 "similar.scan" = "掃描"
 "similar.scan_both" = "掃描兩個窗格"
 "similar.scan_this" = "掃描此窗格"
+"control_panel.up" = "↑ 上移"
+"control_panel.down" = "↓ 下移"
+"control_panel.open" = "開啟"
+"control_panel.select" = "選取"
+"control_panel.parent" = "上層資料夾"
+"control_panel.switch" = "切換窗格"
+"control_panel.copy" = "複製"
+"control_panel.move" = "移動"
+"control_panel.rename" = "重新命名"
+"control_panel.delete" = "刪除"
+"control_panel.new_folder" = "新增資料夾"
+"control_panel.view" = "檢視"
+"control_panel.edit" = "編輯"
+"control_panel.terminal" = "終端機"
+"control_panel.jobs" = "工作"
 
 [prompt]
 "dlg.agent_chat_close_request.message" = "{name} 正在工作。停止它並關閉工作階段？"

@@ -1,0 +1,312 @@
+"""The control panel: a second window of touch controls for the file manager.
+
+XeFM Pocket's bottom screen (crftwr/xefm#1059, doc/dev/ANDROID_APP_SYSTEM.md):
+the top screen keeps the two panes, and this window holds what a finger or a
+gamepad needs - pane information, the common operations as buttons, the
+background jobs. It is an ordinary PuiKit secondary window
+(``backend.create_window``): on a dual-screen Android device the backend puts
+it on the other screen, on a single screen it docks it under the panes, and on
+the desktop it is a window of its own.
+
+Whether it opens is ``CONTROL_PANEL``: ``'auto'`` opens it where the backend
+has both touch input and secondary windows - a capability test, not a platform
+one - and ``True`` / ``False`` force it.
+
+The pages are swiped (or their tabs tapped). Every button runs a named action
+through the app's dispatch, exactly as a key bound to it would.
+"""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
+
+from puikit import EventType, Panel, Style, TextAttribute
+from puikit.widgets import Widget
+
+from xefm.i18n import core as _tr, ids as _ids
+from xefm.log_manager import getLogger
+
+if TYPE_CHECKING:
+    from xefm.app import XeFMApp
+
+logger = getLogger("CtrlPanel")
+
+#: Height asked for the window, in base units. Where the window docks under
+#: the panes this is what it takes from them; on a screen of its own the
+#: backend gives it the whole screen.
+WINDOW_HEIGHT = 12
+WINDOW_WIDTH = 60
+
+#: (page id, its tab's label ID, rows of (button label ID, action)). The IDs
+#: are marked with ``ids`` so the catalog checks see them; each action is
+#: dispatched as its key would be.
+PAGES: tuple[tuple[str, str, tuple[tuple[tuple[str, str], ...], ...]], ...] = (
+    ("navigation", _ids.label("control_panel.page.navigation"), (
+        (
+            (_ids.button("control_panel.up"), "cursor_up"),
+            (_ids.button("control_panel.open"), "open_item"),
+            (_ids.button("control_panel.select"), "toggle_select_down"),
+        ),
+        (
+            (_ids.button("control_panel.down"), "cursor_down"),
+            (_ids.button("control_panel.parent"), "go_parent"),
+            (_ids.button("control_panel.switch"), "switch_pane"),
+        ),
+    )),
+    ("operations", _ids.label("control_panel.page.operations"), (
+        (
+            (_ids.button("control_panel.copy"), "copy_files"),
+            (_ids.button("control_panel.move"), "move_files"),
+            (_ids.button("control_panel.rename"), "rename"),
+        ),
+        (
+            (_ids.button("control_panel.delete"), "delete_files"),
+            (_ids.button("control_panel.new_folder"), "create_directory"),
+            (_ids.button("control_panel.view"), "view_file"),
+        ),
+        (
+            (_ids.button("control_panel.edit"), "edit_file"),
+            (_ids.button("control_panel.terminal"), "subshell"),
+            (_ids.button("control_panel.jobs"), "jobs"),
+        ),
+    )),
+    ("jobs", _ids.label("control_panel.page.jobs"), ()),
+)
+
+#: A horizontal drag at least this long (base units) turns the page.
+SWIPE_UNITS = 6.0
+
+
+def wanted(config: Any, capabilities: Any) -> bool:
+    """Whether the control panel should open for this config and backend."""
+    setting = getattr(config, "CONTROL_PANEL", "auto")
+    if setting == "auto":
+        return bool(capabilities.supports("touch") and capabilities.supports("multi_window"))
+    return bool(setting)
+
+
+class ControlPanel:
+    """Owns the secondary window and keeps it in step with the main one."""
+
+    def __init__(self, app: "XeFMApp"):
+        self.app = app
+        self.window = None
+        self.panel: Panel | None = None
+        self.view: _ControlPanelView | None = None
+
+    def open(self) -> bool:
+        """Open the window. False, logged, where the backend cannot."""
+        backend = self.app.backend
+        try:
+            self.window = backend.create_window(WINDOW_WIDTH, WINDOW_HEIGHT,
+                                                title=_tr.title("control_panel.title"))
+        except Exception as e:  # CapabilityNotSupported, or a platform refusal
+            logger.warning(f"Control panel not opened: {e}")
+            return False
+        self.panel = Panel(backend, theme=self.app.panel.theme, window=self.window)
+        self.view = _ControlPanelView(self)
+        self.panel.add(self.view, x=0, y=0, w=1, h=1)
+        self._fit()
+        self.window.on_event = self._on_event
+        self.window.on_close = self._on_close
+        # Follow the main window: whatever repaints it may have changed what
+        # this one shows (the cursor, the selection, a job).
+        main_render = self.app.panel.render
+
+        def render_both() -> None:
+            main_render()
+            self.render()
+
+        self.app.panel.render = render_both
+        self.render()
+        logger.info("Control panel opened")
+        return True
+
+    def _fit(self) -> None:
+        w, h = self.window.size_units
+        self.panel.remove(self.view)
+        self.panel.add(self.view, x=0, y=0, w=max(1.0, w), h=max(1.0, h))
+
+    def render(self) -> None:
+        if self.panel is not None and self.window is not None and not self.window.closed:
+            self.panel.render()
+
+    def run(self, action: str) -> None:
+        """Run ``action`` as its key would, then repaint both windows."""
+        self.app._menu(action)
+        self.render()
+
+    def _on_event(self, event) -> None:
+        if event.type is EventType.RESIZE:
+            self._fit()
+        self.panel.dispatch_event(event)
+        self.render()
+
+    def _on_close(self) -> None:
+        self.window = None
+        self.panel = None
+
+
+class _ControlPanelView(Widget):
+    """Page tabs along the top, the page under them, dots at the bottom."""
+
+    def __init__(self, owner: ControlPanel):
+        self.owner = owner
+        self.page = 0
+        self._hits: list[tuple[float, float, float, float, Any]] = []
+        self._drag_start: tuple[float, float] | None = None
+
+    # --- drawing -------------------------------------------------------------
+
+    def draw(self, ctx) -> None:
+        theme = ctx.theme
+        w, h = ctx.size_units
+        self._hits = []
+        ctx.fill_rect(0, 0, w, h, Style(bg=theme.surface_bg("content") or (30, 30, 38)))
+        self._draw_tabs(ctx, w)
+        page_id, _label, rows = PAGES[self.page]
+        top = 1.5
+        bottom = h - 1.0
+        if page_id == "navigation":
+            top = self._draw_pane_info(ctx, w, top)
+        if page_id == "jobs":
+            self._draw_jobs(ctx, w, top, bottom)
+        else:
+            self._draw_buttons(ctx, rows, w, top, bottom)
+        self._draw_dots(ctx, w, h)
+
+    def _draw_tabs(self, ctx, w: float) -> None:
+        theme = ctx.theme
+        n = len(PAGES)
+        tab_w = w / n
+        for i, (_page_id, label_id, _rows) in enumerate(PAGES):
+            x = i * tab_w
+            current = i == self.page
+            style = Style(fg=theme.text if current else theme.muted_text,
+                          attr=TextAttribute.BOLD if current else TextAttribute.NORMAL)
+            label = _tr.label(label_id)
+            tw = ctx.measure_text(label, style)
+            ctx.draw_text(x + max(0.0, (tab_w - tw) / 2), 0.1, label, style)
+            if current:
+                ctx.fill_rect(x + 0.5, 1.1, tab_w - 1.0, 0.15, Style(bg=theme.accent))
+            self._hits.append((x, 0.0, tab_w, 1.3, ("page", i)))
+
+    def _draw_pane_info(self, ctx, w: float, top: float) -> float:
+        """One column per pane, as the panes stand above: where it is, what is
+        under its cursor, how much is selected."""
+        app = self.owner.app
+        theme = ctx.theme
+        col_w = w / 2
+        for i, side in enumerate(("left", "right")):
+            pane = app.pane(side)
+            active = app.pm.active_pane == side
+            x = i * col_w + 0.5
+            avail = col_w - 1.0
+            path_style = Style(fg=theme.accent if active else theme.muted_text,
+                               attr=TextAttribute.BOLD if active else TextAttribute.NORMAL)
+            ctx.draw_text(x, top, _elide_start(ctx, str(pane["path"]), avail, path_style), path_style)
+            files = pane["files"]
+            name = _entry_name(files[pane["focused_index"]]) if files else ""
+            ctx.draw_text(x, top + 1, _elide_start(ctx, name, avail, Style(fg=theme.text)),
+                          Style(fg=theme.text))
+            selected = len(pane["selected_files"])
+            if selected:
+                text = _tr.label("control_panel.selected", count=selected)
+                ctx.draw_text(x, top + 2, text, Style(fg=theme.muted_text))
+            self._hits.append((i * col_w, top, col_w, 3.0, ("pane", side)))
+        return top + 3.5
+
+    def _draw_buttons(self, ctx, rows, w: float, top: float, bottom: float) -> None:
+        if not rows:
+            return
+        theme = ctx.theme
+        gap = 0.5
+        row_h = max(1.5, (bottom - top - gap * (len(rows) - 1)) / len(rows))
+        for r, row in enumerate(rows):
+            cols = len(row)
+            bw = (w - gap * (cols + 1)) / cols
+            y = top + r * (row_h + gap)
+            for c, (label_id, action) in enumerate(row):
+                x = gap + c * (bw + gap)
+                face = Style(bg=theme.button_bg)
+                ctx.round_rect(x, y, bw, row_h, face, hints={"fill": True})
+                label = _tr.button(label_id)
+                style = Style(fg=theme.button_text, attr=TextAttribute.BOLD)
+                tw = ctx.measure_text(label, style)
+                ctx.draw_text(x + max(0.0, (bw - tw) / 2), y + (row_h - 1) / 2, label, style)
+                self._hits.append((x, y, bw, row_h, ("action", action)))
+
+    def _draw_jobs(self, ctx, w: float, top: float, bottom: float) -> None:
+        app = self.owner.app
+        theme = ctx.theme
+        jobs = app.tasks.background_tasks()
+        if not jobs:
+            ctx.draw_text(0.5, top, _tr.label("control_panel.no_jobs"), Style(fg=theme.muted_text))
+            return
+        y = top
+        for task in jobs:
+            if y > bottom - 1:
+                break
+            text = task.title.rstrip("… ")
+            if task.detail:
+                text = f"{text} {task.detail}"
+            ctx.draw_text(0.5, y, _elide_start(ctx, text, w - 1.0, Style(fg=theme.text)),
+                          Style(fg=theme.text))
+            self._hits.append((0.0, y, w, 1.0, ("action", "jobs")))
+            y += 1
+
+    def _draw_dots(self, ctx, w: float, h: float) -> None:
+        theme = ctx.theme
+        n = len(PAGES)
+        dots = "  ".join("●" if i == self.page else "○" for i in range(n))
+        style = Style(fg=theme.muted_text)
+        tw = ctx.measure_text(dots, style)
+        ctx.draw_text((w - tw) / 2, h - 1.0, dots, style)
+
+    # --- input ---------------------------------------------------------------
+
+    def handle_event(self, event) -> bool:
+        if event.type is EventType.MOUSE_DOWN:
+            self._drag_start = (event.x, event.y)
+            return True
+        if event.type is EventType.MOUSE_UP and self._drag_start is not None:
+            dx = event.x - self._drag_start[0]
+            self._drag_start = None
+            if abs(dx) >= SWIPE_UNITS:
+                self.turn(-1 if dx > 0 else 1)
+                return True
+            return self._tap(event.x, event.y)
+        return False
+
+    def turn(self, step: int) -> None:
+        self.page = (self.page + step) % len(PAGES)
+
+    def _tap(self, x: float, y: float) -> bool:
+        for hx, hy, hw, hh, what in self._hits:
+            if hx <= x < hx + hw and hy <= y < hy + hh:
+                kind, value = what
+                if kind == "page":
+                    self.page = value
+                elif kind == "pane":
+                    if self.owner.app.pm.active_pane != value:
+                        self.owner.run("switch_pane")
+                elif kind == "action":
+                    self.owner.run(value)
+                return True
+        return False
+
+
+def _entry_name(path) -> str:
+    """The last component of a listing entry (a path or a URI string)."""
+    text = str(path).rstrip("/\\")
+    return text.rsplit("/", 1)[-1].rsplit("\\", 1)[-1] or str(path)
+
+
+def _elide_start(ctx, text: str, avail: float, style: Style) -> str:
+    """``text`` cut from the start with "…" to fit ``avail`` - a path's end is
+    the part worth keeping."""
+    if ctx.measure_text(text, style) <= avail:
+        return text
+    while text and ctx.measure_text("…" + text, style) > avail:
+        text = text[1:]
+    return "…" + text

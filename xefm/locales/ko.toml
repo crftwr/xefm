@@ -299,6 +299,7 @@
 "sort_dialog.title" = "정렬 기준"
 "tips_dialog.title" = "오늘의 팁"
 "ext_install.cannot_install" = "{name}을(를) 설치할 수 없습니다"
+"control_panel.title" = "제어판"
 
 [action]
 "common.quit" = "XeFM 종료 (뷰어가 열려 있으면 뷰어 닫기)"
@@ -1157,6 +1158,11 @@
 "log.files_label" = "파일 {count}개"
 "op.verb.trash_recycle_bin" = "휴지통"
 "ext_install.nothing" = "(없음)"
+"control_panel.page.navigation" = "탐색"
+"control_panel.page.operations" = "작업"
+"control_panel.page.jobs" = "백그라운드 작업"
+"control_panel.selected" = "{count}개 선택됨"
+"control_panel.no_jobs" = "백그라운드 작업 없음"
 
 [message]
 "help.libarchive_missing" = "7z, RAR, ISO, CAB, cpio, RPM은 **libarchive**가 제공하지만 여기서는 사용할 수 없습니다 ({reason})."
@@ -1686,6 +1692,21 @@
 "similar.scan" = "검사"
 "similar.scan_both" = "양쪽 창 검사"
 "similar.scan_this" = "이 창 검사"
+"control_panel.up" = "↑ 위로"
+"control_panel.down" = "↓ 아래로"
+"control_panel.open" = "열기"
+"control_panel.select" = "선택"
+"control_panel.parent" = "상위 폴더"
+"control_panel.switch" = "창 전환"
+"control_panel.copy" = "복사"
+"control_panel.move" = "이동"
+"control_panel.rename" = "이름 바꾸기"
+"control_panel.delete" = "삭제"
+"control_panel.new_folder" = "새 폴더"
+"control_panel.view" = "보기"
+"control_panel.edit" = "편집"
+"control_panel.terminal" = "터미널"
+"control_panel.jobs" = "작업 목록"
 
 [prompt]
 "dlg.agent_chat_close_request.message" = "{name}이(가) 작업 중입니다. 중지하고 세션을 닫을까요?"
