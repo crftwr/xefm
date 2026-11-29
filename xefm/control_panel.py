@@ -53,6 +53,12 @@ COMPACT_BUTTONS = (
     (_ids.button("control_panel.commands"), "command_palette"),
 )
 
+#: Corner radii (device-independent pixels): a big button, a keyboard key, and
+#: the smaller faces - tabs, the text field, a held row.
+BUTTON_RADIUS = 14.0
+KEY_RADIUS = 8.0
+CHIP_RADIUS = 10.0
+
 #: The rows above a page: the window's tabs, then the page names.
 SESSION_ROW_H = 1.3
 TABS_Y = 1.4
@@ -760,7 +766,7 @@ class _ControlPanelView(Widget):
                 theme.button_secondary_bg if on else None)
             if bg is not None:
                 ctx.round_rect(x + 0.15, 0.05, chip_w - 0.3, SESSION_ROW_H - 0.1,
-                               Style(bg=bg), hints={"fill": True})
+                               Style(bg=bg), radius=CHIP_RADIUS, hints={"fill": True})
             style = Style(fg=theme.text if on else theme.muted_text,
                           attr=TextAttribute.BOLD if on else TextAttribute.NORMAL)
             label = f"{chip.lead} {chip.label}".strip()
@@ -770,7 +776,7 @@ class _ControlPanelView(Widget):
         rect = (x, 0.0, plus_w, SESSION_ROW_H)
         if self._pressed == rect:
             ctx.round_rect(x + 0.15, 0.05, plus_w - 0.3, SESSION_ROW_H - 0.1,
-                           Style(bg=_pressed_face(theme, _surface(theme))), hints={"fill": True})
+                           Style(bg=_pressed_face(theme, _surface(theme))), radius=CHIP_RADIUS, hints={"fill": True})
         style = Style(fg=theme.muted_text, attr=TextAttribute.BOLD)
         ctx.draw_text(x + (plus_w - ctx.measure_text("+", style)) / 2, 0.1, "+", style)
         self._hits.append((*rect, ("new_session", None)))
@@ -787,7 +793,7 @@ class _ControlPanelView(Widget):
             rect = (w - fold_w, y, fold_w, TABS_H)
             if self._pressed == rect:
                 ctx.round_rect(w - fold_w + 0.2, y, fold_w - 0.4, TABS_H,
-                               Style(bg=_pressed_face(theme, _surface(theme))), hints={"fill": True})
+                               Style(bg=_pressed_face(theme, _surface(theme))), radius=CHIP_RADIUS, hints={"fill": True})
             ctx.draw_text(w - fold_w + (fold_w - ctx.measure_text(label, style)) / 2, y + 0.1,
                           label, style)
             self._hits.append((*rect, ("collapse", None)))
@@ -799,7 +805,7 @@ class _ControlPanelView(Widget):
             rect = (x, y, tab_w, TABS_H)
             if self._pressed == rect:
                 ctx.round_rect(x + 0.2, y, tab_w - 0.4, TABS_H,
-                               Style(bg=_pressed_face(theme, _surface(theme))), hints={"fill": True})
+                               Style(bg=_pressed_face(theme, _surface(theme))), radius=CHIP_RADIUS, hints={"fill": True})
             style = Style(fg=theme.text if current else theme.muted_text,
                           attr=TextAttribute.BOLD if current else TextAttribute.NORMAL)
             label = _tr.label(PAGE_LABELS[page_id])
@@ -822,7 +828,7 @@ class _ControlPanelView(Widget):
         for i, side in enumerate(("left", "right")):
             if self._pressed == (i * col_w, top, col_w, 3.0):
                 ctx.round_rect(i * col_w + 0.2, top, col_w - 0.4, 3.0,
-                               Style(bg=_pressed_face(theme, _surface(theme))), hints={"fill": True})
+                               Style(bg=_pressed_face(theme, _surface(theme))), radius=CHIP_RADIUS, hints={"fill": True})
             pane = app.pane(side)
             active = app.pm.active_pane == side
             x = i * col_w + 0.5
@@ -858,7 +864,8 @@ class _ControlPanelView(Widget):
                 bg = theme.button_bg
                 if self._pressed == (x, y, bw, row_h):
                     bg = _pressed_face(theme, bg)
-                ctx.round_rect(x, y, bw, row_h, Style(bg=bg), hints={"fill": True})
+                ctx.round_rect(x, y, bw, row_h, Style(bg=bg), radius=BUTTON_RADIUS,
+                               hints={"fill": True})
                 label = _tr.button(label_id) if kind == "action" or label_id.startswith("control_panel.") \
                     else label_id
                 style = Style(fg=theme.button_text, attr=TextAttribute.BOLD)
@@ -920,7 +927,7 @@ class _ControlPanelView(Widget):
     def _draw_field(self, ctx, w: float, top: float, text: str, cursor: int) -> float:
         theme = ctx.theme
         ctx.round_rect(0.3, top, w - 0.6, 1.3, Style(bg=theme.button_secondary_bg),
-                       hints={"fill": True})
+                       radius=CHIP_RADIUS, hints={"fill": True})
         style = Style(fg=theme.text)
         shown = text[:cursor] + "▏" + text[cursor:]
         ctx.draw_text(0.8, top + 0.15, _elide_start(ctx, shown, w - 1.6, style), style)
@@ -944,7 +951,8 @@ class _ControlPanelView(Widget):
                 bg = theme.accent if lit else theme.button_secondary_bg
                 if self._pressed == (x, y, kw, row_h):
                     bg = _pressed_face(theme, bg)
-                ctx.round_rect(x, y, kw, row_h, Style(bg=bg), hints={"fill": True})
+                ctx.round_rect(x, y, kw, row_h, Style(bg=bg), radius=KEY_RADIUS,
+                               hints={"fill": True})
                 label = cap
                 if kind == "char":
                     label = _glyph(value, shift, sym) if value != " " else ""
@@ -1019,7 +1027,8 @@ class _ControlPanelView(Widget):
             if y > bottom - 1:
                 break
             if self._pressed == (0.0, y, w, 1.0):
-                ctx.fill_rect(0.0, y, w, 1.0, Style(bg=_pressed_face(theme, _surface(theme))))
+                ctx.round_rect(0.2, y, w - 0.4, 1.0, Style(bg=_pressed_face(theme, _surface(theme))),
+                               radius=CHIP_RADIUS, hints={"fill": True})
             text = task.title.rstrip("… ")
             if task.detail:
                 text = f"{text} {task.detail}"
