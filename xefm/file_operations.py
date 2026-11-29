@@ -61,6 +61,8 @@ from xefm.user_api import md_escape
 from xefm.task import Cancelled, Task, TaskManager
 from xefm.tree_walk import parallel_reads
 from xefm import trash as trash_mod
+from xefm import i18n as _i18n
+from xefm.i18n import core as _tr, ids as _ids
 from xefm.log_manager import getLogger
 
 logger = getLogger("FileOp")
@@ -516,28 +518,44 @@ class FileOperationService:
             go()
             return
 
+        count = len(targets)
+        cancel_button = _tr.button("dlg.confirm_op.button.cancel")
+        # Each OS has its own word for its trash in each language (#882).
+        windows = sys.platform == "win32"
         if kind == "delete":
-            lines = [f"Delete **{len(targets)}** item(s)?", ""]
+            lines = [_tr.prompt("dlg.confirm_op.delete", count=count), ""]
             lines += _item_list_md(targets)
-            lines += ["", "**This cannot be undone.**"]
+            lines += ["", _tr.message("dlg.confirm_op.cannot_undo")]
             if note:
                 lines += ["", note]
-            buttons, icon, default = ("Delete", "Cancel"), "warning", 1
+            buttons, icon, default = (_tr.button("dlg.confirm_op.button.delete"),
+                                      cancel_button), "warning", 1
         elif kind == "trash":
             # Recoverable, so the confirm button is the default.
-            lines = [f"Move **{len(targets)}** item(s) to the {trash_mod.NAME}?", ""]
+            lines = [_tr.prompt("dlg.confirm_op.trash_recycle_bin", count=count) if windows
+                     else _tr.prompt("dlg.confirm_op.trash", count=count), ""]
             lines += _item_list_md(targets)
-            buttons, icon, default = (f"Move to {trash_mod.NAME}", "Cancel"), "question", 0
+            buttons, icon, default = (_tr.button("dlg.confirm_op.button.recycle_bin") if windows
+                                      else _tr.button("dlg.confirm_op.button.trash"),
+                                      cancel_button), "question", 0
         elif kind == "duplicate":
             # In-place copy: the destination is the source's own directory, so name
             # it as "in <dir>" rather than the copy/move "to <dir>".
-            lines = [f"Duplicate **{len(targets)}** item(s) in {_code(str(dest_dir))}?", ""]
+            lines = [_tr.prompt("dlg.confirm_op.duplicate", count=count,
+                                dir=_code(str(dest_dir))), ""]
             lines += _item_list_md(targets)
-            buttons, icon, default = ("Duplicate", "Cancel"), "info", 0
+            buttons, icon, default = (_tr.button("dlg.confirm_op.button.duplicate"),
+                                      cancel_button), "info", 0
+        elif kind == "move":
+            lines = [_tr.prompt("dlg.confirm_op.move", count=count, dir=_code(str(dest_dir))), ""]
+            lines += _item_list_md(targets)
+            buttons, icon, default = (_tr.button("dlg.confirm_op.button.move"),
+                                      cancel_button), "info", 0
         else:
-            lines = [f"{verb} **{len(targets)}** item(s) to {_code(str(dest_dir))}?", ""]
+            lines = [_tr.prompt("dlg.confirm_op.copy", count=count, dir=_code(str(dest_dir))), ""]
             lines += _item_list_md(targets)
-            buttons, icon, default = (verb, "Cancel"), "info", 0
+            buttons, icon, default = (_tr.button("dlg.confirm_op.button.copy"),
+                                      cancel_button), "info", 0
         # "Background" starts the operation with no progress dialog, queued
         # behind any other background job (#567). Offered only where there is
         # a pump to run it on — tests run synchronously — and only for a copy,
@@ -545,14 +563,14 @@ class FileOperationService:
         # usually over at once, and the extra button only put Delete two steps
         # from its default, Cancel (#601).
         if background and kind in ("copy", "duplicate", "move"):
-            buttons = (buttons[0], "Background", buttons[1])
+            buttons = (buttons[0], _tr.button("dlg.confirm_op.button.background"), buttons[1])
             default = 2 if default == 1 else 0
         # An AI agent's request (remote_dispatch sets this while it runs): say
         # who asks, and select no button - the dialog comes up on its own,
         # over what the user may be typing (#995).
         asker = getattr(self.config, "AGENT_ASKING", None)
         if isinstance(asker, str) and asker:
-            lines = [f"**{asker}** asks:", ""] + lines
+            lines = [_tr.message("dlg.confirm_op.asker", name=asker), ""] + lines
             default = None
         message = "\n".join(lines)
         ok_label = buttons[0]
@@ -560,7 +578,7 @@ class FileOperationService:
         def on_result(label: str) -> None:
             if label == ok_label:
                 go()
-            elif label == "Background":
+            elif _i18n.is_button(label, "dlg.confirm_op.button.background"):
                 go(detached=True)
                 if log is not None:
                     log(f"{verb} {len(targets)} item(s) in the background")
@@ -569,7 +587,12 @@ class FileOperationService:
                     on_declined()
                 panel.render()
 
-        show_message_box(panel, message, title=verb, icon=icon, buttons=buttons,
+        titles = {"copy": _ids.title("dlg.confirm_op.title.copy"),
+                  "move": _ids.title("dlg.confirm_op.title.move"),
+                  "delete": _ids.title("dlg.confirm_op.title.delete"),
+                  "duplicate": _ids.title("dlg.confirm_op.title.duplicate"),
+                  "trash": _ids.title("dlg.confirm_op.title.trash")}
+        show_message_box(panel, message, title=_tr.title(titles[kind]), icon=icon, buttons=buttons,
                          default=default, cancel=len(buttons) - 1,
                          on_result=on_result, z=z, markdown=True)
         panel.render()

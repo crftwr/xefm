@@ -35,6 +35,8 @@ from puikit.widgets import BusyIndicator, Button, ProgressBar, show_message_box
 from puikit.widgets.base import Widget
 
 from xefm.dialog_geometry import OPEN_MS_VIEWER, animate_open
+from xefm import i18n as _i18n
+from xefm.i18n import core as _tr
 from xefm.log_manager import getLogger
 from xefm.progress_manager import ProgressManager
 from xefm.str_format import abbreviate_path, format_size
@@ -973,7 +975,7 @@ class ProgressDialog(Widget):
         def on_result(label: str) -> None:
             self._confirming_cancel = False
             self._cancel_box = None
-            if label == "Cancel operation":
+            if _i18n.is_button(label, "dlg.confirm_cancel.button.cancel_operation"):
                 self.task.request_cancel()
             if self._panel is not None:
                 self._panel.render()
@@ -981,9 +983,10 @@ class ProgressDialog(Widget):
         # The operation keeps running while this is asked. Enter and Esc both
         # keep it running, so a stray key changes nothing; sending it to the
         # background is the dialog's own button.
-        buttons = ("Cancel operation", "Keep running")
+        buttons = (_tr.button("dlg.confirm_cancel.button.cancel_operation"),
+                   _tr.button("dlg.confirm_cancel.button.keep_running"))
         self._cancel_box = show_message_box(
-            self._panel, f"Stop waiting for {self.task.title.rstrip('… ')}?",
-            title="Running", icon="warning", buttons=buttons,
+            self._panel, _tr.prompt("dlg.confirm_cancel.message", task=self.task.title.rstrip('… ')),
+            title=_tr.title("dlg.confirm_cancel.title"), icon="warning", buttons=buttons,
             default=len(buttons) - 1, cancel=len(buttons) - 1,
             on_result=on_result, z=getattr(self, "_z", 70) + 5)

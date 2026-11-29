@@ -26,6 +26,9 @@ via a :class:`~puikit.widgets.base.Widget`, following the
 
 from __future__ import annotations
 
+from xefm import i18n as _i18n
+from xefm.i18n import core as _tr
+
 import itertools
 import os
 import queue
@@ -1304,7 +1307,7 @@ class DirectoryDiffView(Widget):
         ]
         show_markdown(
             self._panel, keys_markdown(rows),
-            title="Directory Diff — Keys", z=self._child_z)
+            title=_tr.title("dlg.show_help.title"), z=self._child_z)
 
     # --- drawing -------------------------------------------------------------
 
@@ -1964,7 +1967,7 @@ class DirectoryDiffView(Widget):
                 self._ensure_cursor_visible()
             self._render()
 
-        show_choice_dialog(self._panel, "Sync", rows, on_result=chosen,
+        show_choice_dialog(self._panel, _tr.title("dlg.open_plan.title"), rows, on_result=chosen,
                            z=self._child_z)
         self._render()
 
@@ -2049,16 +2052,16 @@ class DirectoryDiffView(Widget):
         deleting = bool(self._split_deletes(ops.deletes)[1])
 
         def on_result(label: str) -> None:
-            if label == "Sync":
+            if _i18n.is_button(label, "dlg.confirm_plan.button.sync"):
                 self._fileops.sync(self._panel, ops.copies, ops.deletes,
                                    on_complete=self._on_sync_complete,
                                    z=self._child_z,
                                    background=self._op_background)
             self._render()
 
-        show_message_box(self._panel, self._plan_summary(ops), title="Sync",
+        show_message_box(self._panel, self._plan_summary(ops), title=_tr.title("dlg.confirm_plan.title"),
                          icon="warning" if deleting else "info",
-                         buttons=("Sync", "Cancel"),
+                         buttons=(_tr.button("dlg.confirm_plan.button.sync"), _tr.button("dlg.confirm_plan.button.cancel")),
                          default=1 if deleting else 0, cancel=1,
                          on_result=on_result, z=self._child_z, markdown=True)
         self._render()
