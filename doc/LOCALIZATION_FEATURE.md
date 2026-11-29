@@ -175,8 +175,8 @@ Good practice:
 - **Call your translator `tr`** (`tr = extension(__name__).tr`) - that is the
   name `xefm ext check` reads IDs from.
 - **Try it** with `LANGUAGE = 'ja'` (or another code) in `config.py` and
-  **Tools → Reload Configuration**, or `xefm try --ext ./your-package --config
-  <a config.py with that line>`.
+  **Tools → Reload Configuration**, or `xefm try --ext ./your-package --config CONFIG`, where `CONFIG` is a
+  `config.py` with that line.
 - **Say which languages you ship** in your README and your entry on the
   [Extensions](https://github.com/crftwr/xefm/wiki/Extensions) wiki page, and
   say so when a translation is machine-drafted, so native speakers know a

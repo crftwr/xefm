@@ -534,7 +534,8 @@ translate action or setting names, file names or log-file text. In a
 Say in the README which languages ship, and that a translation is
 machine-drafted when it is. Run `xefm ext check` - it reports undefined IDs
 (error), unused and untranslated ones (warnings) - and try the package with
-`xefm try --ext <pkg> --config <a config.py holding LANGUAGE = 'ja'>`.
+`xefm try --ext PKG --config CONFIG`, CONFIG being a config.py that sets
+`LANGUAGE = 'ja'`.
 
 ## 4. Settings
 

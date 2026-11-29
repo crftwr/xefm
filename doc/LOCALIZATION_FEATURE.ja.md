@@ -124,7 +124,7 @@ def compute(ctx):
 - **英語の `{name}` はすべて訳にも残す。** 英語にない値を使う訳は採用されず、英語が表示されます。
 - **1 つの ID には文全体を書く。** コードで断片をつなぎ合わせないでください。語順は言語によって違います。
 - **翻訳オブジェクトは `tr` という名前で受け取る**（`tr = extension(__name__).tr`）。`xefm ext check` はこの名前から ID を読み取ります。
-- **試す。** `config.py` に `LANGUAGE = 'ja'`（など）を書いて **ツール → 設定を再読み込み**（Tools → Reload Configuration）するか、その行を書いた config.py を指定して `xefm try --ext ./your-package --config <config.py>` を実行します。
+- **試す。** `config.py` に `LANGUAGE = 'ja'`（など）を書いて **ツール → 設定を再読み込み**（Tools → Reload Configuration）するか、`xefm try --ext ./your-package --config CONFIG` を実行します（`CONFIG` はその行を書いた `config.py`）。
 - **対応言語を書いておく。** README と wiki の [Extensions](https://github.com/crftwr/xefm/wiki/Extensions) ページの項目に書きます。機械で下訳した翻訳はそう明記すると、ネイティブスピーカーが修正を申し出やすくなります。
 - **文体**：日本語は XeFM 本体の規則に合わせます。メニューと説明は体言止めなどの短い形、メッセージは です・ます調です（[TRANSLATION.md](dev/TRANSLATION.md) の「UI text」）。
 
