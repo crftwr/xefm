@@ -298,6 +298,7 @@
 "search_dialog.title.index" = "Cari dengan {engine}"
 "sort_dialog.title" = "Urutkan Menurut"
 "tips_dialog.title" = "Kiat Hari Ini"
+"ext_install.cannot_install" = "{name} tidak dapat dipasang"
 
 [action]
 "common.quit" = "Keluar dari XeFM, atau tutup penampil yang terbuka"
@@ -1155,6 +1156,7 @@
 "log.paste.from_other_app" = "dari aplikasi lain"
 "log.files_label" = "{count} berkas"
 "op.verb.trash_recycle_bin" = "Recycle Bin"
+"ext_install.nothing" = "(tidak ada)"
 
 [message]
 "help.libarchive_missing" = "7z, RAR, ISO, CAB, cpio, dan RPM disediakan oleh **libarchive**, yang tidak tersedia di sini ({reason})."
@@ -1614,6 +1616,13 @@
 "log.step_history.nothing_forward" = "Tidak ada tempat untuk maju"
 "log.create_archive.cancelled" = "Pembuatan arsip dibatalkan"
 "log.create_archive.cancelled_removed" = "Pembuatan arsip dibatalkan — {name} dihapus"
+"ext_install.pypi" = "Pemasangan juga mengunduh paket Python-nya dari PyPI."
+"ext_install.asks" = "{asker} meminta untuk memasang paket ini."
+"ext_install.from" = "Dari {source}"
+"ext_install.permissions" = "Ekstensi berjalan di dalam XeFM dengan izin Anda."
+"ext_list.none" = "Tidak ada paket ekstensi di {path}"
+"ext_list.check_updates" = "{item} ({menu}) mencari versi yang lebih baru."
+"ext_list.manage" = "Kelola dari shell dengan `xefm ext list | install | uninstall | enable | disable | outdated | upgrade`."
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "Perbarui"

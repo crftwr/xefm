@@ -54,10 +54,11 @@ In this release:
   per-file lines and summary, and the list of what failed. The log file keeps
   the English
 
-An extension's install details, the Tip of the Day and the longer
-explanation on an action's help page are still in English. They will be translated in later
-releases. Anything not translated yet is shown in English, so a partly
-translated screen mixes the two languages.
+- an extension's install dialog and the list of loaded extensions
+
+The **Tip of the Day** and the longer explanation on an action's help page are
+long texts, translated language by language: Japanese has them now, and in the
+other languages they show in English until they are translated.
 
 Some things always stay in English:
 

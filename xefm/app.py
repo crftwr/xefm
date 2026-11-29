@@ -2702,9 +2702,9 @@ class XeFMApp:
                 return True
             show_message_box(
                 self.panel, "\n".join(str(p) for p in problems),
-                title=f"{manifest.id or source} cannot be installed", icon="error")
+                title=_tr.title("ext_install.cannot_install", name=manifest.id or source), icon="error")
             return True
-        lines = _ext.summarize(manifest) or ["(nothing)"]
+        lines = _ext.summarize(manifest) or [_tr.label("ext_install.nothing")]
         warnings = [f"⚠ {p.where}: {p.message}" for p in problems]
 
         def answered(label: str) -> None:
@@ -2733,13 +2733,13 @@ class XeFMApp:
                 shutil.rmtree(work, ignore_errors=True)
                 self.panel.render()
 
-        pypi = (["", "Installing also downloads its Python packages from PyPI."]
+        pypi = (["", _tr.message("ext_install.pypi")]
                 if manifest.requires.get("python_packages") else [])
-        asked = [f"{asker} asks to install this package.", ""] if asker else []
+        asked = [_tr.message("ext_install.asks", asker=asker), ""] if asker else []
         (around or (lambda show: show()))(lambda: show_message_box(
             self.panel,
-            "\n".join(asked + [f"From {source}", ""] + lines + warnings + pypi
-                      + ["", "Extensions run inside XeFM with your permissions."]),
+            "\n".join(asked + [_tr.message("ext_install.from", source=source), ""] + lines
+                      + warnings + pypi + ["", _tr.message("ext_install.permissions")]),
             title=_tr.title("dlg.pump_extension_fetch.title", name=manifest.name, version=manifest.version),
             icon="question", buttons=(_tr.button("dlg.pump_extension_fetch.button.install"), _tr.button("dlg.pump_extension_fetch.button.cancel")), default=1, cancel=1,
             on_result=answered))
@@ -2756,11 +2756,11 @@ class XeFMApp:
             rows += [f"– {label}: {reason}" for label, reason in report.skipped]
             rows += [f"⚠ {w}" for w in report.warnings]
         if not rows:
-            rows = [f"No extension packages in {_ext.Layout(config_manager.config_dir).packages}"]
-        rows += ["", "Check for Extension Updates (Tools ▸ Advanced) looks for "
-                 "newer versions.",
-                 "Manage them from a shell with `xefm ext list | install | "
-                 "uninstall | enable | disable | outdated | upgrade`."]
+            rows = [_tr.message("ext_list.none", path=str(_ext.Layout(config_manager.config_dir).packages))]
+        rows += ["", _tr.message("ext_list.check_updates",
+                                 item=str(_tr.menu("tools.advanced.check_for_extension_updates")).rstrip("…"),
+                                 menu=_tr.menu("tools") + " ▸ " + _tr.menu("tools.advanced")),
+                 _tr.message("ext_list.manage")]
         show_message_box(self.panel, "\n".join(rows), title=_tr.title("dlg.show_extensions.title"))
         self.panel.render()
 
@@ -15511,7 +15511,11 @@ class XeFMApp:
         by neither: the page is the action's, built from the registry."""
         paragraphs = [self._action_description(action) or action.name]
         if action.details:
-            paragraphs.append(action.details)
+            # A built-in's explanation is in [details] by its name (#882); a
+            # language without it shows the English. A user action's is its own.
+            builtin = (action.source == "builtin"
+                       and _tr.english("details", action.name) == action.details)
+            paragraphs.append(_tr.details(action.name) if builtin else action.details)
         # The facts as labelled lines in one paragraph, joined by hard breaks:
         # a list would hang a lone bullet off the common case, which has only
         # the keys to state. The name is not repeated — it is the title.

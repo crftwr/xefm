@@ -298,6 +298,7 @@
 "search_dialog.title.index" = "{engine} ile Ara"
 "sort_dialog.title" = "Sıralama"
 "tips_dialog.title" = "Günün İpucu"
+"ext_install.cannot_install" = "{name} yüklenemiyor"
 
 [action]
 "common.quit" = "XeFM’den çık veya açık görüntüleyiciyi kapat"
@@ -1155,6 +1156,7 @@
 "log.paste.from_other_app" = "başka bir uygulamadan"
 "log.files_label" = "{count} dosya"
 "op.verb.trash_recycle_bin" = "Geri Dönüşüm Kutusu"
+"ext_install.nothing" = "(hiçbir şey)"
 
 [message]
 "help.libarchive_missing" = "7z, RAR, ISO, CAB, cpio ve RPM **libarchive** ile gelir, ancak burada kullanılamıyor ({reason})."
@@ -1614,6 +1616,13 @@
 "log.step_history.nothing_forward" = "İleri gidilecek yer yok"
 "log.create_archive.cancelled" = "Arşiv oluşturma iptal edildi"
 "log.create_archive.cancelled_removed" = "Arşiv oluşturma iptal edildi — {name} kaldırıldı"
+"ext_install.pypi" = "Yükleme, Python paketlerini de PyPI'den indirir."
+"ext_install.asks" = "{asker} bu paketi yüklemek istiyor."
+"ext_install.from" = "Kaynak: {source}"
+"ext_install.permissions" = "Uzantılar XeFM içinde sizin izinlerinizle çalışır."
+"ext_list.none" = "{path} içinde uzantı paketi yok"
+"ext_list.check_updates" = "{item} ({menu}) daha yeni sürümleri arar."
+"ext_list.manage" = "Bunları bir kabukta `xefm ext list | install | uninstall | enable | disable | outdated | upgrade` ile yönetin."
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "Güncelle"

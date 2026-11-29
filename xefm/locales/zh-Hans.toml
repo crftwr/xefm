@@ -298,6 +298,7 @@
 "search_dialog.title.index" = "用 {engine} 搜索"
 "sort_dialog.title" = "排序方式"
 "tips_dialog.title" = "每日提示"
+"ext_install.cannot_install" = "无法安装 {name}"
 
 [action]
 "common.quit" = "退出 XeFM，或关闭打开的查看器"
@@ -1155,6 +1156,7 @@
 "log.paste.from_other_app" = "来自其他应用"
 "log.files_label" = "{count} 个文件"
 "op.verb.trash_recycle_bin" = "回收站"
+"ext_install.nothing" = "（无）"
 
 [message]
 "help.libarchive_missing" = "7z、RAR、ISO、CAB、cpio 和 RPM 由 **libarchive** 提供，但此处不可用（{reason}）。"
@@ -1614,6 +1616,13 @@
 "log.step_history.nothing_forward" = "没有可前进的位置"
 "log.create_archive.cancelled" = "已取消创建压缩包"
 "log.create_archive.cancelled_removed" = "已取消创建压缩包 — 已删除 {name}"
+"ext_install.pypi" = "安装时还会从 PyPI 下载它的 Python 包。"
+"ext_install.asks" = "{asker} 请求安装此包。"
+"ext_install.from" = "来源：{source}"
+"ext_install.permissions" = "扩展在 XeFM 内以你的权限运行。"
+"ext_list.none" = "{path} 中没有扩展包"
+"ext_list.check_updates" = "{item}（{menu}）可查找新版本。"
+"ext_list.manage" = "在 Shell 中用 `xefm ext list | install | uninstall | enable | disable | outdated | upgrade` 管理它们。"
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "升级"

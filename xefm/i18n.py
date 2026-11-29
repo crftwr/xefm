@@ -62,7 +62,13 @@ logger = getLogger("I18n")
 
 #: The kinds of UI text, each a table in a catalog. The order is the order
 #: :func:`check_catalog` and the docs list them in.
-KINDS = ("menu", "button", "title", "label", "action", "message", "prompt")
+KINDS = ("menu", "button", "title", "label", "action", "message", "prompt",
+         "tip", "details")
+#: The long-form kinds - the Tip of the Day and an action's help page. A
+#: catalog may leave any of their entries out, and that text then shows in
+#: English: every other kind is translated in full in every language, these
+#: as translators get to them (#882).
+PARTIAL_KINDS = ("tip", "details")
 
 #: What each kind covers, for ``xefm ext check`` and the docs.
 KIND_HELP = {
@@ -492,6 +498,14 @@ class Translator:
         """A question a dialog asks."""
         return self.lookup("prompt", ident, **values)
 
+    def tip(self, ident: str, /, **values) -> Text:
+        """A Tip of the Day's title or body (partial: see :data:`PARTIAL_KINDS`)."""
+        return self.lookup("tip", ident, **values)
+
+    def details(self, ident: str, /, **values) -> Text:
+        """An action's help-page explanation (partial: see :data:`PARTIAL_KINDS`)."""
+        return self.lookup("details", ident, **values)
+
 
 #: The core's translator.
 core = Translator(CORE_LOCALES)
@@ -661,6 +675,8 @@ def check_locales(locales: Path, wanted: dict[str, set[str]], *,
                     errors.append(CatalogProblem(
                         where, f"uses {', '.join(sorted(got - want))}, which the "
                         "English does not provide"))
+            if kind in PARTIAL_KINDS:
+                continue  # left out is shown in English, by design
             for ident in sorted((wanted.get(kind, set()) & known) - set(table)):
                 warnings.append(CatalogProblem(f"{path.name} [{kind}] {ident}",
                                                "has no translation"))

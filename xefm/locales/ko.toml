@@ -298,6 +298,7 @@
 "search_dialog.title.index" = "{engine}(으)로 검색"
 "sort_dialog.title" = "정렬 기준"
 "tips_dialog.title" = "오늘의 팁"
+"ext_install.cannot_install" = "{name}을(를) 설치할 수 없습니다"
 
 [action]
 "common.quit" = "XeFM 종료 (뷰어가 열려 있으면 뷰어 닫기)"
@@ -1155,6 +1156,7 @@
 "log.paste.from_other_app" = "다른 앱에서"
 "log.files_label" = "파일 {count}개"
 "op.verb.trash_recycle_bin" = "휴지통"
+"ext_install.nothing" = "(없음)"
 
 [message]
 "help.libarchive_missing" = "7z, RAR, ISO, CAB, cpio, RPM은 **libarchive**가 제공하지만 여기서는 사용할 수 없습니다 ({reason})."
@@ -1614,6 +1616,13 @@
 "log.step_history.nothing_forward" = "앞으로 갈 곳이 없습니다"
 "log.create_archive.cancelled" = "압축 파일 만들기를 취소했습니다"
 "log.create_archive.cancelled_removed" = "압축 파일 만들기를 취소했습니다 — {name}을(를) 삭제했습니다"
+"ext_install.pypi" = "설치하면 이 확장 기능의 Python 패키지도 PyPI에서 다운로드합니다."
+"ext_install.asks" = "{asker}이(가) 이 패키지 설치를 요청합니다."
+"ext_install.from" = "출처: {source}"
+"ext_install.permissions" = "확장 기능은 XeFM 안에서 사용자의 권한으로 실행됩니다."
+"ext_list.none" = "{path}에 확장 기능 패키지가 없습니다"
+"ext_list.check_updates" = "{item}({menu})에서 새 버전을 확인할 수 있습니다."
+"ext_list.manage" = "셸에서 `xefm ext list | install | uninstall | enable | disable | outdated | upgrade`로 관리합니다."
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "업그레이드"

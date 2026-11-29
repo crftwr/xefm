@@ -298,6 +298,7 @@
 "search_dialog.title.index" = "Sök med {engine}"
 "sort_dialog.title" = "Sortera efter"
 "tips_dialog.title" = "Dagens tips"
+"ext_install.cannot_install" = "{name} kan inte installeras"
 
 [action]
 "common.quit" = "Avsluta XeFM, eller stäng den öppna visaren"
@@ -1155,6 +1156,7 @@
 "log.paste.from_other_app" = "från en annan app"
 "log.files_label" = "{count} filer"
 "op.verb.trash_recycle_bin" = "Papperskorgen"
+"ext_install.nothing" = "(inget)"
 
 [message]
 "help.libarchive_missing" = "7z, RAR, ISO, CAB, cpio och RPM kommer från **libarchive**, som inte är tillgängligt här ({reason})."
@@ -1614,6 +1616,13 @@
 "log.step_history.nothing_forward" = "Ingenting att gå framåt till"
 "log.create_archive.cancelled" = "Skapandet av arkivet avbröts"
 "log.create_archive.cancelled_removed" = "Skapandet av arkivet avbröts — {name} togs bort"
+"ext_install.pypi" = "Installationen hämtar också dess Python-paket från PyPI."
+"ext_install.asks" = "{asker} ber om att installera paketet."
+"ext_install.from" = "Från {source}"
+"ext_install.permissions" = "Tillägg körs i XeFM med dina behörigheter."
+"ext_list.none" = "Inga tilläggspaket i {path}"
+"ext_list.check_updates" = "{item} ({menu}) söker efter nyare versioner."
+"ext_list.manage" = "Hantera dem från ett skal med `xefm ext list | install | uninstall | enable | disable | outdated | upgrade`."
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "Uppdatera"

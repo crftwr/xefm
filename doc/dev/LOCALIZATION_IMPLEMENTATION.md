@@ -156,10 +156,17 @@ Round one covers the menus and the action descriptions:
   `tr.message("a" if n == 1 else "b")`. Verbs passed around as English keys
   (`"Copy"`, `"Trash"`) are shown through `file_operations.shown_verb`.
 
-The rest — an extension's install details, the tips and `Action.details`
-(the long explanation on an action's page, ~5,000 words) — is still English
-literals, converted in later rounds. Data such as `sort_keys.BUILTIN` labels
-and `trash.NAME` keep their English for the screens not yet converted.
+- **Long-form text** (round 2). The Tip of the Day is `[tip]`
+  (`tip.<slug>.title` / `.body`; `tips._TIP_IDS` keeps the order, `tips.TIPS`
+  the English) and an action's help-page explanation is `[details]` keyed by
+  the action's name (`actions._DETAILS` reads it from `en.toml`; the page
+  translates it only when the action's details are that English, so a
+  same-named action elsewhere keeps its own). Both are `i18n.PARTIAL_KINDS`:
+  a catalog may leave entries out and they show in English. `check_locales`
+  does not report them missing, and the release's parity test exempts them -
+  but what a catalog has is still checked (placeholders, unknown IDs,
+  staleness). Japanese has both; the other languages follow as translators
+  get to them.
 
 ## Mnemonics
 
