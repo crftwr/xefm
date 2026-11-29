@@ -20,7 +20,9 @@ KEYSYMS = {
 #: US-layout shifted symbols: the VNC server turns a keysym into a key code
 #: and drops the shift, so "*" would arrive as "8".
 SHIFTED = dict(zip('!@#$%^&*()_+{}|:"<>?~', r"""1234567890-=[]\;',./`"""))
-MODS = {"Shift": 0xffe1, "Ctrl": 0xffe3, "Alt": 0xffe9, "Cmd": 0xffeb}
+# The VZ VNC server maps Alt_L to Command and Meta_L to Option (Super_L does
+# nothing), so "Cmd" sends Alt_L.
+MODS = {"Shift": 0xffe1, "Ctrl": 0xffe3, "Alt": 0xffe9, "Cmd": 0xffe9, "Opt": 0xffe7}
 
 
 class Driver:

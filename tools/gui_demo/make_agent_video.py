@@ -7,7 +7,7 @@ closing cards, fades between takes.
 Each TAKE_DIR holds raw.mp4 + timeline.json (agent_drive.py record) and a
 caption.json: {"title": "...", "theme": "Earth"}.
 """
-import json, subprocess, sys
+import json, os, subprocess, sys
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
@@ -17,7 +17,15 @@ FONT = "/System/Library/Fonts/SFNS.ttf"
 FADE = 0.4
 
 
+# VIDEO_LANG=ja: the Japanese video's cards and captions (Hiragino, which
+# has the kana and kanji SF lacks).
+JA = os.environ.get("VIDEO_LANG") == "ja"
+JA_FONT = "/System/Library/Fonts/ヒラギノ角ゴシック W{}.ttc"
+
+
 def font(size, bold=False):
+    if JA:
+        return ImageFont.truetype(JA_FONT.format(6 if bold else 3), size)
     f = ImageFont.truetype(FONT, size)
     try:
         f.set_variation_by_name("Bold" if bold else "Regular")
@@ -42,7 +50,7 @@ def caption_png(path, step, total, title, theme):
     img = Image.new("RGBA", (W, H))
     d = ImageDraw.Draw(img)
     f1, f2 = font(50, True), font(28)
-    sub = f"{step} / {total}  ·  Theme: {theme}"
+    sub = f"{step} / {total}  ·  {'テーマ' if JA else 'Theme'}: {theme}"
     tw = max(d.textlength(title, font=f1), d.textlength(sub, font=f2))
     x0, y1 = 70, H - 150
     box = (x0, y1 - 168, x0 + tw + 80, y1)
@@ -92,6 +100,21 @@ def card_png(path, background, lines):
 
 def segments(timeline, total):
     """[(start, end, speed)] covering the take; work spans sped up."""
+    # A hold inside a work span (a permission request shown, then allowed)
+    # stays at normal speed: cut the work span around it.
+    holds = [e for e in timeline if e["kind"] == "hold"]
+    split = []
+    for e in timeline:
+        if e["kind"] != "work":
+            split.append(e)
+            continue
+        a = e["start"]
+        for h in sorted(holds, key=lambda h: h["start"]):
+            if e["start"] < h["start"] and h["end"] < e["end"]:
+                split.append({**e, "start": a, "end": h["start"]})
+                a = h["end"]
+        split.append({**e, "start": a, "end": e["end"]})
+    timeline = split
     segs, t = [], 0.0
     for e in sorted(timeline, key=lambda e: e["start"]):
         a, b = max(e["start"], t), e["end"]
@@ -152,28 +175,54 @@ def edit_take(take: Path, out: Path, step, total):
     return dest
 
 
+# The cards: CARDS=skills for the skills video, else the first agent video's.
+WHITE, BLUE, GREY = (255, 255, 255), (190, 214, 236), (150, 176, 200)
+if os.environ.get("CARDS") == "skills" and JA:
+    INTRO = [("XeFM  +  Claude Code", 88, WHITE),
+             ("AI エージェントによるファイル操作", 46, BLUE),
+             ("その場の依頼、作業のスキル化、XeFM の設定変更", 32, GREY)]
+    OUTRO = [("XeFM", 88, WHITE),
+             ("［ツール］メニューの「AI エージェントに依頼…」", 40, BLUE),
+             ("github.com/crftwr/xefm", 36, GREY)]
+elif os.environ.get("CARDS") == "skills-tui":
+    INTRO = [("XeFM  +  Claude Code", 88, WHITE),
+             ("Ask an AI agent to work on your files, in the terminal", 46, BLUE),
+             ("One-off requests, skills for the tasks you repeat,", 32, GREY),
+             ("and XeFM's own settings.", 32, GREY)]
+    OUTRO = [("XeFM", 88, WHITE),
+             ("Tools > Ask AI Agent...", 40, BLUE),
+             ("pip install xefm   ·   github.com/crftwr/xefm", 36, GREY)]
+elif os.environ.get("CARDS") == "skills":
+    INTRO = [("XeFM  +  Claude Code", 88, WHITE),
+             ("Ask an AI agent to work on your files", 46, BLUE),
+             ("One-off requests, skills for the tasks you repeat,", 32, GREY),
+             ("and XeFM's own settings.", 32, GREY)]
+    OUTRO = [("XeFM", 88, WHITE),
+             ("Tools > Ask AI Agent...", 40, BLUE),
+             ("github.com/crftwr/xefm", 36, GREY)]
+else:
+    INTRO = [("XeFM  +  Claude Code", 88, WHITE),
+             ("AI agent sessions in the desktop app", 44, BLUE),
+             ("The agent sees what you see, shows you what it finds,", 32, GREY),
+             ("and asks you before it changes a file.", 32, GREY)]
+    OUTRO = [("XeFM", 88, WHITE),
+             ("Tools > AI Agent Here   ·   Tools > Ask AI Agent...", 40, BLUE),
+             ("github.com/crftwr/xefm", 36, GREY)]
+
+
 def main():
     out = Path(sys.argv[1]); out.mkdir(parents=True, exist_ok=True)
     takes = [Path(p) for p in sys.argv[2:]]
     first = out / "first.png"
     ffmpeg("-ss", 1.0, "-i", takes[0] / "raw.mp4", "-frames:v", 1, first)
-    card_png(out / "intro.png", first, [
-        ("XeFM  +  Claude Code", 88, (255, 255, 255)),
-        ("AI agent sessions in the desktop app", 44, (190, 214, 236)),
-        ("The agent sees what you see, shows you what it finds,", 32, (150, 176, 200)),
-        ("and asks you before it changes a file.", 32, (150, 176, 200)),
-    ])
+    card_png(out / "intro.png", first, INTRO)
     card(out / "intro.mp4", out / "intro.png", 5.0)
     parts = [out / "intro.mp4"]
     for i, t in enumerate(takes, 1):
         parts.append(edit_take(t, out, i, len(takes)))
     last = out / "last.png"
     ffmpeg("-sseof", -1.0, "-i", takes[-1] / "raw.mp4", "-frames:v", 1, last)
-    card_png(out / "outro.png", last, [
-        ("XeFM", 88, (255, 255, 255)),
-        ("Tools > AI Agent Here   ·   Tools > Ask AI Agent...", 40, (190, 214, 236)),
-        ("github.com/crftwr/xefm", 36, (150, 176, 200)),
-    ])
+    card_png(out / "outro.png", last, OUTRO)
     card(out / "outro.mp4", out / "outro.png", 5.0)
     parts.append(out / "outro.mp4")
     (out / "list.txt").write_text("".join(f"file '{p.resolve()}'\n" for p in parts))
