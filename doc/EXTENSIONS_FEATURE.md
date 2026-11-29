@@ -416,6 +416,15 @@ extensions are never touched. Quit XeFM as usual and the temporary home is
 deleted. An AI assistant uses the same command with a script of keys. See
 [Trying XeFM in a Throwaway Home](TRY_FEATURE.md).
 
+### Translations (optional)
+
+A package can show its menus, descriptions and messages in the user's
+language: the English goes in `locales/en.toml`, each language in its own
+catalog beside it, and the code asks `extension(__name__).tr` by ID. It is
+optional - English alone works everywhere - but putting the English in
+`en.toml` from the start lets anyone add a language later without touching
+the code. See [Translating your extension](LOCALIZATION_FEATURE.md#translating-your-extension).
+
 ### Dependencies
 
 - **Libraries from PyPI** (PyYAML, numpy, rawpy, compiled or not): list them

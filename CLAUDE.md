@@ -101,10 +101,12 @@ round by round. Text in a converted part is an ID, never an English literal:
 
 - Ask by kind and an ID for the place: `_tr.menu("file.copy_to_other_pane")`.
   Put its English in `xefm/locales/en.toml` - the only place English lives -
-  and its Japanese in `ja.toml` in the same commit, styled per
-  `doc/dev/TRANSLATION.md` ("UI text").
-- To reword English, edit `en.toml` and update `ja.toml`;
-  `make check-locales` lists translations whose English changed after them.
+  and its translation in every other catalog in the same commit (Japanese
+  reviewed, the rest machine-drafted), styled per `doc/dev/TRANSLATION.md`
+  ("UI text").
+- To reword English, edit `en.toml` and update every catalog;
+  `make check-locales` lists translations whose English changed after them,
+  and `make tag` refuses a release while any catalog lags (`STRICT=1`).
 - A built-in action's description is `[action]` in `en.toml`, keyed
   `<context>.<name>` (`filer.copy_files`); a new action needs one.
 

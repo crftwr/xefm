@@ -534,3 +534,18 @@ def test_every_language_builds_the_menus_without_a_bare_id(tag):
         backend.close()
         for d in dirs:
             shutil.rmtree(d, ignore_errors=True)
+
+
+@pytest.mark.parametrize("tag", LANGUAGES)
+def test_every_catalog_covers_exactly_the_english_ids(tag):
+    """Every language translates every ID of en.toml, of every kind, and
+    nothing else - the policy is "translate all every time", so a release
+    never ships a screen that mixes in English. Runs in the release test
+    (make tag), with ``make check-locales STRICT=1`` before it."""
+    english = i18n.read_source(i18n.CORE_LOCALES)
+    tables, problems = i18n.read_catalog(i18n.CORE_LOCALES / f"{tag}.toml")
+    assert problems == []
+    want = {(kind, ident) for kind, table in english.items() for ident in table}
+    have = {(kind, ident) for kind, table in tables.items() for ident in table}
+    assert not want - have, f"{tag} lacks: {sorted(want - have)[:10]}"
+    assert not have - want, f"{tag} has IDs en.toml does not: {sorted(have - want)[:10]}"
