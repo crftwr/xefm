@@ -1172,12 +1172,16 @@ def _stem_selection(name: str, is_dir: bool) -> tuple[int, int] | None:
 def _subshell_command(config) -> list[str]:
     """The command the subshell action launches: ``SUBSHELL`` from the config
     if set, else ``$SHELL``, else the platform default — ``%COMSPEC%``
-    (cmd.exe) on Windows, ``/bin/sh`` elsewhere (issue #288). A string names a
+    (cmd.exe) on Windows, ``/system/bin/sh`` on Android (which has no
+    ``/bin``), ``/bin/sh`` elsewhere (issue #288). A string names a
     single command; a list carries arguments. No shlex-splitting: a Windows
     path like ``C:\\Windows\\system32\\cmd.exe`` must survive intact."""
     shell = getattr(config, "SUBSHELL", None) or os.environ.get("SHELL")
     if not shell:
-        shell = os.environ.get("COMSPEC", "cmd.exe") if os.name == "nt" else "/bin/sh"
+        if os.name == "nt":
+            shell = os.environ.get("COMSPEC", "cmd.exe")
+        else:
+            shell = "/system/bin/sh" if sys.platform == "android" else "/bin/sh"
     return list(shell) if isinstance(shell, (list, tuple)) else [shell]
 
 

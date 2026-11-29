@@ -61,6 +61,12 @@ class PlatformFallback(unittest.TestCase):
         with self._without("SHELL"), mock.patch.object(os, "name", "posix"):
             self.assertEqual(_subshell_command(_Config(SUBSHELL=None)), ["/bin/sh"])
 
+    def test_android_falls_back_to_system_bin_sh(self):
+        # Android has no /bin; its shell (mksh) is /system/bin/sh.
+        with self._without("SHELL"), mock.patch.object(os, "name", "posix"), \
+                mock.patch.object(sys, "platform", "android"):
+            self.assertEqual(_subshell_command(_Config(SUBSHELL=None)), ["/system/bin/sh"])
+
     def test_windows_falls_back_to_comspec(self):
         path = "C:\\Windows\\system32\\cmd.exe"
         with self._without("SHELL"), mock.patch.object(os, "name", "nt"), \

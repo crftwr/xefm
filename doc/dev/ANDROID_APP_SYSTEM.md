@@ -224,13 +224,23 @@ attached is the app's choice (it just does not open the window, or closes it).
   `MANAGE_EXTERNAL_STORAGE` ("All files access") to see shared storage with
   plain paths. Google Play allows it for file managers, after review. Without it
   XeFM sees only the app's private directories.
-- **Terminal.** `TerminalView` needs libghostty-vt built for
-  `aarch64-linux-android` (Zig cross-compiles it; PuiKit's
-  `scripts/fetch_libghostty.py` would grow an Android target) and a pty.
-  `os.openpty` + fork/exec of `/system/bin/sh` works in an app sandbox;
-  executing binaries from the app's writable directories is blocked for
-  targetSdk ≥ 29 (W^X), so a local shell is limited to what the system ships.
-  SSH terminals are unaffected: a Python SSH client feeding the VT core.
+- **Terminal.** Works, with three small changes (2026-11-29):
+  - *libghostty-vt.* Ghostty publishes no Android binary, but Android is a
+    tier-1 target of its build: `android_app/build_libghostty.sh` builds the
+    release source tarball offline with Zig 0.17 and NDK r29 (about a minute;
+    2 MB stripped, needing only libc and libm). The app ships it in
+    `jniLibs/<abi>/`. Android's `ctypes.util.find_library` looks only in
+    `/system/lib64`, so PuiKit's loader also tries the bare name on Android,
+    which `dlopen` resolves in the app's own linker namespace.
+  - *pty.* Android's CPython has no `os.forkpty` (nor `os.openpty`), but has
+    `posix_openpt` / `grantpt` / `unlockpt` / `ptsname` / `login_tty`; PuiKit's
+    `_pty` builds forkpty from them when it is missing. The child is a session
+    leader with the pty as its controlling terminal, so Ctrl-C and job control
+    work.
+  - *shell.* Android has no `/bin`; XeFM's default subshell there is
+    `/system/bin/sh` (mksh, with toybox). Executing binaries from the app's
+    writable directories is blocked for targetSdk >= 29 (W^X), so a local shell
+    has what the system ships; SSH terminals are unaffected.
 
 ---
 
@@ -322,7 +332,12 @@ itself, the name is typed on it, and Enter returns the panel to its page.
    done.
 3. ~~Images~~, ~~gamepad position/meaning layers~~ — done. Next: XeFM
    bindings for the named positions, then a real controller.
-4. Real devices (Thor / Pocket Duo): startup, key-to-photon, the IME on the
+4. ~~Terminal~~ — done: the control panel's Terminal button opens a session
+   tab running mksh; the bottom screen turns into the keyboard by itself, and
+   `top`, Ctrl-C and the tab title following the foreground program all work.
+   Next: a gamepad way back to the panes (the hint says Ctrl-\`).
+5. SFTP / SSH panes: check XeFM's existing SSH support on the device.
+6. Real devices (Thor / Pocket Duo): startup, key-to-photon, the IME on the
    bottom screen.
 
 ## Open questions

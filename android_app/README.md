@@ -36,6 +36,7 @@ adb emu kill                            # stop the emulator
 | `make_avd.sh` | Creates (or recreates) the `pocket-dual` AVD: a 1920x1080 top display and a 1240x1080 secondary display |
 | `run_emulator.sh` | Boots the AVD in the background (log: `$ANDROID_DEV_ROOT/emulator.log`) and waits for boot to complete |
 | `screenshot.sh <name> [dir]` | Captures both displays; `adb screencap` cannot reach the secondary one |
+| `build_libghostty.sh [abi ...]` | Builds libghostty-vt (the terminal's VT core) for Android with Zig and the NDK, both installed under `$ANDROID_DEV_ROOT`; output `ghostty/jniLibs/<abi>/libghostty-vt.so` for an app's `src/main/jniLibs/` |
 
 Versions are pinned at the top of each script and can be overridden from the
 environment: `POCKET_API` (35), `POCKET_BUILD_TOOLS`, `POCKET_GRADLE`,
