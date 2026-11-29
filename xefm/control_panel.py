@@ -71,7 +71,33 @@ PAGES: tuple[tuple[str, str, tuple[tuple[tuple[str, str], ...], ...]], ...] = (
         ),
     )),
     ("jobs", _ids.label("control_panel.page.jobs"), ()),
+    ("keyboard", _ids.label("control_panel.page.keyboard"), ()),
 )
+
+#: The keyboard page (concept section 7): XeFM's own keyboard, typing into
+#: whatever holds focus in the main window. Each key is (cap, kind, value,
+#: width): kind "char" types ``value`` (its shifted glyph with Shift on),
+#: "key" sends the named key, "mod" toggles a one-shot modifier. Key caps
+#: name keys, so they are not translated.
+_KEYBOARD_ROWS: tuple[tuple[tuple[str, str, str, float], ...], ...] = (
+    (("Esc", "key", "escape", 1), ("Tab", "key", "tab", 1), ("Ctrl", "mod", "ctrl", 1),
+     ("Alt", "mod", "alt", 1), ("\u2190", "key", "left", 1), ("\u2193", "key", "down", 1),
+     ("\u2191", "key", "up", 1), ("\u2192", "key", "right", 1)),
+    tuple((c, "char", c, 1) for c in "1234567890-"),
+    tuple((c, "char", c, 1) for c in "qwertyuiop/"),
+    (*((c, "char", c, 1) for c in "asdfghjkl'"), ("\u23ce", "key", "enter", 1.6)),
+    (("\u21e7", "mod", "shift", 1.6), *((c, "char", c, 1) for c in "zxcvbnm,."),
+     ("\u232b", "key", "backspace", 1.6)),
+    ((";", "char", ";", 1), ("", "char", " ", 7), ("=", "char", "=", 1)),
+)
+
+#: What Shift makes of a non-letter key (a US layout, as the config's key
+#: names assume).
+_SHIFTED = {"1": "!", "2": "@", "3": "#", "4": "$", "5": "%", "6": "^", "7": "&",
+            "8": "*", "9": "(", "0": ")", "-": "_", "/": "?", "'": '"', ",": "<",
+            ".": ">", ";": ":", "=": "+"}
+
+KEYBOARD_PAGE = next(i for i, page in enumerate(PAGES) if page[0] == "keyboard")
 
 #: A horizontal drag at least this long (base units) turns the page.
 SWIPE_UNITS = 6.0
@@ -132,7 +158,30 @@ class ControlPanel:
 
     def render(self) -> None:
         if self.panel is not None and self.window is not None and not self.window.closed:
+            self._follow_text_input()
             self.panel.render()
+
+    def _follow_text_input(self) -> None:
+        """Show the keyboard while the main window's focus takes typed text (a
+        rename field, a search bar, a terminal), and go back to the page that
+        was showing when it stops."""
+        leaf = self.app.panel.focused_leaf()
+        wants = bool(getattr(leaf, "wants_text_input", False))
+        view = self.view
+        if wants and view.page != KEYBOARD_PAGE and view.page_before_text is None:
+            view.page_before_text = view.page
+            view.page = KEYBOARD_PAGE
+        elif not wants and view.page_before_text is not None:
+            if view.page == KEYBOARD_PAGE:
+                view.page = view.page_before_text
+            view.page_before_text = None
+
+    def type_key(self, event) -> None:
+        """Deliver a key from the keyboard page to the main window, as the
+        physical key would arrive. From the main loop rather than from inside
+        this window's event handler, so everything it reaches sees the main
+        window as the current one."""
+        self.app.panel.call_later(0, lambda: self.app.on_event(event))
 
     def turn(self, step: int) -> None:
         """Show the page ``step`` pages on (wrapping), and repaint."""
@@ -164,6 +213,11 @@ class _ControlPanelView(Widget):
         self.page = 0
         self._hits: list[tuple[float, float, float, float, Any]] = []
         self._drag_start: tuple[float, float] | None = None
+        #: The page to return to when the main window stops taking text.
+        self.page_before_text: int | None = None
+        #: One-shot modifiers on the keyboard page, cleared after a key.
+        self.mods: set[str] = set()
+        self._pressed: tuple[float, float, float, float] | None = None
 
     # --- drawing -------------------------------------------------------------
 
@@ -178,7 +232,9 @@ class _ControlPanelView(Widget):
         bottom = h - 1.0
         if page_id == "navigation":
             top = self._draw_pane_info(ctx, w, top)
-        if page_id == "jobs":
+        if page_id == "keyboard":
+            self._draw_keyboard(ctx, w, top, bottom)
+        elif page_id == "jobs":
             self._draw_jobs(ctx, w, top, bottom)
         else:
             self._draw_buttons(ctx, rows, w, top, bottom)
@@ -245,6 +301,52 @@ class _ControlPanelView(Widget):
                 ctx.draw_text(x + max(0.0, (bw - tw) / 2), y + (row_h - 1) / 2, label, style)
                 self._hits.append((x, y, bw, row_h, ("action", action)))
 
+    def _draw_keyboard(self, ctx, w: float, top: float, bottom: float) -> None:
+        theme = ctx.theme
+        gap = 0.3
+        rows = len(_KEYBOARD_ROWS)
+        row_h = (bottom - top - gap * (rows - 1)) / rows
+        shift = "shift" in self.mods
+        for r, row in enumerate(_KEYBOARD_ROWS):
+            units = sum(k[3] for k in row)
+            unit_w = (w - gap * (len(row) + 1)) / units
+            x = gap
+            y = top + r * (row_h + gap)
+            for cap, kind, value, width in row:
+                kw = unit_w * width + gap * (width - 1)
+                lit = (kind == "mod" and value in self.mods) or self._pressed == (x, y, kw, row_h)
+                face = Style(bg=theme.accent if lit else theme.button_secondary_bg)
+                ctx.round_rect(x, y, kw, row_h, face, hints={"fill": True})
+                label = cap
+                if kind == "char" and shift:
+                    label = cap.upper() if cap.isalpha() else _SHIFTED.get(cap, cap)
+                style = Style(fg=theme.button_text, attr=TextAttribute.BOLD)
+                tw = ctx.measure_text(label, style)
+                ctx.draw_text(x + max(0.0, (kw - tw) / 2), y + (row_h - 1) / 2, label, style)
+                self._hits.append((x, y, kw, row_h, ("keyboard", (kind, value))))
+                x += kw + gap
+
+    def _press_key(self, kind: str, value: str) -> None:
+        """A key of the keyboard page went down."""
+        from puikit.event import Event, char_key_event
+
+        if kind == "mod":
+            self.mods ^= {value}
+            return
+        mods = frozenset(m for m in self.mods if m != "shift")
+        shift = "shift" in self.mods
+        if kind == "key":
+            event = Event(type=EventType.KEY, key=value,
+                          modifiers=mods | ({"shift"} if shift else set()))
+        elif mods and value.isalpha():
+            # A chord (Ctrl+C): the letter as a key, with no text to insert.
+            event = Event(type=EventType.KEY, key=value.lower(), modifiers=mods)
+        else:
+            char = (value.upper() if value.isalpha() else _SHIFTED.get(value, value)) if shift else value
+            event = char_key_event(char, mods)
+        self.mods.clear()
+        self.owner.type_key(event)
+
     def _draw_jobs(self, ctx, w: float, top: float, bottom: float) -> None:
         app = self.owner.app
         theme = ctx.theme
@@ -275,6 +377,8 @@ class _ControlPanelView(Widget):
     # --- input ---------------------------------------------------------------
 
     def handle_event(self, event) -> bool:
+        if PAGES[self.page][0] == "keyboard":
+            return self._keyboard_event(event)
         if event.type is EventType.MOUSE_DOWN:
             self._drag_start = (event.x, event.y)
             return True
@@ -289,6 +393,25 @@ class _ControlPanelView(Widget):
 
     def turn(self, step: int) -> None:
         self.page = (self.page + step) % len(PAGES)
+
+    def _keyboard_event(self, event) -> bool:
+        """The keyboard page types on the press, for speed, and has no page
+        swipe (a fast typist's finger slides); its tabs still turn the page."""
+        if event.type is EventType.MOUSE_DOWN:
+            for hx, hy, hw, hh, what in self._hits:
+                if hx <= event.x < hx + hw and hy <= event.y < hy + hh:
+                    kind, value = what
+                    if kind == "keyboard":
+                        self._pressed = (hx, hy, hw, hh)
+                        self._press_key(*value)
+                    elif kind == "page":
+                        self.page = value
+                    return True
+            return False
+        if event.type is EventType.MOUSE_UP:
+            self._pressed = None
+            return True
+        return False
 
     def _tap(self, x: float, y: float) -> bool:
         for hx, hy, hw, hh, what in self._hits:

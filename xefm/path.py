@@ -1501,7 +1501,11 @@ class Path:
                 else:
                     # Create parent directories for local destination
                     destination.parent.mkdir(parents=True, exist_ok=True)
-                    shutil.copy2(str(self), str(destination))
+                    # copy2 is copyfile + copystat; the metadata half is
+                    # best-effort (file_operations.copy_metadata).
+                    shutil.copyfile(str(self), str(destination))
+                    from xefm.file_operations import copy_metadata
+                    copy_metadata(self, destination)
                 return True
         
         # Cross-storage copying with progress tracking. The callback is guarded

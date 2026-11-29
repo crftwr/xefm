@@ -94,3 +94,42 @@ def test_main_window_repaints_reach_the_panel(app):
     app.active_pane()["focused_index"] = 2
     app.panel.render()
     assert "c.txt" in _window_text(panel)
+
+
+def _tap_key(panel, value):
+    from puikit import Event, EventType
+    view = panel.view
+    hit = next(h for h in view._hits if h[4][0] == "keyboard" and h[4][1][1] == value)
+    x, y = hit[0] + hit[2] / 2, hit[1] + hit[3] / 2
+    panel._on_event(Event(EventType.MOUSE_DOWN, x=x, y=y, button="left"))
+    panel._on_event(Event(EventType.MOUSE_UP, x=x, y=y, button="left"))
+
+
+def test_the_keyboard_types_into_the_main_window(app, monkeypatch):
+    panel = _opened(app)
+    sent = []
+    monkeypatch.setattr(panel, "type_key", sent.append)
+    panel.view.page = control_panel.KEYBOARD_PAGE
+    panel.render()
+    _tap_key(panel, "a")
+    _tap_key(panel, "shift")
+    _tap_key(panel, "1")          # Shift-1 types "!"
+    _tap_key(panel, "ctrl")
+    _tap_key(panel, "c")          # a chord: no text
+    _tap_key(panel, "backspace")
+    assert [(e.key, e.char, e.modifiers) for e in sent] == [
+        ("a", "a", frozenset()), ("!", "!", frozenset()),
+        ("c", None, frozenset({"ctrl"})), ("backspace", None, frozenset())]
+
+
+def test_the_keyboard_comes_up_while_the_main_window_takes_text(app, monkeypatch):
+    import types as _types
+    panel = _opened(app)
+    panel.view.page = 1
+    field = _types.SimpleNamespace(wants_text_input=True)
+    monkeypatch.setattr(app.panel, "focused_leaf", lambda: field)
+    panel.render()
+    assert panel.view.page == control_panel.KEYBOARD_PAGE
+    monkeypatch.setattr(app.panel, "focused_leaf", lambda: None)
+    panel.render()
+    assert panel.view.page == 1     # back where it was
