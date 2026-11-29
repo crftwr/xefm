@@ -1,0 +1,256 @@
+# XeFM Pocket (Android) — System Design
+
+Status: **Phase 0 (feasibility spike)**, started 2026-11-29. Discussion:
+crftwr/xefm#1059. Based on PuiKit 1.36.0 and XeFM 1.18.0. What is marked as a
+proposal is not decided until the spike confirms it.
+
+XeFM Pocket is XeFM on Android, aimed first at dual-screen handhelds with a
+built-in gamepad (AYN Thor, Retroid Pocket Duo): the top screen displays, the
+bottom screen operates. XeFM and PuiKit run on CPython on Android; PuiKit gets
+an Android backend. This document covers the development environment, the
+backend, and what XeFM itself will meet on Android.
+
+---
+
+## 1. Development environment
+
+Everything lives under one directory, `$ANDROID_DEV_ROOT` (default
+`~/android-dev/`), set up by [`android_app/`](../../android_app/):
+
+| Script | Does |
+|---|---|
+| `source android_app/env.sh` | Sets `JAVA_HOME`, `ANDROID_HOME`, `ANDROID_USER_HOME`, `ANDROID_AVD_HOME`, `GRADLE_USER_HOME`, `POCKET_BUILD_PYTHON` and `PATH` to point inside `$ANDROID_DEV_ROOT` |
+| `bash android_app/install_toolchain.sh` | Installs JDK 17 (Temurin tarball), the command-line tools, SDK platform + build-tools + emulator + arm64 system image (API 35), Gradle, and a python-build-standalone 3.13. Accepts the SDK licenses. Safe to re-run |
+| `bash android_app/make_avd.sh` | Creates the `pocket-dual` AVD: 1920x1080 top display, 1240x1080 secondary display (AYN Thor-ish) |
+| `bash android_app/run_emulator.sh` | Boots it and waits for `sys.boot_completed` |
+| `bash android_app/screenshot.sh <name>` | Captures both displays to `temp/android_shots/` |
+
+No Android Studio, no `sudo`, no Homebrew, no shell profile edits; removing the
+environment is deleting that directory. About 8 GB once a build has filled the
+Gradle cache. Two things still land outside it: the Android Gradle plugin
+writes `~/.android/analytics.settings` (opted out) whatever the environment
+says, and adb keeps using `~/.android/adbkey` if one is already there.
+
+Why the host and not a VM: running the emulator inside a Tart VM was the first
+idea, to leave the host untouched. Nested virtualization on Apple Silicon works
+only for Linux guests, so the emulator would run inside a Linux VM with
+software rendering. That would distort the startup and key-to-photon numbers the
+spike is meant to measure, and the SDK's build tools (aapt2) ship officially
+only for x86_64 Linux. A VM stays a candidate for CI.
+
+The emulator's secondary display stands in for the bottom screen until the work
+moves to real devices. It appears as a `FLAG_PRESENTATION` display (id 2) only
+once boot has completed. `adb screencap` cannot capture it; the emulator console
+can (`adb emu screenrecord screenshot <dir> --display 1`), which is what
+`screenshot.sh` uses.
+
+### Python on the device: 3.13
+
+Chaquopy (17.2) builds the app's Python. Its native-wheel index
+(`chaquo.com/pypi-13.1`) has arm64 wheels only up to cp313 — pillow 11.0,
+cryptography 42, numpy 1.26, bcrypt, pynacl — and PyPI ships no Android wheels
+for these. SSH (cryptography) and the image viewer (pillow) need them, so the
+device runs 3.13 even though XeFM builds on 3.15 elsewhere. Chaquopy needs a
+build-time Python of the same minor version; that is the python-build-standalone
+3.13 in `$ANDROID_DEV_ROOT/python313`, found through `POCKET_BUILD_PYTHON`.
+
+---
+
+## 2. The backend: the web backend's shape, with Kotlin as the client
+
+PuiKit's web backend (`puikit/backends/web_backend.py`, PuiKit
+`docs/web_backend.md`) already has the shape an Android backend needs:
+
+- Python keeps a **display list** of base-unit ops per frame; `present()`
+  serializes it to pixel ops (`fill`, `box`, `rrect`, `check`, `chevron`,
+  `text`, `gtext`, `dim`, `shadow`, `sbar`, `img`, `clip`/`unclip`).
+- The client (`client.js`) is a dumb **replayer** on a canvas plus an input
+  reporter. It knows nothing about widgets or layout.
+- **Text is measured in Python** (`_ttf.py` reads `hmtx`/`cmap` of the bundled
+  Noto faces), and the client draws with the same font files with kerning and
+  ligatures off, so Python's widths match the drawn ones to the pixel.
+
+`AndroidBackend` (PuiKit branch `android-backend`,
+`puikit/backends/android_backend.py`) is a `WebBackend` subclass with only the
+transport replaced:
+
+```
+Python thread "puikit-ui"                       Android main thread
+─────────────────────────                       ───────────────────
+AndroidBackend                                   PocketView (custom View)
+  display list → ops (JSON) ── bridge.onMessage ─▶  replay on android.graphics.Canvas
+  event queue  ◀── deliver(json) ── py-input ◀──    onKeyDown / onTouchEvent / onSizeChanged
+```
+
+- **Transport.** Frames go out through `bridge.onMessage(json)`, a method of a
+  JVM object the app hands in (Chaquopy makes it callable from Python). Input
+  comes back through `AndroidBackend.deliver(json, window_id)` as the same
+  messages `client.js` sends (`resize`, `key`, `mouse`), so the web backend's
+  translation is reused. JSON for now; a binary format once its cost on a
+  device is measured.
+- **Coordinates are dp**, playing the role of CSS pixels: the View scales its
+  canvas by the display density.
+- **The Kotlin replayer** mirrors `client.js`: `drawRect` / `drawRoundRect` /
+  `drawText` / `clipRect`. Fonts: the same Noto files, opened by path
+  (Chaquopy's `extractPackages("puikit")`), with the CJK face chained as the
+  first fallback through `Typeface.CustomFallbackBuilder` — the same order the
+  Python side measures with. `Paint.fontFeatureSettings` turns kerning and
+  ligatures off.
+- **Frame pacing.** The View keeps only the latest frame and draws it on the
+  next vsync (`postInvalidateOnAnimation`): burst output coalesces to one redraw
+  per frame, and nothing is drawn while idle.
+- **Threads.** `run_event_loop` runs on a dedicated Python thread. The main
+  thread never calls into Python: input goes through a single-thread executor
+  (`py-input`). It would otherwise wait for the GIL while Python renders — and
+  deadlock while Python waits for the main thread to open a Presentation.
+- **Capabilities.** `PROFILE_ANDROID` is the web profile with `touch`,
+  `virtual_keyboard`, `gamepad` and `multi_window` on, and the WebGL-only axes
+  (`background_shader`, `post_effects`), `ime`, `hover` and `pointer_shape`
+  off for now.
+- **Gamepad buttons** arrive under their own names (`gamepad_a`, `gamepad_l1`,
+  ...), not as Enter/Escape: what they do is XeFM's keymap's business (§4).
+- **Key-to-draw stamp.** A key message carries `KeyEvent.getEventTime()`; the
+  next frame carries it back, and the View logs the time to its `onDraw`.
+
+Worth doing before this leaves the prototype: factor the display-list →
+pixel-op serializer out of `WebBackend` so both backends share it explicitly,
+and move the Kotlin half into PuiKit (as `web/client.js` lives with the web
+backend) — the Kotlin half *is* the backend.
+
+---
+
+## 3. Two screens = main window + secondary window
+
+PuiKit already has `create_window()` → `WindowHandle`, bound with
+`Panel(backend, window=handle)` (capability `multi_window`).
+
+- **Top screen** = the backend's main window = the Activity's View on the
+  default display.
+- **Bottom screen** = an `AndroidWindowHandle`: the app's bridge opens an
+  Android `Presentation` on the secondary display (`bridge.openWindow(id)`)
+  with its own `PocketView`, and returns that surface's bridge. With no
+  secondary display it returns null and `create_window` raises
+  `CapabilityNotSupported`.
+- The web backend keeps one surface's state in `_back` / `_canvas_px` /
+  `_server` / `_pending_key_t`; `_window_scope` parks the active surface's copy
+  and loads the target's, the main window included. Window events are queued as
+  `(window, event)` pairs and handed to that window's `on_event`.
+
+Building this exposed a PuiKit bug, fixed on the same branch:
+`Panel.render` / `dispatch_event` entered `_window_scope` only for a Panel bound
+to a secondary window, so a main-window Panel rendered from inside a secondary
+window's handler (a bottom-screen button updating the top screen) drew into the
+secondary window. The macOS and Windows backends route the same way and had the
+same bug.
+
+### Proposal: the control-panel slot is a PuiKit intent, not an XeFM branch
+
+The concept wants one logical "control panel" slot placed per environment:
+the full bottom screen on a dual-screen device, a docked collapsible strip on a
+single screen, hidden while a physical keyboard is attached. By the PuiKit
+boundary (CLAUDE.md, "What belongs in the core") that choice must not be an
+XeFM `if dual_screen:` — it is a placement decision of the backend.
+
+So: a PuiKit intent such as `backend.create_companion_surface()` (name open)
+returning a `WindowHandle`-like surface whose placement the backend decides —
+a second display, a docked region of the main window, or hidden until summoned.
+Desktop backends can realize it as a docked region or a tool window, which also
+gives desktop XeFM a way to try the control panel. XeFM only builds the
+panel's contents. `create_window()` is what the prototype uses until this is
+decided.
+
+---
+
+## 4. Input
+
+- **Gamepad.** Android delivers buttons as `KeyEvent`s (`KEYCODE_DPAD_*`,
+  `KEYCODE_BUTTON_A/B/X/Y/L1/R1/L2/R2/START/SELECT/THUMBL/THUMBR`). The D-pad
+  maps to the arrow keys; the buttons keep their own names, and XeFM maps them
+  in a keymap preset (`pocket`) beside the existing ones — the "one common
+  table + presets" design (#479/#266) fits. `L` as Ctrl is a modifier-hold
+  mapping the preset layer will need.
+- **Touch.** Single-pointer touch maps to PuiKit's mouse events (down / move /
+  up, in dp); page swipes on the bottom screen come later.
+- **Text input.** XeFM's own keyboard (concept §7) is a widget drawn on the
+  bottom screen and needs no IME. For the OS IME, `begin_text_input` → an
+  `InputConnection` on the View; whether it can open on the Presentation
+  display is the open risk, to be tested on real devices.
+
+---
+
+## 5. XeFM on Android: what it will meet
+
+- **Dependencies.** pygments and boto3 are pure Python; pillow comes from
+  Chaquopy's wheels. `libarchive-c` needs libarchive (no wheel; already
+  optional, so those archive formats are disabled). `watchdog` uses inotify,
+  which should work for app-private storage and partly on shared storage
+  (FUSE). `pymigemo`, `doc-files`, `similar-files`: to check.
+- **`sys.platform == "android"`** on CPython 3.13+ (PEP 738), not `"linux"`.
+  XeFM has 87 `sys.platform` / `platform.system()` branches and PuiKit 13. Most
+  test darwin/win32 and fall to a POSIX `else`, which is right for Android; the
+  ones that name `"linux"` explicitly (2 in XeFM, 1 in PuiKit) need a look.
+- **Storage access.** A file manager on Android 11+ needs
+  `MANAGE_EXTERNAL_STORAGE` ("All files access") to see shared storage with
+  plain paths. Google Play allows it for file managers, after review. Without it
+  XeFM sees only the app's private directories.
+- **Terminal.** `TerminalView` needs libghostty-vt built for
+  `aarch64-linux-android` (Zig cross-compiles it; PuiKit's
+  `scripts/fetch_libghostty.py` would grow an Android target) and a pty.
+  `os.openpty` + fork/exec of `/system/bin/sh` works in an app sandbox;
+  executing binaries from the app's writable directories is blocked for
+  targetSdk ≥ 29 (W^X), so a local shell is limited to what the system ships.
+  SSH terminals are unaffected: a Python SSH client feeding the VT core.
+
+---
+
+## 6. Phase 0 results (emulator, 2026-11-29)
+
+On the `pocket-dual` AVD (API 35) on an Apple M5 host. Real-device numbers are
+still to come; emulator numbers only show the order of magnitude.
+
+- **Python + both displays.** A hello app draws on the Activity and on a
+  Presentation on display 2. Python 3.13.16 on the device; pillow 11.0 and
+  cryptography 42 (an ed25519 signature) work from Chaquopy's wheels.
+- **PuiKit on Android.** PuiKit's demo catalog runs **unchanged** on
+  `AndroidBackend`: labels, CJK text, emoji (system fallback), vector check
+  boxes and radio buttons, list views.
+- **Two windows.** A tap on a bottom-screen Button updates the top screen.
+- **Numbers.**
+
+  | Measure | Result |
+  |---|---|
+  | Cold start to first frame | 0.95-1.23 s |
+  | of which `Python.start` | 0.27-0.41 s |
+  | of which backend construction | 0.15-0.18 s |
+  | Key-to-draw (adb-injected keys) | 8-37 ms, typically 12-17 ms |
+  | Canvas replay of a frame | 0-2 ms |
+  | Python serialization (~25 ops) | ~0.2 ms |
+
+The prototype app (a Gradle project: Kotlin `MainActivity` / `PocketView`, a
+Python entry point, PuiKit packed from its worktree) is not in the tree yet;
+where it lives is decided once its shape settles.
+
+Gaps in the prototype: images (the `img` op needs an asset channel), the IME,
+the system navigation bar overlapping the bottom row (needs immersive mode),
+real gamepad input, and the JSON transport's cost against a binary one.
+
+---
+
+## 7. Next steps
+
+1. Run XeFM itself on the backend; the `sys.platform` audit, missing optional
+   dependencies and storage permissions surface here.
+2. Immersive mode; images over an asset channel; the gamepad on a real
+   controller (the emulator can forward a host gamepad).
+3. Real devices (Thor / Pocket Duo): startup, key-to-photon, the IME on the
+   bottom screen.
+4. Decide the companion-surface intent (§3) before XeFM builds on
+   `create_window()` directly.
+
+## Open questions
+
+- The name and API of the companion-surface intent, and whether it is
+  `create_window` with a style hint or a new call.
+- Binary op format vs JSON, after measuring JSON on a device.
+- Where the app project lives: this repository (`android_app/`, beside
+  `macos_app/` and `windows_app/`) or a repository of its own.
