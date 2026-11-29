@@ -105,7 +105,7 @@ help:
 	@echo "  api-compat     - Check every package in xefm-extensions against this tree"
 	@echo "  release-review - Review the last tag..origin/main against the core's rules"
 	@echo "  check-docs    - Check the Japanese doc translations (missing, stale, links)"
-	@echo "  check-locales - Check the UI catalogs in xefm/locales (undefined, untranslated, stale)"
+	@echo "  check-locales - Check the UI catalogs in xefm/locales (undefined, untranslated, stale; STRICT=1 fails on any)"
 	@echo "  fix-docs       - Point translations' links at other translations, then check"
 	@echo "  format         - Format code"
 	@echo ""
@@ -352,7 +352,7 @@ check-docs: check-venv
 	$(PYTHON) tools/check_translations.py
 
 check-locales: check-venv
-	PYTHONPATH=. $(PYTHON) tools/check_locales.py
+	PYTHONPATH=. $(PYTHON) tools/check_locales.py $(if $(STRICT),--strict)
 
 fix-docs: check-venv
 	$(PYTHON) tools/check_translations.py --fix
@@ -647,6 +647,7 @@ endef
 tag: check-venv
 	@test -n "$(VERSION)" || { echo "ERROR: set VERSION, e.g. make tag VERSION=1.0.1"; exit 1; }
 	$(PYTHON) tools/release_preflight.py "$(VERSION)"
+	@$(MAKE) --no-print-directory check-locales STRICT=1
 	@$(MAKE) --no-print-directory release-test
 	$(PYTHON) tools/bump_version.py "$(VERSION)"
 	git add xefm/__init__.py

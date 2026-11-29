@@ -91,6 +91,19 @@ it ships a translation for it, and English otherwise.
 
 ### Translating your extension
 
+Translating is optional. An extension that shows only English works for
+everyone, and nothing in XeFM asks for more. These are the levels, and each
+one is complete on its own:
+
+1. **English in the code.** Fine for a package you keep for yourself.
+2. **English in `locales/en.toml`.** The text the user reads lives in a
+   catalog, asked for by ID. It costs a few minutes and nothing for your
+   users, and it makes the next level a matter of adding a file - you, a
+   user or an AI assistant can translate without touching the code. Worth it
+   for a package you publish.
+3. **More catalogs** - `ja.toml`, `de.toml`, ... - for the languages you can
+   offer. Partial is fine: whatever a catalog lacks is shown in English.
+
 Put the text in catalogs in a `locales/` folder beside `xefm-extension.toml`:
 `en.toml` holds the English, and each other language has a file named for it
 (`ja.toml`). Each entry has an ID, grouped in tables by the kind of text:
@@ -146,6 +159,31 @@ for its menu label and `[action]` for its description.
 show as the bare ID), an entry nothing uses, and text a language does not
 translate yet. When the package is a git checkout, it also reports translations
 whose English was changed after them.
+
+Good practice:
+
+- **What to translate**: what the user reads on screen - menu labels,
+  descriptions, dialog titles, buttons, questions, messages. Not names the
+  user types (actions, settings), file names, or what goes to a log file.
+- **Name IDs by place**, prefixed with your package
+  (`hash.confirm_overwrite`), so two places that say the same in English can
+  differ in another language.
+- **Keep every `{name}` field** of the English in each translation; a
+  translation with a field the English lacks is refused and the English shown.
+- **Write a whole sentence per ID** rather than gluing pieces together in
+  code: word order differs between languages.
+- **Call your translator `tr`** (`tr = extension(__name__).tr`) - that is the
+  name `xefm ext check` reads IDs from.
+- **Try it** with `LANGUAGE = 'ja'` (or another code) in `config.py` and
+  **Tools → Reload Configuration**, or `xefm try --ext ./your-package --config
+  <a config.py with that line>`.
+- **Say which languages you ship** in your README and your entry on the
+  [Extensions](https://github.com/crftwr/xefm/wiki/Extensions) wiki page, and
+  say so when a translation is machine-drafted, so native speakers know a
+  correction is welcome.
+- **Style**: for Japanese, follow XeFM's own rules - short form in menus and
+  descriptions, です・ます in messages
+  ([TRANSLATION.md](dev/TRANSLATION.md), "UI text").
 
 ## Related
 

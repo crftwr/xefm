@@ -176,6 +176,15 @@ installed extension — it returns `None` and nothing is compared.
 It runs in `make check-locales` and `xefm ext check`, not in the test suite: a
 release test runs from an sdist, which has no history.
 
+## At release
+
+Every language translates every ID ("translate all every time"), so a
+release must not ship one that lags. `make tag` runs `make check-locales
+STRICT=1` after the preflight - any warning fails it: an untranslated or
+unused ID, or a translation older than its English - and then the release
+test, where `test_every_catalog_covers_exactly_the_english_ids` holds each
+catalog to en.toml's exact set of `(kind, id)` in every guest.
+
 ## Adding text
 
 1. Pick the kind and an ID for the place: `tr.message("archive.extracted",

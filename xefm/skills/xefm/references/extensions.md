@@ -508,6 +508,34 @@ def compute(ctx):
   Windows and Linux. Use `pathlib`/`entry.path`, never string-joined paths,
   and do not assume a shell.
 
+### Text the user reads: translation is optional
+
+XeFM shows its UI in the user's `LANGUAGE`; an extension may too. Decide by
+how the package will be used:
+
+- **Kept by the user for themselves**: English (or the user's language) in
+  the code is fine. Do not add catalogs nobody asked for.
+- **Published, or the user asks for other languages**: put every string the
+  user reads in `locales/en.toml` and ask `tr = extension(__name__).tr` by
+  kind and ID - `tr.message("pkg.done", count=n)`, `tr.title(...)`,
+  `tr.prompt(...)`. Menu labels and action descriptions stay English in the
+  manifest; translate them as `[menu] "<action>"` / `[action] "<action>"` in
+  each language's catalog.
+- **The user writes to you in another language and wants messages in it**:
+  do not hardcode that language in the code; put the English in `en.toml`
+  and their language in `<tag>.toml` (`ja.toml`), so the package still works
+  for everyone else.
+
+Rules: IDs prefixed with the package and named by place; one whole sentence
+per ID (no string gluing); every `{field}` of the English kept; the
+translator named `tr` (that is how `xefm ext check` finds the IDs); never
+translate action or setting names, file names or log-file text. In a
+`[menu]` entry, `&` before a letter marks its keyboard letter (`"Ay&uda"`).
+Say in the README which languages ship, and that a translation is
+machine-drafted when it is. Run `xefm ext check` - it reports undefined IDs
+(error), unused and untranslated ones (warnings) - and try the package with
+`xefm try --ext <pkg> --config <a config.py holding LANGUAGE = 'ja'>`.
+
 ## 4. Settings
 
 Settings the user writes by hand go in a **plain class in their
