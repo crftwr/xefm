@@ -555,3 +555,17 @@ def test_every_catalog_covers_exactly_the_english_ids(tag):
     have = {(kind, ident) for kind, table in tables.items() for ident in table}
     assert not want - have, f"{tag} lacks: {sorted(want - have)[:10]}"
     assert not have - want, f"{tag} has IDs en.toml does not: {sorted(have - want)[:10]}"
+
+
+def test_a_class_hint_line_follows_the_language(language):
+    """A dialog's hint line is a ``per_language`` class attribute: read after
+    the language changes, from the class or an instance, it says the new
+    language's words, not the ones in force at import."""
+    from xefm.hint_bar import hints_text
+    from xefm.sort_dialog import SortDialog
+    english = hints_text(SortDialog._HINT)
+    assert "apply" in english and "cancel" in english
+    language("ja")
+    japanese = hints_text(SortDialog._HINT)
+    assert "適用" in japanese and "キャンセル" in japanese
+    assert "apply" not in japanese

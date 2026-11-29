@@ -35,6 +35,7 @@ from puikit.widgets.markdown_view import MarkdownView
 from xefm.dialog_geometry import (HINT_ROWS, animate_open, draw_hint_row, draw_title_bar,
                                   hint_content_bottom, title_content_top)
 from xefm.hint_bar import click_hint, key
+from xefm.i18n import core as _tr
 
 #: Keys the body widget consumes for scrolling while the dialog is open. (Backend
 #: key names are unsuffixed: "pageup"/"pagedown", matching ListView / MarkdownView.)
@@ -234,13 +235,13 @@ class MarkdownDialog(_ScrollModal):
 
 #: The footer for each set of Tab stops a Markdown body can have (#681): the
 #: keys are only worth naming when Tab reaches something.
-_SCROLL, _CLOSE = key("↑/↓", "scroll"), key("Esc", "close")
+_SCROLL, _CLOSE = key("↑/↓", _tr.label("hint.text_dialog.scroll")), key("Esc", _tr.label("hint.text_dialog.close"))
 _STOP_HINTS = {
     frozenset(): (_SCROLL, _CLOSE),
-    frozenset({"link"}): (_SCROLL, key("Tab", "next link"), key("Enter", "open"), _CLOSE),
-    frozenset({"copy"}): (_SCROLL, key("Tab", "Copy button"), key("Enter", "copy"), _CLOSE),
+    frozenset({"link"}): (_SCROLL, key("Tab", _tr.label("hint.text_dialog.next_link")), key("Enter", _tr.label("hint.text_dialog.open")), _CLOSE),
+    frozenset({"copy"}): (_SCROLL, key("Tab", _tr.label("hint.text_dialog.copy_button")), key("Enter", _tr.label("hint.text_dialog.copy")), _CLOSE),
     frozenset({"link", "copy"}):
-        (_SCROLL, key("Tab", "next link or Copy"), key("Enter", "open / copy"), _CLOSE),
+        (_SCROLL, key("Tab", _tr.label("hint.text_dialog.next_link_or_copy")), key("Enter", _tr.label("hint.text_dialog.open_copy")), _CLOSE),
 }
 
 

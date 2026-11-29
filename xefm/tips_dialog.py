@@ -36,7 +36,8 @@ from puikit.widgets.markdown_view import MarkdownView
 
 from xefm.dialog_geometry import (animate_open, draw_hint_row, draw_title_bar,
                                   hint_content_bottom)
-from xefm.hint_bar import click_hint, hints_width, key
+from xefm.hint_bar import click_hint, hints_width, key, per_language
+from xefm.i18n import core as _tr
 from xefm.tips import render_tip, tip_count
 
 #: Keys the body consumes for scrolling while the dialog is open (backend key
@@ -58,8 +59,12 @@ class TipsDialog(FocusContainer, Widget):
     focusable = True
     focus_stop_when_empty = True
 
-    _HINT = (key("←/→", "tip"), key("↑/↓", "scroll"), key("Space", "toggle"),
-             key("Esc", "close"))
+    _HINT = per_language(lambda: (
+        key("←/→", _tr.label("hint.tips_dialog.tip")),
+        key("↑/↓", _tr.label("hint.tips_dialog.scroll")),
+        key("Space", _tr.label("hint.tips_dialog.toggle")),
+        key("Esc", _tr.label("hint.tips_dialog.close")),
+    ))
     _CHECKBOX_LABEL = "Don't show tips at startup"
 
     def __init__(self, *, index: int = 0, dont_show: bool = False,

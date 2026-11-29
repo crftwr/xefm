@@ -131,7 +131,7 @@ def search_hint(context: str) -> list:
     that types ahead."""
     bound, _ = get_keys_for_action("isearch", context)
     shown = "/".join(format_key_for_display(k) for k in bound)
-    return [key(shown, "search")] if shown else []
+    return [key(shown, _tr.label("hint.text_viewer.search"))] if shown else []
 
 
 def footer_pair(first: str, second: str, context: str, keys=None) -> str:
@@ -1130,7 +1130,7 @@ class TextViewer(Widget):
         hint = self._scroll_hint_segment()
         if self._rich is None:
             hint += self._pan_hint_segment()
-        hint.append(key(wrap_k, "wrap"))
+        hint.append(key(wrap_k, _tr.label("hint.text_viewer.wrap")))
         hint += self._search_hint_segment()
         if self._rich is not None:
             hint.append(key(footer_key("toggle_view_mode", _CONTEXT, "M"),
@@ -1154,13 +1154,13 @@ class TextViewer(Widget):
         # embedded renderer, which scrolls on its own arrows — a rebound
         # ``text_viewer.scroll_down`` does nothing in this mode, so naming it
         # would advertise a key that does not scroll.
-        hint = [key("↑↓", "scroll")]
+        hint = [key("↑↓", _tr.label("hint.text_viewer.scroll"))]
         # A renderer with its own line wrap (JsonView) gets the wrap key in its
         # hint too; Markdown reflows by itself and advertises nothing.
         if hasattr(self._rich_widget, "toggle_wrap"):
-            hint.append(key(footer_key("toggle_wrap", _CONTEXT, "w"), "wrap"))
+            hint.append(key(footer_key("toggle_wrap", _CONTEXT, "w"), _tr.label("hint.text_viewer.wrap")))
         hint += self._search_hint_segment()
-        hint.append(key(footer_key("toggle_view_mode", _CONTEXT, "M"), "raw text"))
+        hint.append(key(footer_key("toggle_view_mode", _CONTEXT, "M"), _tr.label("hint.text_viewer.raw_text")))
         hint += self._encoding_hint_segment() + self._edit_hint_segment()
         hint.append(self._close_hint())
         self._hint_hits = draw_status_bar(ctx, fy, hint, pad_x=pad_x, bottom_pad=pad_y)
@@ -1773,7 +1773,7 @@ class TextViewer(Widget):
         without editor machinery."""
         if self._on_edit is None:
             return []
-        return [key(footer_key("edit_files", _CONTEXT, "E"), "edit")]
+        return [key(footer_key("edit_files", _CONTEXT, "E"), _tr.label("hint.text_viewer.edit"))]
 
     def _search_hint_segment(self) -> list:
         """The footer's ``search`` part - none where ``isearch`` is unbound,
@@ -1785,18 +1785,18 @@ class TextViewer(Widget):
         a converter, which has no encoding to change."""
         if self._document is not None:
             return []
-        return [key(footer_key("change_encoding", _CONTEXT, "Shift-E"), "encoding")]
+        return [key(footer_key("change_encoding", _CONTEXT, "Shift-E"), _tr.label("hint.text_viewer.encoding"))]
 
     def _close_hint(self):
         """The footer's close part: the ``quit`` key and Esc, each its own."""
-        return key(f"{footer_key('quit', _CONTEXT, 'q')}/Esc", "close")
+        return key(f"{footer_key('quit', _CONTEXT, 'q')}/Esc", _tr.label("hint.text_viewer.close"))
 
     def _scroll_hint_segment(self) -> list:
         """The footer's vertical-scroll part, named from the live bindings;
         none when neither scroll key is bound."""
         keys = footer_pair("text_viewer.scroll_up", "text_viewer.scroll_down",
                            _CONTEXT)
-        return [key(keys, "scroll")] if keys else []
+        return [key(keys, _tr.label("hint.text_viewer.scroll"))] if keys else []
 
     def _pan_hint_segment(self) -> list:
         """The footer's horizontal-scroll part, likewise. Shown in raw mode only
@@ -1804,7 +1804,7 @@ class TextViewer(Widget):
         live for the moment wrap is toggled off)."""
         keys = footer_pair("text_viewer.scroll_left", "text_viewer.scroll_right",
                            _CONTEXT)
-        return [key(keys, "pan")] if keys else []
+        return [key(keys, _tr.label("hint.text_viewer.pan"))] if keys else []
 
     def _edit_file(self) -> None:
         """Hand the viewed file to the app's editor machinery (the

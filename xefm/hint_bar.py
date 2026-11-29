@@ -121,6 +121,21 @@ def note(text: str) -> Hint:
     return Hint((), text)
 
 
+class per_language:
+    """A class attribute holding a hint line whose words are translated
+    (#882): ``build`` runs on every read, from the class or an instance, so
+    the line is in the language in force rather than the one at import::
+
+        _HINT = per_language(lambda: (key("Enter", _tr.label("hint.x.apply")),))
+    """
+
+    def __init__(self, build: Callable[[], Any]):
+        self.build = build
+
+    def __get__(self, obj, owner=None):
+        return self.build()
+
+
 def hints_text(hints: Sequence[Hint] | str) -> str:
     """The line as plain text, parts :data:`GAP_TEXT` apart - for a sizing
     estimate, a log or a test."""

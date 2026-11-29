@@ -40,6 +40,7 @@ from puikit.widgets.text_edit import TextEdit
 from xefm.dialog_geometry import (HINT_ROWS, animate_open, draw_hint_row,
                                   draw_title_bar, pane_anchored_box)
 from xefm.hint_bar import click_hint, key
+from xefm.i18n import core as _tr
 from xefm.completion import Completer, CompletionController
 from xefm.candidate_list import CandidateListOverlay, overlay_geometry
 
@@ -332,10 +333,10 @@ class InputDialog(FocusContainer, Widget):
         """The keys named in the bottom band. Enter and Esc are what every prompt
         answers to; Tab joins them only where a completer is attached, so a prompt
         that cannot complete never offers a key that does nothing."""
-        parts = [key("Enter", "accept")]
+        parts = [key("Enter", _tr.label("hint.input_dialog.accept"))]
         if self._completion is not None:
-            parts.append(key("Tab", "complete"))
-        parts.append(key("Esc", "cancel"))
+            parts.append(key("Tab", _tr.label("hint.input_dialog.complete")))
+        parts.append(key("Esc", _tr.label("hint.input_dialog.cancel")))
         return parts
 
     # --- events --------------------------------------------------------------

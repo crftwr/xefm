@@ -1475,14 +1475,15 @@ class DirectoryDiffView(Widget):
         if self._scanning:
             if self._phase == "compare" and self._compare_total:
                 queued = self._cmp_q.qsize()
-                return [note(f"Comparing {self._compared}/{self._compare_total} "
-                             f"({self._pct(self._compared, self._compare_total)}%)"),
-                        note(f"{queued} queued"), key("Esc", "cancel")]
+                return [note(_tr.label("hint.directory_diff_viewer.comparing", done=self._compared,
+                                       total=self._compare_total,
+                                       pct=self._pct(self._compared, self._compare_total))),
+                        note(_tr.label("hint.directory_diff_viewer.queued", count=queued)), key("Esc", _tr.label("hint.directory_diff_viewer.cancel"))]
             queued = self._scan_q.qsize()
-            return [note(f"Scanning… {self._scanned} items"),
-                    note(f"dirs {self._dirs_scanned}/{self._dirs_total} "
-                         f"({self._pct(self._dirs_scanned, self._dirs_total)}%)"),
-                    note(f"{queued} queued"), key("Esc", "cancel")]
+            return [note(_tr.label("hint.directory_diff_viewer.scanning", count=self._scanned)),
+                    note(_tr.label("hint.directory_diff_viewer.dirs", done=self._dirs_scanned, total=self._dirs_total,
+                                   pct=self._pct(self._dirs_scanned, self._dirs_total))),
+                    note(_tr.label("hint.directory_diff_viewer.queued", count=queued)), key("Esc", _tr.label("hint.directory_diff_viewer.cancel"))]
         if self._plan is not None:
             return self._plan_footer()
         diffs = sum(1 for n in self.visible if n.difference_type in _IS_DIFF)
@@ -1491,17 +1492,19 @@ class DirectoryDiffView(Widget):
         # action left unbound drops its hint rather than naming a dead key.
         hints = (
             (self._footer_pair("dir_diff.next_change", "dir_diff.prev_change"),
-             "jump"),
-            (self._footer_pair("dir_diff.collapse", "dir_diff.expand"), "expand"),
+             _tr.label("hint.directory_diff_viewer.jump")),
+            (self._footer_pair("dir_diff.collapse", "dir_diff.expand"),
+             _tr.label("hint.directory_diff_viewer.expand")),
             (self._footer_pair("dir_diff.split_left", "dir_diff.split_right"),
-             "resize"),
-            (self._footer_key("dir_diff.switch_side", "Tab"), "side"),
-            (self._footer_key("dir_diff.activate", "Enter"), "diff"),
-            (self._footer_key("edit_files", "E"), "merge"),
-            (self._footer_key("dir_diff.sync", "s"), "sync"),
-            (self._footer_key("quit", "q"), "close"),
+             _tr.label("hint.directory_diff_viewer.resize")),
+            (self._footer_key("dir_diff.switch_side", "Tab"), _tr.label("hint.directory_diff_viewer.side")),
+            (self._footer_key("dir_diff.activate", "Enter"), _tr.label("hint.directory_diff_viewer.diff")),
+            (self._footer_key("edit_files", "E"), _tr.label("hint.directory_diff_viewer.merge")),
+            (self._footer_key("dir_diff.sync", "s"), _tr.label("hint.directory_diff_viewer.sync")),
+            (self._footer_key("quit", "q"), _tr.label("hint.directory_diff_viewer.close")),
         )
-        parts = [note(f"{len(self.visible)} nodes"), note(f"{diffs} differences")]
+        parts = [note(_tr.label("hint.directory_diff_viewer.nodes", count=len(self.visible))),
+                 note(_tr.label("hint.directory_diff_viewer.differences", count=diffs))]
         parts += [key(keys, word) for keys, word in hints if keys]
         return parts
 
@@ -1987,13 +1990,15 @@ class DirectoryDiffView(Widget):
         ops = plan.operations(self.root)
         mode = dir_sync.MODE_LABELS[plan.mode]
         parts = [note(f"{mode} {plan.source} → {plan.target}"),
-                 note(f"{len(ops.copies)} copy"), note(f"{len(ops.deletes)} delete"),
-                 note(f"{ops.skipped + ops.mismatched} skip")]
+                 note(_tr.label("hint.directory_diff_viewer.plan_copy", count=len(ops.copies))),
+                 note(_tr.label("hint.directory_diff_viewer.plan_delete", count=len(ops.deletes))),
+                 note(_tr.label("hint.directory_diff_viewer.plan_skip", count=ops.skipped + ops.mismatched))]
         hints = (
-            (self._footer_key("dir_diff.cycle_sync_action", "Space"), "change"),
-            (self._footer_key("dir_diff.toggle_identical", "d"), "all/diff"),
-            (self._footer_key("dir_diff.sync", "s"), "run"),
-            ("Esc", "leave plan"),
+            (self._footer_key("dir_diff.cycle_sync_action", "Space"),
+             _tr.label("hint.directory_diff_viewer.change")),
+            (self._footer_key("dir_diff.toggle_identical", "d"), _tr.label("hint.directory_diff_viewer.all_diff")),
+            (self._footer_key("dir_diff.sync", "s"), _tr.label("hint.directory_diff_viewer.run")),
+            ("Esc", _tr.label("hint.directory_diff_viewer.leave_plan")),
         )
         parts += [key(keys, word) for keys, word in hints if keys]
         return parts

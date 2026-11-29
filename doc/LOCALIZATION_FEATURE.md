@@ -44,10 +44,12 @@ In this release:
 - the titles, buttons, questions and most messages of XeFM's dialogs: the
   confirmations before a copy, a move or a delete, the quit confirmation, the
   name prompts, and the rest
+- the key hints: the status bar under the file lists, a terminal's or an AI
+  agent's screen, the viewers' bottom bars and every dialog's hint row
 
 Some longer dialog texts (an extension's install details, a list of errors),
-messages in the log pane, the status bar and the longer explanation on an
-action's help page are still in English. They will be translated in later
+a viewer's own key list, messages in the log pane and the longer explanation
+on an action's help page are still in English. They will be translated in later
 releases. Anything not translated yet is shown in English, so a partly
 translated screen mixes the two languages.
 

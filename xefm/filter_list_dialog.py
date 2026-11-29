@@ -86,6 +86,7 @@ from xefm.dialog_geometry import (animate_open, draw_hint_row, draw_title_bar,
                                   hint_content_bottom, hint_style,
                                   pane_anchored_box)
 from xefm.hint_bar import click_hint, key
+from xefm.i18n import core as _tr
 
 #: Navigation keys the *list* owns even while the filter field holds focus —
 #: typing filters, but the arrows still drive the selection.
@@ -181,7 +182,7 @@ class FilterListDialog(FocusContainer, Widget):
         ellipsis: str = "",
         elide_where: str = "end",
         on_remove: Callable[[Any], bool] | None = None,
-        remove_label: str = "remove",
+        remove_label: str | None = None,
         load_more: Callable[[threading.Event], Iterator[Any]] | None = None,
         to_right: Callable[[Any], str] | None = None,
         to_detail: Callable[[Any], str] | None = None,
@@ -211,7 +212,7 @@ class FilterListDialog(FocusContainer, Widget):
         #: The verb the hint line uses for the remove key. "remove" is right for
         #: a list of remembered rows, and wrong for the Drives picker, where the
         #: same key disconnects a share or ejects a disk.
-        self.remove_label = remove_label
+        self.remove_label = remove_label or _tr.label("hint.filter_list_dialog.default_remove_label")
         #: Optional rename hook: called with the highlighted value when the
         #: ``rename_list_item`` key is pressed; True when it takes the row
         #: (it closes the dialog first, to ask for the name). ``None`` leaves
@@ -403,11 +404,11 @@ class FilterListDialog(FocusContainer, Widget):
         key that does nothing.
         """
         if self._hint_cache is None:
-            parts = [key("↑/↓", "select"), key("Enter", "choose")]
+            parts = [key("↑/↓", _tr.label("hint.filter_list_dialog.select")), key("Enter", _tr.label("hint.filter_list_dialog.choose"))]
             if self.to_help is not None:
                 keys, _ = get_keys_for_action(_DESCRIBE_ACTION, FILTER_LIST)
                 if keys:
-                    parts.append(key(format_key_for_display(keys[0]), "help"))
+                    parts.append(key(format_key_for_display(keys[0]), _tr.label("hint.filter_list_dialog.help")))
             if self.on_remove is not None:
                 keys, _ = get_keys_for_action(_REMOVE_ACTION, FILTER_LIST)
                 if keys:
@@ -415,8 +416,8 @@ class FilterListDialog(FocusContainer, Widget):
             if self.on_rename is not None:
                 keys, _ = get_keys_for_action(_RENAME_ACTION, FILTER_LIST)
                 if keys:
-                    parts.append(key(format_key_for_display(keys[0]), "rename"))
-            parts.append(key("Esc", "cancel"))
+                    parts.append(key(format_key_for_display(keys[0]), _tr.label("hint.filter_list_dialog.rename")))
+            parts.append(key("Esc", _tr.label("hint.filter_list_dialog.cancel")))
             self._hint_cache = parts
         return self._hint_cache
 
@@ -768,7 +769,7 @@ def show_filter_list(
     on_cancel: Callable[[], None] | None = None,
     on_accept_text: Callable[[str], None] | None = None,
     on_remove: Callable[[Any], bool] | None = None,
-    remove_label: str = "remove",
+    remove_label: str | None = None,
     region: tuple[float, float] | None = None,
     ellipsis: str = "…",
     elide_where: str = "end",

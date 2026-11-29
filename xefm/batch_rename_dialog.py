@@ -35,7 +35,8 @@ from xefm import name_key
 from xefm.archive import release_archives_under
 from xefm.dialog_geometry import (animate_open, draw_hint_row, draw_title_bar,
                                   hint_content_bottom)
-from xefm.hint_bar import click_hint, key
+from xefm.hint_bar import click_hint, key, per_language
+from xefm.i18n import core as _tr
 from xefm.rename_check import Listings, fold, is_valid_name, obstacle
 
 #: Preview-list scroll keys (unsuffixed backend names, matching ListView).
@@ -138,8 +139,12 @@ class BatchRenameDialog(FocusContainer, Widget):
     focusable = True
     focus_stop_when_empty = True
 
-    _HINT = (key("Tab", "switch field"), key("↑/↓", "scroll preview"),
-             key("Enter", "rename"), key("Esc", "cancel"))
+    _HINT = per_language(lambda: (
+        key("Tab", _tr.label("hint.batch_rename_dialog.switch_field")),
+        key("↑/↓", _tr.label("hint.batch_rename_dialog.scroll_preview")),
+        key("Enter", _tr.label("hint.batch_rename_dialog.rename")),
+        key("Esc", _tr.label("hint.batch_rename_dialog.cancel")),
+    ))
 
     def __init__(
         self,

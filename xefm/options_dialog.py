@@ -34,7 +34,8 @@ from puikit.widgets.base import Widget
 
 from xefm.dialog_geometry import (HINT_ROWS, animate_open, draw_hint_row,
                                   draw_title_bar)
-from xefm.hint_bar import click_hint, hints_width, key
+from xefm.hint_bar import click_hint, hints_width, key, per_language
+from xefm.i18n import core as _tr
 from xefm.options import Option, OptionSet, accel_map, state_label
 
 #: Vertical pitch of a row — whole cells on a grid, extra air on a vector
@@ -53,8 +54,11 @@ class OptionsDialog(Widget):
     focusable = True
 
     _TITLE_ROWS = 3.0
-    _HINT = (key("↑/↓", "select"), key("Space", "changes (or ←/→, a letter)"),
-             key("Esc", "done"))
+    _HINT = per_language(lambda: (
+        key("↑/↓", _tr.label("hint.options_dialog.select")),
+        key("Space", _tr.label("hint.options_dialog.changes_or_a_letter")),
+        key("Esc", _tr.label("hint.options_dialog.done")),
+    ))
 
     def __init__(self, options: OptionSet, *, title: str = "Options",
                  mode: str | None = None,

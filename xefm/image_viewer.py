@@ -786,16 +786,16 @@ class ImageViewer(Widget):
             zoom_k = footer_pair("image_viewer.zoom_in", "image_viewer.zoom_out",
                                  _CONTEXT)
             if zoom_k:
-                parts.append(key(zoom_k, "zoom"))
+                parts.append(key(zoom_k, _tr.label("hint.image_viewer.zoom")))
             if self.zoom > MIN_ZOOM:
-                parts.append(key(_pan_keys_label(), "pan"))
-                parts.append(key(footer_key("image_viewer.zoom_reset", _CONTEXT, "0"), "fit"))
+                parts.append(key(_pan_keys_label(), _tr.label("hint.image_viewer.pan")))
+                parts.append(key(footer_key("image_viewer.zoom_reset", _CONTEXT, "0"), _tr.label("hint.image_viewer.fit")))
         if len(self.paths) > 1:
             parts.append(key(f"{footer_key('image_viewer.prev', _CONTEXT, 'p')}"
                              f"/{footer_key('image_viewer.next', _CONTEXT, 'n')}",
-                             "prev/next"))
-        parts.append(key(help_k, "help"))
-        parts.append(key(f"{quit_k}/Esc", "close"))
+                             _tr.label("hint.image_viewer.prev_next")))
+        parts.append(key(help_k, _tr.label("hint.image_viewer.help")))
+        parts.append(key(f"{quit_k}/Esc", _tr.label("hint.image_viewer.close")))
         return parts
 
     # --- events ---------------------------------------------------------------
