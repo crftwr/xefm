@@ -112,7 +112,7 @@
 "tools.advanced.install_extension" = "Cài tiện ích mở rộng…"
 "tools.advanced.keymap" = "Sơ đồ phím…"
 "tools.advanced.sync_python_packages" = "Đồng bộ gói Python"
-"tools.ask_ai_agent_about_selection" = "Hỏi tác tử AI về phần chọn…"
+"tools.ask_ai_agent" = "Hỏi tác tử AI…"
 "tools.background_jobs" = "Tác vụ nền…"
 "tools.command_palette" = "Bảng lệnh…"
 "tools.edit_configuration" = "Sửa cấu hình…"

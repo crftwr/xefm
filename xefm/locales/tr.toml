@@ -112,7 +112,7 @@
 "tools.advanced.install_extension" = "Uzantı yükle…"
 "tools.advanced.keymap" = "Tuş eşlemesi…"
 "tools.advanced.sync_python_packages" = "Python paketlerini eşitle"
-"tools.ask_ai_agent_about_selection" = "Seçimi yapay zekâ ajanına sor…"
+"tools.ask_ai_agent" = "Yapay zekâ ajanına sor…"
 "tools.background_jobs" = "Arka plan işleri…"
 "tools.command_palette" = "Komut paleti…"
 "tools.edit_configuration" = "Yapılandırmayı düzenle…"

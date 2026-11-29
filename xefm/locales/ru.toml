@@ -112,7 +112,7 @@
 "tools.advanced.install_extension" = "Установить расширение…"
 "tools.advanced.keymap" = "Раскладка клавиш…"
 "tools.advanced.sync_python_packages" = "Синхронизировать пакеты Python"
-"tools.ask_ai_agent_about_selection" = "Спросить ИИ-агента о выделенном…"
+"tools.ask_ai_agent" = "Спросить ИИ-агента…"
 "tools.background_jobs" = "Фоновые задачи…"
 "tools.command_palette" = "Палитра команд…"
 "tools.edit_configuration" = "Изменить конфигурацию…"

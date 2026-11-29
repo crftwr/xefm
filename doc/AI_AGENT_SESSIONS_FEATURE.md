@@ -15,7 +15,7 @@ show you what it found, and ask you before it changes a file.
 | `agent` | Tools → Go to AI Agent |
 | `new_agent` | Tools → New AI Agent Here |
 | `resume_agent` | Tools → Resume AI Conversation… |
-| `ask_agent` | Tools → Ask AI Agent About Selection… |
+| `ask_agent` | Tools → Ask AI Agent… |
 
 `agent` is `>` in every keymap preset, the prompt an agent's command line shows; `new_agent`, `resume_agent` and `ask_agent` ship unbound. To change them, see [Key Bindings](KEY_BINDINGS_FEATURE.md) and [Keymap Presets](KEYMAP_PRESETS_FEATURE.md).
 
@@ -35,7 +35,7 @@ CLI) are set up out of the box; other agents are on the wiki (see
   anything; it reads what XeFM shows when you say "this file" or "these".
 - **New AI Agent Here** (`new_agent`) starts another session in the active
   pane's directory, even when one is open.
-- **Ask AI Agent About Selection…** (`ask_agent`) asks for a request first - one of your
+- **Ask AI Agent…** (`ask_agent`) asks for a request first - one of your
   [saved requests](#saved-requests-agent_prompts), one of
   [your skills](#run-a-skill-from-the-file-manager), or one you type - then
   starts the agent with it, the directory, and the selected items (or the
@@ -192,7 +192,7 @@ mode you set stay set if the agent is started again.
   Edits** (file changes then go ahead without asking), or **Keep Planning**.
   No button is selected at first here either, and Esc keeps planning.
 - **Back to the session.** **Go to AI Agent** goes back to the session you used
-  last, and **Ask AI Agent About Selection…** sends a request to the session already open in
+  last, and **Ask AI Agent…** sends a request to the session already open in
   that folder instead of starting another; **Screens…** lists them, in
   terminal mode as well. While you are away, the status bar says when the
   agent is asking you something or has finished.
@@ -408,7 +408,7 @@ page lists some.
 Each of your skills is also an action of the file list, `skill:<name>`
 (`skill:sort-photos`), so you need not open a session and type it:
 
-- **Ask AI Agent About Selection…** lists your skills after your saved
+- **Ask AI Agent…** lists your skills after your saved
   requests, marked `skill` (a saved request is marked `prompt`).
 - The **command palette** lists `skill:<name>` with the skill's
   description; a skill you just wrote is there the next time it opens.
@@ -423,7 +423,7 @@ Each of your skills is also an action of the file list, `skill:<name>`
 
 Either way the agent is started - or the session already open in that
 directory is used - with the skill asked for by name, the directory and the
-selected items, as **Ask AI Agent About Selection…** sends them. Claude Code gets
+selected items, as **Ask AI Agent…** sends them. Claude Code gets
 `/xefm-user:<name>`, Codex and Antigravity in XeFM's conversation `/<name>`;
 Copilot, and an agent in a terminal session, get a sentence naming the
 skill. A session opened before the skill was written does not have it: start
@@ -432,7 +432,7 @@ the palette leaves the skills out.
 
 ### Saved requests: `AGENT_PROMPTS`
 
-Requests you make often, listed in **Ask AI Agent About Selection…**: pick one, or type
+Requests you make often, listed in **Ask AI Agent…**: pick one, or type
 your own. The agent gets the directory and the selection with it, so
 "these files" means what you selected.
 

@@ -6604,7 +6604,7 @@ class XeFMApp:
                      shortcut=sc("resume_agent"),
                      when=("always", lambda: self._agent_installed()
                            and bool(self._closed_agents()))),
-            MenuItem(_tr.menu("tools.ask_ai_agent_about_selection"), on_select=self.ask_agent,
+            MenuItem(_tr.menu("tools.ask_ai_agent"), on_select=self.ask_agent,
                      shortcut=sc("ask_agent"), when=self._agent_installed),
         ]
 

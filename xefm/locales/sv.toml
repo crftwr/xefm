@@ -112,7 +112,7 @@
 "tools.advanced.install_extension" = "Installera tillägg…"
 "tools.advanced.keymap" = "Tangentuppsättning…"
 "tools.advanced.sync_python_packages" = "Synkronisera Python-paket"
-"tools.ask_ai_agent_about_selection" = "Fråga AI-agenten om markeringen…"
+"tools.ask_ai_agent" = "Fråga AI-agenten…"
 "tools.background_jobs" = "Bakgrundsjobb…"
 "tools.command_palette" = "Kommandopalett…"
 "tools.edit_configuration" = "Redigera konfiguration…"

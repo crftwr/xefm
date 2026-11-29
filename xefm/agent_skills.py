@@ -170,7 +170,7 @@ def found(root: Path | None = None) -> list[Skill]:
 # palette lists it, KEY_BINDINGS binds a key to it and ``xefmctl invoke`` runs
 # it. Running one starts an agent session (or goes to the one open in the
 # folder) with the skill asked for by name and what the active pane shows -
-# the same request **Ask AI Agent About Selection...** sends.
+# the same request **Ask AI Agent...** sends.
 
 #: What a skill's action name starts with.
 ACTION_PREFIX = "skill:"

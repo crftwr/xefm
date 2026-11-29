@@ -112,7 +112,7 @@
 "tools.advanced.install_extension" = "安装扩展…"
 "tools.advanced.keymap" = "键位方案…"
 "tools.advanced.sync_python_packages" = "同步 Python 包"
-"tools.ask_ai_agent_about_selection" = "就所选项询问 AI 智能体…"
+"tools.ask_ai_agent" = "询问 AI 智能体…"
 "tools.background_jobs" = "后台任务…"
 "tools.command_palette" = "命令面板…"
 "tools.edit_configuration" = "编辑配置…"

@@ -112,7 +112,7 @@
 "tools.advanced.install_extension" = "ติดตั้งส่วนขยาย…"
 "tools.advanced.keymap" = "การจับคู่ปุ่ม…"
 "tools.advanced.sync_python_packages" = "ซิงค์แพ็กเกจ Python"
-"tools.ask_ai_agent_about_selection" = "ถามเอเจนต์ AI เกี่ยวกับรายการที่เลือก…"
+"tools.ask_ai_agent" = "ถามเอเจนต์ AI…"
 "tools.background_jobs" = "งานเบื้องหลัง…"
 "tools.command_palette" = "จานคำสั่ง…"
 "tools.edit_configuration" = "แก้ไขการตั้งค่า…"

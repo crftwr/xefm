@@ -112,7 +112,7 @@
 "tools.advanced.install_extension" = "확장 기능 설치…"
 "tools.advanced.keymap" = "키맵…"
 "tools.advanced.sync_python_packages" = "Python 패키지 동기화"
-"tools.ask_ai_agent_about_selection" = "선택 항목에 대해 AI 에이전트에게 질문…"
+"tools.ask_ai_agent" = "AI 에이전트에게 질문…"
 "tools.background_jobs" = "백그라운드 작업…"
 "tools.command_palette" = "명령 팔레트…"
 "tools.edit_configuration" = "설정 편집…"

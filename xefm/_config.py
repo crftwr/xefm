@@ -1144,7 +1144,7 @@ class Config:
     # the program's.
     TERMINAL_CTRL_CLIPBOARD = True
 
-    # AI agent sessions (Tools > Go to AI Agent / New AI Agent Here / Ask AI Agent About Selection;
+    # AI agent sessions (Tools > Go to AI Agent / New AI Agent Here / Ask AI Agent;
     # agent, new_agent and ask_agent). Each entry names an agent CLI you installed and signed in
     # to; XeFM runs it on a screen of its own in the active pane's folder -
     # XeFM's chat screen, or a terminal session (terminal mode hands
@@ -1200,7 +1200,7 @@ class Config:
     # checks them).
     AGENT_RULES = ""
 
-    # Requests you make often, listed in Tools > Ask AI Agent About Selection... (ask_agent):
+    # Requests you make often, listed in Tools > Ask AI Agent... (ask_agent):
     # pick one, or type your own. The agent also gets the active pane's
     # folder and the selection, so "these files" means what you selected.
     # name -> the request, or name -> {'prompt': ..., 'agent': 'Claude Code'}
