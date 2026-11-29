@@ -112,7 +112,7 @@
 "tools.advanced.install_extension" = "Extensie installeren…"
 "tools.advanced.keymap" = "Toetsindeling…"
 "tools.advanced.sync_python_packages" = "Python-pakketten synchroniseren"
-"tools.ask_ai_agent_about_selection" = "AI-agent vragen over selectie…"
+"tools.ask_ai_agent" = "AI-agent vragen…"
 "tools.background_jobs" = "Achtergrondtaken…"
 "tools.command_palette" = "Opdrachtpalet…"
 "tools.edit_configuration" = "Configuratie bewerken…"

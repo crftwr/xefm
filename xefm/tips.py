@@ -429,7 +429,7 @@ TIPS: tuple[tuple[str, str], ...] = (
      "knows what the panes show, and XeFM asks you before it changes a file."),
 
     ("Ask about the selection",
-     "Select some files and use **Tools → Ask AI Agent About Selection…**: "
+     "Select some files and use **Tools → Ask AI Agent…**: "
      "type a request, or pick one you saved in `AGENT_PROMPTS` in your "
      "`config.py`. The agent gets the folder and the files with it, so "
      "\"these files\" means the ones you selected."),

@@ -356,13 +356,13 @@ AGENTS = [
     {'name': 'Claude Code', 'command': ['claude'], 'preset': 'claude-code'},
 ]
 AGENT_RULES = ""   # your own rules for every agent session
-AGENT_PROMPTS = {  # requests listed in Ask AI Agent About Selection...
+AGENT_PROMPTS = {  # requests listed in Ask AI Agent...
     'Summarize': 'Summarize these files, a few lines each.',
 }
 ```
 
 The agents **Tools → Go to AI Agent** (`agent`), **New AI Agent Here**
-(`new_agent`) and **Ask AI Agent About Selection…** (`ask_agent`) start, and what they may do. See
+(`new_agent`) and **Ask AI Agent…** (`ask_agent`) start, and what they may do. See
 [AI agent sessions](AI_AGENT_SESSIONS_FEATURE.md).
 
 ### File Associations

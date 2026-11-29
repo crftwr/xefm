@@ -116,7 +116,7 @@
 "tools.advanced.install_extension" = "拡張機能をインストール…"
 "tools.advanced.keymap" = "キーマップ…"
 "tools.advanced.sync_python_packages" = "Python パッケージを同期"
-"tools.ask_ai_agent_about_selection" = "選択項目について AI エージェントに質問…"
+"tools.ask_ai_agent" = "AI エージェントに質問…"
 "tools.background_jobs" = "バックグラウンドジョブ…"
 "tools.command_palette" = "コマンドパレット…"
 "tools.edit_configuration" = "設定を編集…"

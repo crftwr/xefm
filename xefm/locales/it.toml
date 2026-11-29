@@ -112,7 +112,7 @@
 "tools.advanced.install_extension" = "Installa estensione…"
 "tools.advanced.keymap" = "Mappa tasti…"
 "tools.advanced.sync_python_packages" = "Sincronizza pacchetti Python"
-"tools.ask_ai_agent_about_selection" = "Chiedi all’agente IA sulla selezione…"
+"tools.ask_ai_agent" = "Chiedi all’agente IA…"
 "tools.background_jobs" = "Attività in background…"
 "tools.command_palette" = "Tavolozza comandi…"
 "tools.edit_configuration" = "Modifica configurazione…"

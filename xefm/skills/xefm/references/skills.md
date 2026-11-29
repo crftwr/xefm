@@ -39,7 +39,7 @@ would load it.
    - `description` (at most 1024 characters) says what the skill does **and
      when to use it**: the agent decides from this line alone whether to load
      the rest. It is also the line the user sees beside the skill in the
-     command palette and **Ask AI Agent About Selection...**.
+     command palette and **Ask AI Agent...**.
    - These two are all XeFM reads. There is no XeFM-specific field: a skill
      that passes the check is handed to sessions and listed as `skill:<name>`
      with nothing more. The other Agent Skills fields (`license`,
@@ -110,7 +110,7 @@ right away, read its `SKILL.md` yourself and follow it.
 In Claude Code the skill is `xefm-user:<name>` (XeFM's own is `xefm:xefm`).
 
 Each skill is also a file-list action, `skill:<name>`: the user runs it from
-**Ask AI Agent About Selection...** or the command palette, or binds a key to it in
+**Ask AI Agent...** or the command palette, or binds a key to it in
 `KEY_BINDINGS` (`'skill:sort-photos': ['Ctrl-P']`; a key to a skill written
 since XeFM started needs `xefmctl invoke reload_config`). The session it
 starts gets the skill's name, the folder and the selection.

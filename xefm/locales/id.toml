@@ -112,7 +112,7 @@
 "tools.advanced.install_extension" = "Pasang ekstensi…"
 "tools.advanced.keymap" = "Peta tombol…"
 "tools.advanced.sync_python_packages" = "Sinkronkan paket Python"
-"tools.ask_ai_agent_about_selection" = "Tanya agen AI tentang pilihan…"
+"tools.ask_ai_agent" = "Tanya agen AI…"
 "tools.background_jobs" = "Tugas latar belakang…"
 "tools.command_palette" = "Palet perintah…"
 "tools.edit_configuration" = "Sunting konfigurasi…"

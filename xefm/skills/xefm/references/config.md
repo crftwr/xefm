@@ -361,7 +361,7 @@ AGENT_PROMPTS = {
   permission settings with the user's, in that agent's own form; `env` adds
   environment variables.
 - `AGENT_RULES` is one string added after XeFM's own rules in every session.
-- `AGENT_PROMPTS` are the saved requests **Ask AI Agent About Selection...**
+- `AGENT_PROMPTS` are the saved requests **Ask AI Agent...**
   offers; the agent also gets the active pane's folder and the selection.
   `'agent'` sends a request to one `AGENTS` entry by its `name`.
 - A workflow longer than a request belongs in an XeFM skill
