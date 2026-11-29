@@ -14,9 +14,10 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 source "$HERE/env.sh"
 
 APP="${1:-dev.xefm.pocket.proto}"
-BIN="$ANDROID_DEV_ROOT/openssh/bin"
+ABI="$(adb shell getprop ro.product.cpu.abi | tr -d '\r')"
+BIN="$ANDROID_DEV_ROOT/openssh/bin/$ABI"
 D=/data/local/tmp/ssh
-[ -x "$BIN/sshd" ] || { echo "no server binaries: run android_app/build_openssh.sh first" >&2; exit 1; }
+[ -x "$BIN/sshd" ] || { echo "no server binaries: run android_app/build_openssh.sh $ABI first" >&2; exit 1; }
 
 # 1. The server
 adb shell "[ -f $D/sshd.pid ] && kill \$(cat $D/sshd.pid) 2>/dev/null; mkdir -p $D /data/local/tmp/ssh-empty"

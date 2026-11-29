@@ -380,8 +380,21 @@ itself, the name is typed on it, and Enter returns the panel to its page.
 5. ~~SFTP / SSH~~ — done: an `ssh://` pane lists, and copies into, a server;
    `ssh host` works in the terminal. Unchanged XeFM; the ssh binary is the
    app's.
-6. Real devices (Thor / Pocket Duo): startup, key-to-photon, the IME on the
-   bottom screen.
+6. ~~Top screen and control panel~~ — done: the menu bar, log and tab strip
+   move to the panel (log on Activity, tabs as its top row), the status line
+   says where you are; per-screen page sets (files / terminal / agent) with
+   Compose, Hosts (+ tmux, SSH key) and Approval; automatic page switching;
+   Back; L1 / R1 taps; one-screen folding and the physical-keyboard hide;
+   pressed feedback. See CONTROL_PANEL_IMPLEMENTATION.md.
+7. ~~Android integration~~ — done: other apps (open / edit), clipboard,
+   notifications, the system IME, a foreground service for jobs, shared SSH
+   connections, arm64-v8a + x86_64 builds (`stage_native.sh`), the notices
+   list (`android_app/THIRD_PARTY_NOTICES.md`).
+8. Real devices (Thor / Pocket Duo): startup, key-to-photon, the gamepad's
+   real layout, the screens' real configuration.
+9. Before a release: translations (catalogs and `.ja.md`), the PuiKit floor
+   (a release with everything above), where the app project lives, an in-app
+   licenses page, signing, Google Play review (all-files access; extensions).
 
 ## Open questions
 

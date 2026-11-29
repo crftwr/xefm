@@ -1,0 +1,68 @@
+# XeFM Pocket (Android)
+
+English
+
+XeFM Pocket is XeFM on Android, made for dual-screen gamepad handhelds such
+as the AYN Thor and the Retroid Pocket Duo, and usable on a single-screen
+phone or tablet too. It is the same XeFM - the panes, the terminal, SFTP,
+the AI agents, your `config.py` - with a [control panel](CONTROL_PANEL_FEATURE.md)
+for touch and a gamepad's buttons for the keys.
+
+It is in development: there is no published app yet.
+
+## Two screens
+
+The top screen shows what you are working on - the two panes, a terminal, an
+agent's conversation - with a thin status line: the screen and its folder. The
+bottom screen is the control panel: the window's tabs (the file manager and
+each session), and under them the pages for what is on top, swiped or tapped.
+
+## One screen
+
+On a phone or a tablet the control panel sits under the panes, folded to one
+row of the buttons used most. **▲ More** opens it up; it opens up by itself
+for typing and folds back after. With a physical keyboard attached it steps
+out of the way.
+
+## The gamepad
+
+The buttons work the same under every keymap preset. Confirm, cancel and the
+D-pad are Enter, Escape and the arrows; the rest, and L1 / R1 as modifiers,
+are listed in [Keymap Presets](KEYMAP_PRESETS_FEATURE.md#a-gamepad). The face
+buttons are named by where they sit (south, east, west, north), so a pad with A
+on the right works the same way.
+
+## Touch
+
+On either screen: tap to click, press and hold for the context menu, drag
+up or down to scroll (flick to keep it going), drag sideways to turn the
+control panel's pages. A button shows that it is held while your finger is on
+it, and a touch that turns into a scroll runs nothing.
+
+## Typing
+
+The control panel's keyboard types into whatever has focus: a rename, a
+search, the terminal. **Sym** gives the punctuation a shell needs, and **あ**
+brings up Android's own keyboard for Japanese and other input methods.
+
+## Back
+
+Android's Back closes what is on top - a dialog, a menu, a viewer, a search.
+On the file list or in a terminal it is Android's Back: XeFM goes to the
+background and keeps running; open it again from the launcher or Recents.
+
+## Files and other apps
+
+XeFM asks for **All files access** at first start, so the panes can reach your
+shared storage by plain paths. **Open** with the system's default and **Edit**
+hand a file to the Android app you choose. A long copy goes on with XeFM in the
+background, and a notification says when it is done.
+
+## SSH and SFTP
+
+`ssh://host/path` panes and `ssh` in the terminal work as on the desktop,
+with the OpenSSH that comes with the app and your keys and hosts in its own
+`~/.ssh`. The control panel's **Hosts** page lists your hosts and shows your
+public key (**SSH Key**, made for you if there is none) to add to a server.
+One connection per host is shared by the pane and the terminal, so a shell on a
+server you are browsing opens at once.
