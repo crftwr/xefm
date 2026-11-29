@@ -146,6 +146,10 @@ the table it sits in, in `xefm/locales/ja.toml`:
 - Short form: end on the noun where the verb is a する-noun (コピー, 選択,
   表示 - not コピーする), else on the dictionary form (開く, 閉じる, 戻る).
 - Keep the English `…` where it is: it says the item asks something first.
+- `menu` in an alphabet: a menu-bar title whose first letter another title
+  has marks a later letter of its own with `&` (`"Ay&uda"`), as that
+  language's Windows menus do; the test lists the clashes. Japanese needs
+  none: its menus take the English letters.
 - Keep every `{name}` field the English has; move it where Japanese wants it.
   A field the English does not have is refused and the English shown.
 - An ID names one place, so the same English in two places can read
