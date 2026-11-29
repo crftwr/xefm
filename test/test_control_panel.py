@@ -133,3 +133,49 @@ def test_the_keyboard_comes_up_while_the_main_window_takes_text(app, monkeypatch
     monkeypatch.setattr(app.panel, "focused_leaf", lambda: None)
     panel.render()
     assert panel.view.page == 1     # back where it was
+
+
+def _centre(view, what):
+    hit = next(h for h in view._hits if h[4] == what)
+    return hit[:4], hit[0] + hit[2] / 2, hit[1] + hit[3] / 2
+
+
+def test_a_button_shows_pressed_while_the_finger_is_on_it(app):
+    from puikit import Event, EventType
+
+    panel = _opened(app)
+    rect, x, y = _centre(panel.view, ("action", "cursor_down"))
+    panel._on_event(Event(EventType.MOUSE_DOWN, x=x, y=y, button="left"))
+    assert panel.view._pressed == rect
+    pressed_hits = list(panel.view._hits)   # drawn pressed, same layout
+    assert any(h[:4] == rect for h in pressed_hits)
+    panel._on_event(Event(EventType.MOUSE_UP, x=x, y=y, button="left"))
+    assert panel.view._pressed is None
+
+
+def test_a_cancelled_press_runs_nothing(app):
+    # The platform turned the touch into a scroll: a release flagged cancel.
+    from puikit import Event, EventType
+
+    panel = _opened(app)
+    before = app.active_pane()["focused_index"]
+    _rect, x, y = _centre(panel.view, ("action", "cursor_down"))
+    panel._on_event(Event(EventType.MOUSE_DOWN, x=x, y=y, button="left"))
+    panel._on_event(Event(EventType.MOUSE_UP, x=-1e6, y=-1e6, button="left",
+                          hints={"cancel": True}))
+    assert app.active_pane()["focused_index"] == before
+    assert panel.view._pressed is None and panel.view.page == 0
+
+
+def test_sliding_off_a_button_runs_neither(app):
+    from puikit import Event, EventType
+
+    panel = _opened(app)
+    before = app.active_pane()["focused_index"]
+    _r, x, y = _centre(panel.view, ("action", "cursor_down"))
+    _r2, x2, y2 = _centre(panel.view, ("action", "cursor_up"))
+    panel._on_event(Event(EventType.MOUSE_DOWN, x=x, y=y, button="left"))
+    panel._on_event(Event(EventType.MOUSE_DRAG, x=x2, y=y2, button="left"))
+    assert panel.view._pressed is None        # the feedback left with the finger
+    panel._on_event(Event(EventType.MOUSE_UP, x=x2, y=y2, button="left"))
+    assert app.active_pane()["focused_index"] == before

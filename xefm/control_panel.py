@@ -217,7 +217,17 @@ class _ControlPanelView(Widget):
         self.page_before_text: int | None = None
         #: One-shot modifiers on the keyboard page, cleared after a key.
         self.mods: set[str] = set()
+        #: The target under the finger while it is down: its rectangle, drawn
+        #: pressed, and what it does. Cleared when the finger slides off it,
+        #: when the touch turns into a swipe, or when the platform cancels.
         self._pressed: tuple[float, float, float, float] | None = None
+        self._pressed_what: Any = None
+        #: What the coming MOUSE_CLICK runs: the pressed target, if the finger
+        #: came up still on it. The Panel sends the click only for a press it
+        #: did not see cancelled, so a scroll that began on a button runs
+        #: nothing.
+        self._armed: Any = None
+        self._released = False
 
     # --- drawing -------------------------------------------------------------
 
@@ -247,6 +257,10 @@ class _ControlPanelView(Widget):
         for i, (_page_id, label_id, _rows) in enumerate(PAGES):
             x = i * tab_w
             current = i == self.page
+            if self._pressed == (x, 0.0, tab_w, 1.3):
+                ctx.round_rect(x + 0.2, 0.0, tab_w - 0.4, 1.3,
+                               Style(bg=_pressed_face(theme, theme.surface_bg("content") or (30, 30, 38))),
+                               hints={"fill": True})
             style = Style(fg=theme.text if current else theme.muted_text,
                           attr=TextAttribute.BOLD if current else TextAttribute.NORMAL)
             label = _tr.label(label_id)
@@ -263,6 +277,10 @@ class _ControlPanelView(Widget):
         theme = ctx.theme
         col_w = w / 2
         for i, side in enumerate(("left", "right")):
+            if self._pressed == (i * col_w, top, col_w, 3.0):
+                ctx.round_rect(i * col_w + 0.2, top, col_w - 0.4, 3.0,
+                               Style(bg=_pressed_face(theme, theme.surface_bg("content") or (30, 30, 38))),
+                               hints={"fill": True})
             pane = app.pane(side)
             active = app.pm.active_pane == side
             x = i * col_w + 0.5
@@ -293,8 +311,10 @@ class _ControlPanelView(Widget):
             y = top + r * (row_h + gap)
             for c, (label_id, action) in enumerate(row):
                 x = gap + c * (bw + gap)
-                face = Style(bg=theme.button_bg)
-                ctx.round_rect(x, y, bw, row_h, face, hints={"fill": True})
+                bg = theme.button_bg
+                if self._pressed == (x, y, bw, row_h):
+                    bg = _pressed_face(theme, bg)
+                ctx.round_rect(x, y, bw, row_h, Style(bg=bg), hints={"fill": True})
                 label = _tr.button(label_id)
                 style = Style(fg=theme.button_text, attr=TextAttribute.BOLD)
                 tw = ctx.measure_text(label, style)
@@ -314,8 +334,10 @@ class _ControlPanelView(Widget):
             y = top + r * (row_h + gap)
             for cap, kind, value, width in row:
                 kw = unit_w * width + gap * (width - 1)
-                lit = (kind == "mod" and value in self.mods) or self._pressed == (x, y, kw, row_h)
-                face = Style(bg=theme.accent if lit else theme.button_secondary_bg)
+                bg = theme.accent if kind == "mod" and value in self.mods else theme.button_secondary_bg
+                if self._pressed == (x, y, kw, row_h):
+                    bg = _pressed_face(theme, bg)
+                face = Style(bg=bg)
                 ctx.round_rect(x, y, kw, row_h, face, hints={"fill": True})
                 label = cap
                 if kind == "char" and shift:
@@ -358,6 +380,9 @@ class _ControlPanelView(Widget):
         for task in jobs:
             if y > bottom - 1:
                 break
+            if self._pressed == (0.0, y, w, 1.0):
+                ctx.fill_rect(0.0, y, w, 1.0,
+                              Style(bg=_pressed_face(theme, theme.surface_bg("content") or (30, 30, 38))))
             text = task.title.rstrip("… ")
             if task.detail:
                 text = f"{text} {task.detail}"
@@ -379,53 +404,99 @@ class _ControlPanelView(Widget):
     def handle_event(self, event) -> bool:
         if PAGES[self.page][0] == "keyboard":
             return self._keyboard_event(event)
-        if event.type is EventType.MOUSE_DOWN:
+        t = event.type
+        if t is EventType.MOUSE_DOWN:
             self._drag_start = (event.x, event.y)
+            self._released = False
+            self._armed = None
+            hit = self._hit(event.x, event.y)
+            self._pressed, self._pressed_what = hit if hit else (None, None)
             return True
-        if event.type is EventType.MOUSE_UP and self._drag_start is not None:
-            dx = event.x - self._drag_start[0]
-            self._drag_start = None
+        if t is EventType.MOUSE_DRAG and self._drag_start is not None:
+            # Feedback follows the finger: off the target, or far enough
+            # sideways to be a swipe, it is no longer a press.
+            if self._pressed is not None and (
+                    not _inside(self._pressed, event.x, event.y)
+                    or abs(event.x - self._drag_start[0]) >= SWIPE_UNITS / 2):
+                self._pressed = self._pressed_what = None
+            return True
+        if t is EventType.MOUSE_UP:
+            start, self._drag_start = self._drag_start, None
+            pressed, what = self._pressed, self._pressed_what
+            self._pressed = self._pressed_what = None
+            self._released = True
+            if event.hints.get("cancel") or start is None:
+                return True
+            dx = event.x - start[0]
             if abs(dx) >= SWIPE_UNITS:
                 self.turn(-1 if dx > 0 else 1)
-                return True
-            return self._tap(event.x, event.y)
+            elif pressed is not None and _inside(pressed, event.x, event.y):
+                self._armed = what
+            return True
+        if t is EventType.MOUSE_CLICK:
+            if self._released:  # the click that ends this widget's own press
+                what, self._armed, self._released = self._armed, None, False
+            else:               # a backend that sends bare clicks
+                hit = self._hit(event.x, event.y)
+                what = hit[1] if hit else None
+            if what is not None:
+                self._activate(what)
+            return True
         return False
 
     def turn(self, step: int) -> None:
         self.page = (self.page + step) % len(PAGES)
 
+    def _hit(self, x: float, y: float):
+        """``(rectangle, what)`` of the target at ``x, y``, or None."""
+        for hx, hy, hw, hh, what in self._hits:
+            if hx <= x < hx + hw and hy <= y < hy + hh:
+                return (hx, hy, hw, hh), what
+        return None
+
     def _keyboard_event(self, event) -> bool:
         """The keyboard page types on the press, for speed, and has no page
         swipe (a fast typist's finger slides); its tabs still turn the page."""
         if event.type is EventType.MOUSE_DOWN:
-            for hx, hy, hw, hh, what in self._hits:
-                if hx <= event.x < hx + hw and hy <= event.y < hy + hh:
-                    kind, value = what
-                    if kind == "keyboard":
-                        self._pressed = (hx, hy, hw, hh)
-                        self._press_key(*value)
-                    elif kind == "page":
-                        self.page = value
-                    return True
-            return False
+            hit = self._hit(event.x, event.y)
+            if hit is None:
+                return False
+            rect, (kind, value) = hit
+            if kind == "keyboard":
+                self._pressed = rect
+                self._press_key(kind=value[0], value=value[1])
+            elif kind == "page":
+                self._pressed = rect
+                self.page = value
+            return True
         if event.type is EventType.MOUSE_UP:
             self._pressed = None
             return True
-        return False
+        return event.type in (EventType.MOUSE_CLICK, EventType.MOUSE_DRAG)
 
-    def _tap(self, x: float, y: float) -> bool:
-        for hx, hy, hw, hh, what in self._hits:
-            if hx <= x < hx + hw and hy <= y < hy + hh:
-                kind, value = what
-                if kind == "page":
-                    self.page = value
-                elif kind == "pane":
-                    if self.owner.app.pm.active_pane != value:
-                        self.owner.run("switch_pane")
-                elif kind == "action":
-                    self.owner.run(value)
-                return True
-        return False
+    def _activate(self, what) -> None:
+        kind, value = what
+        if kind == "page":
+            self.page = value
+        elif kind == "pane":
+            if self.owner.app.pm.active_pane != value:
+                self.owner.run("switch_pane")
+        elif kind == "action":
+            self.owner.run(value)
+
+
+def _inside(rect, x: float, y: float) -> bool:
+    rx, ry, rw, rh = rect
+    return rx <= x < rx + rw and ry <= y < ry + rh
+
+
+def _pressed_face(theme, color):
+    """A fill while a finger holds it: moved a quarter of the way toward the
+    text color, so it lightens on a dark theme and darkens on a light one -
+    on a touchscreen there is no hover state for it to be confused with, and
+    the change has to show around the finger."""
+    text = theme.text
+    return tuple(round(c + (t - c) * 0.25) for c, t in zip(color[:3], text[:3]))
 
 
 def _entry_name(path) -> str:

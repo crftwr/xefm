@@ -36,6 +36,24 @@ guard. Adding a button is adding a row entry and its `[button]` text.
 The label IDs are written literally inside `ids.button(...)` / `ids.label(...)`
 so `test_i18n`'s source scan finds them (an f-string ID is invisible to it).
 
+## Touch: pressed feedback
+
+A finger hides what it presses, so the target has to show it is held. The view
+remembers the target under the finger on MOUSE_DOWN and draws it pressed (its
+fill moved a quarter of the way toward the text color: lighter on a dark theme,
+darker on a light one). The feedback leaves with the finger - sliding off the
+target, or far enough sideways to be a swipe, clears it - and the action runs on
+the Panel's MOUSE_CLICK, only when the finger came up still on the target. The
+keyboard page types on the press and lights the key until the release.
+
+This needs the press to arrive while the finger is down. The Android app sends
+it once the finger has rested for the tap timeout (a scroll that starts sooner
+sends none); a quick tap sends its press at once and its release a moment later.
+A press that then turns into a scroll or a long press ends with a `cancel` mouse
+message: a release off the window, flagged `hints["cancel"]`, so no click
+follows and the view does not read the clamped point as a swipe (PuiKit
+cc9378a).
+
 ## Keeping in step with the main window
 
 The main window repaints from some three hundred places. Rather than touch
