@@ -100,8 +100,17 @@ Round one covers the menus and the action descriptions:
   `XeFMApp._action_description` translates it where the screen shows it: the
   palette's detail line and the action's help page.
 
-The rest — dialogs, buttons, messages, the status bar, the help dialog's own
-table (`_HELP_SECTIONS`, worded apart from the descriptions) — is still English
+- **The help dialog** (round 2). `XeFMApp._HELP_SECTIONS` holds IDs:
+  `_ids.title("help.section.<name>")` per section and
+  `_ids.action("help.<action>")` per row - worded apart from the action
+  descriptions, so their own IDs (`help.delete_files.recycle_bin` per OS, as in
+  the menu). `_help_markdown` translates them; the config's and the skills'
+  sections stay in their author's words. The column headers, the markers
+  legend, the archive section and the facts on an action's page
+  (`action_page.*`) are IDs too.
+
+The rest — dialogs, buttons, messages, the status bar, and `Action.details`
+(the long explanation on an action's page, ~5,000 words) — is still English
 literals, converted in later rounds. Data such as `sort_keys.BUILTIN` labels
 and `trash.NAME` keep their English for the screens not yet converted.
 

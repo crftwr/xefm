@@ -39,9 +39,11 @@ In this release:
 - the menu bar, its submenus, and the context menus of a file and of a folder
 - the one-line description of each action, which the **Command Palette** and an
   action's help page show
+- the **Keyboard Shortcuts** help, and the facts on an action's help page
+  (its keys, what it needs, where it is defined)
 
-Dialogs, messages in the log pane, the status bar and the **Keyboard
-Shortcuts** help are still in English. They will be translated in later
+Dialogs, messages in the log pane, the status bar and the longer explanation
+on an action's help page are still in English. They will be translated in later
 releases. Anything not translated yet is shown in English, so a partly
 translated screen mixes the two languages.
 
