@@ -1663,6 +1663,10 @@ class StatusBar(Widget):
         bar is the exception: it is a layer too, but it hands its keys to the bar
         to show, which is the point of a footer overlay.
         """
+        alert_fn = getattr(self.app, "_alert_on_status", None)
+        alert = alert_fn() if alert_fn is not None else None
+        if alert is not None:
+            return [note(alert)]
         if self.app._isearch_active:
             if getattr(self.app, "_isearch_quick", False):
                 return self._quick_hints()
@@ -1676,6 +1680,10 @@ class StatusBar(Widget):
                 return []
             return self.app._session_status_parts(session)
         if self.app.panel.has_layers:
+            return []
+        if getattr(self.app, "_chrome_elsewhere", False):
+            # The control panel shows what to press; keyboard hints would
+            # name keys a handheld does not have.
             return []
         sequence = getattr(self.app, "key_sequence", None)
         if sequence is not None and sequence.pending:
@@ -2368,6 +2376,9 @@ class XeFMApp:
         # Same chrome inset as the bars: the log's surface fills its slot, its
         # text breathes in from the frame (BAR_PAD_PX on GUI, flush on the grid).
         self.log = LogView(max_lines=2000, auto_scroll=True, wrap=True, padding_px=BAR_PAD_PX)
+        #: Called with each error / warning line the log takes (the control
+        #: panel marks its Activity page).
+        self.log_alert_hooks: list = []
         self.status = StatusBar(self)
         # One Menu model drives the OS-native menu bar on macOS (an NSMenu) and an
         # in-window strip in the terminal — the Panel resolves which, so we never branch.
@@ -2407,36 +2418,8 @@ class XeFMApp:
             # widened; the log below keeps the default margin.
             grab_first=1.0,
         )
-        self.panel.set_layout(
-            VSplit(
-                # The MenuBar self-sizes via "content": a 1-row strip in the terminal,
-                # zero height on macOS (it installs the native bar instead), so
-                # no row branch. Without "content" the item would flex and eat
-                # half the window. It carries no divider after it — when it
-                # collapses to 0 height (macOS), a divider here would float at the
-                # very top — so the subtle divider lives on the nested split below,
-                # only between the content and the status bar.
-                Item(self.menu_bar, size="content", hints={"surface": "header"}),
-                # Zero high without a session: no row branch here either.
-                Item(self.window_tabs, size="content"),
-                Item(
-                    VSplit(
-                        # ``reveal_mode: transparent`` drops the content surface fill
-                        # entirely whenever a wallpaper (the cube) is present — so the
-                        # file / log panes show it at full strength at any ``opacity``,
-                        # even 1 — while the chrome bars (header / footer / status)
-                        # keep their opacity-dissolved fill (``opacity`` tunes those).
-                        Item(self.content_splitter, weight=1,
-                             hints={"surface": "content", "reveal_mode": "transparent"}),
-                        # "content" (not size=1): the status bar measures itself a
-                        # touch taller to pad its hints up from the window's bottom.
-                        Item(self.status, size="content", hints={"surface": "status"}),
-                        divider="subtle",
-                    ),
-                    weight=1,
-                ),
-            ),
-        )
+        self._chrome_elsewhere = False
+        self._apply_main_layout()
         # (the theme + picker list were resolved above, before the menu / widgets)
         self.log_info(_tr.message("log.init.xefm", path=self.pm.left_pane['path']))
         # Scans run on without XeFM (#571): say what finished while it was
@@ -3287,6 +3270,8 @@ class XeFMApp:
             self.log.append(line, self._LOG_STYLES.get(source, self._STDOUT_STYLE))
             event_log.write("message", source=self._EVENT_SOURCES.get(source, "stdout"),
                             text=line)
+            if source in (LOG_ERROR_SOURCE, "STDERR"):
+                self._log_alert(line)
             appended = True
         return appended
 
@@ -6435,7 +6420,8 @@ class XeFMApp:
         the status bar."""
         from xefm.screen_strip import chrome_bands
         return chrome_bands(self.panel.backend,
-                            menu_in_window=self.menu_bar.takes_activation_key,
+                            menu_in_window=(self.menu_bar.takes_activation_key
+                                            and not getattr(self, "_chrome_elsewhere", False)),
                             strip=len(self._screens.tabs()) > 1)
 
     def _content_band(self, sh: float) -> tuple[float, float]:
@@ -15486,6 +15472,80 @@ class XeFMApp:
             self.on_event(Event(EventType.KEY, key="escape"))
         else:
             self.backend.hide_main_window()
+
+    def _apply_main_layout(self) -> None:
+        """Lay the main window out: the menu bar, the tab strip, the panes
+        over the log, the status bar. While a control panel holds the chrome
+        (:meth:`move_chrome_to_control_panel`), the menu bar and the log are
+        left out: the log is on the panel's Activity page and the commands are
+        its buttons and the palette."""
+        self.panel.set_layout(
+            VSplit(
+                # The MenuBar self-sizes via "content": a 1-row strip in the terminal,
+                # zero height on macOS (it installs the native bar instead), so
+                # no row branch. Without "content" the item would flex and eat
+                # half the window. It carries no divider after it — when it
+                # collapses to 0 height (macOS), a divider here would float at the
+                # very top — so the subtle divider lives on the nested split below,
+                # only between the content and the status bar.
+                *([Item(self.menu_bar, size="content", hints={"surface": "header"})]
+                  if not self._chrome_elsewhere else []),
+                # Zero high without a session: no row branch here either.
+                Item(self.window_tabs, size="content"),
+                Item(
+                    VSplit(
+                        # ``reveal_mode: transparent`` drops the content surface fill
+                        # entirely whenever a wallpaper (the cube) is present — so the
+                        # file / log panes show it at full strength at any ``opacity``,
+                        # even 1 — while the chrome bars (header / footer / status)
+                        # keep their opacity-dissolved fill (``opacity`` tunes those).
+                        Item(self.pane_splitter if self._chrome_elsewhere else self.content_splitter, weight=1,
+                             hints={"surface": "content", "reveal_mode": "transparent"}),
+                        # "content" (not size=1): the status bar measures itself a
+                        # touch taller to pad its hints up from the window's bottom.
+                        Item(self.status, size="content", hints={"surface": "status"}),
+                        divider="subtle",
+                    ),
+                    weight=1,
+                ),
+            ),
+        )
+
+    def move_chrome_to_control_panel(self, on: bool = True) -> None:
+        """A control panel (XeFM Pocket's bottom screen) takes the menu bar's
+        and the log's place; the status bar keeps only what is happening, not
+        keyboard hints. ``on=False`` puts them back."""
+        if self._chrome_elsewhere == on:
+            return
+        self._chrome_elsewhere = on
+        self.status.invalidate()
+        self._apply_main_layout()
+        self.panel.render()
+
+    #: Whether a control panel holds the menu bar's and the log's place.
+    _chrome_elsewhere = False
+    log_alert_hooks: list = []   # replaced per instance in __init__
+
+    #: Seconds an error or warning stays on the status line while the log is
+    #: on the control panel.
+    _ALERT_SECONDS = 5.0
+
+    def _log_alert(self, line: str) -> None:
+        """An error or warning reached the log. While the log is not on the
+        main window, the status line shows it for a while and the control
+        panel marks its Activity page."""
+        if not self._chrome_elsewhere:
+            return
+        self._alert_text = line.strip()
+        self._alert_until = time.monotonic() + self._ALERT_SECONDS
+        for hook in list(self.log_alert_hooks):
+            hook(line)
+        self.panel.call_later(self._ALERT_SECONDS + 0.1, self.panel.render)
+
+    def _alert_on_status(self) -> str | None:
+        if getattr(self, "_alert_text", None) and time.monotonic() < self._alert_until:
+            return self._alert_text
+        return None
 
     def _palette_surface(self):
         """The viewer or terminal on top, when it can tell the palette what it

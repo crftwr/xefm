@@ -1183,7 +1183,7 @@
 "ext_install.nothing" = "(nothing)"
 "control_panel.page.navigation" = "Navigate"
 "control_panel.page.operations" = "Operate"
-"control_panel.page.jobs" = "Jobs"
+"control_panel.page.activity" = "Activity"
 "control_panel.page.keyboard" = "Keyboard"
 "control_panel.selected" = "{count} selected"
 "control_panel.no_jobs" = "No background jobs"

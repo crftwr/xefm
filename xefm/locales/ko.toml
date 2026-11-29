@@ -1160,7 +1160,6 @@
 "ext_install.nothing" = "(없음)"
 "control_panel.page.navigation" = "탐색"
 "control_panel.page.operations" = "작업"
-"control_panel.page.jobs" = "백그라운드 작업"
 "control_panel.selected" = "{count}개 선택됨"
 "control_panel.no_jobs" = "백그라운드 작업 없음"
 

@@ -1160,7 +1160,6 @@
 "ext_install.nothing" = "(нічого)"
 "control_panel.page.navigation" = "Навігація"
 "control_panel.page.operations" = "Операції"
-"control_panel.page.jobs" = "Завдання"
 "control_panel.selected" = "Вибрано: {count}"
 "control_panel.no_jobs" = "Немає фонових завдань"
 

@@ -1160,7 +1160,6 @@
 "ext_install.nothing" = "(ไม่มี)"
 "control_panel.page.navigation" = "นำทาง"
 "control_panel.page.operations" = "การดำเนินการ"
-"control_panel.page.jobs" = "งาน"
 "control_panel.selected" = "เลือก {count} รายการ"
 "control_panel.no_jobs" = "ไม่มีงานเบื้องหลัง"
 

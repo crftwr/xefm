@@ -1160,7 +1160,6 @@
 "ext_install.nothing" = "(hiçbir şey)"
 "control_panel.page.navigation" = "Gezinme"
 "control_panel.page.operations" = "İşlemler"
-"control_panel.page.jobs" = "İşler"
 "control_panel.selected" = "{count} seçili"
 "control_panel.no_jobs" = "Arka plan işi yok"
 

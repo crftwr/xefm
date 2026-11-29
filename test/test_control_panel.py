@@ -61,7 +61,7 @@ def _opened(app):
 def test_opens_a_secondary_window_with_the_pages(app):
     panel = _opened(app)
     text = _window_text(panel)
-    assert "Navigate" in text and "Operate" in text and "Jobs" in text
+    assert "Navigate" in text and "Operate" in text and "Activity" in text
     assert "a.txt" in text                    # the focused entry of a pane
 
 
@@ -179,3 +179,26 @@ def test_sliding_off_a_button_runs_neither(app):
     assert panel.view._pressed is None        # the feedback left with the finger
     panel._on_event(Event(EventType.MOUSE_UP, x=x2, y=y2, button="left"))
     assert app.active_pane()["focused_index"] == before
+
+
+def test_the_log_and_menu_bar_move_to_the_panel(app):
+    from xefm.app import LOG_ERROR_SOURCE
+    panel = _opened(app)
+    assert app._chrome_elsewhere
+    # An error while another page shows marks the Activity tab and the status line
+    app._log_queue.put((LOG_ERROR_SOURCE, "12:00:00 [Test] ERROR: it broke"))
+    app._drain_captured_output()
+    assert panel.view.unread == 1
+    assert "it broke" in app.status._text()
+    # Opening the Activity page puts the log there and clears the mark
+    panel.view.page = control_panel.ACTIVITY_PAGE
+    panel.render()
+    assert panel._log_rect is not None and panel.view.unread == 0
+    assert "it broke" in _window_text(panel)
+
+
+def test_closing_the_panel_gives_the_chrome_back(app):
+    panel = _opened(app)
+    panel.window.close()
+    panel._on_close()
+    assert not app._chrome_elsewhere

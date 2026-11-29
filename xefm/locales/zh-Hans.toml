@@ -1160,7 +1160,6 @@
 "ext_install.nothing" = "（无）"
 "control_panel.page.navigation" = "导航"
 "control_panel.page.operations" = "操作"
-"control_panel.page.jobs" = "任务"
 "control_panel.selected" = "已选 {count} 项"
 "control_panel.no_jobs" = "没有后台任务"
 

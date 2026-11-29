@@ -1160,7 +1160,6 @@
 "ext_install.nothing" = "(không có)"
 "control_panel.page.navigation" = "Điều hướng"
 "control_panel.page.operations" = "Thao tác"
-"control_panel.page.jobs" = "Tác vụ"
 "control_panel.selected" = "Đã chọn {count}"
 "control_panel.no_jobs" = "Không có tác vụ nền"
 

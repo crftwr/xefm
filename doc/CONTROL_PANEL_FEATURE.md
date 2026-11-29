@@ -4,8 +4,8 @@ English \| [日本語](CONTROL_PANEL_FEATURE.ja.md)
 
 The control panel is a second window of touch controls for the file manager.
 The two panes keep their screen, and the control panel holds what a finger
-needs: where each pane is, the common operations as buttons, and the
-background jobs.
+needs: where each pane is, the common operations as buttons, a keyboard, and
+the background jobs and the log.
 
 It is made for touch devices, above all handhelds with two screens, where the
 panes stay on the top screen and the control panel takes the bottom one. On a
@@ -43,8 +43,25 @@ active one. Below them: **↑ Up**, **↓ Down**, **Open**, **Parent**, **Select
 **Operate** — **Copy** and **Move** (to the other pane), **Rename**, **Delete**,
 **New Folder**, **View**, **Edit**, **Terminal** and **Jobs**.
 
-**Jobs** — the [background jobs](BACKGROUND_JOBS_FEATURE.md) that are running.
-Tap one to open the jobs list.
+**Activity** — the [background jobs](BACKGROUND_JOBS_FEATURE.md) that are
+running (tap one to open the jobs list), and under them the log. A dot after
+the page's name means an error or a warning arrived since you last looked.
+
+**Keyboard** — XeFM's own keyboard, typing into whatever has focus in the main
+window: a rename, a search, the terminal. It comes up by itself while something
+there takes typed text, and goes back to the page you were on when it stops.
+**Shift**, **Ctrl** and **Alt** apply to the next key only.
+
+## What moves to the control panel
+
+While the control panel is open, the main window keeps the panes and gives the
+rest to it:
+
+- The **log** is on the Activity page. An error or a warning also shows on the
+  main window's status line for a few seconds.
+- The **menu bar** is gone; its commands are the control panel's buttons and the
+  [command palette](COMMAND_PALETTE_FEATURE.md).
+- The status line no longer lists keys; it still shows running jobs.
 
 Each button runs the same action as its key: **Copy** is `copy_files`, **Delete**
 is `delete_files`, and so on, so a button acts on the selection when there is

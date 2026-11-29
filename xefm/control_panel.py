@@ -70,7 +70,7 @@ PAGES: tuple[tuple[str, str, tuple[tuple[tuple[str, str], ...], ...]], ...] = (
             (_ids.button("control_panel.jobs"), "jobs"),
         ),
     )),
-    ("jobs", _ids.label("control_panel.page.jobs"), ()),
+    ("activity", _ids.label("control_panel.page.activity"), ()),
     ("keyboard", _ids.label("control_panel.page.keyboard"), ()),
 )
 
@@ -98,6 +98,10 @@ _SHIFTED = {"1": "!", "2": "@", "3": "#", "4": "$", "5": "%", "6": "^", "7": "&"
             ".": ">", ";": ":", "=": "+"}
 
 KEYBOARD_PAGE = next(i for i, page in enumerate(PAGES) if page[0] == "keyboard")
+ACTIVITY_PAGE = next(i for i, page in enumerate(PAGES) if page[0] == "activity")
+
+#: Background jobs the Activity page lists above the log, at most.
+ACTIVITY_JOB_ROWS = 3
 
 #: A horizontal drag at least this long (base units) turns the page.
 SWIPE_UNITS = 6.0
@@ -119,6 +123,8 @@ class ControlPanel:
         self.window = None
         self.panel: Panel | None = None
         self.view: _ControlPanelView | None = None
+        #: Where the app's log sits on this panel, None while it is off it.
+        self._log_rect: tuple[float, float, float, float] | None = None
 
     def open(self) -> bool:
         """Open the window. False, logged, where the backend cannot."""
@@ -147,6 +153,10 @@ class ControlPanel:
             self.render()
 
         self.app.panel.render = render_both
+        # The menu bar's and the log's place is here now (the Activity page);
+        # errors and warnings mark that page while it is not showing.
+        self.app.move_chrome_to_control_panel(True)
+        self.app.log_alert_hooks.append(self._on_alert)
         self.render()
         logger.info("Control panel opened")
         return True
@@ -155,11 +165,43 @@ class ControlPanel:
         w, h = self.window.size_units
         self.panel.remove(self.view)
         self.panel.add(self.view, x=0, y=0, w=max(1.0, w), h=max(1.0, h))
+        if getattr(self, "_log_rect", None) is not None:
+            self.panel.remove(self.app.log)   # re-placed at the new size
+            self._log_rect = None
 
     def render(self) -> None:
         if self.panel is not None and self.window is not None and not self.window.closed:
             self._follow_text_input()
+            self._place_log()
             self.panel.render()
+
+    def _place_log(self) -> None:
+        """The app's log view lives on the Activity page, under the jobs; on
+        any other page it is off the panel."""
+        view = self.view
+        rect = self.activity_log_rect() if view.page == ACTIVITY_PAGE else None
+        if rect == self._log_rect:
+            return
+        if self._log_rect is not None:
+            self.panel.remove(self.app.log)
+        if rect is not None:
+            x, y, w, h = rect
+            self.panel.add(self.app.log, x=x, y=y, w=w, h=h)
+            view.unread = 0
+        self._log_rect = rect
+
+    def activity_log_rect(self) -> tuple[float, float, float, float]:
+        """Where the log goes on the Activity page: under the job rows, above
+        the page dots."""
+        w, h = self.window.size_units
+        jobs = len(self.app.tasks.background_tasks())
+        rows = min(max(jobs, 1), ACTIVITY_JOB_ROWS)
+        top = 1.5 + rows + 0.5
+        return (0.0, top, max(1.0, w), max(1.0, h - 1.0 - top))
+
+    def _on_alert(self, line: str) -> None:
+        if self.view is not None and self.view.page != ACTIVITY_PAGE:
+            self.view.unread += 1
 
     def _follow_text_input(self) -> None:
         """Show the keyboard while the main window's focus takes typed text (a
@@ -201,6 +243,12 @@ class ControlPanel:
         self.render()
 
     def _on_close(self) -> None:
+        if self._on_alert in self.app.log_alert_hooks:
+            self.app.log_alert_hooks.remove(self._on_alert)
+        if self._log_rect is not None and self.panel is not None:
+            self.panel.remove(self.app.log)
+        self._log_rect = None
+        self.app.move_chrome_to_control_panel(False)
         self.window = None
         self.panel = None
 
@@ -217,6 +265,8 @@ class _ControlPanelView(Widget):
         self.page_before_text: int | None = None
         #: One-shot modifiers on the keyboard page, cleared after a key.
         self.mods: set[str] = set()
+        #: Errors and warnings logged since the Activity page last showed.
+        self.unread = 0
         #: The target under the finger while it is down: its rectangle, drawn
         #: pressed, and what it does. Cleared when the finger slides off it,
         #: when the touch turns into a swipe, or when the platform cancels.
@@ -244,8 +294,8 @@ class _ControlPanelView(Widget):
             top = self._draw_pane_info(ctx, w, top)
         if page_id == "keyboard":
             self._draw_keyboard(ctx, w, top, bottom)
-        elif page_id == "jobs":
-            self._draw_jobs(ctx, w, top, bottom)
+        elif page_id == "activity":
+            self._draw_jobs(ctx, w, top, top + ACTIVITY_JOB_ROWS)
         else:
             self._draw_buttons(ctx, rows, w, top, bottom)
         self._draw_dots(ctx, w, h)
@@ -264,6 +314,9 @@ class _ControlPanelView(Widget):
             style = Style(fg=theme.text if current else theme.muted_text,
                           attr=TextAttribute.BOLD if current else TextAttribute.NORMAL)
             label = _tr.label(label_id)
+            if i == ACTIVITY_PAGE and self.unread:
+                label = f"{label} ●"
+                style = Style(fg=theme.accent, attr=style.attr)
             tw = ctx.measure_text(label, style)
             ctx.draw_text(x + max(0.0, (tab_w - tw) / 2), 0.1, label, style)
             if current:

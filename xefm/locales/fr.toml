@@ -1160,7 +1160,6 @@
 "ext_install.nothing" = "(rien)"
 "control_panel.page.navigation" = "Navigation"
 "control_panel.page.operations" = "Opérations"
-"control_panel.page.jobs" = "Tâches"
 "control_panel.selected" = "{count} sélectionné(s)"
 "control_panel.no_jobs" = "Aucune tâche en arrière-plan"
 

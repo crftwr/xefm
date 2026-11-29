@@ -1160,7 +1160,6 @@
 "ext_install.nothing" = "(nic)"
 "control_panel.page.navigation" = "Nawigacja"
 "control_panel.page.operations" = "Operacje"
-"control_panel.page.jobs" = "Zadania"
 "control_panel.selected" = "Zaznaczono: {count}"
 "control_panel.no_jobs" = "Brak zadań w tle"
 

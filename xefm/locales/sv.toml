@@ -1160,7 +1160,6 @@
 "ext_install.nothing" = "(inget)"
 "control_panel.page.navigation" = "Navigera"
 "control_panel.page.operations" = "Åtgärder"
-"control_panel.page.jobs" = "Jobb"
 "control_panel.selected" = "{count} markerade"
 "control_panel.no_jobs" = "Inga bakgrundsjobb"
 

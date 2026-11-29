@@ -1180,7 +1180,6 @@
 "ext_install.nothing" = "（なし）"
 "control_panel.page.navigation" = "ナビゲーション"
 "control_panel.page.operations" = "操作"
-"control_panel.page.jobs" = "ジョブ"
 "control_panel.selected" = "選択中 {count}"
 "control_panel.no_jobs" = "バックグラウンドジョブなし"
 

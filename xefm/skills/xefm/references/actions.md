@@ -135,7 +135,7 @@ the user picked in **Tools ▸ Advanced ▸ Keymap…**; ask which if `KEY_PRESE
 | `resolve_attribute` | Work out an attribute that takes time, such as a folder's total size | — | — | — | — |
 | `redraw` | Redraw the screen | `F5` | — | — | — |
 | `reread` | Re-read both panes' directories | — | `F2`, `Ctrl-R` | `Ctrl-R` | `Ctrl-L` |
-| `menu` | Open the menu bar | `F10`, `ALT`, `SELECT` | `F9`, `F10`, `ALT`, `SELECT` | `F10`, `ALT`, `SELECT` | `F10`, `ALT`, `SELECT` |
+| `menu` | Open the menu bar | `F10`, `ALT`, `L1-SELECT` | `F9`, `F10`, `ALT`, `L1-SELECT` | `F10`, `ALT`, `L1-SELECT` | `F10`, `ALT`, `L1-SELECT` |
 | `programs` | Run an external program | `X` | — | — | — |
 | `subshell` | Go to the terminal screen used last (a shell or a program), or open a shell in this directory | `Shift-X` | — | — | `s` |
 | `new_shell` | Open another shell session in this directory | — | — | — | — |
@@ -163,7 +163,7 @@ the user picked in **Tools ▸ Advanced ▸ Keymap…**; ask which if `KEY_PRESE
 | `command_palette` | Search every action by name and run it | `Ctrl-T`, `START` | `Ctrl-Shift-P`, `START` | `Ctrl-K`, `START` | `:`, `Ctrl-T`, `START` |
 | `choose_keymap` | Choose the keymap preset | — | — | — | — |
 | `screens` | List every screen, to go to, close or rename one | — | — | — | — |
-| `switch_screen` | Switch between the file manager and the screen used last | `Ctrl-GRAVE` | `Ctrl-GRAVE` | `Ctrl-GRAVE` | `Ctrl-GRAVE` |
+| `switch_screen` | Switch between the file manager and the screen used last | `Ctrl-GRAVE`, `SELECT` | `Ctrl-GRAVE`, `SELECT` | `Ctrl-GRAVE`, `SELECT` | `Ctrl-GRAVE`, `SELECT` |
 | `next_screen` | Go to the window's next tab | — | — | — | — |
 | `prev_screen` | Go to the window's previous tab | — | — | — | — |
 | `move_screen_left` | Move the window's current tab one place left | — | — | — | — |
@@ -304,7 +304,7 @@ viewer only.
 | `command_palette` | Search every action by name and run it | `Ctrl-T`, `START` |
 | `choose_keymap` | Choose the keymap preset | — |
 | `screens` | List every screen, to go to, close or rename one | — |
-| `switch_screen` | Switch between the file manager and the screen used last | `Ctrl-GRAVE` |
+| `switch_screen` | Switch between the file manager and the screen used last | `Ctrl-GRAVE`, `SELECT` |
 | `next_screen` | Go to the window's next tab | — |
 | `prev_screen` | Go to the window's previous tab | — |
 | `move_screen_left` | Move the window's current tab one place left | — |
@@ -341,7 +341,7 @@ viewer only.
 | `command_palette` | Search every action by name and run it | `Ctrl-T`, `START` |
 | `choose_keymap` | Choose the keymap preset | — |
 | `screens` | List every screen, to go to, close or rename one | — |
-| `switch_screen` | Switch between the file manager and the screen used last | `Ctrl-GRAVE` |
+| `switch_screen` | Switch between the file manager and the screen used last | `Ctrl-GRAVE`, `SELECT` |
 | `next_screen` | Go to the window's next tab | — |
 | `prev_screen` | Go to the window's previous tab | — |
 | `move_screen_left` | Move the window's current tab one place left | — |
@@ -379,7 +379,7 @@ viewer only.
 | `command_palette` | Search every action by name and run it | `Ctrl-T`, `START` |
 | `choose_keymap` | Choose the keymap preset | — |
 | `screens` | List every screen, to go to, close or rename one | — |
-| `switch_screen` | Switch between the file manager and the screen used last | `Ctrl-GRAVE` |
+| `switch_screen` | Switch between the file manager and the screen used last | `Ctrl-GRAVE`, `SELECT` |
 | `next_screen` | Go to the window's next tab | — |
 | `prev_screen` | Go to the window's previous tab | — |
 | `move_screen_left` | Move the window's current tab one place left | — |
@@ -427,7 +427,7 @@ viewer only.
 | `command_palette` | Search every action by name and run it | `Ctrl-T`, `START` |
 | `choose_keymap` | Choose the keymap preset | — |
 | `screens` | List every screen, to go to, close or rename one | — |
-| `switch_screen` | Switch between the file manager and the screen used last | `Ctrl-GRAVE` |
+| `switch_screen` | Switch between the file manager and the screen used last | `Ctrl-GRAVE`, `SELECT` |
 | `next_screen` | Go to the window's next tab | — |
 | `prev_screen` | Go to the window's previous tab | — |
 | `move_screen_left` | Move the window's current tab one place left | — |
@@ -460,7 +460,7 @@ viewer only.
 | `command_palette` | Search every action by name and run it | `Ctrl-T`, `START` |
 | `choose_keymap` | Choose the keymap preset | — |
 | `screens` | List every screen, to go to, close or rename one | — |
-| `switch_screen` | Switch between the file manager and the screen used last | `Ctrl-GRAVE` |
+| `switch_screen` | Switch between the file manager and the screen used last | `Ctrl-GRAVE`, `SELECT` |
 | `next_screen` | Go to the window's next tab | — |
 | `prev_screen` | Go to the window's previous tab | — |
 | `move_screen_left` | Move the window's current tab one place left | — |
@@ -489,7 +489,7 @@ viewer only.
 | `command_palette` | Search every action by name and run it | `Ctrl-T`, `START` |
 | `choose_keymap` | Choose the keymap preset | — |
 | `screens` | List every screen, to go to, close or rename one | — |
-| `switch_screen` | Switch between the file manager and the screen used last | `Ctrl-GRAVE` |
+| `switch_screen` | Switch between the file manager and the screen used last | `Ctrl-GRAVE`, `SELECT` |
 | `next_screen` | Go to the window's next tab | — |
 | `prev_screen` | Go to the window's previous tab | — |
 | `move_screen_left` | Move the window's current tab one place left | — |
@@ -523,7 +523,7 @@ viewer only.
 | `command_palette` | Search every action by name and run it | `Ctrl-T`, `START` |
 | `choose_keymap` | Choose the keymap preset | — |
 | `screens` | List every screen, to go to, close or rename one | — |
-| `switch_screen` | Switch between the file manager and the screen used last | `Ctrl-GRAVE` |
+| `switch_screen` | Switch between the file manager and the screen used last | `Ctrl-GRAVE`, `SELECT` |
 | `next_screen` | Go to the window's next tab | — |
 | `prev_screen` | Go to the window's previous tab | — |
 | `move_screen_left` | Move the window's current tab one place left | — |
@@ -538,7 +538,7 @@ viewer only.
 |---|---|---|
 | `terminal.close` | Close the terminal and return to the panes, stopping a program still running | — |
 | `terminal.screens` | List every screen, to go to, close or rename one | — |
-| `terminal.switch_screen` | Go back to the file manager | `Ctrl-GRAVE` |
+| `terminal.switch_screen` | Go back to the file manager | `Ctrl-GRAVE`, `SELECT` |
 | `terminal.new` | Start another session: a shell or an AI agent | — |
 | `quit` | Quit XeFM — or close the open viewer | `Q` |
 | `quit_app` | Quit XeFM from anywhere, asking first only while a task is running | — |
@@ -553,7 +553,7 @@ viewer only.
 | `command_palette` | Search every action by name and run it | `Ctrl-T`, `START` |
 | `choose_keymap` | Choose the keymap preset | — |
 | `screens` | List every screen, to go to, close or rename one | — |
-| `switch_screen` | Switch between the file manager and the screen used last | `Ctrl-GRAVE` |
+| `switch_screen` | Switch between the file manager and the screen used last | `Ctrl-GRAVE`, `SELECT` |
 | `next_screen` | Go to the window's next tab | — |
 | `prev_screen` | Go to the window's previous tab | — |
 | `move_screen_left` | Move the window's current tab one place left | — |
@@ -568,7 +568,7 @@ viewer only.
 |---|---|---|
 | `agent_chat.close` | Close the conversation and return to the panes (it can be resumed) | — |
 | `agent_chat.screens` | List every screen, to go to, close or rename one | — |
-| `agent_chat.switch_screen` | Go back to the file manager | `Ctrl-GRAVE` |
+| `agent_chat.switch_screen` | Go back to the file manager | `Ctrl-GRAVE`, `SELECT` |
 | `agent_chat.new` | Start another session: a shell or an AI agent | — |
 | `quit` | Quit XeFM — or close the open viewer | `Q` |
 | `quit_app` | Quit XeFM from anywhere, asking first only while a task is running | — |
@@ -583,7 +583,7 @@ viewer only.
 | `command_palette` | Search every action by name and run it | `Ctrl-T`, `START` |
 | `choose_keymap` | Choose the keymap preset | — |
 | `screens` | List every screen, to go to, close or rename one | — |
-| `switch_screen` | Switch between the file manager and the screen used last | `Ctrl-GRAVE` |
+| `switch_screen` | Switch between the file manager and the screen used last | `Ctrl-GRAVE`, `SELECT` |
 | `next_screen` | Go to the window's next tab | — |
 | `prev_screen` | Go to the window's previous tab | — |
 | `move_screen_left` | Move the window's current tab one place left | — |
@@ -609,7 +609,7 @@ viewer only.
 | `command_palette` | Search every action by name and run it | `Ctrl-T`, `START` |
 | `choose_keymap` | Choose the keymap preset | — |
 | `screens` | List every screen, to go to, close or rename one | — |
-| `switch_screen` | Switch between the file manager and the screen used last | `Ctrl-GRAVE` |
+| `switch_screen` | Switch between the file manager and the screen used last | `Ctrl-GRAVE`, `SELECT` |
 | `next_screen` | Go to the window's next tab | — |
 | `prev_screen` | Go to the window's previous tab | — |
 | `move_screen_left` | Move the window's current tab one place left | — |
