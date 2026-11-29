@@ -109,7 +109,19 @@ Round one covers the menus and the action descriptions:
   legend, the archive section and the facts on an action's page
   (`action_page.*`) are IDs too.
 
-The rest — dialogs, buttons, messages, the status bar, and `Action.details`
+- **Dialogs** (round 2). `dlg.<method>.<role>` per place, under the kind
+  that fits: `[title]`, `[label]` (an input's prompt), `[button]`, `[prompt]`
+  (the question) and `[message]`. A dialog reports the pressed button as the
+  object it was given, so a translated `Text` comes back with its `.ident`;
+  compare with `i18n.is_button(label, "dlg....button.ok")`, which matches the
+  ident, or the English or translated text when a caller (a test, a remote
+  command) passes a plain string. Texts that vary in count or OS get one ID
+  each (`confirm_quit.sessions_one` / `_many`, `confirm_op.trash` /
+  `trash_recycle_bin`), never an English fragment spliced into a template.
+  Message bodies assembled in variables (extension install details,
+  `format_op_errors`) and the dialog widgets in `user_api` are still English.
+
+The rest — the status bar, log messages, and `Action.details`
 (the long explanation on an action's page, ~5,000 words) — is still English
 literals, converted in later rounds. Data such as `sort_keys.BUILTIN` labels
 and `trash.NAME` keep their English for the screens not yet converted.

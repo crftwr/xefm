@@ -21,6 +21,9 @@ of search); Esc closes.
 
 from __future__ import annotations
 
+from xefm import i18n as _i18n
+from xefm.i18n import core as _tr
+
 import difflib
 import subprocess
 from typing import Any
@@ -427,7 +430,7 @@ class DiffViewer(Widget):
 
     def _notify(self, message: str) -> None:
         if self._panel is not None:
-            show_message_box(self._panel, message, title="File Diff", icon="info",
+            show_message_box(self._panel, message, title=_tr.title("dlg.notify.title"), icon="info",
                              z=self._child_z)
 
     def _reload(self) -> None:
@@ -792,7 +795,7 @@ class DiffViewer(Widget):
             (_label("quit", "q") + " / Esc", "close"),
         ]
         show_markdown(self._panel, keys_markdown(rows),
-                      title="File Diff — Keys", z=self._child_z)
+                      title=_tr.title("dlg.show_help.title"), z=self._child_z)
 
 
 def show_diff_viewer(panel: Any, path1, path2, z: int = 80, on_edited=None,

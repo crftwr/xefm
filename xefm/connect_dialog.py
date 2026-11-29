@@ -51,6 +51,8 @@ from xefm.dialog_geometry import (HINT_ROWS, OPEN_MS_DIALOG, animate_open,
                                   draw_hint_row, draw_title_bar,
                                   hint_content_bottom, pane_anchored_box)
 from xefm.hint_bar import click_hint, key
+from xefm import i18n as _i18n
+from xefm.i18n import core as _tr
 from xefm.log_manager import getLogger
 
 logger = getLogger("Connect")
@@ -536,7 +538,7 @@ class ConnectFlow:
                        if (entry.target is not None and not entry.target.share)}
 
         show_filter_list(
-            self.panel, rows, title="Connect to Server",
+            self.panel, rows, title=_tr.title("dlg.open.title"),
             to_label=_row_label,
             on_accept=self._chosen,
             on_accept_text=self._typed,
@@ -606,9 +608,8 @@ class ConnectFlow:
         target = netmount.parse_address(request.address)
         if target is None:
             show_message_box(self.panel,
-                             f"{request.address} is not an address XeFM "
-                             "can connect to.",
-                             title="Connect to Server", icon="error")
+                             _tr.message("dlg.connect.message", address=request.address),
+                             title=_tr.title("dlg.connect.title"), icon="error")
             self.panel.render()
             return
 
@@ -800,7 +801,7 @@ class ConnectFlow:
                                           name=request.name),
                            error=message)
             return
-        show_message_box(self.panel, message, title="Connect to Server",
+        show_message_box(self.panel, message, title=_tr.title("dlg.failed.title"),
                          icon="error")
         self.panel.render()
 

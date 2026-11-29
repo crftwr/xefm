@@ -19,6 +19,8 @@ from typing import Any, Callable, Optional
 from puikit.widgets import show_message_box
 
 from xefm import path_schemes
+from xefm import i18n as _i18n
+from xefm.i18n import core as _tr
 from xefm.log_manager import getLogger
 from xefm.progress_manager import OperationType
 from xefm.task import Task
@@ -138,7 +140,7 @@ def show_byte_comparison(panel: Any, tasks, left, right, *, config: Any = None,
         if result.error is not None:
             logger.warning(f"Compare {left} / {right}: {result.error}")
         show_message_box(panel, describe(left, right, result),
-                         title="Compare Files", icon="info", z=z,
+                         title=_tr.title("dlg.show_byte_comparison.title"), icon="info", z=z,
                          on_result=(lambda _label: on_close()) if on_close else None)
         panel.render()
 

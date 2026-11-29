@@ -265,12 +265,32 @@ class Text(str):
 
     english: str
     mnemonic: str | None
+    ident: str | None
 
-    def __new__(cls, shown: str, english: str, mnemonic: str | None = None):
+    def __new__(cls, shown: str, english: str, mnemonic: str | None = None,
+                ident: str | None = None):
         self = super().__new__(cls, shown)
         self.english = english
         self.mnemonic = mnemonic
+        self.ident = ident
         return self
+
+
+def ident(text) -> str | None:
+    """The ID ``text`` was looked up by, or None for plain text."""
+    return getattr(text, "ident", None)
+
+
+def is_button(label, button_id: str) -> bool:
+    """Whether ``label``, the answer a dialog reported, is the core button
+    ``button_id``. A dialog reports the button pressed as the object it was
+    given - a :class:`Text` carrying its ID - so the answer is the same in
+    every language; a plain string (a test, an agent pressing a button by
+    name) is matched by its English or the shown translation."""
+    found = ident(label)
+    if found is not None:
+        return found == button_id
+    return label in (core.english("button", button_id), str(core.button(button_id)))
 
 
 def take_mnemonic(text: str) -> tuple[str, str | None]:
@@ -422,10 +442,10 @@ class Translator:
                 found, letter = take_mnemonic(found)
             try:
                 return Text(found.format(**values) if values else found, shown_english,
-                            letter)
+                            letter, ident)
             except (KeyError, IndexError, ValueError) as e:
                 self._warn(kind, ident, f"the translation does not fit its values ({e})")
-        return Text(shown_english, shown_english, source_letter)
+        return Text(shown_english, shown_english, source_letter, ident)
 
     def english(self, kind: str, ident: str) -> str | None:
         """The English of ``ident`` of ``kind`` from ``en.toml``, whatever the

@@ -2617,8 +2617,8 @@ class XeFMApp:
             self.panel.render()
 
         show_input(self.panel,
-                   title="Install Extension — folder, .zip, URL or github:owner/repo",
-                   prompt="Source:", text=text, on_accept=accept, width=100.0)
+                   title=_tr.title("dlg.install_extension.title"),
+                   prompt=_tr.label("dlg.install_extension.prompt"), text=text, on_accept=accept, width=100.0)
         self.panel.render()
 
     #: Set while Install Extension fetches and checks a package; the worker
@@ -2710,7 +2710,7 @@ class XeFMApp:
 
         def answered(label: str) -> None:
             try:
-                if label != "Install":
+                if not _i18n.is_button(label, "dlg.pump_extension_fetch.button.install"):
                     report({"status": "declined", "message": "the user did not install it"})
                     return
                 try:
@@ -2741,8 +2741,8 @@ class XeFMApp:
             self.panel,
             "\n".join(asked + [f"From {source}", ""] + lines + warnings + pypi
                       + ["", "Extensions run inside XeFM with your permissions."]),
-            title=f"Install {manifest.name} {manifest.version}?",
-            icon="question", buttons=("Install", "Cancel"), default=1, cancel=1,
+            title=_tr.title("dlg.pump_extension_fetch.title", name=manifest.name, version=manifest.version),
+            icon="question", buttons=(_tr.button("dlg.pump_extension_fetch.button.install"), _tr.button("dlg.pump_extension_fetch.button.cancel")), default=1, cancel=1,
             on_result=answered))
         return True
 
@@ -2762,7 +2762,7 @@ class XeFMApp:
                  "newer versions.",
                  "Manage them from a shell with `xefm ext list | install | "
                  "uninstall | enable | disable | outdated | upgrade`."]
-        show_message_box(self.panel, "\n".join(rows), title="Extensions")
+        show_message_box(self.panel, "\n".join(rows), title=_tr.title("dlg.show_extensions.title"))
         self.panel.render()
 
     #: Set while Check for Extension Updates is looking or upgrading (#676);
@@ -2849,11 +2849,11 @@ class XeFMApp:
                     if current else ["No newer versions found."]) if outcome \
                 else ["No extension packages are installed."]
             show_message_box(self.panel, "\n".join(head + ([""] + notes if notes else [])),
-                             title="Extension Updates")
+                             title=_tr.title("dlg.pump_extension_updates.title"))
             return True
 
         def answered(label: str) -> None:
-            if label == "Upgrade":
+            if _i18n.is_button(label, "dlg.pump_extension_updates.button.upgrade"):
                 self._upgrade_extensions(newer)
             self.panel.render()
 
@@ -2863,8 +2863,9 @@ class XeFMApp:
             "\n".join(rows + ([""] + notes if notes else [])
                       + ["", "Each new version is checked before it replaces the "
                          "old one.", "Extensions run inside XeFM with your permissions."]),
-            title=f"Upgrade {len(newer)} extension{'s' if len(newer) > 1 else ''}?",
-            icon="question", buttons=("Upgrade", "Cancel"), default=0, cancel=1,
+            title=(_tr.title("dlg.pump_extension_updates.title_many", count=len(newer))
+                   if len(newer) > 1 else _tr.title("dlg.pump_extension_updates.title_one")),
+            icon="question", buttons=(_tr.button("dlg.pump_extension_updates.button.upgrade"), _tr.button("dlg.pump_extension_updates.button.cancel")), default=0, cancel=1,
             on_result=answered)
         return True
 
@@ -6212,12 +6213,10 @@ class XeFMApp:
             def show(panel, deliver):
                 show_message_box(
                     panel,
-                    f"{session.remote}\n\nchanged on the server since you "
-                    "opened it. Overwrite it with your edit?\n\nYour edit "
-                    f"stays in {session.local} either way.",
-                    title="Remote file changed", icon="warning",
-                    buttons=("Overwrite", "Keep Remote"), default=1, cancel=1,
-                    on_result=lambda label: deliver(label == "Overwrite"))
+                    _tr.message("dlg.upload_edits.message", remote=session.remote, local=session.local),
+                    title=_tr.title("dlg.upload_edits.title"), icon="warning",
+                    buttons=(_tr.button("dlg.upload_edits.button.overwrite"), _tr.button("dlg.upload_edits.button.keep_remote")), default=1, cancel=1,
+                    on_result=lambda label: deliver(_i18n.is_button(label, "dlg.upload_edits.button.overwrite")))
             return show
 
         def run(t: Task) -> dict:
@@ -6253,7 +6252,7 @@ class XeFMApp:
             if kept:
                 body = "\n\n".join(f"{s.remote}: {s.error}\nYour edit is in "
                                     f"{s.local}" for s in kept)
-                show_message_box(self.panel, body, title="Not uploaded",
+                show_message_box(self.panel, body, title=_tr.title("dlg.upload_edits.title2"),
                                  icon="error")
             self.panel.render()
 
@@ -6500,7 +6499,7 @@ class XeFMApp:
                 send(p["prompt"], p["agent"])
 
         show_filter_list(
-            self.panel, saved, title="Ask AI Agent",
+            self.panel, saved, title=_tr.title("dlg.ask_agent.title"),
             to_label=lambda p: p["name"],
             # What a row is: a skill, or a saved request (with the agent it
             # goes to, when it names one).
@@ -6510,8 +6509,7 @@ class XeFMApp:
             on_accept=accept,
             on_accept_text=send,
             field_label="Prompt:",
-            placeholder=("Type a request, or pick one below" if saved
-                         else "Type a request"),
+            placeholder=((_tr.label("dlg.ask_agent.placeholder_a") if saved else _tr.label("dlg.ask_agent.placeholder_b"))),
             z=70)
         self.panel.render()
 
@@ -6880,7 +6878,7 @@ class XeFMApp:
             self.panel.render()
 
         def open_dialog() -> None:
-            show_message_box(self.panel, "\n\n".join(lines), title="Allow?",
+            show_message_box(self.panel, "\n\n".join(lines), title=_tr.title("dlg.agent_chat_ask.title"),
                              icon="question", buttons=buttons, default=None,
                              cancel=len(buttons) - 1, markdown=True,
                              on_result=answered)
@@ -6904,8 +6902,8 @@ class XeFMApp:
             self.panel.render()
 
         def open_dialog() -> None:
-            show_message_box(self.panel, f"**{view.name}** has a plan:\n\n{plan}",
-                             title="Approve the plan?", icon="question", buttons=buttons,
+            show_message_box(self.panel, _tr.message("dlg.agent_chat_plan.message", name=view.name, plan=plan),
+                             title=_tr.title("dlg.agent_chat_plan.title"), icon="question", buttons=buttons,
                              default=None, cancel=len(buttons) - 1, markdown=True,
                              on_result=answered)
         self._on_screen_of(view, open_dialog)
@@ -7021,13 +7019,13 @@ class XeFMApp:
             return
 
         def answered(label: str) -> None:
-            if label == "Close":
+            if _i18n.is_button(label, "dlg.agent_chat_close_request.button.close"):
                 self._close_session(session)
             self.panel.render()
 
         show_message_box(
-            self.panel, f"{session.name} is working. Stop it and close the session?",
-            title="AI agent", icon="warning", buttons=("Close", "Cancel"),
+            self.panel, _tr.prompt("dlg.agent_chat_close_request.message", name=session.name),
+            title=_tr.title("dlg.agent_chat_close_request.title"), icon="warning", buttons=(_tr.button("dlg.agent_chat_close_request.button.close"), _tr.button("dlg.agent_chat_close_request.button.cancel")),
             default=1, cancel=1, on_result=answered)
         self.panel.render()
 
@@ -7637,13 +7635,13 @@ class XeFMApp:
             return
 
         def answered(label: str) -> None:
-            if label == "Close":
+            if _i18n.is_button(label, "dlg.session_close_request.button.close"):
                 self._close_session(session)
             self.panel.render()
 
         show_message_box(
-            self.panel, f"{session.name} is still running. Close it and stop it?",
-            title="Terminal", icon="warning", buttons=("Close", "Cancel"),
+            self.panel, _tr.prompt("dlg.session_close_request.message", name=session.name),
+            title=_tr.title("dlg.session_close_request.title"), icon="warning", buttons=(_tr.button("dlg.session_close_request.button.close"), _tr.button("dlg.session_close_request.button.cancel")),
             default=1, cancel=1, on_result=answered)
         self.panel.render()
 
@@ -7868,7 +7866,7 @@ class XeFMApp:
             self._rename_screen(item, back=self.screens)
             return True
 
-        dialog = show_filter_list(self.panel, items, title="Screens",
+        dialog = show_filter_list(self.panel, items, title=_tr.title("dlg.screens.title"),
                                   to_label=label, to_right=right, on_accept=accept,
                                   on_remove=remove, remove_label="close", on_rename=rename,
                                   z=70)
@@ -7904,7 +7902,7 @@ class XeFMApp:
             self._rename_screen(record, back=self.resume_agent)
             return True
 
-        show_filter_list(self.panel, closed, title="Resume AI Conversation",
+        show_filter_list(self.panel, closed, title=_tr.title("dlg.resume_agent.title"),
                          to_label=lambda r: f"{r.title} - {_short(r.cwd)}",
                          to_right=lambda r: f"{r.agent}, closed {ago(r.closed_at)}",
                          on_accept=lambda r: self._resume_agent(r),
@@ -7937,7 +7935,7 @@ class XeFMApp:
                     self._save_closed_agents()
             back()
 
-        show_input(self.panel, title="Rename", prompt="Name:", text=current,
+        show_input(self.panel, title=_tr.title("dlg.rename_screen.title"), prompt=_tr.label("dlg.rename_screen.prompt"), text=current,
                    on_accept=done, on_cancel=back)
         self.panel.render()
 
@@ -8072,7 +8070,7 @@ class XeFMApp:
         current = names.index(self._keymap_preset) \
             if self._keymap_preset in names else 0
         show_message_box(
-            self.panel, "\n".join(lines).rstrip(), title="Keymap",
+            self.panel, "\n".join(lines).rstrip(), title=_tr.title("dlg.keymap_dialog.title"),
             icon="question", buttons=tuple(buttons),
             default=0 if first_launch else current,
             cancel=None if first_launch else len(labels),
@@ -8134,7 +8132,7 @@ class XeFMApp:
                 self._set_layout(pane, value)
             self.panel.render()
 
-        show_choice_dialog(self.panel, "Layout", rows,
+        show_choice_dialog(self.panel, _tr.title("dlg.choose_layout.title"), rows,
                            current=layouts.layout_of(pane).name, on_result=chosen)
         self.panel.render()
 
@@ -8219,7 +8217,7 @@ class XeFMApp:
                                       if st else self.panel.render()))
             self.panel.render()
 
-        show_choice_dialog(self.panel, "Show", rows, on_result=picked)
+        show_choice_dialog(self.panel, _tr.title("dlg.choose_extras.title"), rows, on_result=picked)
         self.panel.render()
 
     def resolve_attribute(self) -> None:
@@ -8248,7 +8246,7 @@ class XeFMApp:
                 self._resolve(pane, name, targets)
             self.panel.render()
 
-        show_choice_dialog(self.panel, f"Resolve Attribute — {what}", rows,
+        show_choice_dialog(self.panel, _tr.title("dlg.resolve_attribute.title", what=what), rows,
                            on_result=chosen)
         self.panel.render()
 
@@ -8464,8 +8462,8 @@ class XeFMApp:
             else:
                 lines = [f"No program has {md_escape(what)} open."]
                 self.log_info(f"No program has {what} open")
-            show_message_box(self.panel, "\n".join(lines), title="Programs Using It",
-                             icon="info", buttons=("OK",), markdown=True)
+            show_message_box(self.panel, "\n".join(lines), title=_tr.title("dlg.show_file_users.title"),
+                             icon="info", buttons=(_tr.button("dlg.show_file_users.button.ok"),), markdown=True)
             self.panel.render()
 
         self.tasks.submit(task, self.panel, run=run, on_done=on_done)
@@ -8735,7 +8733,7 @@ class XeFMApp:
             if fill["cancel"] is not None:
                 fill["cancel"].set()
 
-        dialog = show_markdown(self.panel, source, title="Details", on_close=close)
+        dialog = show_markdown(self.panel, source, title=_tr.title("dlg.file_details.title"), on_close=close)
 
         if dir_roots or not fill["done"]:
             cache = {"src": source}
@@ -8822,13 +8820,13 @@ class XeFMApp:
 
         def answered(button: str) -> None:
             self.panel.render()
-            if button == "Open":
+            if _i18n.is_button(button, "dlg.open_items_with_os.button.open"):
                 self._open_entries(entries)
 
         show_message_box(self.panel,
-                         f"Open {len(entries)} items, each with its application?",
-                         title="Open With Default App", icon="question",
-                         buttons=("Open", "Cancel"), default=0, cancel=1,
+                         _tr.prompt("dlg.open_items_with_os.message", count=len(entries)),
+                         title=_tr.title("dlg.open_items_with_os.title"), icon="question",
+                         buttons=(_tr.button("dlg.open_items_with_os.button.open"), _tr.button("dlg.open_items_with_os.button.cancel")), default=0, cancel=1,
                          on_result=answered)
         self.panel.render()
 
@@ -8940,7 +8938,7 @@ class XeFMApp:
         if not candidates:
             message = ("No app can open all selected files." if len(files) > 1
                        else f"No app to open {files[0].name} with.")
-            show_message_box(self.panel, message, title="Open With", icon="info")
+            show_message_box(self.panel, message, title=_tr.title("dlg.open_with.title2"), icon="info")
             self.panel.render()
             return
         kind = open_with.type_key(paths)
@@ -8955,7 +8953,8 @@ class XeFMApp:
 
         show_filter_list(
             self.panel, candidates,
-            title=f"Open {self._files_label(files)} With",
+            title=(_tr.title("dlg.open_with.title", name=files[0].name) if len(files) == 1
+                   else _tr.title("dlg.open_with.title_many", count=len(files))),
             to_label=lambda c: c.name,
             to_right=lambda c: "default" if c.default else "",
             to_detail=lambda c: c.detail,
@@ -9314,27 +9313,26 @@ class XeFMApp:
 
             def answered_sessions(label: str) -> None:
                 self._quit_confirming = False
-                if label == "Quit":
+                if _i18n.is_button(label, "dlg.confirm_quit.button.quit"):
                     self._quit()
 
             show_message_box(
                 self.panel,
-                f"**{n}** terminal session{'' if n == 1 else 's'} "
-                f"{'is' if n == 1 else 'are'} still running a program. "
-                f"Quitting stops {'it' if n == 1 else 'them'}.",
-                title="Quit XeFM?", icon="warning", buttons=("Quit", "Cancel"),
+                (_tr.message("dlg.confirm_quit.sessions_one") if n == 1
+                 else _tr.message("dlg.confirm_quit.sessions_many", count=n)),
+                title=_tr.title("dlg.confirm_quit.title"), icon="warning", buttons=(_tr.button("dlg.confirm_quit.button.quit"), _tr.button("dlg.confirm_quit.button.cancel")),
                 default=1, cancel=1, on_result=answered_sessions, markdown=True)
             self.panel.render()
             return
         if not jobs:
             def answered(label: str) -> None:
                 self._quit_confirming = False
-                if label == "Quit":
+                if _i18n.is_button(label, "dlg.confirm_quit.button.quit"):
                     self._quit()
 
             show_message_box(
-                self.panel, "Quit XeFM?", title="Confirm", icon="warning",
-                buttons=("Quit", "Cancel"), default=0, cancel=1,
+                self.panel, _tr.prompt("dlg.confirm_quit.message"), title=_tr.title("dlg.confirm_quit.title3"), icon="warning",
+                buttons=(_tr.button("dlg.confirm_quit.button.quit"), _tr.button("dlg.confirm_quit.button.cancel")), default=0, cancel=1,
                 on_result=answered,
             )
             self.panel.render()
@@ -9343,7 +9341,7 @@ class XeFMApp:
 
         def on_result(label: str) -> None:
             self._quit_confirming = False
-            if label == "Quit":
+            if _i18n.is_button(label, "dlg.confirm_quit.button.quit"):
                 # Let each worker reach its next checkpoint and remove the
                 # file it was half-way through, rather than die mid-write.
                 if not self.tasks.cancel_all(timeout=3.0):
@@ -9353,12 +9351,13 @@ class XeFMApp:
 
         show_message_box(
             self.panel,
-            f"**{n}** job{'' if n == 1 else 's'} "
-            f"{'is' if n == 1 else 'are'} still running or queued. Quitting "
-            f"stops {'it' if n == 1 else 'them'} part-way."
-            + (f" **{len(sessions)}** busy terminal session"
-               f"{'' if len(sessions) == 1 else 's'} stop too." if sessions else ""),
-            title="Quit XeFM?", icon="warning", buttons=("Quit", "Cancel"),
+            (_tr.message("dlg.confirm_quit.jobs_one") if n == 1
+             else _tr.message("dlg.confirm_quit.jobs_many", count=n))
+            + ((" " + (_tr.message("dlg.confirm_quit.and_sessions_one") if len(sessions) == 1
+                       else _tr.message("dlg.confirm_quit.and_sessions_many",
+                                        count=len(sessions))))
+               if sessions else ""),
+            title=_tr.title("dlg.confirm_quit.title"), icon="warning", buttons=(_tr.button("dlg.confirm_quit.button.quit"), _tr.button("dlg.confirm_quit.button.cancel")),
             default=1, cancel=1, on_result=on_result, markdown=True)
         self.panel.render()
 
@@ -9560,7 +9559,7 @@ class XeFMApp:
             else:
                 self._confirm_similar_scan(method, None)
 
-        show_choice_dialog(self.panel, "Find Similar Files", rows, on_result=chosen)
+        show_choice_dialog(self.panel, _tr.title("dlg.find_similar.title"), rows, on_result=chosen)
         self.panel.render()
 
     #: What each threshold step means, for the threshold question (#889).
@@ -9588,8 +9587,8 @@ class XeFMApp:
             if value is None:
                 return
             if value == "other":
-                show_input(self.panel, title=f"{similar_scan.LABELS[method]} — Threshold",
-                           prompt="Similarity from 0 to 1 (1 = the same):",
+                show_input(self.panel, title=_tr.title("dlg.ask_similar_threshold.title", label=similar_scan.LABELS[method]),
+                           prompt=_tr.label("dlg.ask_similar_threshold.prompt"),
                            text=fmt(standard), on_accept=typed,
                            validate=lambda t: None if similar_scan.parse_threshold(t) is not None
                            else "Enter a number from 0 to 1")
@@ -9597,7 +9596,7 @@ class XeFMApp:
                 return
             self._confirm_similar_scan(method, value)
 
-        show_choice_dialog(self.panel, f"{similar_scan.LABELS[method]} — Threshold",
+        show_choice_dialog(self.panel, _tr.title("dlg.ask_similar_threshold.title", label=similar_scan.LABELS[method]),
                            rows, current=standard, on_result=picked)
         self.panel.render()
 
@@ -9662,7 +9661,7 @@ class XeFMApp:
                                      (f"{len(selected)} selected item(s)" if selected
                                       else str(pane["path"])))
 
-        show_message_box(self.panel, "\n".join(lines), title="Find Similar Files",
+        show_message_box(self.panel, "\n".join(lines), title=_tr.title("dlg.confirm_similar_scan.title"),
                          icon="question", buttons=buttons, default=0,
                          cancel=len(buttons) - 1, on_result=answered, markdown=True)
         self.panel.render()
@@ -9703,7 +9702,7 @@ class XeFMApp:
                     self._show_scan_log(job)
                 self.panel.render()
 
-            show_choice_dialog(self.panel, f"{job.title} — {job.progress_text()}",
+            show_choice_dialog(self.panel, _tr.title("dlg.open_scan.title", title=job.title, progress_text=job.progress_text()),
                                rows, on_result=act)
             return
         job.mark_seen()
@@ -9820,7 +9819,7 @@ class XeFMApp:
             self._refresh_scans()
             return True
 
-        show_choice_dialog(self.panel, "Background Jobs", rows(), on_result=chosen,
+        show_choice_dialog(self.panel, _tr.title("dlg.show_jobs.title"), rows(), on_result=chosen,
                            refresh=rows, on_remove=remove, remove_label="delete scan")
         self.panel.render()
 
@@ -9836,16 +9835,17 @@ class XeFMApp:
         rows = list(favorites.get_favorites())
         if not rows:
             key = keys_label_for_action("add_favorite")
-            hint = f" Press {key} to add one." if key else ""
-            show_message_box(self.panel, f"No favorites yet.{hint}",
-                             title="Favorites", icon="info")
+            show_message_box(self.panel,
+                             (_tr.message("dlg.show_favorites.message_key", key=key) if key
+                              else _tr.message("dlg.show_favorites.message")),
+                             title=_tr.title("dlg.show_favorites.title2"), icon="info")
             self.panel.render()
             return
 
         # Middle-elide the "name — path" rows so a long path keeps its tail (the
         # leaf directory) rather than being clipped away (issue #211).
         show_filter_list(
-            self.panel, rows, title="Go to Favorite",
+            self.panel, rows, title=_tr.title("dlg.show_favorites.title"),
             to_label=lambda row: f"{row.name}  —  {row.path}",
             on_accept=self._jump_to_favorite,
             on_remove=self._forget_favorite,
@@ -9914,7 +9914,7 @@ class XeFMApp:
             elif kind == "tag-manage":
                 self._manage_tags(pane["path"])
 
-        show_choice_dialog(self.panel, "Bookmark or Tag", candidates,
+        show_choice_dialog(self.panel, _tr.title("dlg.add_favorite.title"), candidates,
                            on_result=on_result)
         self.panel.render()
 
@@ -10198,8 +10198,8 @@ class XeFMApp:
                 ask(0)
 
             what = targets[0].name if len(targets) == 1 else f"{len(targets)} items"
-            show_input(self.panel, title=f"Tags — {what}",
-                       prompt="Tags, separated by commas:",
+            show_input(self.panel, title=_tr.title("dlg.edit_tags.title", what=what),
+                       prompt=_tr.label("dlg.edit_tags.prompt"),
                        text=", ".join(t.name for t in shared), on_accept=accept,
                        region=self._active_pane_region())
             self.panel.render()
@@ -10218,7 +10218,7 @@ class XeFMApp:
                 return
             then(color)
 
-        show_choice_dialog(self.panel, f"Color of tag {name}", rows,
+        show_choice_dialog(self.panel, _tr.title("dlg.choose_tag_color.title", name=name), rows,
                            current=current, on_result=on_result)
         self.panel.render()
 
@@ -10242,7 +10242,7 @@ class XeFMApp:
                 return
             self._manage_tag(root, store, tag)
 
-        show_choice_dialog(self.panel, "Manage Tags",
+        show_choice_dialog(self.panel, _tr.title("dlg.manage_tags.title"),
                            [(tag, [_tag_dot(tag.color), f" {tag.name}"]) for tag in known],
                            on_result=on_result)
         self.panel.render()
@@ -10266,7 +10266,7 @@ class XeFMApp:
             else:
                 self.panel.render()
 
-        show_choice_dialog(self.panel, f"Tag {tag.name}", rows, on_result=on_result)
+        show_choice_dialog(self.panel, _tr.title("dlg.manage_tag.title", name=tag.name), rows, on_result=on_result)
         self.panel.render()
 
     def _find_tagged(self, t, root, store, name: str) -> tuple[list, str]:
@@ -10325,7 +10325,7 @@ class XeFMApp:
                 return
             self._rename_tag(root, store, tag, names[0])
 
-        show_input(self.panel, title=f"Rename Tag {tag.name}", prompt="New name:",
+        show_input(self.panel, title=_tr.title("dlg.ask_tag_rename.title", name=tag.name), prompt=_tr.label("dlg.ask_tag_rename.prompt"),
                    text=tag.name, on_accept=accept, region=self._active_pane_region())
         self.panel.render()
 
@@ -10379,7 +10379,7 @@ class XeFMApp:
                 return
 
             def answered(label: str) -> None:
-                if label == "Delete":
+                if _i18n.is_button(label, "dlg.delete_tag.button.delete"):
                     self._drop_known_tag(name)
                     self._untag_all(store, paths, name, where)
                 else:
@@ -10387,9 +10387,9 @@ class XeFMApp:
 
             show_message_box(
                 self.panel,
-                f"Remove tag {name} from {len(paths)} item(s) {where}?",
-                title="Delete Tag", icon="warning",
-                buttons=("Delete", "Cancel"), default=1, cancel=1,
+                _tr.prompt("dlg.delete_tag.message", name=name, count=len(paths), where=where),
+                title=_tr.title("dlg.delete_tag.title"), icon="warning",
+                buttons=(_tr.button("dlg.delete_tag.button.delete"), _tr.button("dlg.delete_tag.button.cancel")), default=1, cancel=1,
                 on_result=answered)
             self.panel.render()
 
@@ -10423,7 +10423,7 @@ class XeFMApp:
             return
         rows = self._known_tags()
         show_filter_list(
-            self.panel, rows, title="Search Tags",
+            self.panel, rows, title=_tr.title("dlg.show_tag_search.title"),
             to_label=lambda tag: tag.name,
             to_marks=lambda tag: [_tag_dot(tag.color)],
             on_accept=lambda tag: self.find_by_tag(tag.name),
@@ -10533,8 +10533,8 @@ class XeFMApp:
 
         default = existing.name if existing else (path.name or str(path))
         show_input(self.panel,
-                   title="Rename Favorite" if existing else "Add to Favorites",
-                   prompt="Name:", text=default, on_accept=accept,
+                   title=(_tr.title("dlg.name_favorite.title_a") if existing else _tr.title("dlg.name_favorite.title_b")),
+                   prompt=_tr.label("dlg.name_favorite.prompt"), text=default, on_accept=accept,
                    on_cancel=self.panel.render,
                    validate=lambda t: None if t.strip() else "Name cannot be empty",
                    region=self._active_pane_region())
@@ -10734,7 +10734,7 @@ class XeFMApp:
             drives.insert(0, {"name": "Connect to Server…", "path": "",
                               "action": "connect_server"})
         self._drives_dialog = show_filter_list(
-            self.panel, drives, title="Drives",
+            self.panel, drives, title=_tr.title("dlg.show_drives.title"),
             to_label=self._drive_label,
             on_accept=self._go_to_drive,
             on_remove=self._drive_remove,
@@ -10768,8 +10768,8 @@ class XeFMApp:
         if not netmount.is_supported():
             show_message_box(
                 self.panel,
-                "Connecting to a server is only available on macOS and Windows.",
-                title="Connect to Server", icon="info")
+                _tr.message("dlg.show_connect_server.message"),
+                title=_tr.title("dlg.show_connect_server.title"), icon="info")
             self.panel.render()
             return
         open_connect_server(self.panel, on_connected=self._connected_to_server,
@@ -10841,7 +10841,7 @@ class XeFMApp:
                               f"{info.path}")
             else:
                 show_message_box(self.panel, str(error),
-                                 title="Eject" if ejecting else "Disconnect",
+                                 title=(_tr.title("dlg.release_volume.title_a") if ejecting else _tr.title("dlg.release_volume.title_b")),
                                  icon="error")
             self.panel.render()
 
@@ -11265,7 +11265,7 @@ class XeFMApp:
             doc = None
         if doc is not None and doc.provisional:
             def on_result(label: str) -> None:
-                if label == "Open":
+                if _i18n.is_button(label, "dlg.reveal_selected_targets.button.open"):
                     go()
                 self.panel.render()
 
@@ -11274,7 +11274,7 @@ class XeFMApp:
                 f"This tree is still being written ({doc.progress_text() or 'in progress'}), "
                 f"and its groups may change.\n\nOpen the **{len(targets)}** selected "
                 f"file(s) in the other pane anyway?",
-                title="Provisional groups", icon="warning", buttons=("Open", "Cancel"),
+                title=_tr.title("dlg.reveal_selected_targets.title"), icon="warning", buttons=(_tr.button("dlg.reveal_selected_targets.button.open"), _tr.button("dlg.reveal_selected_targets.button.cancel")),
                 default=1, cancel=1, on_result=on_result, markdown=True)
             self.panel.render()
             return True
@@ -11518,15 +11518,15 @@ class XeFMApp:
         :meth:`_forget_history_path`."""
         items = self._recent_dirs_most_recent_first()
         if not items:
-            show_message_box(self.panel, "No directory history yet.",
-                             title="History", icon="info")
+            show_message_box(self.panel, _tr.message("dlg.show_history.message"),
+                             title=_tr.title("dlg.show_history.title"), icon="info")
             self.panel.render()
             return
         # Middle-elide long paths ("/Users/…/deep/dir") so the tail — the actual
         # destination directory — stays visible, instead of an end clip that
         # hides it (issue #211).
         show_filter_list(
-            self.panel, items, title="History", to_label=lambda p: p,
+            self.panel, items, title=_tr.title("dlg.show_history.title"), to_label=lambda p: p,
             on_accept=self._go_to_history, on_remove=self._forget_history_path,
             region=self._active_pane_region(), elide_where="middle")
         self.panel.render()
@@ -11546,12 +11546,12 @@ class XeFMApp:
         EOF."""
         programs = getattr(self.config, "PROGRAMS", None) or []
         if not programs:
-            show_message_box(self.panel, "No external programs configured.",
-                             title="Programs", icon="info")
+            show_message_box(self.panel, _tr.message("dlg.show_programs.message"),
+                             title=_tr.title("dlg.show_programs.title2"), icon="info")
             self.panel.render()
             return
         show_filter_list(
-            self.panel, programs, title="External Programs",
+            self.panel, programs, title=_tr.title("dlg.show_programs.title"),
             to_label=lambda p: p.get("name", "?"),
             on_accept=self._run_program, region=self._active_pane_region())
         self.panel.render()
@@ -11793,7 +11793,7 @@ class XeFMApp:
                 self._relist(pane, on_ready=lambda p: self._select_by_name(p, top))
             self.panel.render()
 
-        show_input(self.panel, title="New Directory", prompt="Name:",
+        show_input(self.panel, title=_tr.title("dlg.create_directory.title"), prompt=_tr.label("dlg.create_directory.prompt"),
                    on_accept=accept, validate=validate,
                    completer=FilepathCompleter(base_directory=str(pane["path"]),
                                                show_hidden=self.flm.show_hidden),
@@ -11826,7 +11826,7 @@ class XeFMApp:
                 self._relist(pane, on_ready=lambda p: self._select_by_name(p, name))
             self.panel.render()
 
-        show_input(self.panel, title="New File", prompt="Name:",
+        show_input(self.panel, title=_tr.title("dlg.create_file.title"), prompt=_tr.label("dlg.create_file.prompt"),
                    on_accept=accept, validate=validate,
                    completer=FilepathCompleter(base_directory=str(pane["path"]),
                                                show_hidden=self.flm.show_hidden),
@@ -11853,13 +11853,12 @@ class XeFMApp:
                 self.log_info(f"Could not create {folder}: {exc}")
             show_message_box(
                 self.panel,
-                f"No templates yet.\n\nPut the files and folders you want to "
-                f"start from in:\n\n`{folder}`",
-                title="New from Template", icon="info")
+                _tr.message("dlg.create_from_template.message", folder=folder),
+                title=_tr.title("dlg.create_from_template.title"), icon="info")
             self.panel.render()
             return
         show_filter_list(
-            self.panel, found, title="New from Template",
+            self.panel, found, title=_tr.title("dlg.create_from_template.title"),
             to_label=lambda t: t.display,
             on_accept=lambda t: self._name_from_template(pane, t),
             region=self._active_pane_region())
@@ -11884,7 +11883,7 @@ class XeFMApp:
         def accept(name: str) -> None:
             self._write_from_template(pane, directory, template, name.strip())
 
-        show_input(self.panel, title="New from Template", prompt="Name:",
+        show_input(self.panel, title=_tr.title("dlg.name_from_template.title"), prompt=_tr.label("dlg.name_from_template.prompt"),
                    text=initial, on_accept=accept, validate=validate,
                    select_range=_stem_selection(initial, template.is_dir),
                    region=self._active_pane_region())
@@ -11984,7 +11983,7 @@ class XeFMApp:
                 self._relist(pane, on_ready=lambda p: self._select_by_name(p, name))
             self.panel.render()
 
-        show_input(self.panel, title="Rename", prompt="Rename to:", text=original,
+        show_input(self.panel, title=_tr.title("dlg.rename.title"), prompt=_tr.label("dlg.rename.prompt"), text=original,
                    on_accept=accept, validate=validate, select_range=select_range,
                    completer=FilepathCompleter(base_directory=str(entry.parent),
                                                show_hidden=self.flm.show_hidden),
@@ -12074,17 +12073,16 @@ class XeFMApp:
             # window of its own, still open — always so in desktop mode, where
             # it is detached. Wait for the user to say so.
             def answered(label: str) -> None:
-                if label == "Apply":
+                if _i18n.is_button(label, "dlg.rename_edit_round.button.apply"):
                     self._review_rename_list(pane, files, list_path, argv)
                 else:
                     self._discard_rename_list(list_path, "Rename cancelled")
 
             show_message_box(
                 self.panel,
-                f"Edit the names in your editor and save the file, then "
-                f"choose Apply.\n\n{list_path}",
-                title="Rename in Editor", icon="info",
-                buttons=("Apply", "Cancel"), default=0, cancel=1,
+                _tr.message("dlg.rename_edit_round.message", list_path=list_path),
+                title=_tr.title("dlg.rename_edit_round.title"), icon="info",
+                buttons=(_tr.button("dlg.rename_edit_round.button.apply"), _tr.button("dlg.rename_edit_round.button.cancel")), default=0, cancel=1,
                 on_result=answered)
             self.panel.render()
             return
@@ -12118,18 +12116,18 @@ class XeFMApp:
         plan = parse_plan(files, text)
 
         def again_or_cancel(label: str) -> None:
-            if label == "Edit Again":
+            if _i18n.is_button(label, "dlg.review_rename_list.button.edit_again"):
                 self._rename_edit_round(pane, files, list_path, argv,
                                         self._read_rename_list(list_path))
-            elif label == "Rename":
+            elif _i18n.is_button(label, "dlg.review_rename_list.button.rename"):
                 self._apply_rename_plan(pane, plan, list_path)
             else:
                 self._discard_rename_list(list_path, "Rename cancelled")
 
         if not plan.ok:
             show_message_box(self.panel, "\n".join(plan.errors),
-                             title="Cannot rename", icon="error",
-                             buttons=("Edit Again", "Cancel"), default=0,
+                             title=_tr.title("dlg.review_rename_list.title2"), icon="error",
+                             buttons=(_tr.button("dlg.review_rename_list.button.edit_again"), _tr.button("dlg.review_rename_list.button.cancel")), default=0,
                              cancel=1, on_result=again_or_cancel)
             self.panel.render()
             return
@@ -12142,9 +12140,9 @@ class XeFMApp:
         if more:
             rows.append(f"… and {more} more")
         show_message_box(self.panel, "\n".join(rows),
-                         title=f"Rename {len(plan.renames)} item(s)?",
+                         title=_tr.title("dlg.review_rename_list.title", count=len(plan.renames)),
                          icon="question",
-                         buttons=("Rename", "Edit Again", "Cancel"), default=0,
+                         buttons=(_tr.button("dlg.review_rename_list.button.rename"), _tr.button("dlg.review_rename_list.button.edit_again"), _tr.button("dlg.review_rename_list.button.cancel")), default=0,
                          cancel=2, on_result=again_or_cancel)
         self.panel.render()
 
@@ -12185,7 +12183,7 @@ class XeFMApp:
             return
 
         def answered(label: str) -> None:
-            if label != "Rename":
+            if not _i18n.is_button(label, "dlg.rename_for_api.button.rename"):
                 self.log_info("Rename cancelled")
                 on_complete(None, [])
                 self.panel.render()
@@ -12214,8 +12212,8 @@ class XeFMApp:
         if more:
             rows.append(f"… and {more} more")
         show_message_box(self.panel, "\n".join(rows),
-                         title=f"Rename {len(plan.renames)} item(s)?",
-                         icon="question", buttons=("Rename", "Cancel"),
+                         title=_tr.title("dlg.rename_for_api.title", count=len(plan.renames)),
+                         icon="question", buttons=(_tr.button("dlg.rename_for_api.button.rename"), _tr.button("dlg.rename_for_api.button.cancel")),
                          default=0, cancel=1, on_result=answered)
         self.panel.render()
 
@@ -12296,7 +12294,7 @@ class XeFMApp:
 
         def prompt(error: str | None = None) -> None:
             show_input(
-                self.panel, title="Password Required",
+                self.panel, title=_tr.title("dlg.ensure_archive_password.title"),
                 prompt=error or f"Password for {archive_name}:", password=True,
                 on_accept=accept, on_cancel=self.panel.render, select_all=False,
                 region=self._active_pane_region())
@@ -12661,23 +12659,25 @@ class XeFMApp:
             self.log_info("The clipboard is empty")
             self.panel.render()
             return
-        verb = "Cut" if contents.cut else "Copied"
-        where = " (from another application)" if contents.from_other_app else ""
+        where = _tr.label("dlg.clipboard_show.from_other_app") if contents.from_other_app else ""
         shown = [str(p) for p in contents.paths[:self._CLIPBOARD_SHOW_MAX]]
         more = len(contents.paths) - len(shown)
         lines = shown + ([f"… and {more} more"] if more else [])
 
         def answered(label: str) -> None:
-            if label == "Paste Here":
+            if _i18n.is_button(label, "dlg.clipboard_show.button.paste_here"):
                 self.clipboard_paste()
-            elif label == "Clear":
+            elif _i18n.is_button(label, "dlg.clipboard_show.button.clear"):
                 self.clipboard_clear()
             self.panel.render()
 
         show_message_box(
             self.panel, "\n".join(lines),
-            title=f"{verb}: {len(contents.paths)} item(s){where}",
-            icon="info", buttons=("Paste Here", "Clear", "Close"),
+            title=(_tr.title("dlg.clipboard_show.title_cut", count=len(contents.paths), where=where)
+                   if contents.cut else
+                   _tr.title("dlg.clipboard_show.title_copied", count=len(contents.paths),
+                             where=where)),
+            icon="info", buttons=(_tr.button("dlg.clipboard_show.button.paste_here"), _tr.button("dlg.clipboard_show.button.clear"), _tr.button("dlg.clipboard_show.button.close")),
             default=0, cancel=2, on_result=answered)
         self.panel.render()
 
@@ -12760,7 +12760,7 @@ class XeFMApp:
 
         show_history_input(
             self.panel, self._list_command_history(),
-            title="Open List from Command", prompt="Command:",
+            title=_tr.title("dlg.open_list_from_command.title"), prompt=_tr.label("dlg.open_list_from_command.prompt"),
             accept_label="run", on_accept=run,
             on_remove=self._forget_list_command, on_cancel=self.panel.render,
             region=self._active_pane_region())
@@ -13260,6 +13260,20 @@ class XeFMApp:
                     and str(pane["path"]) in dirs):
                 self._relist(pane)
 
+    #: The error dialog's title per operation (#882): the verb is English in
+    #: the code that runs the operation, so it picks an ID here.
+    _OP_ERROR_TITLES = {
+        "Copy": _ids.title("dlg.op_errors.copy"),
+        "Move": _ids.title("dlg.op_errors.move"),
+        "Duplicate": _ids.title("dlg.op_errors.duplicate"),
+        "Trash": _ids.title("dlg.op_errors.trash"),
+        "Delete": _ids.title("dlg.op_errors.delete"),
+    }
+
+    def _op_errors_title(self, verb: str) -> str:
+        ident = self._OP_ERROR_TITLES.get(verb)
+        return _tr.title(ident) if ident else _tr.title("dlg.op_errors.other", verb=verb)
+
     def _report_op_failures(self, verb: str, result: dict, z: int = 70, *,
                             retry: bool = True) -> None:
         """Pop a message box naming the items that failed (and why), so a failure
@@ -13279,17 +13293,17 @@ class XeFMApp:
         if body is None:
             return
         if again is None:
-            show_message_box(self.panel, body, title=f"{verb} — errors",
-                             icon="warning", buttons=("OK",), markdown=True, z=z)
+            show_message_box(self.panel, body, title=self._op_errors_title(verb),
+                             icon="warning", buttons=(_tr.button("dlg.report_op_failures.button.ok"),), markdown=True, z=z)
             return
 
         def answered(label: str) -> None:
-            if label == "Retry":
+            if _i18n.is_button(label, "dlg.report_op_failures.button.retry"):
                 again()
             self.panel.render()
 
-        show_message_box(self.panel, body, title=f"{verb} — errors",
-                         icon="warning", buttons=("Retry", "OK"), default=0,
+        show_message_box(self.panel, body, title=self._op_errors_title(verb),
+                         icon="warning", buttons=(_tr.button("dlg.report_op_failures.button.retry"), _tr.button("dlg.report_op_failures.button.ok")), default=0,
                          cancel=1, on_result=answered, markdown=True, z=z)
 
     def _transfer(self, kind: str) -> bool:
@@ -13439,7 +13453,13 @@ class XeFMApp:
         start = current if dst_pane.get("virtual") else str(dst_pane["path"])
         sep = os.sep if self._is_local(start) else "/"
         initial = start if start.endswith(sep) else start + sep
-        show_input(self.panel, title=f"{verb} to Path", prompt=f"{verb} to:", text=initial,
+        copying = kind == "copy"
+        show_input(self.panel,
+                   title=(_tr.title("dlg.transfer_to_path.title_copy") if copying
+                          else _tr.title("dlg.transfer_to_path.title_move")),
+                   prompt=(_tr.label("dlg.transfer_to_path.prompt_copy") if copying
+                           else _tr.label("dlg.transfer_to_path.prompt_move")),
+                   text=initial,
                    on_accept=accept, validate=validate, select_all=False,
                    completer=FilepathCompleter(base_directory=current, directories_only=True,
                                                show_hidden=self.flm.show_hidden),
@@ -14286,10 +14306,10 @@ class XeFMApp:
 
             if archive_path.exists():
                 show_message_box(
-                    self.panel, f"`{name}` already exists in the other pane. Overwrite?",
-                    title="Create Archive", icon="warning", buttons=("Overwrite", "Cancel"),
+                    self.panel, _tr.prompt("dlg.create_archive.message", name=name),
+                    title=_tr.title("dlg.create_archive.title"), icon="warning", buttons=(_tr.button("dlg.create_archive.button.overwrite"), _tr.button("dlg.create_archive.button.cancel")),
                     default=1, cancel=1, markdown=True,
-                    on_result=lambda l: go() if l == "Overwrite" else self.panel.render())
+                    on_result=lambda l: go() if _i18n.is_button(l, "dlg.create_archive.button.overwrite") else self.panel.render())
                 self.panel.render()
             else:
                 go()
@@ -14297,7 +14317,7 @@ class XeFMApp:
         def validate(name: str) -> str | None:
             return None if name.strip() else "Archive name cannot be empty"
 
-        show_input(self.panel, title="Create Archive", prompt="Archive filename:",
+        show_input(self.panel, title=_tr.title("dlg.create_archive.title"), prompt=_tr.label("dlg.create_archive.prompt"),
                    text=initial, on_accept=accept, validate=validate, select_all=False,
                    completer=FilepathCompleter(base_directory=str(dest_dir),
                                                show_hidden=self.flm.show_hidden),
@@ -14365,7 +14385,7 @@ class XeFMApp:
             same ``z + 5`` the conflict dialog uses). Cancelling delivers None."""
             def show(panel, deliver) -> None:
                 show_input(
-                    panel, title="Extract Archive",
+                    panel, title=_tr.title("dlg.extract_archive.title"),
                     prompt=error or f"Password for {entry.name}:", password=True,
                     on_accept=deliver, on_cancel=lambda: deliver(None),
                     select_all=False, region=self._active_pane_region(), z=75)
@@ -14559,9 +14579,9 @@ class XeFMApp:
                     message += (f"\n\n{len(existing)} destination(s) exist; "
                                 f"files may be overwritten.")
             show_message_box(
-                self.panel, message, title="Extract Archive", icon="info",
-                buttons=("Extract", "Cancel"), default=0, cancel=1, markdown=True,
-                on_result=lambda l: go() if l == "Extract" else self.panel.render())
+                self.panel, message, title=_tr.title("dlg.extract_archive.title"), icon="info",
+                buttons=(_tr.button("dlg.extract_archive.button.extract"), _tr.button("dlg.extract_archive.button.cancel")), default=0, cancel=1, markdown=True,
+                on_result=lambda l: go() if _i18n.is_button(l, "dlg.extract_archive.button.extract") else self.panel.render())
             self.panel.render()
         else:
             go()
@@ -14617,7 +14637,7 @@ class XeFMApp:
 
         items = [self._FILTER_CLEAR, *filters.rows(), *self._filter_history()]
         show_history_input(
-            self.panel, items, title="Filter", prompt="Pattern:",
+            self.panel, items, title=_tr.title("dlg.enter_filter.title"), prompt=_tr.label("dlg.enter_filter.prompt"),
             heading="Filters and history", accept_label="apply",
             to_label=lambda v: v.label if isinstance(v, filters.Row) else v,
             to_text=text_of, on_accept=apply,
@@ -14842,8 +14862,8 @@ class XeFMApp:
 
         show_history_input(
             self.panel, [*filters.rows(), *self._filter_history()],
-            title="Select by Pattern" if select else "Unselect by Pattern",
-            prompt="Pattern:", heading="Filters and history",
+            title=(_tr.title("dlg.select_by_pattern.title_a") if select else _tr.title("dlg.select_by_pattern.title_b")),
+            prompt=_tr.label("dlg.select_by_pattern.prompt"), heading="Filters and history",
             accept_label="select" if select else "unselect",
             to_label=lambda v: v.label if isinstance(v, filters.Row) else v,
             to_text=lambda v: v.name if isinstance(v, filters.Row) else v,
@@ -14980,7 +15000,7 @@ class XeFMApp:
         # a child name. Remote URIs always use ``/``, whatever os.sep is.
         sep = os.sep if self._is_local(current) else "/"
         initial = current if current.endswith(sep) else current + sep
-        show_input(self.panel, title="Jump to Path", prompt="Path:", text=initial,
+        show_input(self.panel, title=_tr.title("dlg.jump_to_path.title"), prompt=_tr.label("dlg.jump_to_path.prompt"), text=initial,
                    on_accept=accept, validate=validate, select_all=False,
                    completer=FilepathCompleter(base_directory=current, directories_only=False,
                                                show_hidden=self.flm.show_hidden),
@@ -15790,7 +15810,7 @@ class XeFMApp:
         desktop backends, not just auto-detected by the terminal (#307).
         """
         show_message_box(self.panel, self._about_text(),
-                         title="About XeFM", icon="info", buttons=("OK",),
+                         title=_tr.title("dlg.show_about.title"), icon="info", buttons=(_tr.button("dlg.show_about.button.ok"),),
                          markdown=True)
         self.panel.render()
 
@@ -15849,14 +15869,14 @@ class XeFMApp:
         self._update_check_busy = False
         if isinstance(outcome, Exception):
             self.log_info(f"Check for Updates failed: {outcome}")
-            show_message_box(self.panel, f"Could not reach PyPI: {outcome}",
-                             title="Check for Updates", icon="warning")
+            show_message_box(self.panel, _tr.message("dlg.show_update_check.message", outcome=outcome),
+                             title=_tr.title("dlg.show_update_check.title2"), icon="warning")
             self.panel.render()
             return
         if not outcome.available:
             self.log_info(f"XeFM {outcome.current} is the latest version")
-            show_message_box(self.panel, f"XeFM {outcome.current} is the latest version.",
-                             title="Check for Updates", icon="info")
+            show_message_box(self.panel, _tr.message("dlg.show_update_check.message2", current=outcome.current),
+                             title=_tr.title("dlg.show_update_check.title3"), icon="info")
             self.panel.render()
             return
         self.log_info(f"XeFM {outcome.latest} is available (this is {outcome.current})")
@@ -15864,12 +15884,12 @@ class XeFMApp:
                 + updates.upgrade_instructions(outcome.kind, outcome.latest))
 
         def answered(label: str) -> None:
-            if label == "Release Notes":
+            if _i18n.is_button(label, "dlg.show_update_check.button.release_notes"):
                 self._open_link(updates.release_notes_url(outcome.latest),
                                 f"the XeFM {outcome.latest} release notes")
 
-        show_message_box(self.panel, body, title="Update Available", icon="info",
-                         buttons=("Release Notes", "Close"), default=0, cancel=1,
+        show_message_box(self.panel, body, title=_tr.title("dlg.show_update_check.title"), icon="info",
+                         buttons=(_tr.button("dlg.show_update_check.button.release_notes"), _tr.button("dlg.show_update_check.button.close")), default=0, cancel=1,
                          markdown=True, on_result=answered)
         self.panel.render()
 

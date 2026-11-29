@@ -57,6 +57,8 @@ from xefm.actions import IMAGE_VIEWER as _CONTEXT
 from xefm.config import (find_action_for_event, format_key_for_display,
                         get_keys_for_action)
 from xefm.dialog_geometry import animate_viewer_open, close_viewer
+from xefm import i18n as _i18n
+from xefm.i18n import core as _tr
 from xefm.log_manager import getLogger
 from xefm.text_dialog import keys_markdown, show_markdown
 from xefm.hint_bar import click_hint, key
@@ -944,7 +946,7 @@ class ImageViewer(Widget):
             (_keys_display("quit", "q") + " / Esc", "close"),
         ]
         show_markdown(self._panel, keys_markdown(rows),
-                      title="Image Viewer — Keys", z=self._child_z)
+                      title=_tr.title("dlg.show_help.title"), z=self._child_z)
 
 
 def show_image_viewer(panel: Any, path, siblings: Sequence | None = None,

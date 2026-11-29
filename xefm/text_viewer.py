@@ -44,6 +44,8 @@ from xefm.hint_bar import click_hint, draw_hints, key
 from xefm.isearch_bar import ViewerISearch, match_scroll_top
 from xefm import lexer_registry
 from xefm.lexer_registry import PYGMENTS as _PYGMENTS
+from xefm import i18n as _i18n
+from xefm.i18n import core as _tr
 from xefm.log_manager import getLogger
 from xefm import migemo_search
 from xefm.text_dialog import keys_markdown, show_markdown
@@ -1728,7 +1730,7 @@ class TextViewer(Widget):
         names = picker_encodings(getattr(get_config(), "TEXT_ENCODINGS", None))
         detected = (self.encoding or None) if self.forced_encoding is None else None
         show_choice_dialog(
-            self._panel, "Encoding", _encoding_rows(names, detected),
+            self._panel, _tr.title("dlg.change_encoding.title"), _encoding_rows(names, detected),
             current=self.forced_encoding if self.forced_encoding is not None
             else AUTO_ENCODING,
             on_result=self._apply_encoding, z=self._child_z)
@@ -1844,7 +1846,7 @@ class TextViewer(Widget):
             (_label("quit", "q") + " / Esc", "close"),
         ]
         show_markdown(self._panel, keys_markdown(rows),
-                      title="Text Viewer — Keys", z=self._child_z)
+                      title=_tr.title("dlg.show_help.title"), z=self._child_z)
 
 
 def _accepts_on_done(fn) -> bool:

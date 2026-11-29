@@ -41,9 +41,13 @@ In this release:
   action's help page show
 - the **Keyboard Shortcuts** help, and the facts on an action's help page
   (its keys, what it needs, where it is defined)
+- the titles, buttons, questions and most messages of XeFM's dialogs: the
+  confirmations before a copy, a move or a delete, the quit confirmation, the
+  name prompts, and the rest
 
-Dialogs, messages in the log pane, the status bar and the longer explanation
-on an action's help page are still in English. They will be translated in later
+Some longer dialog texts (an extension's install details, a list of errors),
+messages in the log pane, the status bar and the longer explanation on an
+action's help page are still in English. They will be translated in later
 releases. Anything not translated yet is shown in English, so a partly
 translated screen mixes the two languages.
 
