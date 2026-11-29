@@ -300,6 +300,7 @@
 "tips_dialog.title" = "Günün İpucu"
 "ext_install.cannot_install" = "{name} yüklenemiyor"
 "control_panel.title" = "Kontrol Paneli"
+"control_panel.ssh_key" = "SSH anahtarı"
 
 [action]
 "common.quit" = "XeFM’den çık veya açık görüntüleyiciyi kapat"
@@ -671,6 +672,8 @@
 "help.check_for_updates" = "Daha yeni bir XeFM ara (Yardım menüsü)"
 "help.help" = "Bu yardımı göster"
 "help.quit" = "XeFM’den çık"
+"filer.control_panel_prev_page" = "Kontrol panelinin önceki sayfasını göster"
+"filer.control_panel_next_page" = "Kontrol panelinin sonraki sayfasını göster"
 
 [label]
 "help.version" = "Sürüm {version}"
@@ -1162,6 +1165,17 @@
 "control_panel.page.operations" = "İşlemler"
 "control_panel.selected" = "{count} seçili"
 "control_panel.no_jobs" = "Arka plan işi yok"
+"control_panel.page.activity" = "Etkinlik"
+"notify.task.done" = "Tamamlandı"
+"notify.task.failed" = "Başarısız"
+"notify.task.cancelled" = "İptal edildi"
+"control_panel.page.keyboard" = "Klavye"
+"control_panel.page.composer" = "Oluştur"
+"control_panel.page.hosts" = "Sunucular"
+"control_panel.page.approval" = "Onay"
+"control_panel.no_hosts" = "~/.ssh/config içinde sunucu yok"
+"control_panel.no_approvals" = "Yanıt bekleyen bir şey yok"
+"control_panel.more_approvals" = "{count} tane daha bekliyor"
 
 [message]
 "help.libarchive_missing" = "7z, RAR, ISO, CAB, cpio ve RPM **libarchive** ile gelir, ancak burada kullanılamıyor ({reason})."
@@ -1628,6 +1642,7 @@
 "ext_list.none" = "{path} içinde uzantı paketi yok"
 "ext_list.check_updates" = "{item} ({menu}) daha yeni sürümleri arar."
 "ext_list.manage" = "Bunları bir kabukta `xefm ext list | install | uninstall | enable | disable | outdated | upgrade` ile yönetin."
+"control_panel.ssh_key" = "Ortak anahtar şimdi panoda. Sunucudaki ~/.ssh/authorized_keys dosyasına ekleyin:\n\n`{key}`\n\n({path})"
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "Güncelle"
@@ -1691,8 +1706,8 @@
 "similar.scan" = "Tara"
 "similar.scan_both" = "İki bölmeyi de tara"
 "similar.scan_this" = "Bu bölmeyi tara"
-"control_panel.up" = "↑ Yukarı"
-"control_panel.down" = "↓ Aşağı"
+"control_panel.up" = "Yukarı"
+"control_panel.down" = "Aşağı"
 "control_panel.open" = "Aç"
 "control_panel.select" = "Seç"
 "control_panel.parent" = "Üst klasör"
@@ -1706,6 +1721,21 @@
 "control_panel.edit" = "Düzenle"
 "control_panel.terminal" = "Terminal"
 "control_panel.jobs" = "İşler"
+"control_panel.commands" = "Komutlar"
+"control_panel.more" = "Daha fazla"
+"control_panel.less" = "▼"
+"control_panel.ok" = "OK"
+"control_panel.back" = "Geri"
+"control_panel.forward" = "İleri"
+"control_panel.copy_right" = "Kopyala →"
+"control_panel.copy_left" = "← Kopyala"
+"control_panel.send" = "Gönder"
+"control_panel.tmux_new" = "tmux Yeni"
+"control_panel.tmux_prev" = "◀ Pencere"
+"control_panel.tmux_next" = "Pencere ▶"
+"control_panel.tmux_split" = "Böl"
+"control_panel.tmux_detach" = "Ayır"
+"control_panel.ssh_key" = "SSH anahtarı"
 
 [prompt]
 "dlg.agent_chat_close_request.message" = "{name} çalışıyor. Durdurup oturum kapatılsın mı?"

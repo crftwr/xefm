@@ -15599,8 +15599,9 @@ class XeFMApp:
         if backend.is_main_window_visible():
             return
         from xefm.task import TaskStatus
-        outcome = {TaskStatus.FAILED: "notify.task.failed",
-                   TaskStatus.CANCELLED: "notify.task.cancelled"}.get(task.status, "notify.task.done")
+        outcome = {TaskStatus.FAILED: _ids.label("notify.task.failed"),
+                   TaskStatus.CANCELLED: _ids.label("notify.task.cancelled")}.get(
+                       task.status, _ids.label("notify.task.done"))
         backend.post_notification(task.title.rstrip("… "), _tr.label(outcome))
 
     def _where_text(self) -> str:

@@ -300,6 +300,7 @@
 "tips_dialog.title" = "Порада дня"
 "ext_install.cannot_install" = "{name} не можна встановити"
 "control_panel.title" = "Панель керування"
+"control_panel.ssh_key" = "Ключ SSH"
 
 [action]
 "common.quit" = "Вийти з XeFM або закрити відкритий переглядач"
@@ -671,6 +672,8 @@
 "help.check_for_updates" = "Перевірити наявність новішої версії XeFM (меню Довідка)"
 "help.help" = "Показати цю довідку"
 "help.quit" = "Вийти з XeFM"
+"filer.control_panel_prev_page" = "Показати попередню сторінку панелі керування"
+"filer.control_panel_next_page" = "Показати наступну сторінку панелі керування"
 
 [label]
 "help.version" = "Версія {version}"
@@ -1162,6 +1165,17 @@
 "control_panel.page.operations" = "Операції"
 "control_panel.selected" = "Вибрано: {count}"
 "control_panel.no_jobs" = "Немає фонових завдань"
+"control_panel.page.activity" = "Активність"
+"notify.task.done" = "Готово"
+"notify.task.failed" = "Помилка"
+"notify.task.cancelled" = "Скасовано"
+"control_panel.page.keyboard" = "Клавіатура"
+"control_panel.page.composer" = "Набір"
+"control_panel.page.hosts" = "Хости"
+"control_panel.page.approval" = "Схвалення"
+"control_panel.no_hosts" = "У ~/.ssh/config немає хостів"
+"control_panel.no_approvals" = "Ніщо не чекає на відповідь"
+"control_panel.more_approvals" = "ще {count} чекають"
 
 [message]
 "help.libarchive_missing" = "7z, RAR, ISO, CAB, cpio і RPM забезпечує **libarchive**, яка тут недоступна ({reason})."
@@ -1628,6 +1642,7 @@
 "ext_list.none" = "У {path} немає пакетів розширень"
 "ext_list.check_updates" = "{item} ({menu}) шукає новіші версії."
 "ext_list.manage" = "Керуйте ними з оболонки: `xefm ext list | install | uninstall | enable | disable | outdated | upgrade`."
+"control_panel.ssh_key" = "Відкритий ключ скопійовано в буфер обміну. Додайте його до ~/.ssh/authorized_keys на сервері:\n\n`{key}`\n\n({path})"
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "Оновити"
@@ -1691,8 +1706,8 @@
 "similar.scan" = "Сканувати"
 "similar.scan_both" = "Сканувати обидві панелі"
 "similar.scan_this" = "Сканувати цю панель"
-"control_panel.up" = "↑ Вгору"
-"control_panel.down" = "↓ Вниз"
+"control_panel.up" = "Вгору"
+"control_panel.down" = "Вниз"
 "control_panel.open" = "Відкрити"
 "control_panel.select" = "Вибрати"
 "control_panel.parent" = "Вгору до батьківської"
@@ -1706,6 +1721,21 @@
 "control_panel.edit" = "Редагувати"
 "control_panel.terminal" = "Термінал"
 "control_panel.jobs" = "Завдання"
+"control_panel.commands" = "Команди"
+"control_panel.more" = "Більше"
+"control_panel.less" = "▼"
+"control_panel.ok" = "Гаразд"
+"control_panel.back" = "Назад"
+"control_panel.forward" = "Вперед"
+"control_panel.copy_right" = "Копіювати →"
+"control_panel.copy_left" = "← Копіювати"
+"control_panel.send" = "Надіслати"
+"control_panel.tmux_new" = "tmux Нове"
+"control_panel.tmux_prev" = "◀ Вікно"
+"control_panel.tmux_next" = "Вікно ▶"
+"control_panel.tmux_split" = "Розділити"
+"control_panel.tmux_detach" = "Від'єднати"
+"control_panel.ssh_key" = "Ключ SSH"
 
 [prompt]
 "dlg.agent_chat_close_request.message" = "{name} працює. Зупинити й закрити сеанс?"

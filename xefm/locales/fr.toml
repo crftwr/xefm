@@ -300,6 +300,7 @@
 "tips_dialog.title" = "Astuce du jour"
 "ext_install.cannot_install" = "{name} ne peut pas être installé"
 "control_panel.title" = "Panneau de contrôle"
+"control_panel.ssh_key" = "Clé SSH"
 
 [action]
 "common.quit" = "Quitter XeFM, ou fermer la visionneuse ouverte"
@@ -671,6 +672,8 @@
 "help.check_for_updates" = "Rechercher une version plus récente de XeFM (menu Aide)"
 "help.help" = "Afficher cette aide"
 "help.quit" = "Quitter XeFM"
+"filer.control_panel_prev_page" = "Afficher la page précédente du panneau de commande"
+"filer.control_panel_next_page" = "Afficher la page suivante du panneau de commande"
 
 [label]
 "help.version" = "Version {version}"
@@ -1162,6 +1165,17 @@
 "control_panel.page.operations" = "Opérations"
 "control_panel.selected" = "{count} sélectionné(s)"
 "control_panel.no_jobs" = "Aucune tâche en arrière-plan"
+"control_panel.page.activity" = "Activité"
+"notify.task.done" = "Terminé"
+"notify.task.failed" = "Échec"
+"notify.task.cancelled" = "Annulé"
+"control_panel.page.keyboard" = "Clavier"
+"control_panel.page.composer" = "Composer"
+"control_panel.page.hosts" = "Hôtes"
+"control_panel.page.approval" = "Approbation"
+"control_panel.no_hosts" = "Aucun hôte dans ~/.ssh/config"
+"control_panel.no_approvals" = "Rien n'attend de réponse"
+"control_panel.more_approvals" = "{count} autre(s) en attente"
 
 [message]
 "help.libarchive_missing" = "7z, RAR, ISO, CAB, cpio et RPM sont fournis par **libarchive**, qui n’est pas disponible ici ({reason})."
@@ -1628,6 +1642,7 @@
 "ext_list.none" = "Aucun paquet d’extension dans {path}"
 "ext_list.check_updates" = "{item} ({menu}) cherche des versions plus récentes."
 "ext_list.manage" = "Gérez-les depuis un shell avec `xefm ext list | install | uninstall | enable | disable | outdated | upgrade`."
+"control_panel.ssh_key" = "La clé publique est maintenant dans le presse-papiers. Ajoutez-la à ~/.ssh/authorized_keys sur le serveur :\n\n`{key}`\n\n({path})"
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "Mettre à jour"
@@ -1691,8 +1706,8 @@
 "similar.scan" = "Analyser"
 "similar.scan_both" = "Analyser les deux panneaux"
 "similar.scan_this" = "Analyser ce panneau"
-"control_panel.up" = "↑ Haut"
-"control_panel.down" = "↓ Bas"
+"control_panel.up" = "Haut"
+"control_panel.down" = "Bas"
 "control_panel.open" = "Ouvrir"
 "control_panel.select" = "Sélectionner"
 "control_panel.parent" = "Parent"
@@ -1706,6 +1721,21 @@
 "control_panel.edit" = "Modifier"
 "control_panel.terminal" = "Terminal"
 "control_panel.jobs" = "Tâches"
+"control_panel.commands" = "Commandes"
+"control_panel.more" = "Plus"
+"control_panel.less" = "▼"
+"control_panel.ok" = "OK"
+"control_panel.back" = "Précédent"
+"control_panel.forward" = "Suivant"
+"control_panel.copy_right" = "Copier →"
+"control_panel.copy_left" = "← Copier"
+"control_panel.send" = "Envoyer"
+"control_panel.tmux_new" = "tmux Nouvelle"
+"control_panel.tmux_prev" = "◀ Fenêtre"
+"control_panel.tmux_next" = "Fenêtre ▶"
+"control_panel.tmux_split" = "Diviser"
+"control_panel.tmux_detach" = "Détacher"
+"control_panel.ssh_key" = "Clé SSH"
 
 [prompt]
 "dlg.agent_chat_close_request.message" = "{name} est en train de travailler. L’arrêter et fermer la session ?"

@@ -675,6 +675,7 @@ AWS の認証情報とバケットの権限を確認してください
 - [ファイルの詳細](FILE_DETAILS_FEATURE.ja.md) - ファイルの詳しい情報の表示
 - [ファイルを使用中のプログラム](FILE_USERS_FEATURE.ja.md) - 削除や移動ができなかったファイルをどのプログラムが開いているか、そして Retry
 - [操作パネル](CONTROL_PANEL_FEATURE.ja.md) - タッチで操作するための 2 つ目のウィンドウ。ペインの情報、操作のボタン、バックグラウンドジョブ
+- [XeFM Pocket](XEFM_POCKET_FEATURE.ja.md) - Android の携帯機で使う XeFM: 2 画面、ゲームパッド、タッチ操作（開発中）
 - [OS のインデックス検索](OS_INDEX_SEARCH_FEATURE.ja.md) - Spotlight と Windows Search の結果を一覧として表示
 - [ファイルリスト](FILE_LIST_IMPORT_FEATURE.ja.md) - クリップボード、ファイル、コマンドから得たパスの一覧をペインに表示
 - [テキストとしての文書](DOCUMENT_VIEWER_FEATURE.ja.md) - ビューアーと内容検索での PDF、Office、EPUB ファイル

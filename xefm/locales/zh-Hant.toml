@@ -300,6 +300,7 @@
 "tips_dialog.title" = "每日提示"
 "ext_install.cannot_install" = "無法安裝 {name}"
 "control_panel.title" = "控制面板"
+"control_panel.ssh_key" = "SSH 金鑰"
 
 [action]
 "common.quit" = "結束 XeFM，或關閉開啟中的檢視器"
@@ -671,6 +672,8 @@
 "help.check_for_updates" = "檢查 XeFM 的新版本（說明功能表）"
 "help.help" = "顯示此說明"
 "help.quit" = "結束 XeFM"
+"filer.control_panel_prev_page" = "顯示控制面板的上一頁"
+"filer.control_panel_next_page" = "顯示控制面板的下一頁"
 
 [label]
 "help.version" = "版本 {version}"
@@ -1162,6 +1165,17 @@
 "control_panel.page.operations" = "操作"
 "control_panel.selected" = "已選 {count} 項"
 "control_panel.no_jobs" = "沒有背景工作"
+"control_panel.page.activity" = "活動"
+"notify.task.done" = "完成"
+"notify.task.failed" = "失敗"
+"notify.task.cancelled" = "已取消"
+"control_panel.page.keyboard" = "鍵盤"
+"control_panel.page.composer" = "編寫"
+"control_panel.page.hosts" = "主機"
+"control_panel.page.approval" = "核准"
+"control_panel.no_hosts" = "~/.ssh/config 中沒有主機"
+"control_panel.no_approvals" = "沒有等待回覆的請求"
+"control_panel.more_approvals" = "另有 {count} 個等待中"
 
 [message]
 "help.libarchive_missing" = "7z、RAR、ISO、CAB、cpio 和 RPM 由 **libarchive** 提供，但此處無法使用（{reason}）。"
@@ -1628,6 +1642,7 @@
 "ext_list.none" = "{path} 中沒有擴充功能套件"
 "ext_list.check_updates" = "{item}（{menu}）可尋找新版本。"
 "ext_list.manage" = "在 Shell 中用 `xefm ext list | install | uninstall | enable | disable | outdated | upgrade` 管理它們。"
+"control_panel.ssh_key" = "公開金鑰已複製到剪貼簿。請將其加入伺服器上的 ~/.ssh/authorized_keys：\n\n`{key}`\n\n({path})"
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "升級"
@@ -1691,8 +1706,8 @@
 "similar.scan" = "掃描"
 "similar.scan_both" = "掃描兩個窗格"
 "similar.scan_this" = "掃描此窗格"
-"control_panel.up" = "↑ 上移"
-"control_panel.down" = "↓ 下移"
+"control_panel.up" = "向上"
+"control_panel.down" = "向下"
 "control_panel.open" = "開啟"
 "control_panel.select" = "選取"
 "control_panel.parent" = "上層資料夾"
@@ -1706,6 +1721,21 @@
 "control_panel.edit" = "編輯"
 "control_panel.terminal" = "終端機"
 "control_panel.jobs" = "工作"
+"control_panel.commands" = "命令"
+"control_panel.more" = "更多"
+"control_panel.less" = "▼"
+"control_panel.ok" = "確定"
+"control_panel.back" = "上一頁"
+"control_panel.forward" = "下一頁"
+"control_panel.copy_right" = "複製 →"
+"control_panel.copy_left" = "← 複製"
+"control_panel.send" = "傳送"
+"control_panel.tmux_new" = "tmux 新增"
+"control_panel.tmux_prev" = "◀ 視窗"
+"control_panel.tmux_next" = "視窗 ▶"
+"control_panel.tmux_split" = "分割"
+"control_panel.tmux_detach" = "分離"
+"control_panel.ssh_key" = "SSH 金鑰"
 
 [prompt]
 "dlg.agent_chat_close_request.message" = "{name} 正在工作。停止它並關閉工作階段？"

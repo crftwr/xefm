@@ -300,6 +300,7 @@
 "tips_dialog.title" = "Kiat Hari Ini"
 "ext_install.cannot_install" = "{name} tidak dapat dipasang"
 "control_panel.title" = "Panel Kontrol"
+"control_panel.ssh_key" = "Kunci SSH"
 
 [action]
 "common.quit" = "Keluar dari XeFM, atau tutup penampil yang terbuka"
@@ -671,6 +672,8 @@
 "help.check_for_updates" = "Cari versi XeFM yang lebih baru (menu Bantuan)"
 "help.help" = "Tampilkan bantuan ini"
 "help.quit" = "Keluar dari XeFM"
+"filer.control_panel_prev_page" = "Tampilkan halaman sebelumnya di panel kontrol"
+"filer.control_panel_next_page" = "Tampilkan halaman berikutnya di panel kontrol"
 
 [label]
 "help.version" = "Versi {version}"
@@ -1162,6 +1165,17 @@
 "control_panel.page.operations" = "Operasi"
 "control_panel.selected" = "{count} dipilih"
 "control_panel.no_jobs" = "Tidak ada tugas latar belakang"
+"control_panel.page.activity" = "Aktivitas"
+"notify.task.done" = "Selesai"
+"notify.task.failed" = "Gagal"
+"notify.task.cancelled" = "Dibatalkan"
+"control_panel.page.keyboard" = "Keyboard"
+"control_panel.page.composer" = "Susun"
+"control_panel.page.hosts" = "Host"
+"control_panel.page.approval" = "Persetujuan"
+"control_panel.no_hosts" = "Tidak ada host di ~/.ssh/config"
+"control_panel.no_approvals" = "Tidak ada yang menunggu jawaban"
+"control_panel.more_approvals" = "{count} lagi menunggu"
 
 [message]
 "help.libarchive_missing" = "7z, RAR, ISO, CAB, cpio, dan RPM disediakan oleh **libarchive**, yang tidak tersedia di sini ({reason})."
@@ -1628,6 +1642,7 @@
 "ext_list.none" = "Tidak ada paket ekstensi di {path}"
 "ext_list.check_updates" = "{item} ({menu}) mencari versi yang lebih baru."
 "ext_list.manage" = "Kelola dari shell dengan `xefm ext list | install | uninstall | enable | disable | outdated | upgrade`."
+"control_panel.ssh_key" = "Kunci publik kini ada di papan klip. Tambahkan ke ~/.ssh/authorized_keys di server:\n\n`{key}`\n\n({path})"
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "Perbarui"
@@ -1691,8 +1706,8 @@
 "similar.scan" = "Pindai"
 "similar.scan_both" = "Pindai kedua panel"
 "similar.scan_this" = "Pindai panel ini"
-"control_panel.up" = "↑ Atas"
-"control_panel.down" = "↓ Bawah"
+"control_panel.up" = "Atas"
+"control_panel.down" = "Bawah"
 "control_panel.open" = "Buka"
 "control_panel.select" = "Pilih"
 "control_panel.parent" = "Induk"
@@ -1706,6 +1721,21 @@
 "control_panel.edit" = "Edit"
 "control_panel.terminal" = "Terminal"
 "control_panel.jobs" = "Tugas"
+"control_panel.commands" = "Perintah"
+"control_panel.more" = "Lainnya"
+"control_panel.less" = "▼"
+"control_panel.ok" = "OK"
+"control_panel.back" = "Kembali"
+"control_panel.forward" = "Maju"
+"control_panel.copy_right" = "Salin →"
+"control_panel.copy_left" = "← Salin"
+"control_panel.send" = "Kirim"
+"control_panel.tmux_new" = "tmux Baru"
+"control_panel.tmux_prev" = "◀ Jendela"
+"control_panel.tmux_next" = "Jendela ▶"
+"control_panel.tmux_split" = "Pisah"
+"control_panel.tmux_detach" = "Lepas"
+"control_panel.ssh_key" = "Kunci SSH"
 
 [prompt]
 "dlg.agent_chat_close_request.message" = "{name} sedang bekerja. Hentikan dan tutup sesi?"

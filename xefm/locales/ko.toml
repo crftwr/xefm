@@ -300,6 +300,7 @@
 "tips_dialog.title" = "오늘의 팁"
 "ext_install.cannot_install" = "{name}을(를) 설치할 수 없습니다"
 "control_panel.title" = "제어판"
+"control_panel.ssh_key" = "SSH 키"
 
 [action]
 "common.quit" = "XeFM 종료 (뷰어가 열려 있으면 뷰어 닫기)"
@@ -671,6 +672,8 @@
 "help.check_for_updates" = "XeFM의 새 버전 확인 (도움말 메뉴)"
 "help.help" = "이 도움말 표시"
 "help.quit" = "XeFM 종료"
+"filer.control_panel_prev_page" = "조작 패널의 이전 페이지 표시"
+"filer.control_panel_next_page" = "조작 패널의 다음 페이지 표시"
 
 [label]
 "help.version" = "버전 {version}"
@@ -1162,6 +1165,17 @@
 "control_panel.page.operations" = "작업"
 "control_panel.selected" = "{count}개 선택됨"
 "control_panel.no_jobs" = "백그라운드 작업 없음"
+"control_panel.page.activity" = "활동"
+"notify.task.done" = "완료"
+"notify.task.failed" = "실패"
+"notify.task.cancelled" = "취소됨"
+"control_panel.page.keyboard" = "키보드"
+"control_panel.page.composer" = "작성"
+"control_panel.page.hosts" = "호스트"
+"control_panel.page.approval" = "승인"
+"control_panel.no_hosts" = "~/.ssh/config에 호스트 없음"
+"control_panel.no_approvals" = "응답 대기 없음"
+"control_panel.more_approvals" = "{count}개 더 대기 중"
 
 [message]
 "help.libarchive_missing" = "7z, RAR, ISO, CAB, cpio, RPM은 **libarchive**가 제공하지만 여기서는 사용할 수 없습니다 ({reason})."
@@ -1628,6 +1642,7 @@
 "ext_list.none" = "{path}에 확장 기능 패키지가 없습니다"
 "ext_list.check_updates" = "{item}({menu})에서 새 버전을 확인할 수 있습니다."
 "ext_list.manage" = "셸에서 `xefm ext list | install | uninstall | enable | disable | outdated | upgrade`로 관리합니다."
+"control_panel.ssh_key" = "공개 키를 클립보드에 복사했습니다. 서버의 ~/.ssh/authorized_keys에 추가하세요:\n\n`{key}`\n\n({path})"
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "업그레이드"
@@ -1691,8 +1706,8 @@
 "similar.scan" = "검사"
 "similar.scan_both" = "양쪽 창 검사"
 "similar.scan_this" = "이 창 검사"
-"control_panel.up" = "↑ 위로"
-"control_panel.down" = "↓ 아래로"
+"control_panel.up" = "위로"
+"control_panel.down" = "아래로"
 "control_panel.open" = "열기"
 "control_panel.select" = "선택"
 "control_panel.parent" = "상위 폴더"
@@ -1706,6 +1721,21 @@
 "control_panel.edit" = "편집"
 "control_panel.terminal" = "터미널"
 "control_panel.jobs" = "작업 목록"
+"control_panel.commands" = "명령"
+"control_panel.more" = "더 보기"
+"control_panel.less" = "▼"
+"control_panel.ok" = "확인"
+"control_panel.back" = "뒤로"
+"control_panel.forward" = "앞으로"
+"control_panel.copy_right" = "복사 →"
+"control_panel.copy_left" = "← 복사"
+"control_panel.send" = "보내기"
+"control_panel.tmux_new" = "tmux 새로"
+"control_panel.tmux_prev" = "◀ 창"
+"control_panel.tmux_next" = "창 ▶"
+"control_panel.tmux_split" = "분할"
+"control_panel.tmux_detach" = "분리"
+"control_panel.ssh_key" = "SSH 키"
 
 [prompt]
 "dlg.agent_chat_close_request.message" = "{name}이(가) 작업 중입니다. 중지하고 세션을 닫을까요?"

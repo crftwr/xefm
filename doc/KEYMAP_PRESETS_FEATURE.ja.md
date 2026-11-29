@@ -352,6 +352,28 @@ Orthodox と OS native では、ファイル一覧で文字を入力すると検
 | `agent_chat.screens` | すべての画面を一覧にし、移動、終了、名前の変更をする | — |
 | `agent_chat.new` | 別のセッション（シェルか AI エージェント）を起動する | macOS アプリ：`Cmd-T`<br>Windows アプリ：`Ctrl-Shift-T` |
 
+## ゲームパッド
+
+ゲームパッドのある端末では、そのボタンはどのプリセットでも同じように働きます。4 つのフェイスボタンは文字ではなく位置（SOUTH、EAST、WEST、NORTH）で呼びます。どの文字がどこにあるかはパッドによって違うためです。L1 を押している間は、修飾キーのように次のボタンの意味が変わります。L1 を単独で押して離すと、それ自体が 1 つのボタンとして働きます。
+
+| ボタン | 動作 |
+|---|---|
+| SOUTH（多くのパッドの A） | Enter — 開く、ダイアログで確定 |
+| EAST（多くのパッドの B） | Escape — キャンセル、ダイアログを閉じる |
+| 十字キー | 矢印キー |
+| L1 + 十字キー上 / 下 | Page Up / Page Down |
+| NORTH | `toggle_select_down` |
+| WEST | `context_menu` |
+| START | `command_palette` |
+| SELECT | `switch_screen` — ペインと最後に使ったセッションの切り替え（ターミナルの中からも） |
+| L1 + SELECT | `menu` |
+| L1 単独（押して離す） / R1 単独 | `prev_screen` / `next_screen` — ウィンドウのタブ |
+| L1 + EAST | `go_parent` |
+| L1 + 十字キー左 / 右 | `go_back` / `go_forward` |
+| L2 / R2 | [操作パネル](CONTROL_PANEL_FEATURE.ja.md)の前 / 次のページ |
+
+`KEY_BINDINGS` では、キーボードのキーと同じように `'NORTH'`、`'L1-DPAD_LEFT'` と書きます。
+
 ## 自分のキーバインドが優先される
 
 `config.py` の `KEY_BINDINGS` には、プリセットに対する **自分の変更** を書きます。どのエントリも、どのプリセットを使っていても、そのアクションのキーを置き換えます。書かなかったアクションはプリセットのキーのままです。XeFM が新しい `config.py` に書き込む `KEY_BINDINGS` が、コメントアウトされた例だけになっているのはそのためです。

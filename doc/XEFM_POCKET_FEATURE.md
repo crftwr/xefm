@@ -1,6 +1,6 @@
 # XeFM Pocket (Android)
 
-English
+English \| [日本語](XEFM_POCKET_FEATURE.ja.md)
 
 XeFM Pocket is XeFM on Android, made for dual-screen gamepad handhelds such
 as the AYN Thor and the Retroid Pocket Duo, and usable on a single-screen

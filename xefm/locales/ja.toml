@@ -310,6 +310,7 @@
 "tips_dialog.title" = "今日のヒント"
 "ext_install.cannot_install" = "{name} はインストールできません"
 "control_panel.title" = "操作パネル"
+"control_panel.ssh_key" = "SSH 鍵"
 
 [action]
 "common.quit" = "XeFM を終了（ビューアーを開いているときはビューアーを閉じる）"
@@ -691,6 +692,8 @@
 "help.check_for_updates" = "XeFM の新しいバージョンを確認（ヘルプメニュー）"
 "help.help" = "このヘルプを表示"
 "help.quit" = "XeFM を終了"
+"filer.control_panel_prev_page" = "操作パネルの前のページを表示"
+"filer.control_panel_next_page" = "操作パネルの次のページを表示"
 
 [label]
 "help.version" = "バージョン {version}"
@@ -1182,6 +1185,17 @@
 "control_panel.page.operations" = "操作"
 "control_panel.selected" = "選択中 {count}"
 "control_panel.no_jobs" = "バックグラウンドジョブなし"
+"control_panel.page.activity" = "アクティビティ"
+"notify.task.done" = "完了"
+"notify.task.failed" = "失敗"
+"notify.task.cancelled" = "キャンセル済み"
+"control_panel.page.keyboard" = "キーボード"
+"control_panel.page.composer" = "入力"
+"control_panel.page.hosts" = "ホスト"
+"control_panel.page.approval" = "承認"
+"control_panel.no_hosts" = "~/.ssh/config にホストなし"
+"control_panel.no_approvals" = "回答待ちなし"
+"control_panel.more_approvals" = "ほかに {count} 件待機中"
 
 [message]
 "help.libarchive_missing" = "7z、RAR、ISO、CAB、cpio、RPM は **libarchive** が扱いますが、この環境では使えません（{reason}）。"
@@ -1648,6 +1662,7 @@
 "ext_list.none" = "{path} に拡張機能パッケージはありません"
 "ext_list.check_updates" = "{item}（{menu}）で新しいバージョンを確認できます。"
 "ext_list.manage" = "管理はシェルから `xefm ext list | install | uninstall | enable | disable | outdated | upgrade` で行います。"
+"control_panel.ssh_key" = "公開鍵をクリップボードにコピーしました。サーバーの ~/.ssh/authorized_keys に追加してください:\n\n`{key}`\n\n({path})"
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "更新"
@@ -1711,8 +1726,8 @@
 "similar.scan" = "走査"
 "similar.scan_both" = "両方のペインを走査"
 "similar.scan_this" = "このペインを走査"
-"control_panel.up" = "↑ 上へ"
-"control_panel.down" = "↓ 下へ"
+"control_panel.up" = "上へ"
+"control_panel.down" = "下へ"
 "control_panel.open" = "開く"
 "control_panel.select" = "選択"
 "control_panel.parent" = "親フォルダー"
@@ -1726,6 +1741,21 @@
 "control_panel.edit" = "編集"
 "control_panel.terminal" = "ターミナル"
 "control_panel.jobs" = "ジョブ"
+"control_panel.commands" = "コマンド"
+"control_panel.more" = "その他"
+"control_panel.less" = "▼"
+"control_panel.ok" = "OK"
+"control_panel.back" = "戻る"
+"control_panel.forward" = "進む"
+"control_panel.copy_right" = "コピー →"
+"control_panel.copy_left" = "← コピー"
+"control_panel.send" = "送信"
+"control_panel.tmux_new" = "tmux 新規"
+"control_panel.tmux_prev" = "◀ ウィンドウ"
+"control_panel.tmux_next" = "ウィンドウ ▶"
+"control_panel.tmux_split" = "分割"
+"control_panel.tmux_detach" = "デタッチ"
+"control_panel.ssh_key" = "SSH 鍵"
 
 [prompt]
 "dlg.agent_chat_close_request.message" = "{name} は作業中です。停止してセッションを閉じますか？"

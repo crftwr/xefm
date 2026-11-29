@@ -300,6 +300,7 @@
 "tips_dialog.title" = "Wskazówka dnia"
 "ext_install.cannot_install" = "Nie można zainstalować {name}"
 "control_panel.title" = "Panel sterowania"
+"control_panel.ssh_key" = "Klucz SSH"
 
 [action]
 "common.quit" = "Zakończ XeFM lub zamknij otwartą przeglądarkę"
@@ -671,6 +672,8 @@
 "help.check_for_updates" = "Sprawdź nowszą wersję XeFM (menu Pomoc)"
 "help.help" = "Pokaż tę pomoc"
 "help.quit" = "Zakończ XeFM"
+"filer.control_panel_prev_page" = "Pokaż poprzednią stronę panelu sterowania"
+"filer.control_panel_next_page" = "Pokaż następną stronę panelu sterowania"
 
 [label]
 "help.version" = "Wersja {version}"
@@ -1162,6 +1165,17 @@
 "control_panel.page.operations" = "Operacje"
 "control_panel.selected" = "Zaznaczono: {count}"
 "control_panel.no_jobs" = "Brak zadań w tle"
+"control_panel.page.activity" = "Aktywność"
+"notify.task.done" = "Gotowe"
+"notify.task.failed" = "Niepowodzenie"
+"notify.task.cancelled" = "Anulowano"
+"control_panel.page.keyboard" = "Klawiatura"
+"control_panel.page.composer" = "Redaguj"
+"control_panel.page.hosts" = "Hosty"
+"control_panel.page.approval" = "Zatwierdzanie"
+"control_panel.no_hosts" = "Brak hostów w ~/.ssh/config"
+"control_panel.no_approvals" = "Nic nie czeka na odpowiedź"
+"control_panel.more_approvals" = "jeszcze {count} oczekuje"
 
 [message]
 "help.libarchive_missing" = "7z, RAR, ISO, CAB, cpio i RPM obsługuje **libarchive**, która nie jest tu dostępna ({reason})."
@@ -1628,6 +1642,7 @@
 "ext_list.none" = "Brak pakietów rozszerzeń w {path}"
 "ext_list.check_updates" = "{item} ({menu}) szuka nowszych wersji."
 "ext_list.manage" = "Zarządzaj nimi z powłoki poleceniem `xefm ext list | install | uninstall | enable | disable | outdated | upgrade`."
+"control_panel.ssh_key" = "Klucz publiczny jest teraz w schowku. Dodaj go do ~/.ssh/authorized_keys na serwerze:\n\n`{key}`\n\n({path})"
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "Aktualizuj"
@@ -1691,8 +1706,8 @@
 "similar.scan" = "Skanuj"
 "similar.scan_both" = "Skanuj oba panele"
 "similar.scan_this" = "Skanuj ten panel"
-"control_panel.up" = "↑ W górę"
-"control_panel.down" = "↓ W dół"
+"control_panel.up" = "W górę"
+"control_panel.down" = "W dół"
 "control_panel.open" = "Otwórz"
 "control_panel.select" = "Zaznacz"
 "control_panel.parent" = "Nadrzędny"
@@ -1706,6 +1721,21 @@
 "control_panel.edit" = "Edytuj"
 "control_panel.terminal" = "Terminal"
 "control_panel.jobs" = "Zadania"
+"control_panel.commands" = "Polecenia"
+"control_panel.more" = "Więcej"
+"control_panel.less" = "▼"
+"control_panel.ok" = "OK"
+"control_panel.back" = "Wstecz"
+"control_panel.forward" = "Dalej"
+"control_panel.copy_right" = "Kopiuj →"
+"control_panel.copy_left" = "← Kopiuj"
+"control_panel.send" = "Wyślij"
+"control_panel.tmux_new" = "tmux Nowe"
+"control_panel.tmux_prev" = "◀ Okno"
+"control_panel.tmux_next" = "Okno ▶"
+"control_panel.tmux_split" = "Podziel"
+"control_panel.tmux_detach" = "Odłącz"
+"control_panel.ssh_key" = "Klucz SSH"
 
 [prompt]
 "dlg.agent_chat_close_request.message" = "{name} pracuje. Zatrzymać i zamknąć sesję?"
