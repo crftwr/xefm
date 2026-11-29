@@ -52,6 +52,15 @@ window: a rename, a search, the terminal. It comes up by itself while something
 there takes typed text, and goes back to the page you were on when it stops.
 **Shift**, **Ctrl** and **Alt** apply to the next key only.
 
+## On a single screen
+
+With one touch screen, the control panel sits under the panes, folded to a
+single row: **Copy**, **Move**, **Terminal**, **Commands** (the command
+palette) and **▲ More**. **▲ More** opens it up to every page, and **▼** at the
+right end of the page names folds it again. It opens up by itself while you
+type - the keyboard needs the room - and folds back when you are done. A page
+key opens it up too.
+
 ## What moves to the control panel
 
 While the control panel is open, the main window keeps the panes and gives the

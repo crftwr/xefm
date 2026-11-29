@@ -37,6 +37,30 @@ logger = getLogger("CtrlPanel")
 WINDOW_HEIGHT = 12
 WINDOW_WIDTH = 60
 
+#: On a single touch screen the panel docks under the panes and is this tall
+#: until opened up (``More``, a page key, or typing): one row of the buttons
+#: used most, so the panes lose no more than the menu bar and the log gave
+#: back.
+COMPACT_HEIGHT = 3
+COMPACT_BUTTONS = (
+    (_ids.button("control_panel.copy"), "copy_files"),
+    (_ids.button("control_panel.move"), "move_files"),
+    (_ids.button("control_panel.terminal"), "subshell"),
+    (_ids.button("control_panel.commands"), "command_palette"),
+)
+
+
+def single_touch_screen(backend: Any) -> bool:
+    """A touch device with one screen: the panel shares it with the panes and
+    folds down. Two screens give it one of its own; the desktop (no touch)
+    gives it a window, so neither folds."""
+    caps = getattr(backend, "capabilities", None)
+    if caps is None or not caps.supports("touch"):
+        return False
+    frames = getattr(backend, "screen_frames", None)
+    screens = frames() if frames is not None else []
+    return len(screens) == 1
+
 #: (page id, its tab's label ID, rows of (button label ID, action)). The IDs
 #: are marked with ``ids`` so the catalog checks see them; each action is
 #: dispatched as its key would be.
@@ -125,6 +149,12 @@ class ControlPanel:
         self.view: _ControlPanelView | None = None
         #: Where the app's log sits on this panel, None while it is off it.
         self._log_rect: tuple[float, float, float, float] | None = None
+        #: One touch screen shared with the panes (see single_touch_screen).
+        self.single = False
+        #: Opened up to full height; always so with a screen of its own.
+        self.expanded = True
+        #: Opened up because the main window took typed text: folds back after.
+        self._expanded_for_text = False
 
     def open(self) -> bool:
         """Open the window. False, logged, where the backend cannot."""
@@ -132,7 +162,10 @@ class ControlPanel:
         try:
             # It is driven by touch and never takes the keyboard: keys - and a
             # gamepad's buttons - stay with the panes.
-            self.window = backend.create_window(WINDOW_WIDTH, WINDOW_HEIGHT,
+            self.single = single_touch_screen(backend)
+            self.expanded = not self.single
+            self.window = backend.create_window(WINDOW_WIDTH,
+                                                COMPACT_HEIGHT if self.single else WINDOW_HEIGHT,
                                                 title=_tr.title("control_panel.title"),
                                                 style=WindowStyle(activates=False))
         except Exception as e:  # CapabilityNotSupported, or a platform refusal
@@ -179,7 +212,8 @@ class ControlPanel:
         """The app's log view lives on the Activity page, under the jobs; on
         any other page it is off the panel."""
         view = self.view
-        rect = self.activity_log_rect() if view.page == ACTIVITY_PAGE else None
+        rect = (self.activity_log_rect()
+                if view.page == ACTIVITY_PAGE and not self.compact else None)
         if rect == self._log_rect:
             return
         if self._log_rect is not None:
@@ -203,6 +237,23 @@ class ControlPanel:
         if self.view is not None and self.view.page != ACTIVITY_PAGE:
             self.view.unread += 1
 
+    @property
+    def compact(self) -> bool:
+        return self.single and not self.expanded
+
+    def set_expanded(self, on: bool) -> None:
+        """Open the docked panel up to full height, or fold it to its row."""
+        if not self.single or self.expanded == on or self.window is None:
+            return
+        self.expanded = on
+        self._expanded_for_text = False
+        backend = self.app.backend
+        base_w, base_h = backend.base_pixel_size
+        frames = backend.screen_frames()
+        width = frames[0][0][2] if frames else WINDOW_WIDTH * base_w
+        self.window.resize_to_px(width, (WINDOW_HEIGHT if on else COMPACT_HEIGHT) * base_h)
+        self.render()
+
     def _follow_text_input(self) -> None:
         """Show the keyboard while the main window's focus takes typed text (a
         rename field, a search bar, a terminal), and go back to the page that
@@ -213,10 +264,15 @@ class ControlPanel:
         if wants and view.page != KEYBOARD_PAGE and view.page_before_text is None:
             view.page_before_text = view.page
             view.page = KEYBOARD_PAGE
+            if self.compact:
+                self.set_expanded(True)
+                self._expanded_for_text = True
         elif not wants and view.page_before_text is not None:
             if view.page == KEYBOARD_PAGE:
                 view.page = view.page_before_text
             view.page_before_text = None
+            if self._expanded_for_text:
+                self.set_expanded(False)
 
     def type_key(self, event) -> None:
         """Deliver a key from the keyboard page to the main window, as the
@@ -226,7 +282,11 @@ class ControlPanel:
         self.app.panel.call_later(0, lambda: self.app.on_event(event))
 
     def turn(self, step: int) -> None:
-        """Show the page ``step`` pages on (wrapping), and repaint."""
+        """Show the page ``step`` pages on (wrapping), and repaint. A folded
+        panel opens up instead, on the page it was on."""
+        if self.compact:
+            self.set_expanded(True)
+            return
         if self.view is not None:
             self.view.turn(step)
             self.render()
@@ -286,6 +346,9 @@ class _ControlPanelView(Widget):
         w, h = ctx.size_units
         self._hits = []
         ctx.fill_rect(0, 0, w, h, Style(bg=theme.surface_bg("content") or (30, 30, 38)))
+        if self.owner.compact:
+            self._draw_compact(ctx, w, h)
+            return
         self._draw_tabs(ctx, w)
         page_id, _label, rows = PAGES[self.page]
         top = 1.5
@@ -300,9 +363,29 @@ class _ControlPanelView(Widget):
             self._draw_buttons(ctx, rows, w, top, bottom)
         self._draw_dots(ctx, w, h)
 
+    def _draw_compact(self, ctx, w: float, h: float) -> None:
+        """The folded panel: the buttons used most and More, in one row."""
+        row = [*COMPACT_BUTTONS, (_ids.button("control_panel.more"), None)]
+        self._draw_buttons(ctx, (row,), w, 0.4, h - 0.4)
+        # More opens the panel up rather than running an action.
+        self._hits = [(*h_[:4], ("expand", None)) if h_[4] == ("action", None) else h_
+                      for h_ in self._hits]
+
     def _draw_tabs(self, ctx, w: float) -> None:
         theme = ctx.theme
         n = len(PAGES)
+        if self.owner.single:
+            # The fold button at the right end of the tab row.
+            fold_w = 3.0
+            label = _tr.button("control_panel.less")
+            style = Style(fg=theme.muted_text)
+            if self._pressed == (w - fold_w, 0.0, fold_w, 1.3):
+                ctx.round_rect(w - fold_w + 0.2, 0.0, fold_w - 0.4, 1.3,
+                               Style(bg=_pressed_face(theme, theme.surface_bg("content") or (30, 30, 38))),
+                               hints={"fill": True})
+            ctx.draw_text(w - fold_w + (fold_w - ctx.measure_text(label, style)) / 2, 0.1, label, style)
+            self._hits.append((w - fold_w, 0.0, fold_w, 1.3, ("collapse", None)))
+            w -= fold_w
         tab_w = w / n
         for i, (_page_id, label_id, _rows) in enumerate(PAGES):
             x = i * tab_w
@@ -455,7 +538,7 @@ class _ControlPanelView(Widget):
     # --- input ---------------------------------------------------------------
 
     def handle_event(self, event) -> bool:
-        if PAGES[self.page][0] == "keyboard":
+        if PAGES[self.page][0] == "keyboard" and not self.owner.compact:
             return self._keyboard_event(event)
         t = event.type
         if t is EventType.MOUSE_DOWN:
@@ -529,7 +612,11 @@ class _ControlPanelView(Widget):
 
     def _activate(self, what) -> None:
         kind, value = what
-        if kind == "page":
+        if kind == "expand":
+            self.owner.set_expanded(True)
+        elif kind == "collapse":
+            self.owner.set_expanded(False)
+        elif kind == "page":
             self.page = value
         elif kind == "pane":
             if self.owner.app.pm.active_pane != value:

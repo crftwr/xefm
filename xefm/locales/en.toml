@@ -1731,6 +1731,9 @@
 "control_panel.edit" = "Edit"
 "control_panel.terminal" = "Terminal"
 "control_panel.jobs" = "Jobs"
+"control_panel.commands" = "Commands"
+"control_panel.more" = "▲ More"
+"control_panel.less" = "▼"
 
 [prompt]
 "dlg.agent_chat_close_request.message" = "{name} is working. Stop it and close the session?"

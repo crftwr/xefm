@@ -202,3 +202,55 @@ def test_closing_the_panel_gives_the_chrome_back(app):
     panel.window.close()
     panel._on_close()
     assert not app._chrome_elsewhere
+
+
+@pytest.fixture
+def single(app, monkeypatch):
+    """A touch device with one screen."""
+    monkeypatch.setattr(control_panel, "single_touch_screen", lambda backend: True)
+    monkeypatch.setattr(app.backend, "screen_frames",
+                        lambda: [((0, 0, 768, 432), (0, 0, 768, 432))], raising=False)
+    sizes = []
+    panel = _opened(app)
+    monkeypatch.setattr(panel.window, "resize_to_px", lambda w, h: sizes.append(h), raising=False)
+    return panel, sizes
+
+
+def test_one_screen_folds_the_panel_to_a_row(single):
+    panel, sizes = single
+    assert panel.compact
+    text = _window_text(panel)
+    assert "Copy" in text and "Commands" in text and "More" in text
+    assert "Navigate" not in text
+
+
+def test_more_opens_it_up_and_the_fold_button_closes_it(single, app):
+    from puikit import Event, EventType
+    panel, sizes = single
+    _rect, x, y = _centre(panel.view, ("expand", None))
+    panel._on_event(Event(EventType.MOUSE_DOWN, x=x, y=y, button="left"))
+    panel._on_event(Event(EventType.MOUSE_UP, x=x, y=y, button="left"))
+    assert panel.expanded and sizes[-1] > 0
+    full = sizes[-1]
+    _rect, x, y = _centre(panel.view, ("collapse", None))
+    panel._on_event(Event(EventType.MOUSE_DOWN, x=x, y=y, button="left"))
+    panel._on_event(Event(EventType.MOUSE_UP, x=x, y=y, button="left"))
+    assert panel.compact and sizes[-1] < full
+
+
+def test_typing_opens_it_up_and_folds_it_back(single, app, monkeypatch):
+    panel, sizes = single
+
+    class Field:
+        wants_text_input = True
+    monkeypatch.setattr(app.panel, "focused_leaf", lambda: Field())
+    panel.render()
+    assert panel.expanded and panel.view.page == control_panel.KEYBOARD_PAGE
+    monkeypatch.setattr(app.panel, "focused_leaf", lambda: None)
+    panel.render()
+    assert panel.compact
+
+
+def test_two_screens_never_fold(app):
+    panel = _opened(app)
+    assert not panel.single and not panel.compact

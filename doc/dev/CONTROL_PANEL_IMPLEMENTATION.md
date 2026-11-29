@@ -36,6 +36,32 @@ guard. Adding a button is adding a row entry and its `[button]` text.
 The label IDs are written literally inside `ids.button(...)` / `ids.label(...)`
 so `test_i18n`'s source scan finds them (an f-string ID is invisible to it).
 
+## One screen: folding
+
+`single_touch_screen(backend)` is the test: the backend takes touch and
+`screen_frames()` (an existing PuiKit API; Android reports its displays)
+lists one screen. Then the window is created `COMPACT_HEIGHT` tall - one row
+of `COMPACT_BUTTONS` and More - docked under the panes, and
+`ControlPanel.set_expanded()` grows it to `WINDOW_HEIGHT` and back with the
+existing `WindowHandle.resize_to_px()`. Typing opens it up (`_follow_text_input`
+remembers it did, and folds back after); a page key opens it up rather than
+turning a page nobody sees. Two screens or the desktop (no touch) never fold.
+
+Where the policy lives: in XeFM, not in a PuiKit layout preset. PuiKit only
+answers the two questions (how many screens, resize this window); what folds,
+how tall, and when are the app's. A preset can come later if a second app
+needs the same.
+
+## What the main window gives up
+
+While the panel is open, `XeFMApp.move_chrome_to_control_panel()` rebuilds the
+main layout (`_apply_main_layout`) without the menu bar and the log, and the
+status bar drops its keyboard hints. The log view moves to the Activity page
+(placed by `ControlPanel._place_log` only while that page shows). An error or a
+warning (`LOG_ERROR_SOURCE` / `STDERR` in `_drain_captured_output`) calls
+`_log_alert`: five seconds on the status line, and `log_alert_hooks` mark the
+Activity tab.
+
 ## Touch: pressed feedback
 
 A finger hides what it presses, so the target has to show it is held. The view
@@ -73,4 +99,5 @@ this ships.
 - Gamepad page turning (L2/R2) and the rest of the concept's mapping belong to a
   keymap preset for the device, not to this module.
 - Session tabs, the terminal keyboard page, the AI approval page.
-- Automatic page switching (to Jobs when a transfer starts).
+- Automatic page switching (to Activity when a transfer starts).
+- Hiding the panel while a physical keyboard is attached (single screen).
