@@ -220,6 +220,18 @@ attached is the app's choice (it just does not open the window, or closes it).
   XeFM has 87 `sys.platform` / `platform.system()` branches and PuiKit 13. Most
   test darwin/win32 and fall to a POSIX `else`, which is right for Android; the
   ones that name `"linux"` explicitly (2 in XeFM, 1 in PuiKit) need a look.
+- **SSH.** XeFM runs `ssh <host> -s sftp` and speaks SFTP over its stdio
+  (`doc/dev/SSH_SYSTEM.md`); Android has no `ssh`. `android_app/build_openssh.sh`
+  builds OpenSSH 10.6p2 with the NDK, without OpenSSL (ed25519, curve25519,
+  chacha20-poly1305: what current servers offer) and with
+  `openssh-android.patch` for bionic - chiefly, bionic gives the app's user
+  `pw_dir` `/data`, so every passwd lookup is wrapped to use `$HOME`. The app
+  ships `ssh`, `ssh-keygen` and `sftp` as `lib<name>.so` in `jniLibs`
+  (`useLegacyPackaging`, so they are extracted to `nativeLibraryDir`, the one
+  directory an app may execute from), and the launcher links them by name
+  into `files/bin`, first on `PATH` - an app bundle's job, XeFM unchanged. The
+  app needs the `INTERNET` permission. `run_test_sshd.sh` runs the same
+  build's `sshd` inside the emulator for testing.
 - **Storage access.** A file manager on Android 11+ needs
   `MANAGE_EXTERNAL_STORAGE` ("All files access") to see shared storage with
   plain paths. Google Play allows it for file managers, after review. Without it
@@ -335,8 +347,10 @@ itself, the name is typed on it, and Enter returns the panel to its page.
 4. ~~Terminal~~ — done: the control panel's Terminal button opens a session
    tab running mksh; the bottom screen turns into the keyboard by itself, and
    `top`, Ctrl-C and the tab title following the foreground program all work.
-   Next: a gamepad way back to the panes (the hint says Ctrl-\`).
-5. SFTP / SSH panes: check XeFM's existing SSH support on the device.
+   SELECT goes back to the panes (and to the session again).
+5. ~~SFTP / SSH~~ — done: an `ssh://` pane lists, and copies into, a server;
+   `ssh host` works in the terminal. Unchanged XeFM; the ssh binary is the
+   app's.
 6. Real devices (Thor / Pocket Duo): startup, key-to-photon, the IME on the
    bottom screen.
 

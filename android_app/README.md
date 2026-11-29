@@ -37,6 +37,8 @@ adb emu kill                            # stop the emulator
 | `run_emulator.sh` | Boots the AVD in the background (log: `$ANDROID_DEV_ROOT/emulator.log`) and waits for boot to complete |
 | `screenshot.sh <name> [dir]` | Captures both displays; `adb screencap` cannot reach the secondary one |
 | `build_libghostty.sh [abi ...]` | Builds libghostty-vt (the terminal's VT core) for Android with Zig and the NDK, both installed under `$ANDROID_DEV_ROOT`; output `ghostty/jniLibs/<abi>/libghostty-vt.so` for an app's `src/main/jniLibs/` |
+| `build_openssh.sh` | Builds OpenSSH 10.6p2 for Android (no OpenSSL, `openssh-android.patch` for bionic): `ssh`, `ssh-keygen`, `sftp` for the app, and a test server; output `openssh/bin/` |
+| `run_test_sshd.sh [package]` | Starts that server in the emulator (adb's shell user, `127.0.0.1:2222`), gives the app a key and the host alias `pocket-test`: `ssh://pocket-test/data/local/tmp` in a pane, `ssh pocket-test` in the terminal |
 
 Versions are pinned at the top of each script and can be overridden from the
 environment: `POCKET_API` (35), `POCKET_BUILD_TOOLS`, `POCKET_GRADLE`,

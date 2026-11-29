@@ -1,0 +1,110 @@
+OpenSSH portable 10.6p2 on Android (bionic), applied by build_openssh.sh.
+
+- includes.h: bionic answers an app's own user with pw_dir "/data"; every
+  passwd lookup is wrapped so the app's $HOME is the home (~/.ssh/config,
+  ~/.ssh/id_*, known_hosts).
+- auth-passwd.c: a missing <stdlib.h> that glibc pulls in transitively.
+- openbsd-compat/xcrypt.c: bionic has no crypt(3); password authentication
+  in sshd is unavailable (public keys only).
+- openbsd-compat/explicit_bzero.c: bionic's bzero is a macro over an inline
+  function, so its address cannot be taken.
+- openbsd-compat/getrrsetbyname.c: bionic's resolver has no res_state;
+  SSHFP lookups (VerifyHostKeyDNS) are unavailable.
+
+--- a/includes.h
++++ b/includes.h
+@@ -181,4 +181,25 @@
+ 
+ #include "entropy.h"
+ 
++#ifdef __ANDROID__
++/*
++ * bionic answers an app's own user with pw_dir "/data"; the home the app
++ * actually has is $HOME. Every passwd lookup goes through this.
++ */
++#include <pwd.h>
++#include <stdlib.h>
++#include <unistd.h>
++static inline struct passwd *
++ssh_android_pw(struct passwd *pw)
++{
++	const char *home = getenv("HOME");
++
++	if (pw != NULL && pw->pw_uid == getuid() && home != NULL && *home == '/')
++		pw->pw_dir = (char *)home;
++	return pw;
++}
++#define getpwuid(u) ssh_android_pw(getpwuid(u))
++#define getpwnam(n) ssh_android_pw(getpwnam(n))
++#endif
++
+ #endif /* INCLUDES_H */
+--- a/auth-passwd.c
++++ b/auth-passwd.c
+@@ -42,6 +42,7 @@
+ 
+ #include <pwd.h>
+ #include <stdio.h>
++#include <stdlib.h>
+ #include <string.h>
+ #include <stdarg.h>
+ 
+--- a/openbsd-compat/xcrypt.c
++++ b/openbsd-compat/xcrypt.c
+@@ -121,6 +121,8 @@
+ 		crypted = crypt(password, salt);
+ # elif defined(HAVE_SECUREWARE)
+ 	crypted = bigcrypt(password, salt);
++# elif defined(__ANDROID__)
++	crypted = NULL;	/* no crypt(3): password auth unavailable */
+ # else
+ 	crypted = crypt(password, salt);
+ #endif
+--- a/openbsd-compat/explicit_bzero.c
++++ b/openbsd-compat/explicit_bzero.c
+@@ -39,7 +39,13 @@
+  * Indirect bzero through a volatile pointer to hopefully avoid
+  * dead-store optimisation eliminating the call.
+  */
++#ifdef __ANDROID__
++/* bionic's bzero is a macro over an inline function: no address to take. */
++static void ssh_bzero_fn(void *p, size_t n) { memset(p, 0, n); }
++static void (* volatile ssh_bzero)(void *, size_t) = ssh_bzero_fn;
++#else
+ static void (* volatile ssh_bzero)(void *, size_t) = bzero;
++#endif
+ 
+ void
+ explicit_bzero(void *p, size_t n)
+--- a/openbsd-compat/getrrsetbyname.c
++++ b/openbsd-compat/getrrsetbyname.c
+@@ -49,7 +49,23 @@
+ 
+ #if !defined (HAVE_GETRRSETBYNAME) && !defined (HAVE_LDNS)
+ 
++#ifdef __ANDROID__
++/* bionic's resolver has no res_state: SSHFP lookups are unavailable. */
+ #include <stdlib.h>
++#include "getrrsetbyname.h"
++int
++getrrsetbyname(const char *hostname, unsigned int rdclass,
++    unsigned int rdtype, unsigned int flags, struct rrsetinfo **res)
++{
++	return ERRSET_FAIL;
++}
++void
++freerrset(struct rrsetinfo *rrset)
++{
++}
++#else /* __ANDROID__ */
++
++#include <stdlib.h>
+ #include <string.h>
+ 
+ #include <netinet/in.h>
+@@ -646,4 +662,5 @@
+ 	return (n);
+ }
+ 
++#endif /* __ANDROID__ */
+ #endif /*  !defined (HAVE_GETRRSETBYNAME) && !defined (HAVE_LDNS) */
