@@ -10,6 +10,8 @@ OpenSSH portable 10.6p2 on Android (bionic), applied by build_openssh.sh.
   function, so its address cannot be taken.
 - openbsd-compat/getrrsetbyname.c: bionic's resolver has no res_state;
   SSHFP lookups (VerifyHostKeyDNS) are unavailable.
+- mux.c: no hard links in an app's storage (SELinux); the ControlMaster
+  socket is renamed into place instead.
 
 --- a/includes.h
 +++ b/includes.h
@@ -49,6 +51,24 @@ OpenSSH portable 10.6p2 on Android (bionic), applied by build_openssh.sh.
  #include <string.h>
  #include <stdarg.h>
  
+--- a/mux.c
++++ b/mux.c
+@@ -1373,7 +1373,15 @@
+ 	}
+ 
+ 	/* Now atomically "move" the mux socket into position */
++#ifdef __ANDROID__
++	/* No hard links in an app's storage: rename, refusing an existing one. */
++	errno = 0;
++	if (access(orig_control_path, F_OK) == 0)
++		errno = EEXIST;
++	if (errno == EEXIST || rename(options.control_path, orig_control_path) != 0) {
++#else
+ 	if (link(options.control_path, orig_control_path) != 0) {
++#endif
+ 		if (errno != EEXIST) {
+ 			fatal_f("link mux listener %s => %s: %s",
+ 			    options.control_path, orig_control_path,
 --- a/openbsd-compat/xcrypt.c
 +++ b/openbsd-compat/xcrypt.c
 @@ -121,6 +121,8 @@

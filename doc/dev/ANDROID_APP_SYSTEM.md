@@ -243,7 +243,24 @@ instead of starting a second one.
   directory an app may execute from), and the launcher links them by name
   into `files/bin`, first on `PATH` - an app bundle's job, XeFM unchanged. The
   app needs the `INTERNET` permission. `run_test_sshd.sh` runs the same
-  build's `sshd` inside the emulator for testing.
+  build's `sshd` inside the emulator for testing. The launcher appends one
+  `Host *` block to the app's `~/.ssh/config` (once; the user may edit it):
+  `ControlMaster auto` / `ControlPersist 10m` share one connection per host
+  between the SFTP pane and every `ssh` in a terminal (XeFM's SFTP session
+  becomes the master; a terminal's `ssh` then connects in ~30 ms), and
+  `ServerAliveInterval 30` notices a dead link after sleep or a network
+  change. The patch makes the master's socket a rename instead of a hard
+  link, which SELinux refuses in an app's storage.
+- **The platform's services.** PuiKit's existing `open_url`, clipboard and
+  `post_notification` reach Android (an intent with the app's own
+  `ContentProvider` for files, `ClipboardManager`, a notification channel);
+  new `set_soft_keyboard()` shows the system IME on request (the control
+  panel's あ key: kana-kanji conversion through Gboard and the like - its
+  composition arrives as the web backend's preedit / commit messages), and
+  `begin_background_work()` runs a foreground service while a job is under
+  way, so a copy goes on with the app out of sight; it ends with a
+  notification when the window is hidden. `hardware_keyboard()` and display
+  changes arrive as RESIZEs.
 - **Storage access.** A file manager on Android 11+ needs
   `MANAGE_EXTERNAL_STORAGE` ("All files access") to see shared storage with
   plain paths. Google Play allows it for file managers, after review. Without it

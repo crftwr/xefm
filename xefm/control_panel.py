@@ -458,6 +458,8 @@ class ControlPanel:
             view.page_before_text = None
             if self._expanded_for_text:
                 self.set_expanded(False)
+            if self.ime_on:
+                self.toggle_ime()   # the system keyboard goes with the field
 
     # --- what the pages do ------------------------------------------------------
 
