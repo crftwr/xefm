@@ -164,8 +164,8 @@ the user picked in **Tools ▸ Advanced ▸ Keymap…**; ask which if `KEY_PRESE
 | `choose_keymap` | Choose the keymap preset | — | — | — | — |
 | `screens` | List every screen, to go to, close or rename one | — | — | — | — |
 | `switch_screen` | Switch between the file manager and the screen used last | `Ctrl-GRAVE`, `SELECT` | `Ctrl-GRAVE`, `SELECT` | `Ctrl-GRAVE`, `SELECT` | `Ctrl-GRAVE`, `SELECT` |
-| `next_screen` | Go to the window's next tab | — | — | — | — |
-| `prev_screen` | Go to the window's previous tab | — | — | — | — |
+| `next_screen` | Go to the window's next tab | `R1` | `R1` | `R1` | `R1` |
+| `prev_screen` | Go to the window's previous tab | `L1` | `L1` | `L1` | `L1` |
 | `move_screen_left` | Move the window's current tab one place left | — | — | — | — |
 | `move_screen_right` | Move the window's current tab one place right | — | — | — | — |
 | `resume_agent` | Pick up an AI conversation closed in XeFM | — | — | — | — |
@@ -209,18 +209,18 @@ send them). These replace the row above in that app:
 - `increase_font_size` (Vim style): `Command-+`, `Command-=`
 - `jump_to_path` (OS native): `Command-Shift-G`, `Ctrl-L`
 - `new_tab` (OS native): `Command-T`, `Ctrl-T`
-- `next_screen` (AFX style): `Ctrl-TAB`, `Command-Shift-RIGHT_BRACKET`
-- `next_screen` (OS native): `Ctrl-TAB`, `Command-Shift-RIGHT_BRACKET`
-- `next_screen` (Orthodox): `Ctrl-TAB`, `Command-Shift-RIGHT_BRACKET`
-- `next_screen` (Vim style): `Ctrl-TAB`, `Command-Shift-RIGHT_BRACKET`
+- `next_screen` (AFX style): `Ctrl-TAB`, `Command-Shift-RIGHT_BRACKET`, `R1`
+- `next_screen` (OS native): `Ctrl-TAB`, `Command-Shift-RIGHT_BRACKET`, `R1`
+- `next_screen` (Orthodox): `Ctrl-TAB`, `Command-Shift-RIGHT_BRACKET`, `R1`
+- `next_screen` (Vim style): `Ctrl-TAB`, `Command-Shift-RIGHT_BRACKET`, `R1`
 - `open_item` (OS native): `ENTER`, `Command-DOWN`
 - `open_with_os` (AFX style): `Command-ENTER`, `Ctrl-O`
 - `open_with_os` (OS native): `Command-ENTER`, `Ctrl-O`
 - `open_with_os` (Orthodox): `Command-ENTER`, `Ctrl-O`
-- `prev_screen` (AFX style): `Ctrl-Shift-TAB`, `Command-Shift-LEFT_BRACKET`
-- `prev_screen` (OS native): `Ctrl-Shift-TAB`, `Command-Shift-LEFT_BRACKET`
-- `prev_screen` (Orthodox): `Ctrl-Shift-TAB`, `Command-Shift-LEFT_BRACKET`
-- `prev_screen` (Vim style): `Ctrl-Shift-TAB`, `Command-Shift-LEFT_BRACKET`
+- `prev_screen` (AFX style): `Ctrl-Shift-TAB`, `Command-Shift-LEFT_BRACKET`, `L1`
+- `prev_screen` (OS native): `Ctrl-Shift-TAB`, `Command-Shift-LEFT_BRACKET`, `L1`
+- `prev_screen` (Orthodox): `Ctrl-Shift-TAB`, `Command-Shift-LEFT_BRACKET`, `L1`
+- `prev_screen` (Vim style): `Ctrl-Shift-TAB`, `Command-Shift-LEFT_BRACKET`, `L1`
 - `quick_view` (OS native): `SPACE`, `Alt-P`
 - `quit_app` (AFX style): `Command-Q`
 - `quit_app` (OS native): `Command-Q`
@@ -247,17 +247,17 @@ send them). These replace the row above in that app:
 - `increase_font_size` (AFX style): `Ctrl-+`, `Ctrl-=`
 - `increase_font_size` (OS native): `Ctrl-+`, `Ctrl-=`
 - `increase_font_size` (Vim style): `Ctrl-+`, `Ctrl-=`
-- `next_screen` (AFX style): `Ctrl-TAB`
-- `next_screen` (OS native): `Ctrl-TAB`
-- `next_screen` (Orthodox): `Ctrl-TAB`
-- `next_screen` (Vim style): `Ctrl-TAB`
+- `next_screen` (AFX style): `Ctrl-TAB`, `R1`
+- `next_screen` (OS native): `Ctrl-TAB`, `R1`
+- `next_screen` (Orthodox): `Ctrl-TAB`, `R1`
+- `next_screen` (Vim style): `Ctrl-TAB`, `R1`
 - `open_with_os` (AFX style): `Ctrl-ENTER`, `Ctrl-O`
 - `open_with_os` (OS native): `Ctrl-ENTER`, `Ctrl-O`
 - `open_with_os` (Orthodox): `Ctrl-ENTER`, `Ctrl-O`
-- `prev_screen` (AFX style): `Ctrl-Shift-TAB`
-- `prev_screen` (OS native): `Ctrl-Shift-TAB`
-- `prev_screen` (Orthodox): `Ctrl-Shift-TAB`
-- `prev_screen` (Vim style): `Ctrl-Shift-TAB`
+- `prev_screen` (AFX style): `Ctrl-Shift-TAB`, `L1`
+- `prev_screen` (OS native): `Ctrl-Shift-TAB`, `L1`
+- `prev_screen` (Orthodox): `Ctrl-Shift-TAB`, `L1`
+- `prev_screen` (Vim style): `Ctrl-Shift-TAB`, `L1`
 - `quit_app` (AFX style): `Alt-F4`
 - `quit_app` (OS native): `Alt-F4`
 - `quit_app` (Orthodox): `Alt-F4`
@@ -305,8 +305,8 @@ viewer only.
 | `choose_keymap` | Choose the keymap preset | — |
 | `screens` | List every screen, to go to, close or rename one | — |
 | `switch_screen` | Switch between the file manager and the screen used last | `Ctrl-GRAVE`, `SELECT` |
-| `next_screen` | Go to the window's next tab | — |
-| `prev_screen` | Go to the window's previous tab | — |
+| `next_screen` | Go to the window's next tab | `R1` |
+| `prev_screen` | Go to the window's previous tab | `L1` |
 | `move_screen_left` | Move the window's current tab one place left | — |
 | `move_screen_right` | Move the window's current tab one place right | — |
 | `resume_agent` | Pick up an AI conversation closed in XeFM | — |
@@ -342,8 +342,8 @@ viewer only.
 | `choose_keymap` | Choose the keymap preset | — |
 | `screens` | List every screen, to go to, close or rename one | — |
 | `switch_screen` | Switch between the file manager and the screen used last | `Ctrl-GRAVE`, `SELECT` |
-| `next_screen` | Go to the window's next tab | — |
-| `prev_screen` | Go to the window's previous tab | — |
+| `next_screen` | Go to the window's next tab | `R1` |
+| `prev_screen` | Go to the window's previous tab | `L1` |
 | `move_screen_left` | Move the window's current tab one place left | — |
 | `move_screen_right` | Move the window's current tab one place right | — |
 | `resume_agent` | Pick up an AI conversation closed in XeFM | — |
@@ -380,8 +380,8 @@ viewer only.
 | `choose_keymap` | Choose the keymap preset | — |
 | `screens` | List every screen, to go to, close or rename one | — |
 | `switch_screen` | Switch between the file manager and the screen used last | `Ctrl-GRAVE`, `SELECT` |
-| `next_screen` | Go to the window's next tab | — |
-| `prev_screen` | Go to the window's previous tab | — |
+| `next_screen` | Go to the window's next tab | `R1` |
+| `prev_screen` | Go to the window's previous tab | `L1` |
 | `move_screen_left` | Move the window's current tab one place left | — |
 | `move_screen_right` | Move the window's current tab one place right | — |
 | `resume_agent` | Pick up an AI conversation closed in XeFM | — |
@@ -428,8 +428,8 @@ viewer only.
 | `choose_keymap` | Choose the keymap preset | — |
 | `screens` | List every screen, to go to, close or rename one | — |
 | `switch_screen` | Switch between the file manager and the screen used last | `Ctrl-GRAVE`, `SELECT` |
-| `next_screen` | Go to the window's next tab | — |
-| `prev_screen` | Go to the window's previous tab | — |
+| `next_screen` | Go to the window's next tab | `R1` |
+| `prev_screen` | Go to the window's previous tab | `L1` |
 | `move_screen_left` | Move the window's current tab one place left | — |
 | `move_screen_right` | Move the window's current tab one place right | — |
 | `resume_agent` | Pick up an AI conversation closed in XeFM | — |
@@ -461,8 +461,8 @@ viewer only.
 | `choose_keymap` | Choose the keymap preset | — |
 | `screens` | List every screen, to go to, close or rename one | — |
 | `switch_screen` | Switch between the file manager and the screen used last | `Ctrl-GRAVE`, `SELECT` |
-| `next_screen` | Go to the window's next tab | — |
-| `prev_screen` | Go to the window's previous tab | — |
+| `next_screen` | Go to the window's next tab | `R1` |
+| `prev_screen` | Go to the window's previous tab | `L1` |
 | `move_screen_left` | Move the window's current tab one place left | — |
 | `move_screen_right` | Move the window's current tab one place right | — |
 | `resume_agent` | Pick up an AI conversation closed in XeFM | — |
@@ -490,8 +490,8 @@ viewer only.
 | `choose_keymap` | Choose the keymap preset | — |
 | `screens` | List every screen, to go to, close or rename one | — |
 | `switch_screen` | Switch between the file manager and the screen used last | `Ctrl-GRAVE`, `SELECT` |
-| `next_screen` | Go to the window's next tab | — |
-| `prev_screen` | Go to the window's previous tab | — |
+| `next_screen` | Go to the window's next tab | `R1` |
+| `prev_screen` | Go to the window's previous tab | `L1` |
 | `move_screen_left` | Move the window's current tab one place left | — |
 | `move_screen_right` | Move the window's current tab one place right | — |
 | `resume_agent` | Pick up an AI conversation closed in XeFM | — |
@@ -524,8 +524,8 @@ viewer only.
 | `choose_keymap` | Choose the keymap preset | — |
 | `screens` | List every screen, to go to, close or rename one | — |
 | `switch_screen` | Switch between the file manager and the screen used last | `Ctrl-GRAVE`, `SELECT` |
-| `next_screen` | Go to the window's next tab | — |
-| `prev_screen` | Go to the window's previous tab | — |
+| `next_screen` | Go to the window's next tab | `R1` |
+| `prev_screen` | Go to the window's previous tab | `L1` |
 | `move_screen_left` | Move the window's current tab one place left | — |
 | `move_screen_right` | Move the window's current tab one place right | — |
 | `resume_agent` | Pick up an AI conversation closed in XeFM | — |
@@ -554,8 +554,8 @@ viewer only.
 | `choose_keymap` | Choose the keymap preset | — |
 | `screens` | List every screen, to go to, close or rename one | — |
 | `switch_screen` | Switch between the file manager and the screen used last | `Ctrl-GRAVE`, `SELECT` |
-| `next_screen` | Go to the window's next tab | — |
-| `prev_screen` | Go to the window's previous tab | — |
+| `next_screen` | Go to the window's next tab | `R1` |
+| `prev_screen` | Go to the window's previous tab | `L1` |
 | `move_screen_left` | Move the window's current tab one place left | — |
 | `move_screen_right` | Move the window's current tab one place right | — |
 | `resume_agent` | Pick up an AI conversation closed in XeFM | — |
@@ -584,8 +584,8 @@ viewer only.
 | `choose_keymap` | Choose the keymap preset | — |
 | `screens` | List every screen, to go to, close or rename one | — |
 | `switch_screen` | Switch between the file manager and the screen used last | `Ctrl-GRAVE`, `SELECT` |
-| `next_screen` | Go to the window's next tab | — |
-| `prev_screen` | Go to the window's previous tab | — |
+| `next_screen` | Go to the window's next tab | `R1` |
+| `prev_screen` | Go to the window's previous tab | `L1` |
 | `move_screen_left` | Move the window's current tab one place left | — |
 | `move_screen_right` | Move the window's current tab one place right | — |
 | `resume_agent` | Pick up an AI conversation closed in XeFM | — |
@@ -610,8 +610,8 @@ viewer only.
 | `choose_keymap` | Choose the keymap preset | — |
 | `screens` | List every screen, to go to, close or rename one | — |
 | `switch_screen` | Switch between the file manager and the screen used last | `Ctrl-GRAVE`, `SELECT` |
-| `next_screen` | Go to the window's next tab | — |
-| `prev_screen` | Go to the window's previous tab | — |
+| `next_screen` | Go to the window's next tab | `R1` |
+| `prev_screen` | Go to the window's previous tab | `L1` |
 | `move_screen_left` | Move the window's current tab one place left | — |
 | `move_screen_right` | Move the window's current tab one place right | — |
 | `resume_agent` | Pick up an AI conversation closed in XeFM | — |

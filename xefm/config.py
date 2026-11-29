@@ -72,6 +72,7 @@ _NAMED_KEYS.update({f"F{n}": f"f{n}" for n in range(1, 13)})
 _NAMED_KEYS.update({name.upper(): name for name in (
     "south", "east", "west", "north",
     "dpad_up", "dpad_down", "dpad_left", "dpad_right",
+    "l1", "r1",   # a shoulder pressed and released alone (held, a modifier)
     "l2", "r2", "start", "select", "thumb_l", "thumb_r",
 )})
 

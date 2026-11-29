@@ -1667,6 +1667,10 @@ class StatusBar(Widget):
         alert = alert_fn() if alert_fn is not None else None
         if alert is not None:
             return [note(alert)]
+        if getattr(self.app, "_chrome_elsewhere", False) and not self.app._isearch_active:
+            # The control panel shows what to press; this line only says
+            # where you are (the concept's thin, non-interactive status line).
+            return [note(self.app._where_text())]
         if self.app._isearch_active:
             if getattr(self.app, "_isearch_quick", False):
                 return self._quick_hints()
@@ -1680,10 +1684,6 @@ class StatusBar(Widget):
                 return []
             return self.app._session_status_parts(session)
         if self.app.panel.has_layers:
-            return []
-        if getattr(self.app, "_chrome_elsewhere", False):
-            # The control panel shows what to press; keyboard hints would
-            # name keys a handheld does not have.
             return []
         sequence = getattr(self.app, "key_sequence", None)
         if sequence is not None and sequence.pending:
@@ -2216,6 +2216,8 @@ class XeFMApp:
         # Central registry of running background tasks (file ops today; the seam
         # for future queued / non-modal tasks + a task-management UI).
         self.tasks = TaskManager()
+        self.tasks.listeners.append(self._on_task_event)
+        self._work_tokens: dict = {}
         # Shared copy/move/delete engine (confirm dialogs + threaded progress),
         # used by both this view and the directory diff viewer; submits through
         # the shared task manager.
@@ -6098,6 +6100,11 @@ class XeFMApp:
                 fallback.extend(batch)
         if fallback:
             argv = self._editor_argv()
+            if not argv and platform.system() == "Android":
+                # No TEXT_EDITOR on Android by default: an Android app edits.
+                self._open_with_system(fallback)
+                self.panel.render()
+                return
             if not argv:
                 self.log_info(_tr.message("log.edit_entries.no_editor_configured_set_text_editor_in"))
                 self.panel.render()
@@ -6422,7 +6429,8 @@ class XeFMApp:
         return chrome_bands(self.panel.backend,
                             menu_in_window=(self.menu_bar.takes_activation_key
                                             and not getattr(self, "_chrome_elsewhere", False)),
-                            strip=len(self._screens.tabs()) > 1)
+                            strip=(len(self._screens.tabs()) > 1
+                                   and not getattr(self, "_chrome_elsewhere", False)))
 
     def _content_band(self, sh: float) -> tuple[float, float]:
         """``(top, bottom)`` of what a session's screen shows between the
@@ -8854,6 +8862,11 @@ class XeFMApp:
             try:
                 if system == "Darwin":
                     subprocess.run(["open", *[str(e) for e in batch]], check=True)
+                elif system == "Android":
+                    # No xdg-open: the app hands the file to an Android app
+                    # (an intent, through PuiKit's open_url).
+                    if not self.panel.open_url(str(batch[0])):
+                        raise OSError("no app to open it")
                 elif system == "Windows":
                     # ShellExecute directly, not cmd.exe's `start`: the
                     # shell=True command line quotes only ASCII blanks, so
@@ -15490,8 +15503,10 @@ class XeFMApp:
                 # only between the content and the status bar.
                 *([Item(self.menu_bar, size="content", hints={"surface": "header"})]
                   if not self._chrome_elsewhere else []),
-                # Zero high without a session: no row branch here either.
-                Item(self.window_tabs, size="content"),
+                # Zero high without a session: no row branch here either. With
+                # a control panel the session tabs are on it instead.
+                *([Item(self.window_tabs, size="content")]
+                  if not self._chrome_elsewhere else []),
                 Item(
                     VSplit(
                         # ``reveal_mode: transparent`` drops the content surface fill
@@ -15541,6 +15556,36 @@ class XeFMApp:
         for hook in list(self.log_alert_hooks):
             hook(line)
         self.panel.call_later(self._ALERT_SECONDS + 0.1, self.panel.render)
+
+    def _on_task_event(self, event: str, task) -> None:
+        """A job started on a thread or ended. While one runs the platform is
+        told work is under way (Android keeps the app alive out of sight);
+        one that ends while the window is hidden is announced with a
+        notification."""
+        backend = self.backend
+        if event == "started":
+            begin = getattr(backend, "begin_background_work", None)  # PuiKit 1.37+
+            if begin is not None:
+                self._work_tokens[task.id] = begin(task.title.rstrip("… "))
+            return
+        if task.id not in self._work_tokens:
+            return
+        backend.end_background_work(self._work_tokens.pop(task.id))
+        if backend.is_main_window_visible():
+            return
+        from xefm.task import TaskStatus
+        outcome = {TaskStatus.FAILED: "notify.task.failed",
+                   TaskStatus.CANCELLED: "notify.task.cancelled"}.get(task.status, "notify.task.done")
+        backend.post_notification(task.title.rstrip("… "), _tr.label(outcome))
+
+    def _where_text(self) -> str:
+        """Where you are, for the status line while a control panel holds the
+        chrome: the screen on now and its folder."""
+        session = self.status._session_on_screen()
+        if session is not None:
+            return session.full_label
+        path = self.active_pane()["path"]
+        return f"{_tr.label('screens.files_tab')} · {path}"
 
     def _alert_on_status(self) -> str | None:
         if getattr(self, "_alert_text", None) and time.monotonic() < self._alert_until:
@@ -16134,6 +16179,9 @@ class XeFMApp:
                 subprocess.run(["open", path], check=True)
             elif system == "Windows":
                 os.startfile(path)
+            elif system == "Android":
+                if not self.panel.open_url(path):
+                    raise OSError("no app to open it")
             else:
                 subprocess.run(["xdg-open", path], check=True)
         except Exception as exc:

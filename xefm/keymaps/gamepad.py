@@ -30,6 +30,10 @@ def bindings() -> dict:
         'go_parent': ['L1-EAST'],                  # L1 + cancel: one level up
         'go_back': ['L1-DPAD_LEFT'],
         'go_forward': ['L1-DPAD_RIGHT'],
+        # L1 / R1 tapped alone step through the window's tabs (the file
+        # manager and each session); held, they are modifiers.
+        'prev_screen': ['L1'],
+        'next_screen': ['R1'],
         'control_panel_prev_page': ['L2'],
         'control_panel_next_page': ['R2'],
     }

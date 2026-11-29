@@ -448,7 +448,8 @@ closes it in every frontend.
 On a device with a gamepad, its buttons work the same under every preset.
 The four face buttons are named by where they sit (SOUTH, EAST, WEST, NORTH)
 rather than by letter, because which letter is where differs between pads.
-L1 held changes what the next button does, like a modifier key.
+L1 held changes what the next button does, like a modifier key; pressed and
+released on its own, it is a button of its own.
 
 | Button | Does |
 |---|---|
@@ -461,6 +462,7 @@ L1 held changes what the next button does, like a modifier key.
 | START | `command_palette` |
 | SELECT | `switch_screen` - between the panes and the last session, also from inside a terminal |
 | L1 + SELECT | `menu` |
+| L1 alone (pressed and released) / R1 alone | `prev_screen` / `next_screen` - the window's tabs |
 | L1 + EAST | `go_parent` |
 | L1 + D-pad left / right | `go_back` / `go_forward` |
 | L2 / R2 | the [control panel](CONTROL_PANEL_FEATURE.md)'s previous / next page |

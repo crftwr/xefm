@@ -1108,9 +1108,11 @@ class Config:
     #   desktop app starts it in the background.
 
     # Text editor. Automatically set for the backend actually running:
-    # vim in terminal mode, VS Code in the desktop app. A terminal editor in
+    # vim in terminal mode, VS Code in the desktop app, none on Android (a
+    # file to edit goes to an Android app). A terminal editor in
     # the desktop app: TEXT_EDITOR = {'command': 'vim', 'terminal': True}
-    TEXT_EDITOR = 'code' if is_desktop_mode() else 'vim'
+    TEXT_EDITOR = ((None if sys.platform == 'android' else 'code')
+                   if is_desktop_mode() else 'vim')
 
     # Text diff tool, run by edit_file in the file diff and directory diff
     # viewers on the two sides. Automatically set like TEXT_EDITOR. In the

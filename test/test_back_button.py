@@ -46,3 +46,11 @@ def test_over_a_dialog_back_closes_it_and_the_window_stays(app):
     _back(app)
     assert not app.panel.has_layers
     assert app.backend.is_main_window_visible()
+
+
+def test_shoulder_taps_step_through_the_window_tabs(app):
+    from xefm import actions as A
+    assert app.keys.is_action_for_event(Event(EventType.KEY, key="r1"), "next_screen",
+                                        context=A.COMMON)
+    assert app.keys.is_action_for_event(Event(EventType.KEY, key="l1"), "prev_screen",
+                                        context=A.COMMON)
