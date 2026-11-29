@@ -301,9 +301,15 @@ which is lined up when the clips are stacked with ffmpeg. The 2026-11-29 demo
 (gamepad, touch on both screens, the control panel, copy with confirmation,
 the image viewer) was made this way from a scripted input sequence.
 
-Seen while recording: copying onto shared storage logs "Transport endpoint is
-not connected" for the source file - most likely copying metadata (xattrs)
-across the FUSE mount - while the copy itself succeeds. To look into.
+Seen while recording, and fixed: copying onto shared storage logged
+"Transport endpoint is not connected". Android's FUSE mount answers xattr
+calls with ENOTCONN; the tag carry-over after a copy read the source's xattr
+tags and took that for an error (now "no tags", as ENOTSUP is), and
+`shutil.copystat` re-raises it (metadata after a finished copy is now
+best-effort, `file_operations.copy_metadata`).
+
+The demo also shows the control panel's keyboard: a Rename brings it up by
+itself, the name is typed on it, and Enter returns the panel to its page.
 
 ## 7. Next steps
 
