@@ -252,9 +252,20 @@ The prototype app (a Gradle project: Kotlin `MainActivity` / `PocketView`, a
 Python entry point, PuiKit packed from its worktree) is not in the tree yet;
 where it lives is decided once its shape settles.
 
+- **XeFM by name.** The launcher registers its bridge
+  (`android_backend.set_bridge`) and calls `xefm.app.main()` with
+  `--backend android`; XeFM treats it as a windowed backend and counts it as
+  desktop mode. The `"gui"` alias means the Android backend on Android.
+- **Shared storage** lists with "All files access" (`MANAGE_EXTERNAL_STORAGE`,
+  asked for at start until granted).
+- **Images.** The backend sends a file path per asset id (a `RasterImage` is
+  encoded to a temporary file on a worker thread first); the View decodes on its
+  own thread, downscaled to a 2048 px longest side. XeFM's image viewer shows a
+  3000x2000 JPEG and zooms correctly.
+
 The prototype runs full screen (immersive; the system bars return on an edge
-swipe). Gaps: images (the `img` op needs an asset channel), the IME, real
-gamepad input, and the JSON transport's cost against a binary one.
+swipe). Gaps: the IME, gamepad input beyond the D-pad, and the JSON transport's
+cost against a binary one.
 
 ---
 
@@ -265,14 +276,20 @@ gamepad input, and the JSON transport's cost against a binary one.
    [CONTROL_PANEL_IMPLEMENTATION.md](CONTROL_PANEL_IMPLEMENTATION.md). On the
    emulator it lands on the bottom screen and drives the panes by tap and
    swipe.
-2. `--backend android` in XeFM's own `main()` instead of the prototype's
-   override; the `sys.platform` audit; storage permissions.
-3. Images over an asset channel; the gamepad on a real controller (the
-   emulator can forward a host gamepad).
+2. ~~`--backend android`, the `sys.platform` audit, storage permissions~~ —
+   done.
+3. ~~Images~~ — done. The gamepad: decide how A/B/L/R/L2/R2 map (see the open
+   question below), then try it on a real controller.
 4. Real devices (Thor / Pocket Duo): startup, key-to-photon, the IME on the
    bottom screen.
 
 ## Open questions
+
+- Gamepad A/B in dialogs: the backend reports `gamepad_a` / `gamepad_b`, so a
+  keymap preset can bind them in the file list, but PuiKit's widgets (message
+  boxes, lists, text fields) answer only Enter / Escape. Either the backend
+  also delivers A as Enter and B as Escape where no binding takes them, or
+  PuiKit's keyboard contract names a confirm / cancel pair the widgets accept.
 
 - Binary op format vs JSON, after measuring JSON on a device.
 - Where the app project lives: this repository (`android_app/`, beside
