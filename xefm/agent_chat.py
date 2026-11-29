@@ -41,6 +41,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable
 
 from xefm.log_manager import getLogger
+from xefm.i18n import core as _tr
 
 logger = getLogger("AgentChat")
 
@@ -800,11 +801,13 @@ def rules_remembered(suggestions: list) -> list[str]:
 def always_allow_line(agent: str, perm: Permission) -> str:
     """The line of the question that says what **Always Allow** would let
     through for the rest of the session, or that the agent did not say."""
+    button = _tr.button("agent_perm.always_allow")
     if not perm.remembers:
-        return (f"**Always Allow**: {agent or 'the agent'} did not say what it would "
-                "remember for the rest of this session.")
-    return ("**Always Allow** lets through, for the rest of this session: "
-            + "; ".join(perm.remembers) + ".")
+        if agent:
+            return _tr.message("agent_perm.always_unsaid", button=button, agent=agent)
+        return _tr.message("agent_perm.always_unsaid_anonymous", button=button)
+    return _tr.message("agent_perm.always_lets_through", button=button,
+                       rules="; ".join(perm.remembers))
 
 
 def allow(perm: Permission, *, always: bool = False, updated_input: dict | None = None) -> dict:

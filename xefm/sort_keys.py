@@ -57,6 +57,8 @@ does — otherwise a typo silently changes what Filename means.
 from __future__ import annotations
 
 from typing import Any, Callable
+from xefm.i18n import core as _tr
+from xefm.i18n import ids as _ids
 
 #: The built-in keys in row order: (``sort_mode`` value, label, hotkey).
 #:
@@ -71,6 +73,11 @@ BUILTIN: tuple[tuple[str, str, str], ...] = (
     ("size", "Size", "S"),
     ("timestamp", "Timestamp", "T"),
 )
+
+#: What a built-in key reads as on screen (#882); ``BUILTIN`` keeps the
+#: English, which configs and the CLI see.
+_BUILTIN_IDS = {"filename": _ids.label("sort_key.filename"), "extension": _ids.label("sort_key.extension"),
+                "size": _ids.label("sort_key.size"), "timestamp": _ids.label("sort_key.timestamp")}
 
 #: Old spellings of a built-in mode, accepted wherever one arrives from outside.
 #: ``name`` / ``ext`` / ``date`` are what XeFM called these before the modes took
@@ -90,17 +97,15 @@ BUILTIN_NAMES = frozenset(m for m, _l, _h in BUILTIN) | set(ALIASES)
 #: in the order the list would show them, plus the plain-words reading.
 # non-ASCII: drawn in the sort dialog, never printed to a stream.
 BUILTIN_EXPLANATIONS: dict[tuple[str, bool], str] = {
-    ("filename", False): "a.txt → m.txt → z.txt  (A to Z)",
-    ("filename", True): "z.txt → m.txt → a.txt  (Z to A)",
-    ("extension", False): ".c → .md → .py  (A to Z)",
-    ("extension", True): ".py → .md → .c  (Z to A)",
-    ("size", False): "1 KB → 1 MB → 1 GB  (smallest first)",
-    ("size", True): "1 GB → 1 MB → 1 KB  (largest first)",
-    ("timestamp", False): "2024 → 2025 → 2026  (oldest first)",
-    ("timestamp", True): "2026 → 2025 → 2024  (newest first)",
+    ("filename", False): _ids.label("sort_key.explain.filename"),
+    ("filename", True): _ids.label("sort_key.explain.filename.reversed"),
+    ("extension", False): _ids.label("sort_key.explain.extension"),
+    ("extension", True): _ids.label("sort_key.explain.extension.reversed"),
+    ("size", False): _ids.label("sort_key.explain.size"),
+    ("size", True): _ids.label("sort_key.explain.size.reversed"),
+    ("timestamp", False): _ids.label("sort_key.explain.timestamp"),
+    ("timestamp", True): _ids.label("sort_key.explain.timestamp.reversed"),
 }
-
-_DEFAULT_EXPLANATION = "a key from your config"
 
 #: ``mode -> {"label", "key", "explain", "hotkey"}``, in registration order.
 #: Rebuilt wholesale on a config reload, exactly as ``EVENT_HOOKS`` is.
@@ -170,6 +175,7 @@ def rows() -> list[tuple[str, str, str | None]]:
     out: list[tuple[str, str, str | None]] = []
     taken = {h for _m, _l, h in BUILTIN}
     for mode, label, hotkey in BUILTIN:
+        label = _tr.label(_BUILTIN_IDS[mode])
         entry = _user.get(mode)
         if entry:
             label = entry["label"] or label
@@ -191,10 +197,12 @@ def explanation(mode: str, reverse: bool) -> str:
     mode = canonical(mode)
     entry = _user.get(mode)
     if entry is None:
-        return BUILTIN_EXPLANATIONS.get(
-            (mode, reverse), BUILTIN_EXPLANATIONS[("filename", reverse)])
-    text = entry["explain"] or _DEFAULT_EXPLANATION
-    return f"({text}, reversed)" if reverse else f"({text})"
+        return _tr.label(BUILTIN_EXPLANATIONS.get(
+            (mode, reverse), BUILTIN_EXPLANATIONS[("filename", reverse)]))
+    text = entry["explain"] or _tr.label("sort_key.explain.config")
+    if reverse:
+        return _tr.label("sort_key.explain.custom.reversed", text=text)
+    return _tr.label("sort_key.explain.custom", text=text)
 
 
 def label(mode: str) -> str:

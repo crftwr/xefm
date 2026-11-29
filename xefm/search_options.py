@@ -29,6 +29,7 @@ from typing import Callable
 
 from xefm import name_key
 from xefm.options import Option
+from xefm.i18n import ids as _ids
 
 #: Option names. Constants because the walk, the dialog and the action names all
 #: spell them, and a typo in any one of those fails silently.
@@ -72,10 +73,14 @@ SEARCH_OPTIONS = (
     # (c, w, r, s here), so the four labels have to start apart.
     # The OS index (#609) reads its own query and always descends, so case and
     # scope apply to the two walks only.
-    Option(CASE, "Case sensitive", flag="Aa", modes=("filename", "content")),
-    Option(WORD, "Whole word", flag="Word", modes=("content",)),
+    Option(CASE, "Case sensitive", flag="Aa", modes=("filename", "content"),
+           label_id=_ids.label("search.option.case")),
+    Option(WORD, "Whole word", flag="Word", modes=("content",),
+           label_id=_ids.label("search.option.word"), flag_id=_ids.label("search.option.word.flag")),
     Option(REGEX, "Regular expression", flag=".*", default=True,
-           modes=("content",)),  # filename search speaks glob, not regex
+           modes=("content",),  # filename search speaks glob, not regex
+           label_id=_ids.label("search.option.regex")),
     Option(SUBDIRS, "Search subfolders", flag="Sub", default=True, persist=False,
-           modes=("filename", "content")),
+           modes=("filename", "content"),
+           label_id=_ids.label("search.option.subdirs"), flag_id=_ids.label("search.option.subdirs.flag")),
 )

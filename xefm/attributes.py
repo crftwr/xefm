@@ -48,6 +48,8 @@ from typing import Any, Callable, Iterable, Optional
 
 from xefm import name_key
 from xefm.log_manager import getLogger
+from xefm.i18n import core as _tr
+from xefm.i18n import ids as _ids
 
 logger = getLogger("Attributes")
 
@@ -160,6 +162,23 @@ BUILTIN: dict[str, Attribute] = {a.name: a for a in (
     Attribute("mtime", "Modified", "time", sync=_sync_mtime),
     Attribute("tags", "Tags", "tags", read=_tags_read, applies=_tags_apply),
 )}
+
+#: What a built-in attribute's label reads as on screen (#882). ``label``
+#: keeps the English: the API and the CLI report it.
+_BUILTIN_IDS = {"name": _ids.label("attribute.name"), "ext": _ids.label("attribute.ext"),
+                "size": _ids.label("attribute.size"), "mtime": _ids.label("attribute.mtime"),
+                "tags": _ids.label("attribute.tags")}
+
+
+def shown_label(attr: "Attribute") -> str:
+    """``attr``'s label in the language in force: a built-in's translation
+    while the config has not relabelled it, otherwise its own label."""
+    ident = _BUILTIN_IDS.get(attr.name)
+    builtin = BUILTIN.get(attr.name)
+    if ident and builtin is not None and attr.label == builtin.label:
+        return _tr.label(ident)
+    return attr.label
+
 
 #: Names a sort can already order by without this module: these map to the
 #: built-in sort modes rather than to an attribute sort. ``size``'s built-in

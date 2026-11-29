@@ -47,6 +47,8 @@ from typing import Callable, Optional, Union
 
 from xefm import keymaps
 from xefm.log_manager import getLogger
+from xefm.i18n import core as _tr
+from xefm.i18n import ids as _ids
 
 logger = getLogger("Keymap")
 
@@ -123,6 +125,27 @@ PRESETS: dict[str, Preset] = {AFX: _AFX, ORTHODOX: _ORTHODOX, NATIVE: _NATIVE,
                                VIM: _VIM}
 
 LABELS = {name: preset.label for name, preset in PRESETS.items()}
+
+#: What each preset's label and description read as on screen (#882);
+#: ``Preset.label`` keeps the English the CLI and the logs print.
+_SHOWN_IDS = {
+    AFX: (_ids.label("keymap_preset.afx"), _ids.message("keymap_preset.afx.description")),
+    ORTHODOX: (_ids.label("keymap_preset.orthodox"), _ids.message("keymap_preset.orthodox.description")),
+    NATIVE: (_ids.label("keymap_preset.native"), _ids.message("keymap_preset.native.description")),
+    VIM: (_ids.label("keymap_preset.vim"), _ids.message("keymap_preset.vim.description")),
+}
+
+
+def shown_label(name: str) -> str:
+    """Preset ``name``'s label in the language in force."""
+    ids = _SHOWN_IDS.get(name)
+    return _tr.label(ids[0]) if ids else PRESETS[name].label
+
+
+def shown_description(name: str) -> str:
+    """Preset ``name``'s description in the language in force."""
+    ids = _SHOWN_IDS.get(name)
+    return _tr.message(ids[1]) if ids else PRESETS[name].description
 
 
 def get(name: Optional[str]) -> Preset:

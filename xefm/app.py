@@ -6142,7 +6142,7 @@ class XeFMApp:
         (:meth:`_poll_edit_sessions`). Skipping the directories happens here,
         on the worker, because asking a remote is a round trip."""
         sessions = self.edit_sessions
-        task = Task("Downloading for edit", config=self.config, kind="edit_download",
+        task = Task(_tr.label("task.downloading_for_edit"), config=self.config, kind="edit_download",
                     exclusive=False)
 
         def run(t: Task) -> dict:
@@ -6207,7 +6207,7 @@ class XeFMApp:
         message box naming the copy that still holds the edit — because a quiet
         one would lose the user's work the moment they stopped looking."""
         manager = self.edit_sessions
-        task = Task("Uploading edit", config=self.config, kind="edit_upload")
+        task = Task(_tr.label("task.uploading_edit"), config=self.config, kind="edit_upload")
 
         def ask_overwrite(session):
             def show(panel, deliver):
@@ -6508,7 +6508,7 @@ class XeFMApp:
             to_detail=lambda p: p["prompt"],
             on_accept=accept,
             on_accept_text=send,
-            field_label="Prompt:",
+            field_label=_tr.label("ask_agent.prompt"),
             placeholder=((_tr.label("dlg.ask_agent.placeholder_a") if saved else _tr.label("dlg.ask_agent.placeholder_b"))),
             z=70)
         self.panel.render()
@@ -6849,7 +6849,7 @@ class XeFMApp:
             self._agent_chat_plan(view, perm)
             return
         what = C.summary(perm.tool, perm.input)
-        lines = [f"**{view.name}** wants to use **{C.tool_label_md(perm.tool)}**."]
+        lines = [_tr.message("agent_perm.wants_to_use", name=view.name, tool=C.tool_label_md(perm.tool))]
         if perm.description and perm.description != what:
             lines.append(perm.description)
         if perm.tool in C.SHELL_TOOLS and isinstance(perm.input.get("command"), str):
@@ -6858,20 +6858,20 @@ class XeFMApp:
             if text:
                 shown, more = C._clip(text, C.PERMISSION_LINES)
                 lines.append(C._code(shown, lang)
-                             + (f"\n\n_… {more} more lines_" if more else ""))
+                             + ("\n\n_" + _tr.label("agent_perm.more_lines", count=more) + "_" if more else ""))
         if perm.blocked_path:
-            lines.append(f"Path: `{perm.blocked_path}`")
+            lines.append(_tr.message("agent_perm.path", path=perm.blocked_path))
         if perm.leaves_sandbox:
-            lines.append("**Outside the sandbox**: this would run with the agent's "
-                         "sandbox off, or reach past it.")
+            lines.append(_tr.message("agent_perm.outside_sandbox"))
         if perm.suggestions:
             lines.append(C.always_allow_line(view.name, perm))
-        buttons = ["Allow", "Always Allow", "Deny"] if perm.suggestions else ["Allow", "Deny"]
+        allow, always, deny = _tr.button("agent_perm.allow"), _tr.button("agent_perm.always_allow"), _tr.button("agent_perm.deny")
+        buttons = [allow, always, deny] if perm.suggestions else [allow, deny]
 
         def answered(label: str) -> None:
-            if label == "Allow":
+            if _i18n.is_button(label, "agent_perm.allow"):
                 view.answer(perm, C.allow(perm))
-            elif label == "Always Allow":
+            elif _i18n.is_button(label, "agent_perm.always_allow"):
                 view.answer(perm, C.allow(perm, always=True))
             else:
                 view.answer(perm, C.deny())
@@ -6889,15 +6889,15 @@ class XeFMApp:
         """A plan (Claude Code's ``ExitPlanMode``, Codex's plan mode) to approve - going on asking before
         each tool, or accepting edits - or to send back for more planning."""
         from xefm import agent_chat as C
-        plan = str(perm.input.get("plan") or "").strip() or "_(no plan text)_"
-        buttons = ["Approve", "Approve, Accept Edits", "Keep Planning"]
+        plan = str(perm.input.get("plan") or "").strip() or "_" + _tr.label("agent_perm.no_plan_text") + "_"
+        buttons = [_tr.button("agent_perm.approve"), _tr.button("agent_perm.approve_accept_edits"), _tr.button("agent_perm.keep_planning")]
 
         def answered(label: str) -> None:
-            if label == "Keep Planning":
+            if _i18n.is_button(label, "agent_perm.keep_planning"):
                 view.answer(perm, C.deny("The user wants to keep planning: the plan is "
                                          "not approved yet. Ask what to change."))
             else:
-                view.approve_plan(perm, "acceptEdits" if label == "Approve, Accept Edits"
+                view.approve_plan(perm, "acceptEdits" if _i18n.is_button(label, "agent_perm.approve_accept_edits")
                                   else "default")
             self.panel.render()
 
@@ -6944,7 +6944,7 @@ class XeFMApp:
                                           if isinstance(e, dict)))
             right = write("new", "\n".join(str(e.get("new_string", "")) for e in edits
                                            if isinstance(e, dict)))
-            titles = ("Replaced text", "Replacement")
+            titles = (_tr.label("agent_diff.replaced_text"), _tr.label("agent_diff.replacement"))
 
         def cleanup() -> None:
             import shutil
@@ -6999,7 +6999,7 @@ class XeFMApp:
                 perm.picked[q["question"]] = list(labels)
                 ask(i + 1)
 
-            title = str(q.get("header") or "Question")
+            title = str(q.get("header") or _tr.title("question_dialog.title"))
             if len(qs) > 1:
                 title += f" ({i + 1}/{len(qs)})"
             self._on_screen_of(view, lambda: show_question_dialog(
@@ -7238,12 +7238,12 @@ class XeFMApp:
         from xefm import agents
         kinds = []
         if is_desktop_mode() and self._terminal_unavailable() is None:
-            kinds.append(("New Shell", self.new_terminal_session))
+            kinds.append((_tr.label("new_session.shell"), self.new_terminal_session))
         found = agents.available(self.config) if not agents.turned_off(self.config) else []
         if not is_desktop_mode():
             found = [e for e in found if agents.drawn(e)]
         for entry in found:
-            kinds.append((f"New {entry['name']}",
+            kinds.append((_tr.label("new_session.agent", name=entry['name']),
                           lambda entry=entry: self._start_agent(entry)))
         return kinds
 
@@ -7263,7 +7263,7 @@ class XeFMApp:
             if index is not None:
                 kinds[index][1]()
             self.panel.render()
-        self._user_ctx.choose("New", [label for label, _start in kinds], on_result=picked)
+        self._user_ctx.choose(_tr.label("new_session.title"), [label for label, _start in kinds], on_result=picked)
         self.panel.render()
 
     def _window_tabs(self) -> tuple[list, int]:
@@ -7273,7 +7273,7 @@ class XeFMApp:
         if "_screens" not in self.__dict__:
             return [], 0  # measured before the screens exist
         tabs = self._screens.tabs()
-        chips = [Tab("Files", icon=XeFMApp._TAB_ICONS["files"]) if s.kind == FILES else
+        chips = [Tab(_tr.label("screens.files_tab"), icon=XeFMApp._TAB_ICONS["files"]) if s.kind == FILES else
                  Tab(s.session.tab_label, self._tab_mark(s.session),
                      icon=self._tab_icon(s.session), closable=True) for s in tabs]
         current = self._screens.current
@@ -7773,7 +7773,7 @@ class XeFMApp:
         same."""
         from xefm.screens import FILES
         if screen.kind == FILES:
-            base = "File manager"
+            base = _tr.label("screens.file_manager")
         else:
             base = screen.session.full_label if full else screen.session.label
         on_top = self._screen_top_text(screen)
@@ -7826,8 +7826,9 @@ class XeFMApp:
         def label(item) -> str:
             if item is close_idle:
                 n = len(idle)
-                return f"Close {n} idle session{'s' if n > 1 else ''}"
-            text = "File manager" if item is files else labels.get(item, item.label)
+                return (_tr.label("screens.close_idle_one") if n == 1
+                        else _tr.label("screens.close_idle_many", count=n))
+            text = _tr.label("screens.file_manager") if item is files else labels.get(item, item.label)
             screen = screen_of(item)
             if screen is not None:
                 on_top = self._screen_top_text(screen)
@@ -8050,25 +8051,26 @@ class XeFMApp:
 
     def _keymap_dialog(self, first_launch: bool) -> None:
         names = list(keymap_presets.PRESETS)
-        labels = [keymap_presets.PRESETS[n].label for n in names]
-        lines = ["Choose how XeFM's keys work. **Tools > Advanced > Keymap…** "
-                 "changes it at any time.", ""]
+        labels = [keymap_presets.shown_label(n) for n in names]
+        lines = [_tr.message("keymap_dialog.intro"), ""]
         for name, label in zip(names, labels):
-            current = " (current)" if not first_launch and name == self._keymap_preset else ""
-            lines.append(f"- **{label}**{current} — "
-                         f"{keymap_presets.PRESETS[name].description}")
+            if not first_launch and name == self._keymap_preset:
+                lines.append(_tr.message("keymap_dialog.row_current", label=label,
+                                         description=keymap_presets.shown_description(name)))
+            else:
+                lines.append(_tr.message("keymap_dialog.row", label=label,
+                                         description=keymap_presets.shown_description(name)))
         lines.append("")
         configured = keymap_presets.canonical(getattr(self.config, "KEY_PRESET", None))
         if not first_launch and configured in keymap_presets.PRESETS:
-            lines.append(f"`KEY_PRESET = {configured!r}` in config.py decides the "
-                         "keymap; change it there.")
+            lines.append(_tr.message("keymap_dialog.configured", setting=f"KEY_PRESET = {configured!r}"))
 
         def answered(label: str) -> None:
             if label in labels:
                 self.set_keymap_preset(names[labels.index(label)])
             self.panel.render()
 
-        buttons = labels if first_launch else labels + ["Cancel"]
+        buttons = labels if first_launch else labels + [_tr.button("keymap_dialog.cancel")]
         current = names.index(self._keymap_preset) \
             if self._keymap_preset in names else 0
         show_message_box(
@@ -8441,8 +8443,8 @@ class XeFMApp:
             return
         what = (local[0].name or str(local[0])) if len(local) == 1 \
             else f"{len(local)} items"
-        task = Task(f"Finding the programs using {what}", config=self.config,
-                    kind="file_users", busy_label="Looking…", exclusive=False)
+        task = Task(_tr.label("file_users.task", what=what), config=self.config,
+                    kind="file_users", busy_label=_tr.label("file_users.looking"), exclusive=False)
 
         def run(t: Task) -> dict:
             try:
@@ -8530,21 +8532,21 @@ class XeFMApp:
         alloc_roots = {str(r) for r in dir_roots if reports_allocation(r)}
 
         def _size_cell(nbytes, done, errors) -> str:
-            value = f"{format_size(nbytes)} ({nbytes:,} bytes)"
+            value = _tr.label("details.size_value", size=format_size(nbytes), bytes=f"{nbytes:,}")
             if done:
-                return value + (f" — *{errors} unreadable*" if errors else "")
+                return value + (" — *" + _tr.label("details.unreadable", count=errors) + "*" if errors else "")
             if scan.cancelled:
                 # Only visible on a backend with no animation ticks (the walk
                 # was dropped before it started) — never claim "scanning".
-                return "*n/a*"
-            return value + " — *scanning…*"
+                return "*" + _tr.label("details.na") + "*"
+            return value + " — *" + _tr.label("details.scanning") + "*"
 
         def _alloc_cell(nbytes, done) -> str:
             # None means the walk met an entry whose allocation the volume did
             # not report, so the sum is missing terms — say so rather than show
             # a total that reads low.
             if nbytes is None:
-                return "*unavailable*"
+                return "*" + _tr.label("details.unavailable") + "*"
             return _size_cell(nbytes, done, 0)
 
         def _usage_rows(root):
@@ -8554,15 +8556,15 @@ class XeFMApp:
             on_disk_row = str(root) in alloc_roots
             def rows() -> str:
                 if scan.cancelled and not totals.done:
-                    counts = "*n/a*"
+                    counts = "*" + _tr.label("details.na") + "*"
                 else:
-                    counts = f"{totals.files:,} files, {totals.dirs:,} folders"
+                    counts = _tr.label("details.counts", files=f"{totals.files:,}", folders=f"{totals.dirs:,}")
                 # The unreadable-directories note belongs to the pair of size
                 # rows once, not to each of them.
-                out = [f"| Total size | {_size_cell(totals.bytes, totals.done, totals.errors)} |"]
+                out = [f"| {_tr.label("details.total_size")} | {_size_cell(totals.bytes, totals.done, totals.errors)} |"]
                 if on_disk_row:
-                    out.append(f"| On disk | {_alloc_cell(totals.on_disk, totals.done)} |")
-                out.append(f"| Contents | {counts} |")
+                    out.append(f"| {_tr.label("details.on_disk")} | {_alloc_cell(totals.on_disk, totals.done)} |")
+                out.append(f"| {_tr.label("details.contents")} | {counts} |")
                 return "\n".join(out)
             return rows
 
@@ -8596,10 +8598,10 @@ class XeFMApp:
                         pending = True
                     elif attributes.has_value(value):
                         attr = attributes.get(n)
-                        out.append(f"| {_md_escape(attr.label)} | "
+                        out.append(f"| {_md_escape(attributes.shown_label(attr))} | "
                                    f"{_md_escape(layouts.words(attr, value))} |")
                 if pending and not fill["done"]:
-                    out.append("| Attributes | *reading…* |")
+                    out.append(f"| {_tr.label("details.attributes")} | *{_tr.label("details.reading")}* |")
                 return "\n".join(out)
             return rows
 
@@ -8619,39 +8621,39 @@ class XeFMApp:
                 except Exception:
                     st = None
                 if st is None:
-                    out += [f"*stat unavailable: {_md_escape(str(exc))}*", ""]
+                    out += ["*" + _tr.label("details.stat_unavailable", error=_md_escape(str(exc))) + "*", ""]
                     return out
             # ``is_dir``/``is_file`` follow the link, so check ``is_symlink``
             # first — otherwise a symlink to a directory reads as "Directory".
             try:
                 if is_symlink:
-                    kind = "Symlink → Directory" if entry.is_dir() else \
-                           ("Symlink → File" if entry.is_file() else "Symlink (broken)")
+                    kind = _tr.label("details.kind.symlink_dir") if entry.is_dir() else \
+                           (_tr.label("details.kind.symlink_file") if entry.is_file() else _tr.label("details.kind.symlink_broken"))
                 elif entry.is_dir():
-                    kind = "Directory"
+                    kind = _tr.label("details.kind.directory")
                 else:
-                    kind = "File"
+                    kind = _tr.label("details.kind.file")
             except Exception:
-                kind = "Symlink" if is_symlink else "File"
+                kind = _tr.label("details.kind.symlink") if is_symlink else _tr.label("details.kind.file")
             mtime = _dt.datetime.fromtimestamp(st.st_mtime).strftime("%Y-%m-%d %H:%M:%S")
             out += [
-                "| Field | Value |",
+                f"| {_tr.label("details.field")} | {_tr.label("details.value")} |",
                 "| --- | --- |",
-                f"| Path | `{entry}` |",
-                f"| Type | {kind} |",
-                f"| Size | {st.st_size:,} bytes |",
+                f"| {_tr.label("details.path")} | `{entry}` |",
+                f"| {_tr.label("details.type")} | {kind} |",
+                f"| {_tr.label("details.size")} | {_tr.label("details.bytes", count=f"{st.st_size:,}")} |",
             ]
             if str(entry) in scan.totals:
                 out.append(_usage_rows(entry))
             out += [
-                f"| Modified | {mtime} |",
-                f"| Permissions | `{_stat.filemode(st.st_mode)}` |",
+                f"| {_tr.label("details.modified")} | {mtime} |",
+                f"| {_tr.label("details.permissions")} | `{_stat.filemode(st.st_mode)}` |",
             ]
             # On a content search-results pane, surface the matched line as extra
             # metadata (kept in virtual['meta']; not shown in the list itself).
             m = match_meta.get(str(entry))
             if m is not None:
-                out.append(f"| Match | line {m['line']}: `{_md_escape(m['text'])}` |")
+                out.append(f"| {_tr.label("details.match")} | {_tr.label("details.match_line", line=m['line'])}: `{_md_escape(m['text'])}` |")
             # Last in the table: the rows come and go as values land, and an
             # empty line here would end the table early only where nothing
             # follows it.
@@ -9087,7 +9089,7 @@ class XeFMApp:
             ready = store.ready(name, files, records)
             note = ("this folder only" if ready
                     else "still computing — this folder only")
-            label = attr.label
+            label = attributes.shown_label(attr)
             if attr.compute == "on_request":
                 note = "this folder only — rows not calculated go last"
             if name in attributes.SORT_MODE_OF:
@@ -9544,7 +9546,8 @@ class XeFMApp:
             self.log_info(f"Find Similar Files: {why}")
             return
         rows = []
-        for method, label in similar_scan.METHODS:
+        for method, _label in similar_scan.METHODS:
+            label = similar_scan.shown_label(method)
             why = similar_scan.unavailable(method)
             rows.append((method, label if why is None else f"{label} — {why}"))
 
@@ -9566,10 +9569,14 @@ class XeFMApp:
 
     #: What each threshold step means, for the threshold question (#889).
     _THRESHOLD_HINTS = {
-        similar_scan.LOOSE: "also heavier edits, more false matches",
-        similar_scan.STANDARD: "similar-files' default",
-        similar_scan.STRICT: "only close copies",
+        similar_scan.LOOSE: _ids.label("similar.hint.loose"),
+        similar_scan.STANDARD: _ids.label("similar.hint.standard"),
+        similar_scan.STRICT: _ids.label("similar.hint.strict"),
     }
+
+    _STEP_IDS = {similar_scan.LOOSE: _ids.label("similar.step.loose"),
+                 similar_scan.STANDARD: _ids.label("similar.step.standard"),
+                 similar_scan.STRICT: _ids.label("similar.step.strict")}
 
     def _ask_similar_threshold(self, method: str) -> None:
         """Step two of :meth:`find_similar`: loose, standard or strict, or a
@@ -9577,9 +9584,10 @@ class XeFMApp:
         steps = similar_scan.threshold_steps(method)
         standard = dict(steps)[similar_scan.STANDARD]
         fmt = similar_scan.format_threshold
-        rows = [(value, f"{step.capitalize()} — {fmt(value)}: {self._THRESHOLD_HINTS[step]}")
+        rows = [(value, _tr.label("similar.step_row", step=_tr.label(self._STEP_IDS[step]),
+                                  value=fmt(value), hint=_tr.label(self._THRESHOLD_HINTS[step])))
                 for step, value in steps]
-        rows.append(("other", "Another value…"))
+        rows.append(("other", _tr.label("similar.another_value")))
 
         def typed(text: str) -> None:
             self._confirm_similar_scan(method, similar_scan.parse_threshold(text))
@@ -9589,7 +9597,7 @@ class XeFMApp:
             if value is None:
                 return
             if value == "other":
-                show_input(self.panel, title=_tr.title("dlg.ask_similar_threshold.title", label=similar_scan.LABELS[method]),
+                show_input(self.panel, title=_tr.title("dlg.ask_similar_threshold.title", label=similar_scan.shown_label(method)),
                            prompt=_tr.label("dlg.ask_similar_threshold.prompt"),
                            text=fmt(standard), on_accept=typed,
                            validate=lambda t: None if similar_scan.parse_threshold(t) is not None
@@ -9598,7 +9606,7 @@ class XeFMApp:
                 return
             self._confirm_similar_scan(method, value)
 
-        show_choice_dialog(self.panel, _tr.title("dlg.ask_similar_threshold.title", label=similar_scan.LABELS[method]),
+        show_choice_dialog(self.panel, _tr.title("dlg.ask_similar_threshold.title", label=similar_scan.shown_label(method)),
                            rows, current=standard, on_result=picked)
         self.panel.render()
 
@@ -9613,10 +9621,10 @@ class XeFMApp:
             return code(roots[0])
         names = [code(f.name) for f in selected[:5]]
         more = len(selected) - len(names)
-        text = (f"{len(selected)} selected item{'' if len(selected) == 1 else 's'} in "
-                f"{code(folder)}:\\\n" + ", ".join(names))
+        text = (_tr.message("similar.selected_in", count=len(selected), folder=code(folder))
+                + "\\\n" + ", ".join(names))
         if more:
-            text += f" and {more} more"
+            text += " " + _tr.label("similar.and_more", count=more)
         return text
 
     def _confirm_similar_scan(self, method: str, threshold) -> None:
@@ -9633,33 +9641,33 @@ class XeFMApp:
         o_roots, o_selected, o_why = self._similar_roots(other)
         both = similar_scan.merge_roots(roots + o_roots) if o_why is None else roots
         offer_both = o_why is None and set(both) != set(similar_scan.merge_roots(roots))
-        label = similar_scan.LABELS[method]
-        what = label
+        what = similar_scan.shown_label(method)
         if threshold is not None:
-            what += f", threshold {similar_scan.format_threshold(threshold)}"
+            what = _tr.label("similar.with_threshold", label=what,
+                             threshold=similar_scan.format_threshold(threshold))
         lines = [f"**{what}**", "",
-                 "This pane: " + self._similar_roots_text(roots, selected, pane["path"])]
+                 _tr.message("similar.this_pane", roots=self._similar_roots_text(roots, selected, pane["path"]))]
         lines.append("")
         if o_why is not None:
-            lines.append(f"The other pane can't be scanned: {o_why}.")
+            lines.append(_tr.message("similar.other_unscannable", why=o_why))
         else:
-            lines.append("Other pane: " + self._similar_roots_text(o_roots, o_selected,
-                                                                   other["path"]))
+            lines.append(_tr.message("similar.other_pane", roots=self._similar_roots_text(
+                o_roots, o_selected, other["path"])))
             if not offer_both:
-                lines += ["", "The other pane holds nothing this pane doesn't, so "
-                              "scanning both is the same."]
+                lines += ["", _tr.message("similar.other_adds_nothing")]
         if offer_both:
-            buttons = ("Scan This Pane", "Scan Both Panes", "Cancel")
+            buttons = (_tr.button("similar.scan_this"), _tr.button("similar.scan_both"), _tr.button("similar.cancel"))
         else:
-            buttons = ("Scan", "Cancel")
+            buttons = (_tr.button("similar.scan"), _tr.button("similar.cancel"))
 
         def answered(button: str) -> None:
             self.panel.render()
-            if button == "Cancel" or button not in buttons:
+            if _i18n.is_button(button, "similar.cancel") or button not in buttons:
                 return
-            scan = both if button == "Scan Both Panes" else similar_scan.merge_roots(roots)
+            both_panes = _i18n.is_button(button, "similar.scan_both")
+            scan = both if both_panes else similar_scan.merge_roots(roots)
             self._start_similar_scan(method, threshold, scan,
-                                     "both panes" if button == "Scan Both Panes" else
+                                     "both panes" if both_panes else
                                      (f"{len(selected)} selected item(s)" if selected
                                       else str(pane["path"])))
 
@@ -9690,8 +9698,8 @@ class XeFMApp:
             if job.result_path.exists():
                 # The tree is rewritten with provisional groups as the scan
                 # goes (#573): they can be looked at already.
-                rows.append(("look", "Look at the groups so far (they may change)"))
-            rows += [("stop", "Stop the scan"), ("log", "Show its log")]
+                rows.append(("look", _tr.label("similar.job.look")))
+            rows += [("stop", _tr.label("similar.job.stop")), ("log", _tr.label("similar.job.log"))]
 
             def act(choice) -> None:
                 if choice == "look":
@@ -9800,7 +9808,8 @@ class XeFMApp:
                          for j, st, _t in self._scan_rows)
             if unseen:
                 items.append((("seen", None),
-                              f"Mark {unseen} finished scan{'' if unseen == 1 else 's'} as seen"))
+                              _tr.label("similar.job.mark_seen_one") if unseen == 1
+                              else _tr.label("similar.job.mark_seen_many", count=unseen)))
             return items
 
         def remove(value) -> bool:
@@ -9883,12 +9892,12 @@ class XeFMApp:
         if not pane.get("virtual"):
             here = pane["path"]
             candidates.append((("fav", (here, False)),
-                               f"Favorite: This directory: {here.name or str(here)}"))
+                               _tr.label("mark.favorite_here", name=here.name or str(here))))
         cursor = self._cursor_favorite_target(pane)
         if cursor is not None:
             entry, is_file = cursor
             label = entry.name + ("" if is_file else "/")
-            candidates.append((("fav", cursor), f"Favorite: Under the cursor: {label}"))
+            candidates.append((("fav", cursor), _tr.label("mark.favorite_cursor", name=label)))
         # The same key marks things in the other way too: tags (#585), on the
         # selection or the cursor item, where their storage keeps tags at all.
         candidates += self._tag_rows(pane)
@@ -9985,7 +9994,7 @@ class XeFMApp:
         offered wherever the pane's directory keeps tags."""
         manage = []
         if not pane.get("virtual") and tags.store_for(pane["path"]) is not None:
-            manage = [(("tag-manage", None), "Tag: Manage tags…")]
+            manage = [(("tag-manage", None), _tr.label("mark.manage_tags"))]
         targets = self._tag_targets(pane)
         store = self._tag_store_of(targets) if targets else None
         if store is None:
@@ -10000,7 +10009,7 @@ class XeFMApp:
             on = current is not None and tag.name.casefold() in current
             mark = "✓" if on else " "
             rows.append((("tag-toggle", (tag, on if current is not None else None)),
-                         [f"Tag: {mark} ", _tag_dot(tag.color), f" {tag.name}"]))
+                         [_tr.label("mark.tag_prefix", mark=mark) + " ", _tag_dot(tag.color), f" {tag.name}"]))
         what = targets[0].name if len(targets) == 1 else f"{len(targets)} selected"
         rows.append((("tag-edit", None), f"Tag: Edit tags… ({what})"))
         return rows + manage
@@ -10016,8 +10025,8 @@ class XeFMApp:
         if store.cheap:
             then(store.read_many(targets))
             return
-        task = Task("Reading tags", config=self.config, kind="tags",
-                    busy_label="Reading tags…", exclusive=False)
+        task = Task(_tr.label("tags.task.reading"), config=self.config, kind="tags",
+                    busy_label=_tr.label("tags.busy.reading"), exclusive=False)
         self.tasks.submit(task, self.panel,
                           run=lambda t: {"found": store.read_many(targets)},
                           on_done=lambda res: then(res.get("found", {})))
@@ -10038,8 +10047,8 @@ class XeFMApp:
         if store.cheap:
             done(self._rewrite_tags(store, targets, compute))
             return
-        task = Task("Writing tags", config=self.config, kind="tags",
-                    busy_label="Writing tags…")
+        task = Task(_tr.label("tags.task.writing"), config=self.config, kind="tags",
+                    busy_label=_tr.label("tags.busy.writing"))
         self.tasks.submit(task, self.panel,
                           run=lambda t: self._rewrite_tags(store, targets, compute),
                           on_done=done)
@@ -10113,8 +10122,8 @@ class XeFMApp:
                 res = {"error": exc}
             self._call_later(lambda: done(res))
             return
-        task = Task("Writing tags", config=self.config, kind="tags",
-                    busy_label="Writing tags…")
+        task = Task(_tr.label("tags.task.writing"), config=self.config, kind="tags",
+                    busy_label=_tr.label("tags.busy.writing"))
         self.tasks.submit(task, self.panel,
                           run=lambda t: self._rewrite_tags(store, targets, compute,
                                                            t.checkpoint),
@@ -10252,9 +10261,9 @@ class XeFMApp:
     def _manage_tag(self, root, store, tag) -> None:
         rows = []
         if store.has_colors:
-            rows.append(("color", "Change color…"))
-        rows.append(("rename", "Rename tag…"))
-        rows.append(("delete", "Delete tag…"))
+            rows.append(("color", _tr.label("tags.manage.color")))
+        rows.append(("rename", _tr.label("tags.manage.rename")))
+        rows.append(("delete", _tr.label("tags.manage.delete")))
 
         def on_result(choice) -> None:
             if choice == "color":
@@ -10296,8 +10305,8 @@ class XeFMApp:
         if name.casefold() in tags.SEEN:
             tags.SEEN[name.casefold()] = tag
         what = tag.color_name or "no color"
-        task = Task(f"Coloring tag {name}", config=self.config, kind="tags",
-                    busy_label="Coloring tag…")
+        task = Task(_tr.label("tags.task.coloring", name=name), config=self.config, kind="tags",
+                    busy_label=_tr.label("tags.busy.coloring"))
 
         def run(t: Task) -> dict:
             paths, where = self._find_tagged(t, root, store, name)
@@ -10338,8 +10347,8 @@ class XeFMApp:
         old = tag.name
         self._drop_known_tag(old)
         self._remember_tags([tags.Tag(new, tag.color)])
-        task = Task(f"Renaming tag {old}", config=self.config, kind="tags",
-                    busy_label="Renaming tag…")
+        task = Task(_tr.label("tags.task.renaming", name=old), config=self.config, kind="tags",
+                    busy_label=_tr.label("tags.busy.renaming"))
 
         def run(t: Task) -> dict:
             paths, where = self._find_tagged(t, root, store, old)
@@ -10361,8 +10370,8 @@ class XeFMApp:
     def _delete_tag(self, root, store, name: str) -> None:
         """Take tag ``name`` off every file that carries it, after saying how
         many and where, and forget it."""
-        task = Task(f"Finding tag {name}", config=self.config, kind="tags",
-                    busy_label="Searching…", exclusive=False)
+        task = Task(_tr.label("tags.task.finding", name=name), config=self.config, kind="tags",
+                    busy_label=_tr.label("tags.busy.searching"), exclusive=False)
 
         def run(t: Task) -> dict:
             paths, where = self._find_tagged(t, root, store, name)
@@ -10399,8 +10408,8 @@ class XeFMApp:
 
     def _untag_all(self, store, paths: list, name: str, where: str) -> None:
         """The second half of :meth:`_delete_tag`, once confirmed."""
-        task = Task(f"Deleting tag {name}", config=self.config, kind="tags",
-                    busy_label="Writing tags…")
+        task = Task(_tr.label("tags.task.deleting", name=name), config=self.config, kind="tags",
+                    busy_label=_tr.label("tags.busy.writing"))
 
         def on_done(res: dict) -> None:
             self._report_tag_writes(paths, res, f"Deleted tag {name}, {where}")
@@ -10446,8 +10455,8 @@ class XeFMApp:
         if store is None:
             self.log_info("Tags are not supported here")
             return
-        task = Task(f"Finding tag {name}", config=self.config, kind="tags",
-                    busy_label="Searching…", exclusive=False)
+        task = Task(_tr.label("tags.task.finding", name=name), config=self.config, kind="tags",
+                    busy_label=_tr.label("tags.busy.searching"), exclusive=False)
 
         def run(t: Task) -> dict:
             hits = store.find(root, name, checkpoint=t.checkpoint)
@@ -10462,7 +10471,7 @@ class XeFMApp:
             elif not hits:
                 self.log_info(f"No files tagged {name} under {root}")
             else:
-                self.open_path_list(pane_name, hits, title=f"Tag: {name}")
+                self.open_path_list(pane_name, hits, title=_tr.label("tags.list_title", name=name))
             self.panel.render()
 
         self.tasks.submit(task, self.panel, run=run, on_done=on_done)
@@ -10733,7 +10742,7 @@ class XeFMApp:
             # First row, because it is the one thing in this list that is not
             # already reachable — everything else is somewhere the machine can
             # already go.
-            drives.insert(0, {"name": "Connect to Server…", "path": "",
+            drives.insert(0, {"name": _tr.label("drives.connect_server"), "path": "",
                               "action": "connect_server"})
         self._drives_dialog = show_filter_list(
             self.panel, drives, title=_tr.title("dlg.show_drives.title"),
@@ -10848,8 +10857,8 @@ class XeFMApp:
             self.panel.render()
 
         run_connecting(self.panel,
-                       f"{'Ejecting' if ejecting else 'Disconnecting'} {name}…",
-                       work, done, title="Eject" if ejecting else "Disconnect")
+                       _tr.label("drives.ejecting", name=name) if ejecting else _tr.label("drives.disconnecting", name=name),
+                       work, done, title=_tr.title("drives.eject") if ejecting else _tr.title("drives.disconnect"))
 
     @staticmethod
     def _volume_parent(volume: str) -> str:
@@ -10940,7 +10949,7 @@ class XeFMApp:
         root_str = str(root)
         name_filter = pane.get("filter_pattern") or ""
         options = self._search_option_set()
-        engine = os_index.engine() or "Index"
+        engine = os_index.engine() or _tr.label("search_dialog.index_engine")
         modes = ("filename", "content")
         if self._index_scope(pane) is None:
             modes += ("index",)
@@ -11001,16 +11010,19 @@ class XeFMApp:
                                       focus=value,
                                       filters=search_filters.describe(options.snapshot()))
 
-        titles = {"filename": "Search Files", "content": "Search Content",
-                  "index": f"Search {engine}"}
+        titles = {"filename": _tr.title("search_dialog.title.filename"),
+                  "content": _tr.title("search_dialog.title.content"),
+                  "index": _tr.title("search_dialog.title.index", engine=engine)}
         if name_filter:
-            titles["content"] = f"Search Content ({filters.label(name_filter)})"
+            titles["content"] = _tr.title("search_dialog.title.content_filtered",
+                                          filter=filters.label(name_filter))
         dialog = show_progressive_search(
             self.panel, initial_mode=initial_mode,
             search_iter=search_iter, to_label=to_label, on_accept=on_accept,
             titles=titles, accept_hint=_tr.label("hint.open_search.feed"), options=options,
             region=self._active_pane_region(), modes=modes,
-            mode_names={"filename": "filenames", "content": "content",
+            mode_names={"filename": _tr.label("search_dialog.mode.filename"),
+                        "content": _tr.label("search_dialog.mode.content"),
                         "index": engine},
             can_search=can_search,
             history=lambda mode: self._query_history(self._SEARCH_HISTORY[mode]),
@@ -12292,12 +12304,12 @@ class XeFMApp:
             if try_archive_password(entry, password):
                 on_ready()
             else:
-                prompt("Incorrect password — try again:")
+                prompt(_tr.label("archive.wrong_password"))
 
         def prompt(error: str | None = None) -> None:
             show_input(
                 self.panel, title=_tr.title("dlg.ensure_archive_password.title"),
-                prompt=error or f"Password for {archive_name}:", password=True,
+                prompt=error or _tr.label("archive.password_for", name=archive_name), password=True,
                 on_accept=accept, on_cancel=self.panel.render, select_all=False,
                 region=self._active_pane_region())
             self.panel.render()
@@ -12350,8 +12362,8 @@ class XeFMApp:
         """Extract ``entry``'s text (:mod:`xefm.document_text`) on a task —
         the progress dialog shows, Esc stops it — then open the text viewer on
         it: raw mode its plain text, rich mode its structure."""
-        task = Task(f"Reading {entry.name}…", config=self.config, kind="document",
-                    busy_label="Reading…", exclusive=False)
+        task = Task(_tr.label("task.reading_name", name=entry.name), config=self.config, kind="document",
+                    busy_label=_tr.label("task.reading"), exclusive=False)
 
         def run(t: Task) -> dict:
             extracted = document_text.extract(entry)
@@ -12725,7 +12737,7 @@ class XeFMApp:
             self.log_info("The clipboard holds no paths to import")
             return
         self.open_path_list(self.pm.active_pane, lines,
-                            title="Clipboard")
+                            title=_tr.label("clipboard.list_title"))
 
     #: State key for the commands ``open_list_from_command`` has run, most
     #: recent first — the commonest next command is one already run.
@@ -12812,7 +12824,7 @@ class XeFMApp:
                           title: str | None = None, run_search=None) -> None:
         """Query the OS index on a task — the progress dialog counts matches,
         Esc stops it — and open what it found as ``pane_name``'s list."""
-        engine = os_index.engine() or "Index"
+        engine = os_index.engine() or _tr.label("search_dialog.index_engine")
         title = title or f"{engine}: {query}"
         task = Task(title, config=self.config, kind="index_search", busy_label="Searching…",
                     exclusive=False)
@@ -12888,7 +12900,7 @@ class XeFMApp:
         env, cwd = self._program_env(pane)
         self._record_list_command(command)
         task = Task(command, config=self.config, kind="list_command",
-                    busy_label="Running…", exclusive=False)
+                    busy_label=_tr.label("task.running"), exclusive=False)
 
         def run(t: Task) -> dict:
             output = command_list.run(
@@ -13093,8 +13105,8 @@ class XeFMApp:
         picked_entries = [(f, {k: v for k, v in records[str(f)].items()
                                if k != "cmp_name"})
                           for f in picked if str(f) in records]
-        task = Task(f"Flat view: {root}", config=self.config,
-                    kind="flat_view", busy_label="Reading…", exclusive=False)
+        task = Task(_tr.label("task.flat_view", root=root), config=self.config,
+                    kind="flat_view", busy_label=_tr.label("task.reading"), exclusive=False)
 
         def run(t: Task) -> dict:
             flag = types.SimpleNamespace(is_set=t.cancelled)
@@ -14265,7 +14277,7 @@ class XeFMApp:
                 # enough on a small one) that doing it here would freeze the UI for
                 # its whole duration, so it runs as a task: worker thread, progress
                 # dialog, Esc to cancel.
-                task = Task("Creating archive…", config=self.config,
+                task = Task(_tr.label("archive.task.create"), config=self.config,
                             kind="archive_create")
                 task.progress.start_operation(OperationType.ARCHIVE_CREATE, 0,
                                               description=name)
@@ -14388,7 +14400,7 @@ class XeFMApp:
             def show(panel, deliver) -> None:
                 show_input(
                     panel, title=_tr.title("dlg.extract_archive.title"),
-                    prompt=error or f"Password for {entry.name}:", password=True,
+                    prompt=error or _tr.label("archive.password_for", name=entry.name), password=True,
                     on_accept=deliver, on_cancel=lambda: deliver(None),
                     select_all=False, region=self._active_pane_region(), z=75)
                 panel.render()
@@ -14399,7 +14411,7 @@ class XeFMApp:
             archive would otherwise freeze the UI for its whole duration, and
             building a compressed tar's member list (the counting phase) is itself
             a full read of the file."""
-            task = Task("Extracting archive…", config=self.config,
+            task = Task(_tr.label("archive.task.extract"), config=self.config,
                         kind="archive_extract")
             task.progress.start_operation(OperationType.ARCHIVE_EXTRACT, 0,
                                           description=plan[0][0].name)
@@ -14461,7 +14473,7 @@ class XeFMApp:
                         except RuntimeError:
                             if status != "password":
                                 raise
-                            error = "Incorrect password — try again:"
+                            error = _tr.label("archive.wrong_password")
                             partial = None  # verified before anything was written
                             continue
                         partial = None
@@ -14500,7 +14512,7 @@ class XeFMApp:
                         t.checkpoint()
                         if not single:
                             # Read live by the progress dialog each frame.
-                            t.title = f"Extracting archive {index} of {len(plan)}…"
+                            t.title = _tr.label("archive.task.extract_n", index=index, total=len(plan))
                         try:
                             entries += extract_one(entry, target, fmt, status,
                                                    index)
@@ -14572,14 +14584,13 @@ class XeFMApp:
             # chips (backticks also shield a path's _ / * from markdown). A blank
             # line makes the warning a separate paragraph, not a folded-in clause.
             if single:
-                message = f"Extract `{plan[0][0].name}` to `{plan[0][1]}`?"
+                message = _tr.prompt("archive.extract_one", name=plan[0][0].name, dest=str(plan[0][1]))
                 if existing:
-                    message += "\n\nThe destination exists; files may be overwritten."
+                    message += "\n\n" + _tr.message("archive.dest_exists")
             else:
-                message = f"Extract {len(plan)} archives to `{dest_dir}`?"
+                message = _tr.prompt("archive.extract_many", count=len(plan), dest=str(dest_dir))
                 if existing:
-                    message += (f"\n\n{len(existing)} destination(s) exist; "
-                                f"files may be overwritten.")
+                    message += "\n\n" + _tr.message("archive.dests_exist", count=len(existing))
             show_message_box(
                 self.panel, message, title=_tr.title("dlg.extract_archive.title"), icon="info",
                 buttons=(_tr.button("dlg.extract_archive.button.extract"), _tr.button("dlg.extract_archive.button.cancel")), default=0, cancel=1, markdown=True,
@@ -14640,7 +14651,7 @@ class XeFMApp:
         items = [self._FILTER_CLEAR, *filters.rows(), *self._filter_history()]
         show_history_input(
             self.panel, items, title=_tr.title("dlg.enter_filter.title"), prompt=_tr.label("dlg.enter_filter.prompt"),
-            heading="Filters and history", accept_label=_tr.label("hint.enter_filter.apply"),
+            heading=_tr.label("filter_dialog.heading"), accept_label=_tr.label("hint.enter_filter.apply"),
             to_label=lambda v: v.label if isinstance(v, filters.Row) else v,
             to_text=text_of, on_accept=apply,
             on_remove=self._forget_filter_pattern, on_cancel=self.panel.render,
@@ -14865,7 +14876,7 @@ class XeFMApp:
         show_history_input(
             self.panel, [*filters.rows(), *self._filter_history()],
             title=(_tr.title("dlg.select_by_pattern.title_a") if select else _tr.title("dlg.select_by_pattern.title_b")),
-            prompt=_tr.label("dlg.select_by_pattern.prompt"), heading="Filters and history",
+            prompt=_tr.label("dlg.select_by_pattern.prompt"), heading=_tr.label("filter_dialog.heading"),
             accept_label=_tr.label("hint.select_by_pattern.select") if select else _tr.label("hint.select_by_pattern.unselect"),
             to_label=lambda v: v.label if isinstance(v, filters.Row) else v,
             to_text=lambda v: v.name if isinstance(v, filters.Row) else v,
@@ -15102,7 +15113,7 @@ class XeFMApp:
         other_attrs = self._pane_attrs(other)
         current_root = self._pane_root(pane)
         other_root = self._pane_root(other)
-        task = Task("Comparing contents", config=self.config, kind="compare",
+        task = Task(_tr.label("task.comparing_contents"), config=self.config, kind="compare",
                     exclusive=False)
 
         def run(t: Task) -> dict:
@@ -15642,7 +15653,7 @@ class XeFMApp:
         for extra in layouts.active_extras(self.active_pane()):
             rows = layouts.glyphs(extra, sample)
             columns = [attributes.get(c.column.attr) for c in extra.columns]
-            columns = [a.label for a in columns if a is not None]
+            columns = [attributes.shown_label(a) for a in columns if a is not None]
             if not rows and not columns:
                 continue
             def side(m):

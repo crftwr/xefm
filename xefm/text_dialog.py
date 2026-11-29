@@ -282,7 +282,8 @@ def keys_markdown(
     lines = []
     if intro:
         lines += [intro, ""]
-    lines += ["| Key(s) | Action |", "| --- | --- |"]
+    lines += [f"| {_tr.label('viewer_help.column.keys')} | {_tr.label('viewer_help.column.action')} |",
+              "| --- | --- |"]
     for keys, desc in rows:
         lines.append(f"| `{esc(keys)}` | {esc(desc)} |")
     return "\n".join(lines)

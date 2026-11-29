@@ -30,6 +30,7 @@ from datetime import date, datetime, timezone
 from typing import Callable, Optional
 
 from xefm.options import Option
+from xefm.i18n import ids as _ids
 
 KIND = "kind"
 MODIFIED = "modified"
@@ -85,13 +86,23 @@ SEARCH_FILTERS = (
     Option(KIND, "Kind", flag="Kind", persist=False, choices=(
         (ANY, "Any kind"), (FOLDER, "Folders"), (DOCUMENT, "Documents"),
         (IMAGE, "Images"), (VIDEO, "Videos"), (AUDIO, "Audio"),
-        (ARCHIVE, "Archives"))),
+        (ARCHIVE, "Archives")),
+        label_id=_ids.label("search.filter.kind"), flag_id=_ids.label("search.filter.kind.flag"), choice_ids=(
+            _ids.label("search.filter.kind.any"), _ids.label("search.filter.kind.folders"), _ids.label("search.filter.kind.documents"),
+            _ids.label("search.filter.kind.images"), _ids.label("search.filter.kind.videos"), _ids.label("search.filter.kind.audio"),
+            _ids.label("search.filter.kind.archives"))),
     Option(MODIFIED, "Modified", flag="Date", persist=False, choices=(
         (ANY, "Any date"), (TODAY, "Today"), (WEEK, "Past 7 days"),
-        (MONTH, "Past 30 days"), (YEAR, "This year"))),
+        (MONTH, "Past 30 days"), (YEAR, "This year")),
+        label_id=_ids.label("search.filter.modified"), flag_id=_ids.label("search.filter.modified.flag"), choice_ids=(
+            _ids.label("search.filter.modified.any"), _ids.label("search.filter.modified.today"), _ids.label("search.filter.modified.week"),
+            _ids.label("search.filter.modified.month"), _ids.label("search.filter.modified.year"))),
     Option(SIZE, "Size", flag="Size", accel="z", persist=False, choices=(
         (ANY, "Any size"), ("1mb", "1 MB or more"), ("100mb", "100 MB or more"),
-        ("1gb", "1 GB or more"))),
+        ("1gb", "1 GB or more")),
+        label_id=_ids.label("search.filter.size"), flag_id=_ids.label("search.filter.size.flag"), choice_ids=(
+            _ids.label("search.filter.size.any"), _ids.label("search.filter.size.1mb"), _ids.label("search.filter.size.100mb"),
+            _ids.label("search.filter.size.1gb"))),
 )
 
 

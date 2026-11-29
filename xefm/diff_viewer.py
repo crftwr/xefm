@@ -456,11 +456,11 @@ class DiffViewer(Widget):
         Without an app (a viewer under test) it does the same by itself, with
         no re-read in desktop mode. Local files only."""
         if "://" in str(self.path1) or "://" in str(self.path2):
-            self._notify("Editing is only available for local files.")
+            self._notify(_tr.message("viewer.edit_local_only"))
             return
         tool = getattr(get_config(), "TEXT_DIFF", None)
         if not tool:
-            self._notify("No TEXT_DIFF tool is configured.")
+            self._notify(_tr.message("viewer.no_text_diff"))
             return
         from xefm.external_programs import command_terminal, configured_runner
         runner = configured_runner()
@@ -489,10 +489,10 @@ class DiffViewer(Widget):
             with backend.suspended():
                 subprocess.run(resolve_command(argv))
         except FileNotFoundError:
-            self._notify(f"Command not found: {argv[0]}")
+            self._notify(_tr.message("viewer.command_not_found", command=argv[0]))
             return
         except Exception as exc:  # noqa: BLE001
-            self._notify(f"Diff tool failed: {exc}")
+            self._notify(_tr.message("viewer.diff_tool_failed", error=exc))
             return
         self._reload()
         if self._on_edited is not None:
@@ -782,18 +782,18 @@ class DiffViewer(Widget):
         if self._panel is None:
             return
         rows = [
-            (_pair("file_diff.scroll_up", "file_diff.scroll_down"), "scroll line"),
-            (_pair("file_diff.page_up", "file_diff.page_down"), "scroll page"),
-            (_pair("file_diff.scroll_top", "file_diff.scroll_bottom"), "top / bottom"),
+            (_pair("file_diff.scroll_up", "file_diff.scroll_down"), _tr.label("viewer_help.diff.scroll_line")),
+            (_pair("file_diff.page_up", "file_diff.page_down"), _tr.label("viewer_help.diff.scroll_page")),
+            (_pair("file_diff.scroll_top", "file_diff.scroll_bottom"), _tr.label("viewer_help.diff.top_bottom")),
             (_pair("file_diff.scroll_left", "file_diff.scroll_right"),
-             "scroll horizontally"),
+             _tr.label("viewer_help.diff.scroll_horizontally")),
             (_pair("file_diff.next_block", "file_diff.prev_block"),
-             "next / prev diff block"),
+             _tr.label("viewer_help.diff.next_prev_diff_block")),
             *_search_help_rows(_CONTEXT),
-            (_label("edit_files", "E"), "edit both sides in $TEXT_DIFF"),
-            ("Drag gutter", "move centre split"),
-            (_label("help", "F1"), "this help"),
-            (_label("quit", "q") + " / Esc", "close"),
+            (_label("edit_files", "E"), _tr.label("viewer_help.diff.edit_both_sides_in_text_diff")),
+            (_tr.label("viewer_help.diff.key_drag_gutter"), _tr.label("viewer_help.diff.move_centre_split")),
+            (_label("help", "F1"), _tr.label("viewer_help.diff.this_help")),
+            (_label("quit", "q") + " / Esc", _tr.label("viewer_help.diff.close")),
         ]
         show_markdown(self._panel, keys_markdown(rows),
                       title=_tr.title("dlg.show_help.title"), z=self._child_z)

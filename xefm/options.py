@@ -41,6 +41,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Any, Callable, Iterable, Sequence
+from xefm.i18n import core as _tr
 
 
 @dataclass(frozen=True)
@@ -76,6 +77,12 @@ class Option:
     #: option. A choice option's default is its first value, and "toggling"
     #: it steps to the next one.
     choices: tuple[tuple[str, str], ...] = ()
+    #: The ``[label]`` IDs of ``label``, ``flag`` and each choice's label, as
+    #: shown in the language in force (#882). ``label`` itself stays English:
+    #: its initial is the key, which does not move with the language.
+    label_id: str = ""
+    flag_id: str = ""
+    choice_ids: tuple[str, ...] = ()
 
     def __post_init__(self):
         if self.choices and self.default is False:
@@ -85,8 +92,24 @@ class Option:
     def is_choice(self) -> bool:
         return bool(self.choices)
 
+    @property
+    def shown_label(self) -> str:
+        """``label`` in the language in force."""
+        return _tr.label(self.label_id) if self.label_id else self.label
+
+    @property
+    def shown_flag(self) -> str:
+        """``flag`` in the language in force."""
+        return _tr.label(self.flag_id) if self.flag_id else self.flag
+
     def choice_label(self, value: Any) -> str:
-        return next((label for v, label in self.choices if v == value), str(value))
+        """A choice's label, in the language in force."""
+        for i, (v, label) in enumerate(self.choices):
+            if v == value:
+                if i < len(self.choice_ids) and self.choice_ids[i]:
+                    return _tr.label(self.choice_ids[i])
+                return label
+        return str(value)
 
     def is_set(self, value: Any) -> bool:
         """Whether ``value`` reads as "on": true for an on/off option, anything
@@ -109,7 +132,7 @@ def state_label(value: Any, option: "Option | None" = None) -> str:
     or a choice option's value label."""
     if option is not None and option.is_choice:
         return option.choice_label(value)
-    return "on" if value else "off"
+    return _tr.label("options.on") if value else _tr.label("options.off")
 
 
 class OptionSet:

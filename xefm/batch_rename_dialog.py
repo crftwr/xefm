@@ -207,7 +207,7 @@ class BatchRenameDialog(FocusContainer, Widget):
         changed = sum(1 for r in self.preview if r["original"] != r["new"])
         problems = sum(1 for r in self.preview if r["conflict"] or not r["valid"])
         if search and not self._regex_ok(search):
-            self._status = "Invalid regex pattern"
+            self._status = _tr.message("batch_rename.invalid_regex")
         elif problems:
             self._status = f"{changed} to rename · {problems} conflict/invalid (resolve to proceed)"
         else:
@@ -287,7 +287,7 @@ class BatchRenameDialog(FocusContainer, Widget):
                            surface_bg=surface_bg, border=border, y=y)
 
         # Both fields share a left edge past the wider of the two labels.
-        labels = ("Search:", "Replace:")
+        labels = (_tr.label("batch_rename.search"), _tr.label("batch_rename.replace"))
         field_x = 2.0 + max(ctx.measure_text(s + " ") for s in labels)
         field_w = max(1.0, wu - field_x - 2.0)
 

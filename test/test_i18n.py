@@ -569,3 +569,21 @@ def test_a_class_hint_line_follows_the_language(language):
     japanese = hints_text(SortDialog._HINT)
     assert "適用" in japanese and "キャンセル" in japanese
     assert "apply" not in japanese
+
+
+def test_widget_text_follows_the_language(language):
+    """The compare and search dialogs, the search options and filters, and
+    the sort keys read their words from the catalog (#882 hand check):
+    Japanese once the language is Japanese, while the keys an option
+    answers to stay on its English initial."""
+    from xefm import search_filters, search_options, sort_keys
+    from xefm.compare_dialog import CompareSelectDialog
+    language("ja")
+    assert CompareSelectDialog(lambda _c: None).title == "比較して選択"
+    assert i18n.core.title("search_dialog.title.filename") == "ファイルを検索"
+    assert i18n.core.label("search_dialog.type_to_search") == "入力して検索"
+    case = search_options.SEARCH_OPTIONS[0]
+    assert case.shown_label == "大文字と小文字を区別" and case.key == "c"
+    kind = search_filters.SEARCH_FILTERS[0]
+    assert kind.choice_label(search_filters.IMAGE) == "画像"
+    assert dict((m, l) for m, l, _h in sort_keys.rows())["filename"] == "ファイル名"

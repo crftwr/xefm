@@ -46,10 +46,14 @@ In this release:
   name prompts, and the rest
 - the key hints: the status bar under the file lists, a terminal's or an AI
   agent's screen, the viewers' bottom bars and every dialog's hint row
+- what the dialogs and viewers show besides that: the search box and its
+  options and filters, Compare and Select, Connect to Server, Sort By, the
+  file details, the progress of a running task, the viewers' key lists and
+  their notices, and the names of the sort keys and the list's columns
 
 Some longer dialog texts (an extension's install details, a list of errors),
-a viewer's own key list, messages in the log pane and the longer explanation
-on an action's help page are still in English. They will be translated in later
+the Tip of the Day, messages in the log pane and the longer explanation on an
+action's help page are still in English. They will be translated in later
 releases. Anything not translated yet is shown in English, so a partly
 translated screen mixes the two languages.
 

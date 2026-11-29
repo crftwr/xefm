@@ -70,7 +70,7 @@ class TipsDialog(FocusContainer, Widget):
     def __init__(self, *, index: int = 0, dont_show: bool = False,
                  resolve: Callable[[str], str] | None = None,
                  on_result: Callable[[int, bool], None] | None = None):
-        self.title = "Tip of the Day"
+        self.title = _tr.title("tips_dialog.title")
         self.on_result = on_result
         self._resolve = resolve
         self._panel: Any = None

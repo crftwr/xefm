@@ -42,7 +42,8 @@ from xefm.hint_bar import click_hint, hints_width, key, per_language
 from xefm.i18n import core as _tr
 
 #: Order segments, indexed by ``sort_reverse`` (False = Ascending).
-_ORDERS = ("Ascending", "Descending")
+def _orders() -> tuple:
+    return (_tr.label("sort_dialog.ascending"), _tr.label("sort_dialog.descending"))
 
 _OPT_GAP = 2.0  # base units between the order segments (matches compare_dialog)
 
@@ -70,7 +71,7 @@ class SortDialog(Widget):
     def __init__(self, *, mode: str = "name", reverse: bool = False,
                  extra: list | None = None,
                  on_result: Callable[[Optional[tuple[str, bool]]], None] | None = None):
-        self.title = "Sort By"
+        self.title = _tr.title("sort_dialog.title")
         self.on_result = on_result
         self._panel: Any = None
         # An old spelling — 'name', 'ext', 'date', or 'type' from the pre-dialog
@@ -132,7 +133,7 @@ class SortDialog(Widget):
         as the selection moves), and the key hint. ``measure`` must be the
         *rendering* text measurer (proportional on GUI)."""
         row_w = 1.0 + max(measure(label) for _m, label, _h in self._keys)
-        order_w = (1.0 + sum(measure(o) for o in _ORDERS)
+        order_w = (1.0 + sum(measure(o) for o in _orders())
                    + _OPT_GAP + 0.7)  # trailing pill pad
         explain_w = 1.0 + max(
             measure(self._explanation_of(mode, rev))
@@ -231,7 +232,7 @@ class SortDialog(Widget):
         order_y = self._order_y(title_bottom, pitch)
         x = 3.0
         self._order_hits = []
-        for rev, opt in zip((False, True), _ORDERS):
+        for rev, opt in zip((False, True), _orders()):
             w = ctx.measure_text(opt)
             if rev == self._reverse:
                 ctx.round_rect(x - pad, order_y + vy - 0.1, w + 2 * pad, line_h + 0.2,

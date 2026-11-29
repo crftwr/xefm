@@ -80,10 +80,11 @@ def newline_key(pixel_layout: bool) -> str:
 
 
 #: XeFM's own commands, listed before the agent's.
-_LOCAL_COMMANDS = [{"name": "clear", "description": "Start a new conversation"},
-                   {"name": "exit", "description": "End the session"},
-                   {"name": "model", "description": "Switch the model",
-                    "argumentHint": "<model>"}]
+def _local_commands() -> list[dict]:
+    return [{"name": "clear", "description": _tr.label("agent_chat.cmd.clear")},
+            {"name": "exit", "description": _tr.label("agent_chat.cmd.exit")},
+            {"name": "model", "description": _tr.label("agent_chat.cmd.model"),
+             "argumentHint": "<model>"}]
 #: Rows the candidate list shows at once.
 _MENU_ROWS = 8
 #: Folders the file index for ``@`` does not walk into.
@@ -161,7 +162,7 @@ class ChatView(FocusContainer, Widget):
         self.transcript.base_dir = cwd
         self.input = TextArea(submit_on_enter=True, min_rows=1, max_rows=10,
                               on_submit=self._submit, on_change=self._typed,
-                              placeholder=f"Message {name}")
+                              placeholder=_tr.label("agent_chat.placeholder", name=name))
         self.menu: _Menu | None = None
         #: The text Escape closed the list on: it stays closed until it changes.
         self._menu_closed_on: str | None = None
@@ -332,7 +333,7 @@ class ChatView(FocusContainer, Widget):
         if not self.running and not self._restart(resume=True):
             return False
         if self.client is None or not self.client.send(text):
-            self.conversation.add_notice("Could not reach the agent", error=True)
+            self.conversation.add_notice(_tr.message("agent_chat.unreachable"), error=True)
             self._changed()
             return False
         self.conversation.add_user(text)
@@ -342,7 +343,7 @@ class ChatView(FocusContainer, Widget):
     def interrupt(self) -> None:
         if self.client is not None and self.conversation.busy:
             self.client.interrupt()
-            self.conversation.add_notice("Stopping…")
+            self.conversation.add_notice(_tr.label("agent_chat.stopping"))
             self._changed()
 
     def _changed(self) -> None:
@@ -443,7 +444,7 @@ class ChatView(FocusContainer, Widget):
         q = query.lower()
         seen, first, then = set(), [], []
         conv = self.conversation
-        local = [c for c in _LOCAL_COMMANDS
+        local = [c for c in _local_commands()
                  if c["name"] != "model" or self.protocol.can_set_model(conv)]
         for cmd in local + self.protocol.local_commands(conv) + list(conv.commands):
             name = str(cmd.get("name") or "")
@@ -821,7 +822,7 @@ class ChatView(FocusContainer, Widget):
         elif conv.state == C.ASKING:
             status = "● Waiting for your answer"
         elif conv.state == C.STARTING:
-            status = "Starting…"
+            status = _tr.label("agent_chat.starting")
         top_of_input = in_y - band
         todos = conv.todos()
         if todos:
