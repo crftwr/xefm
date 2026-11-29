@@ -39,7 +39,9 @@ spike is meant to measure, and the SDK's build tools (aapt2) ship officially
 only for x86_64 Linux. A VM stays a candidate for CI.
 
 The emulator's secondary display stands in for the bottom screen until the work
-moves to real devices. It appears as a `FLAG_PRESENTATION` display (id 2) only
+moves to real devices. The AVD is built on the `medium_tablet` profile: phone
+profiles (pixel_7) draw an emulated camera punch hole the handhelds do not
+have, and no overlay setting removes it. It appears as a `FLAG_PRESENTATION` display (id 2) only
 once boot has completed. `adb screencap` cannot capture it; the emulator console
 can (`adb emu screenrecord screenshot <dir> --display 1`), which is what
 `screenshot.sh` uses.
@@ -189,8 +191,17 @@ attached is the app's choice (it just does not open the window, or closes it).
   arrow keys. On the emulator, A opens a directory and B closes the Help
   dialog. Still to come: XeFM bindings for the named positions (L2/R2 for the
   control panel's pages, Y to select, L/R for sessions) and L held as Ctrl.
-- **Touch.** Single-pointer touch maps to PuiKit's mouse events (down / move /
-  up, in dp); page swipes on the bottom screen come later.
+- **Touch.** The View turns each gesture into the mouse PuiKit understands,
+  decided once the finger passes the touch slop: a tap is a left press and
+  release (two quick taps are the app's double click), a long press a right
+  click (XeFM's context menu), a vertical drag wheel scrolling that follows the
+  finger and ends in a fling, a horizontal drag a left drag (the control
+  panel's page swipe).
+- **Focus.** The control panel opens with `WindowStyle(activates=False)`;
+  the Android backend makes that Presentation `FLAG_NOT_FOCUSABLE`, so a tap on
+  the bottom screen does not move key focus there and the gamepad keeps driving
+  the panes. A key a non-activating window is sent anyway goes to the main
+  window.
 - **Text input.** XeFM's own keyboard (concept §7) is a widget drawn on the
   bottom screen and needs no IME. For the OS IME, `begin_text_input` → an
   `InputConnection` on the View; whether it can open on the Presentation
@@ -280,6 +291,19 @@ swipe). Gaps: the IME, gamepad input beyond the D-pad, and the JSON transport's
 cost against a binary one.
 
 ---
+
+### Recording a demo
+
+`adb shell screenrecord` records physical displays only; the emulator console
+(`adb emu screenrecord start --display 1 ...`) reaches the secondary one. The
+two run at once and start about 0.5 s apart (the device recorder's start-up),
+which is lined up when the clips are stacked with ffmpeg. The 2026-11-29 demo
+(gamepad, touch on both screens, the control panel, copy with confirmation,
+the image viewer) was made this way from a scripted input sequence.
+
+Seen while recording: copying onto shared storage logs "Transport endpoint is
+not connected" for the source file - most likely copying metadata (xattrs)
+across the FUSE mount - while the copy itself succeeds. To look into.
 
 ## 7. Next steps
 

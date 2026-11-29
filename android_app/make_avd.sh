@@ -9,9 +9,12 @@ source "$HERE/env.sh"
 
 API="${POCKET_API:-35}"
 NAME="${POCKET_AVD:-pocket-dual}"
+# A base profile without a camera cutout (phone profiles such as pixel_7 draw
+# a punch hole the handhelds do not have); its size is overridden below.
+DEVICE="${POCKET_DEVICE:-medium_tablet}"
 
 echo no | avdmanager create avd --force -n "$NAME" \
-    -k "system-images;android-$API;google_apis;arm64-v8a" -d "pixel_7"
+    -k "system-images;android-$API;google_apis;arm64-v8a" -d "$DEVICE"
 
 CFG="$ANDROID_AVD_HOME/$NAME.avd/config.ini"
 python3 - "$CFG" <<'PY'
