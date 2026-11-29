@@ -21,6 +21,14 @@ import pytest
 
 pytest.importorskip("quality_loop", reason="quality-loop is not installed in this venv")
 
+# These tests start Python again and again - evidence.py, and the config
+# inspection under it - which takes six seconds for one test on an idle
+# Windows guest and more than the default ten while the release test runs
+# its guests side by side; pytest-timeout then ended the xdist worker, and
+# on Windows the worker's stderr is not kept, so it read as a crash with no
+# trace (1.18.0 release-test). A test's own limit (a live check's 90) wins.
+pytestmark = pytest.mark.timeout(60)
+
 from quality_loop import cli, config, room as rooms, scenario  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
