@@ -25,6 +25,17 @@ XeFM Pocket, [ANDROID_APP_SYSTEM.md](ANDROID_APP_SYSTEM.md) §3 (crftwr/xefm#105
 main panel. Failure to open (a backend without `multi_window`, a platform
 refusal) is a logged warning and no panel.
 
+## Icons
+
+Buttons carry Material Icons (round, Apache-2.0) from
+`xefm/assets/control_panel/`, fetched by `tools/fetch_control_panel_icons.py`
+and committed: 96 px PNGs, black on transparent. `ICONS` maps an action (or one
+of the panel's own kinds) to a name; `tinted_icon()` paints the alpha mask in
+the button's text color with Pillow and caches the RasterImage per color. A
+backend without the `images` capability, or no Pillow, leaves the label alone.
+Base units are about twice as tall as wide, so an icon's `w` hint is its height
+times `base_h / base_w`, or `fit="contain"` shrinks it to half.
+
 ## Pages per screen
 
 `PAGE_SETS` gives the pages for what the main window shows - `files`,

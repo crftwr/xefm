@@ -184,6 +184,51 @@ _TMUX = (
     (_ids.button("control_panel.tmux_detach"), "d"),
 )
 
+#: A button's icon (xefm/assets/control_panel/<name>.png: Material Icons,
+#: Apache-2.0, fetched by tools/fetch_control_panel_icons.py), by what the
+#: button runs - an action, or one of the panel's own kinds.
+ICONS = {
+    "cursor_up": "arrow_upward", "cursor_down": "arrow_downward",
+    "open_item": "folder_open", "toggle_select_down": "check_box",
+    "go_parent": "drive_folder_upload", "switch_pane": "swap_horiz",
+    "go_back": "arrow_back", "go_forward": "arrow_forward",
+    "copy_files": "content_copy", "move_files": "drive_file_move",
+    "rename": "drive_file_rename_outline", "delete_files": "delete",
+    "create_directory": "create_new_folder", "view_file": "visibility",
+    "edit_file": "edit", "subshell": "terminal", "jobs": "hourglass_empty",
+    "command_palette": "apps",
+    None: "expand_less",   # the folded panel's More
+    ("host", None): "dns", ("ssh_key", None): "key",
+}
+_ICON_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "control_panel")
+#: Tinted icons, by (name, color): the PNGs are black on transparent, and an
+#: icon takes the color of the label beside it.
+_tinted: dict[tuple[str, tuple], Any] = {}
+
+
+def tinted_icon(name: str, color: tuple) -> Any:
+    """``name``'s icon in ``color``, as a RasterImage; None when there is no
+    such icon or no Pillow to tint it (the button then shows its label only)."""
+    key = (name, tuple(color[:3]))
+    if key in _tinted:
+        return _tinted[key]
+    raster = None
+    try:
+        from PIL import Image
+        from puikit.image import RasterImage
+        with Image.open(os.path.join(_ICON_DIR, f"{name}.png")) as im:
+            alpha = im.convert("RGBA").getchannel("A")
+        solid = Image.new("RGBA", alpha.size, (*key[1], 255))
+        solid.putalpha(alpha)
+        raster = RasterImage(solid.width, solid.height, solid.tobytes())
+    except ImportError:
+        pass
+    except OSError as e:
+        logger.warning(f"Control panel icon {name} unreadable: {e}")
+    _tinted[key] = raster
+    return raster
+
+
 #: Hosts listed on the Hosts page, at most.
 HOST_BUTTONS = 6
 
@@ -817,10 +862,49 @@ class _ControlPanelView(Widget):
                 label = _tr.button(label_id) if kind == "action" or label_id.startswith("control_panel.") \
                     else label_id
                 style = Style(fg=theme.button_text, attr=TextAttribute.BOLD)
-                label = _elide_end(ctx, label, bw - 0.4, style)
-                tw = ctx.measure_text(label, style)
-                ctx.draw_text(x + max(0.0, (bw - tw) / 2), y + (row_h - 1) / 2, label, style)
+                icon = self._icon(kind, value, theme.button_text)
+                self._draw_face(ctx, x, y, bw, row_h, label, style, icon)
                 self._hits.append((x, y, bw, row_h, (kind, value)))
+
+    def _icon(self, kind: str, value: Any, color: tuple) -> Any:
+        """The icon of a button running ``value`` (an action) or of one of the
+        panel's own kinds; None where the backend draws no images."""
+        caps = getattr(self.owner.app.backend, "capabilities", None)
+        if caps is None or not caps.supports("images"):
+            return None
+        name = ICONS.get(value) if kind == "action" else ICONS.get((kind, None))
+        return tinted_icon(name, color) if name else None
+
+    def _draw_face(self, ctx, x: float, y: float, bw: float, bh: float, label: str,
+                   style: Style, icon: Any) -> None:
+        """A button's icon and label: the icon over the label on a tall button,
+        beside it on a short one, the label alone without an icon."""
+        if icon is None:
+            label = _elide_end(ctx, label, bw - 0.4, style)
+            tw = ctx.measure_text(label, style)
+            ctx.draw_text(x + max(0.0, (bw - tw) / 2), y + (bh - 1) / 2, label, style)
+            return
+        # A base unit is not square (about twice as tall as it is wide): an
+        # icon ``size`` units tall is ``size * aspect`` units wide.
+        base_w, base_h = self.owner.app.backend.base_pixel_size
+        aspect = base_h / base_w if base_w else 1.0
+        if bh >= 2.6:
+            size = min(bh - 1.6, bw * 0.5 / aspect, 2.4)
+            top = y + (bh - size - 1.1) / 2
+            ctx.draw_image(x + (bw - size * aspect) / 2, top, icon,
+                           hints={"w": size * aspect, "h": size, "fit": "contain", "alt": ""})
+            label = _elide_end(ctx, label, bw - 0.4, style)
+            tw = ctx.measure_text(label, style)
+            ctx.draw_text(x + max(0.0, (bw - tw) / 2), top + size + 0.1, label, style)
+            return
+        size = min(bh * 0.6, 1.3)
+        width = size * aspect
+        label = _elide_end(ctx, label, bw - width - 0.9, style)
+        tw = ctx.measure_text(label, style)
+        left = x + max(0.2, (bw - width - 0.5 - tw) / 2)
+        ctx.draw_image(left, y + (bh - size) / 2, icon,
+                       hints={"w": width, "h": size, "fit": "contain", "alt": ""})
+        ctx.draw_text(left + width + 0.5, y + (bh - 1) / 2, label, style)
 
     def _field_text(self) -> tuple[str, int] | None:
         """What the focused text field in the main window holds, and where its

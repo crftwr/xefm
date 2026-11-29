@@ -20,7 +20,7 @@ each session), and under them the pages for what is on top, swiped or tapped.
 ## One screen
 
 On a phone or a tablet the control panel sits under the panes, folded to one
-row of the buttons used most. **▲ More** opens it up; it opens up by itself
+row of the buttons used most. **More** opens it up; it opens up by itself
 for typing and folds back after. With a physical keyboard attached it steps
 out of the way.
 

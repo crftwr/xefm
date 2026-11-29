@@ -381,3 +381,27 @@ def test_a_page_chosen_while_text_is_wanted_stays(app, monkeypatch):
     panel.view.show("activity")
     panel.render()
     assert panel.view.page_id == "activity"
+
+
+def test_every_icon_is_there_and_tints():
+    pytest.importorskip("PIL")
+    for name in set(control_panel.ICONS.values()):
+        icon = control_panel.tinted_icon(name, (10, 200, 30))
+        assert icon is not None and icon.size == (96, 96), name
+        # The ink takes the color asked for; the background stays clear.
+        data = bytes(icon.data)
+        pixels = [data[i:i + 4] for i in range(0, len(data), 4)]
+        assert any(p[3] == 255 and p[:3] == bytes((10, 200, 30)) for p in pixels), name
+        assert any(p[3] == 0 for p in pixels), name
+
+
+def test_buttons_draw_their_icons_where_images_are_drawn(app, monkeypatch):
+    pytest.importorskip("PIL")
+    panel = _opened(app)
+    caps = app.backend.capabilities
+    fake = type("Caps", (), {"supports": lambda self, n: n == "images" or caps.supports(n)})()
+    monkeypatch.setattr(type(app.backend), "capabilities", property(lambda self: fake))
+    view = panel.view
+    assert view._icon("action", "copy_files", (255, 255, 255)) is not None
+    assert view._icon("action", "no_such_action", (255, 255, 255)) is None
+    assert view._icon("host", "nas", (255, 255, 255)) is not None

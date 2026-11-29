@@ -29,6 +29,11 @@ class Config:
 
 The setting is read at start.
 
+## Buttons
+
+Each button shows an icon over its name (beside it on a short button, as on
+the folded row). A screen that cannot draw pictures shows the name alone.
+
 ## The window's tabs
 
 Along the top: the file manager and each session (a shell, a program, an AI
@@ -47,8 +52,8 @@ The file manager:
 **Navigate** — the two panes side by side, as they stand above: the folder each
 one shows (the active pane's in the accent color), the item under its cursor,
 and how many items are selected. Tap the other pane's column to make it the
-active one. Below them: **↑ Up**, **↓ Down**, **Open**, **Parent**, **Select**
-(toggle the item and move down), **Switch Pane**, **◀ Back** and **Forward ▶**
+active one. Below them: **Up**, **Down**, **Open**, **Parent**, **Select**
+(toggle the item and move down), **Switch Pane**, **Back** and **Forward**
 (the folder history), and the copy bar, **Copy →** or **← Copy**, pointing the
 way a copy goes.
 

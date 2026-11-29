@@ -17,6 +17,7 @@ version that changed its license, has to be added here.
 | Kotlin standard library | 2.4 | Apache-2.0 | kotlinlang.org |
 | libghostty-vt | 1.0.1 (`build_libghostty.sh`) | MIT | `tools/licenses/libghostty/` (with simdutf, Highway, Wuffs, which it includes statically) |
 | OpenSSH: `ssh`, `ssh-keygen`, `sftp` | 10.6p2 (`build_openssh.sh`, `openssh-android.patch`) | BSD-style (several authors) | the source's `LICENCE` |
+| Material Icons (round), the control panel's icons | as fetched by `tools/fetch_control_panel_icons.py` | Apache-2.0 | `xefm/assets/control_panel/LICENSE.txt` |
 | Noto Sans / Noto Sans Mono / Noto Sans CJK | as in PuiKit's `fonts/` | SIL OFL 1.1 | PuiKit's font licenses |
 | pygments | 2.x | BSD-2-Clause | its distribution |
 | watchdog | 7.1.1 | Apache-2.0 | its distribution |
