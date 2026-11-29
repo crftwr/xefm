@@ -171,12 +171,24 @@ attached is the app's choice (it just does not open the window, or closes it).
 
 ## 4. Input
 
-- **Gamepad.** Android delivers buttons as `KeyEvent`s (`KEYCODE_DPAD_*`,
-  `KEYCODE_BUTTON_A/B/X/Y/L1/R1/L2/R2/START/SELECT/THUMBL/THUMBR`). The D-pad
-  maps to the arrow keys; the buttons keep their own names, and XeFM maps them
-  in a keymap preset (`pocket`) beside the existing ones — the "one common
-  table + presets" design (#479/#266) fits. `L` as Ctrl is a modifier-hold
-  mapping the preset layer will need.
+- **Gamepad: position first, then meaning.** Which letter sits where is not
+  fixed (Xbox-style pads put A at the bottom, Nintendo-style on the right, and
+  handhelds let the user swap them), so PuiKit's `puikit.gamepad` resolves a
+  button in two table steps. The View sends only the Android name
+  (`{"type": "gamepad", "button": "a"}`).
+  1. *Layout*: button -> physical position (`face_south`, `face_east`,
+     `face_west`, `face_north`, `l1`..`r2`, `start`, `select`, `thumb_l/r`).
+     `ANDROID_LAYOUTS["xbox"]` (Android's own assumption) is the default;
+     `"nintendo"` swaps A/B and X/Y.
+  2. *Meanings*: position -> key. South is confirm (`enter`) and east cancel
+     (`escape`), so every PuiKit widget and XeFM dialog answers them with no
+     binding; any other position arrives as `gamepad_<position>` for XeFM's
+     keymap (Y as `gamepad_face_north`, L2 as `gamepad_l2`).
+  Neither table is user-configurable yet; the backend holds a `GamepadMap`,
+  so a setting later only hands it other tables. The D-pad arrives as the
+  arrow keys. On the emulator, A opens a directory and B closes the Help
+  dialog. Still to come: XeFM bindings for the named positions (L2/R2 for the
+  control panel's pages, Y to select, L/R for sessions) and L held as Ctrl.
 - **Touch.** Single-pointer touch maps to PuiKit's mouse events (down / move /
   up, in dp); page swipes on the bottom screen come later.
 - **Text input.** XeFM's own keyboard (concept §7) is a widget drawn on the
@@ -278,18 +290,12 @@ cost against a binary one.
    swipe.
 2. ~~`--backend android`, the `sys.platform` audit, storage permissions~~ —
    done.
-3. ~~Images~~ — done. The gamepad: decide how A/B/L/R/L2/R2 map (see the open
-   question below), then try it on a real controller.
+3. ~~Images~~, ~~gamepad position/meaning layers~~ — done. Next: XeFM
+   bindings for the named positions, then a real controller.
 4. Real devices (Thor / Pocket Duo): startup, key-to-photon, the IME on the
    bottom screen.
 
 ## Open questions
-
-- Gamepad A/B in dialogs: the backend reports `gamepad_a` / `gamepad_b`, so a
-  keymap preset can bind them in the file list, but PuiKit's widgets (message
-  boxes, lists, text fields) answer only Enter / Escape. Either the backend
-  also delivers A as Enter and B as Escape where no binding takes them, or
-  PuiKit's keyboard contract names a confirm / cancel pair the widgets accept.
 
 - Binary op format vs JSON, after measuring JSON on a device.
 - Where the app project lives: this repository (`android_app/`, beside
