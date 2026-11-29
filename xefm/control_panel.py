@@ -20,7 +20,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from puikit import EventType, Panel, Style, TextAttribute
+from puikit import EventType, Panel, Style, TextAttribute, WindowStyle
 from puikit.widgets import Widget
 
 from xefm.i18n import core as _tr, ids as _ids
@@ -98,8 +98,11 @@ class ControlPanel:
         """Open the window. False, logged, where the backend cannot."""
         backend = self.app.backend
         try:
+            # It is driven by touch and never takes the keyboard: keys - and a
+            # gamepad's buttons - stay with the panes.
             self.window = backend.create_window(WINDOW_WIDTH, WINDOW_HEIGHT,
-                                                title=_tr.title("control_panel.title"))
+                                                title=_tr.title("control_panel.title"),
+                                                style=WindowStyle(activates=False))
         except Exception as e:  # CapabilityNotSupported, or a platform refusal
             logger.warning(f"Control panel not opened: {e}")
             return False
@@ -130,6 +133,12 @@ class ControlPanel:
     def render(self) -> None:
         if self.panel is not None and self.window is not None and not self.window.closed:
             self.panel.render()
+
+    def turn(self, step: int) -> None:
+        """Show the page ``step`` pages on (wrapping), and repaint."""
+        if self.view is not None:
+            self.view.turn(step)
+            self.render()
 
     def run(self, action: str) -> None:
         """Run ``action`` as its key would, then repaint both windows."""

@@ -44,6 +44,15 @@ def _keys(config, action):
     return value["keys"] if isinstance(value, dict) else value
 
 
+def _keyboard_keys(config, action):
+    """``_keys`` without the gamepad's (keymaps/gamepad.py), which every
+    preset carries alike - what a test of a preset's keyboard keys compares."""
+    from xefm.keymaps import gamepad
+    pad = {k for keys in gamepad.bindings().values() for k in keys}
+    keys = _keys(config, action)
+    return keys if keys is None else [k for k in keys if k not in pad]
+
+
 class Apply(unittest.TestCase):
 
     def test_afx_is_its_whole_table(self):
@@ -93,7 +102,7 @@ class Apply(unittest.TestCase):
             "select_all": ["Ctrl-A"], "quick_sort_date": ["Ctrl-F5"],
         }
         for action, keys in expected.items():
-            self.assertEqual(_keys(config, action), keys, action)
+            self.assertEqual(_keyboard_keys(config, action), keys, action)
 
     def test_actions_this_xefm_lacks_are_skipped(self):
         """The table may name actions of features not merged yet; where the
@@ -800,3 +809,33 @@ class InTheApp(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class GamepadKeys(unittest.TestCase):
+    """The gamepad's keys (keymaps/gamepad.py) are added to every preset."""
+
+    def test_every_preset_carries_them(self):
+        from xefm.keymaps import gamepad
+        for preset in keymap_presets.PRESETS:
+            config = _config_with()
+            keymap_presets.apply(config, preset)
+            for action, keys in gamepad.bindings().items():
+                with self.subTest(preset=preset, action=action):
+                    self.assertTrue(set(keys) <= set(_keys(config, action) or []))
+
+    def test_they_are_added_not_laid_over(self):
+        config = _config_with()
+        keymap_presets.apply(config, keymap_presets.AFX)
+        self.assertEqual(_keys(config, "go_back")[-1], "L1-DPAD_LEFT")
+        self.assertIn("Alt-LEFT", _keys(config, "go_back"))
+
+    def test_config_py_still_has_the_last_word(self):
+        config = _config_with(go_back=["Alt-LEFT"])
+        keymap_presets.apply(config, keymap_presets.AFX)
+        self.assertEqual(_keys(config, "go_back"), ["Alt-LEFT"])
+
+    def test_gamepad_names_parse_as_keys(self):
+        from xefm.config import key_problem
+        for keys in __import__("xefm.keymaps.gamepad", fromlist=["x"]).bindings().values():
+            for key in keys:
+                self.assertIsNone(key_problem(key), key)

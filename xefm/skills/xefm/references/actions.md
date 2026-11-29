@@ -28,14 +28,14 @@ the user picked in **Tools ▸ Advanced ▸ Keymap…**; ask which if `KEY_PRESE
 | `open_items_with_os` | Open the selection with the OS default applications | — | — | — | — |
 | `open_with` | Choose the application that opens the selection | — | — | — | — |
 | `reveal_in_os` | Reveal in the OS file manager | `Ctrl-R` | — | — | `Ctrl-R` |
-| `go_parent` | Go to the parent directory | `BACKSPACE` | `BACKSPACE`, `Ctrl-PAGE_UP` | `BACKSPACE`, `Alt-UP` | `h`, `g h`, `BACKSPACE` |
+| `go_parent` | Go to the parent directory | `BACKSPACE`, `L1-EAST` | `BACKSPACE`, `Ctrl-PAGE_UP`, `L1-EAST` | `BACKSPACE`, `Alt-UP`, `L1-EAST` | `h`, `g h`, `BACKSPACE`, `L1-EAST` |
 | `go_root` | Go to the root of the current drive or location | `\` | `Ctrl-BACKSLASH` | `\` | `\` |
 | `switch_pane` | Switch between the left and right panes | `TAB` | `TAB` | `TAB` | `TAB`, `SPACE` |
 | `nav_left` | Focus the left pane, or go to the parent | `LEFT` | `LEFT` | `LEFT` | `LEFT` |
 | `nav_right` | Focus the right pane, or go to the parent | `RIGHT` | `RIGHT` | `RIGHT` | `RIGHT` |
 | `focus_left` | Focus the left pane | — | — | — | — |
 | `focus_right` | Focus the right pane | — | — | — | — |
-| `toggle_select_down` | Toggle selection and move down | `SPACE` | `INSERT`, `SPACE` | `SPACE`, `INSERT` | `INSERT` |
+| `toggle_select_down` | Toggle selection and move down | `SPACE`, `NORTH` | `INSERT`, `SPACE`, `NORTH` | `SPACE`, `INSERT`, `NORTH` | `INSERT`, `NORTH` |
 | `toggle_select_up` | Toggle selection and move up | — | — | — | — |
 | `toggle_select_in_place` | Toggle selection without moving the cursor | — | — | — | `t` |
 | `select_all` | Select every item | `HOME` | `Ctrl-A` | `Ctrl-A` | — |
@@ -83,12 +83,12 @@ the user picked in **Tools ▸ Advanced ▸ Keymap…**; ask which if `KEY_PRESE
 | `quick_sort_date` | Sort by modification date | `4` | `Ctrl-F5` | — | — |
 | `favorites` | Go to a favorite directory or file | `J` | `Ctrl-D` | — | `'` |
 | `add_favorite` | Add a favorite, or tag the selection | `B` | — | — | — |
-| `context_menu` | Open the context menu for the item under the cursor | `/`, `APPS` | `Shift-F10`, `APPS` | `Shift-F10`, `APPS` | `APPS`, `Shift-F10` |
+| `context_menu` | Open the context menu for the item under the cursor | `/`, `APPS`, `WEST` | `Shift-F10`, `APPS`, `WEST` | `Shift-F10`, `APPS`, `WEST` | `APPS`, `Shift-F10`, `WEST` |
 | `context_menu_dir` | Open the context menu for the current directory | `?`, `Shift-APPS` | `?`, `Shift-APPS` | `?`, `Shift-APPS` | `?`, `Shift-APPS` |
 | `jump_to_path` | Jump to a typed path | `Shift-J` | — | `Ctrl-L`, `Alt-D` | `g p` |
 | `history` | Go to a recently visited directory | `H` | `Alt-DOWN` | `Alt-DOWN` | — |
-| `go_back` | Go back to the directory shown before | `Alt-LEFT` | `Alt-LEFT` | `Alt-LEFT` | `Ctrl-O`, `Alt-LEFT` |
-| `go_forward` | Go forward again after going back | `Alt-RIGHT` | `Alt-RIGHT` | `Alt-RIGHT` | `Alt-RIGHT` |
+| `go_back` | Go back to the directory shown before | `Alt-LEFT`, `L1-DPAD_LEFT` | `Alt-LEFT`, `L1-DPAD_LEFT` | `Alt-LEFT`, `L1-DPAD_LEFT` | `Ctrl-O`, `Alt-LEFT`, `L1-DPAD_LEFT` |
+| `go_forward` | Go forward again after going back | `Alt-RIGHT`, `L1-DPAD_RIGHT` | `Alt-RIGHT`, `L1-DPAD_RIGHT` | `Alt-RIGHT`, `L1-DPAD_RIGHT` | `Alt-RIGHT`, `L1-DPAD_RIGHT` |
 | `drives` | Show drives and volumes | `D` | `Alt-F1`, `Alt-F2` | — | — |
 | `connect_server` | Connect to a network server | `Shift-D` | `Ctrl-F`, `Ctrl-N` | — | — |
 | `flat_view` | Show every file below this directory as one list | `Shift-B` | `Ctrl-B` | — | — |
@@ -104,6 +104,8 @@ the user picked in **Tools ▸ Advanced ▸ Keymap…**; ask which if `KEY_PRESE
 | `clipboard_show` | Show what the file clipboard holds | — | — | — | — |
 | `quick_view` | Preview the item under the cursor in the other pane | `Shift-V` | `Ctrl-Q` | `Alt-P` | `w` |
 | `jobs` | List background jobs | `Ctrl-G` | `Ctrl-G` | `Ctrl-G` | — |
+| `control_panel_prev_page` | Show the control panel's previous page | `L2` | `L2` | `L2` | `L2` |
+| `control_panel_next_page` | Show the control panel's next page | `R2` | `R2` | `R2` | `R2` |
 | `find_similar` | Find identical files, or similar images, videos or audio | — | — | — | — |
 | `new_tab` | Open a new folder tab in this pane, at the same place | `T` | `Ctrl-T` | `Ctrl-T` | — |
 | `open_in_new_tab` | Open the directory under the cursor in a new folder tab | `Shift-T` | `Ctrl-UP` | — | — |
@@ -133,7 +135,7 @@ the user picked in **Tools ▸ Advanced ▸ Keymap…**; ask which if `KEY_PRESE
 | `resolve_attribute` | Work out an attribute that takes time, such as a folder's total size | — | — | — | — |
 | `redraw` | Redraw the screen | `F5` | — | — | — |
 | `reread` | Re-read both panes' directories | — | `F2`, `Ctrl-R` | `Ctrl-R` | `Ctrl-L` |
-| `menu` | Open the menu bar | `F10`, `ALT` | `F9`, `F10`, `ALT` | `F10`, `ALT` | `F10`, `ALT` |
+| `menu` | Open the menu bar | `F10`, `ALT`, `SELECT` | `F9`, `F10`, `ALT`, `SELECT` | `F10`, `ALT`, `SELECT` | `F10`, `ALT`, `SELECT` |
 | `programs` | Run an external program | `X` | — | — | — |
 | `subshell` | Go to the terminal screen used last (a shell or a program), or open a shell in this directory | `Shift-X` | — | — | `s` |
 | `new_shell` | Open another shell session in this directory | — | — | — | — |
@@ -158,7 +160,7 @@ the user picked in **Tools ▸ Advanced ▸ Keymap…**; ask which if `KEY_PRESE
 | `increase_font_size` | Make the text larger until XeFM quits | — | — | — | — |
 | `decrease_font_size` | Make the text smaller until XeFM quits | — | — | — | — |
 | `reset_font_size` | Put the text back to FONT_SIZE | — | — | — | — |
-| `command_palette` | Search every action by name and run it | `Ctrl-T` | `Ctrl-Shift-P` | `Ctrl-K` | `:`, `Ctrl-T` |
+| `command_palette` | Search every action by name and run it | `Ctrl-T`, `START` | `Ctrl-Shift-P`, `START` | `Ctrl-K`, `START` | `:`, `Ctrl-T`, `START` |
 | `choose_keymap` | Choose the keymap preset | — | — | — | — |
 | `screens` | List every screen, to go to, close or rename one | — | — | — | — |
 | `switch_screen` | Switch between the file manager and the screen used last | `Ctrl-GRAVE` | `Ctrl-GRAVE` | `Ctrl-GRAVE` | `Ctrl-GRAVE` |
@@ -184,8 +186,8 @@ send them). These replace the row above in that app:
 - `clipboard_paste` (AFX style): `Command-V`, `Ctrl-V`, `G`
 - `clipboard_paste` (OS native): `Command-V`, `Ctrl-V`
 - `close_tab` (OS native): `Command-W`, `Ctrl-W`
-- `command_palette` (AFX style): `Ctrl-T`, `Command-Shift-P`
-- `command_palette` (OS native): `Command-Shift-P`, `Ctrl-K`
+- `command_palette` (AFX style): `Ctrl-T`, `Command-Shift-P`, `START`
+- `command_palette` (OS native): `Command-Shift-P`, `Ctrl-K`, `START`
 - `copy_paths` (OS native): `Command-Alt-C`, `Ctrl-P`
 - `create_directory` (OS native): `Command-Shift-N`, `F7`
 - `decrease_font_size` (AFX style): `Command-MINUS`
@@ -196,11 +198,11 @@ send them). These replace the row above in that app:
 - `delete_permanently` (OS native): `Command-Alt-BACKSPACE`, `Shift-DELETE`, `Shift-F8`
 - `file_details` (OS native): `Command-I`, `Alt-I`
 - `find_files` (OS native): `Command-F`, `Ctrl-F`
-- `go_back` (AFX style): `Command-LEFT_BRACKET`, `Alt-LEFT`
-- `go_back` (OS native): `Command-LEFT_BRACKET`, `Alt-LEFT`
-- `go_forward` (AFX style): `Command-RIGHT_BRACKET`, `Alt-RIGHT`
-- `go_forward` (OS native): `Command-RIGHT_BRACKET`, `Alt-RIGHT`
-- `go_parent` (OS native): `Command-UP`, `BACKSPACE`, `Alt-UP`
+- `go_back` (AFX style): `Command-LEFT_BRACKET`, `Alt-LEFT`, `L1-DPAD_LEFT`
+- `go_back` (OS native): `Command-LEFT_BRACKET`, `Alt-LEFT`, `L1-DPAD_LEFT`
+- `go_forward` (AFX style): `Command-RIGHT_BRACKET`, `Alt-RIGHT`, `L1-DPAD_RIGHT`
+- `go_forward` (OS native): `Command-RIGHT_BRACKET`, `Alt-RIGHT`, `L1-DPAD_RIGHT`
+- `go_parent` (OS native): `Command-UP`, `BACKSPACE`, `Alt-UP`, `L1-EAST`
 - `increase_font_size` (AFX style): `Command-+`, `Command-=`
 - `increase_font_size` (OS native): `Command-+`, `Command-=`
 - `increase_font_size` (Orthodox): `Command-+`, `Command-=`
@@ -230,12 +232,12 @@ send them). These replace the row above in that app:
 - `reset_font_size` (Vim style): `Command-0`
 - `select_all` (OS native): `Command-A`, `Ctrl-A`
 - `toggle_hidden` (OS native): `Command-Shift-.`, `.`
-- `toggle_select_down` (OS native): `Ctrl-SPACE`, `INSERT`
+- `toggle_select_down` (OS native): `Ctrl-SPACE`, `INSERT`, `NORTH`
 
 **Windows desktop app:**
 
-- `command_palette` (AFX style): `Ctrl-T`, `Ctrl-Shift-P`
-- `command_palette` (OS native): `Ctrl-Shift-P`, `Ctrl-K`
+- `command_palette` (AFX style): `Ctrl-T`, `Ctrl-Shift-P`, `START`
+- `command_palette` (OS native): `Ctrl-Shift-P`, `Ctrl-K`, `START`
 - `copy_paths` (OS native): `Ctrl-Shift-C`, `Ctrl-P`
 - `create_directory` (OS native): `Ctrl-Shift-N`, `F7`
 - `decrease_font_size` (AFX style): `Ctrl-MINUS`
@@ -299,7 +301,7 @@ viewer only.
 | `increase_font_size` | Make the text larger until XeFM quits | — |
 | `decrease_font_size` | Make the text smaller until XeFM quits | — |
 | `reset_font_size` | Put the text back to FONT_SIZE | — |
-| `command_palette` | Search every action by name and run it | `Ctrl-T` |
+| `command_palette` | Search every action by name and run it | `Ctrl-T`, `START` |
 | `choose_keymap` | Choose the keymap preset | — |
 | `screens` | List every screen, to go to, close or rename one | — |
 | `switch_screen` | Switch between the file manager and the screen used last | `Ctrl-GRAVE` |
@@ -336,7 +338,7 @@ viewer only.
 | `increase_font_size` | Make the text larger until XeFM quits | — |
 | `decrease_font_size` | Make the text smaller until XeFM quits | — |
 | `reset_font_size` | Put the text back to FONT_SIZE | — |
-| `command_palette` | Search every action by name and run it | `Ctrl-T` |
+| `command_palette` | Search every action by name and run it | `Ctrl-T`, `START` |
 | `choose_keymap` | Choose the keymap preset | — |
 | `screens` | List every screen, to go to, close or rename one | — |
 | `switch_screen` | Switch between the file manager and the screen used last | `Ctrl-GRAVE` |
@@ -374,7 +376,7 @@ viewer only.
 | `increase_font_size` | Make the text larger until XeFM quits | — |
 | `decrease_font_size` | Make the text smaller until XeFM quits | — |
 | `reset_font_size` | Put the text back to FONT_SIZE | — |
-| `command_palette` | Search every action by name and run it | `Ctrl-T` |
+| `command_palette` | Search every action by name and run it | `Ctrl-T`, `START` |
 | `choose_keymap` | Choose the keymap preset | — |
 | `screens` | List every screen, to go to, close or rename one | — |
 | `switch_screen` | Switch between the file manager and the screen used last | `Ctrl-GRAVE` |
@@ -422,7 +424,7 @@ viewer only.
 | `increase_font_size` | Make the text larger until XeFM quits | — |
 | `decrease_font_size` | Make the text smaller until XeFM quits | — |
 | `reset_font_size` | Put the text back to FONT_SIZE | — |
-| `command_palette` | Search every action by name and run it | `Ctrl-T` |
+| `command_palette` | Search every action by name and run it | `Ctrl-T`, `START` |
 | `choose_keymap` | Choose the keymap preset | — |
 | `screens` | List every screen, to go to, close or rename one | — |
 | `switch_screen` | Switch between the file manager and the screen used last | `Ctrl-GRAVE` |
@@ -455,7 +457,7 @@ viewer only.
 | `increase_font_size` | Make the text larger until XeFM quits | — |
 | `decrease_font_size` | Make the text smaller until XeFM quits | — |
 | `reset_font_size` | Put the text back to FONT_SIZE | — |
-| `command_palette` | Search every action by name and run it | `Ctrl-T` |
+| `command_palette` | Search every action by name and run it | `Ctrl-T`, `START` |
 | `choose_keymap` | Choose the keymap preset | — |
 | `screens` | List every screen, to go to, close or rename one | — |
 | `switch_screen` | Switch between the file manager and the screen used last | `Ctrl-GRAVE` |
@@ -484,7 +486,7 @@ viewer only.
 | `increase_font_size` | Make the text larger until XeFM quits | — |
 | `decrease_font_size` | Make the text smaller until XeFM quits | — |
 | `reset_font_size` | Put the text back to FONT_SIZE | — |
-| `command_palette` | Search every action by name and run it | `Ctrl-T` |
+| `command_palette` | Search every action by name and run it | `Ctrl-T`, `START` |
 | `choose_keymap` | Choose the keymap preset | — |
 | `screens` | List every screen, to go to, close or rename one | — |
 | `switch_screen` | Switch between the file manager and the screen used last | `Ctrl-GRAVE` |
@@ -518,7 +520,7 @@ viewer only.
 | `increase_font_size` | Make the text larger until XeFM quits | — |
 | `decrease_font_size` | Make the text smaller until XeFM quits | — |
 | `reset_font_size` | Put the text back to FONT_SIZE | — |
-| `command_palette` | Search every action by name and run it | `Ctrl-T` |
+| `command_palette` | Search every action by name and run it | `Ctrl-T`, `START` |
 | `choose_keymap` | Choose the keymap preset | — |
 | `screens` | List every screen, to go to, close or rename one | — |
 | `switch_screen` | Switch between the file manager and the screen used last | `Ctrl-GRAVE` |
@@ -548,7 +550,7 @@ viewer only.
 | `increase_font_size` | Make the text larger until XeFM quits | — |
 | `decrease_font_size` | Make the text smaller until XeFM quits | — |
 | `reset_font_size` | Put the text back to FONT_SIZE | — |
-| `command_palette` | Search every action by name and run it | `Ctrl-T` |
+| `command_palette` | Search every action by name and run it | `Ctrl-T`, `START` |
 | `choose_keymap` | Choose the keymap preset | — |
 | `screens` | List every screen, to go to, close or rename one | — |
 | `switch_screen` | Switch between the file manager and the screen used last | `Ctrl-GRAVE` |
@@ -578,7 +580,7 @@ viewer only.
 | `increase_font_size` | Make the text larger until XeFM quits | — |
 | `decrease_font_size` | Make the text smaller until XeFM quits | — |
 | `reset_font_size` | Put the text back to FONT_SIZE | — |
-| `command_palette` | Search every action by name and run it | `Ctrl-T` |
+| `command_palette` | Search every action by name and run it | `Ctrl-T`, `START` |
 | `choose_keymap` | Choose the keymap preset | — |
 | `screens` | List every screen, to go to, close or rename one | — |
 | `switch_screen` | Switch between the file manager and the screen used last | `Ctrl-GRAVE` |
@@ -604,7 +606,7 @@ viewer only.
 | `increase_font_size` | Make the text larger until XeFM quits | — |
 | `decrease_font_size` | Make the text smaller until XeFM quits | — |
 | `reset_font_size` | Put the text back to FONT_SIZE | — |
-| `command_palette` | Search every action by name and run it | `Ctrl-T` |
+| `command_palette` | Search every action by name and run it | `Ctrl-T`, `START` |
 | `choose_keymap` | Choose the keymap preset | — |
 | `screens` | List every screen, to go to, close or rename one | — |
 | `switch_screen` | Switch between the file manager and the screen used last | `Ctrl-GRAVE` |

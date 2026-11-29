@@ -4425,6 +4425,8 @@ class XeFMApp:
                 "command_palette": (self.show_command_palette, False),
                 "quick_view": (self.quick_view, True),
                 "jobs": (self.show_jobs, False),
+                "control_panel_prev_page": (lambda: self._turn_control_panel(-1), False),
+                "control_panel_next_page": (lambda: self._turn_control_panel(1), False),
                 "find_similar": (self.find_similar, False),
                 "menu": (self.menu_bar.open_menu, None),
                 "redraw": (lambda: None, True),
@@ -4652,6 +4654,13 @@ class XeFMApp:
     # One method per action that is more than a call to an existing one. They
     # stay small on purpose: the table above is meant to be read as the list of
     # what the file list can do, which only works while the entries are names.
+
+    def _turn_control_panel(self, step: int) -> None:
+        """Turn the control panel's page (L2 / R2 on a gamepad); nothing when
+        it is not open."""
+        panel = getattr(self, "_control_panel", None)
+        if panel is not None:
+            panel.turn(step)
 
     def _act_cursor_up(self) -> None:
         pane = self.active_pane()

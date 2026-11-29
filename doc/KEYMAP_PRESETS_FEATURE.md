@@ -443,6 +443,30 @@ closes it in every frontend.
 | `agent_chat.screens` | List every screen, to go to, close or rename one | — |
 | `agent_chat.new` | Start another session: a shell or an AI agent | macOS app: `Cmd-T`<br>Windows app: `Ctrl-Shift-T` |
 
+## A gamepad
+
+On a device with a gamepad, its buttons work the same under every preset.
+The four face buttons are named by where they sit (SOUTH, EAST, WEST, NORTH)
+rather than by letter, because which letter is where differs between pads.
+L1 held changes what the next button does, like a modifier key.
+
+| Button | Does |
+|---|---|
+| SOUTH (A on most pads) | Enter - opens, confirms a dialog |
+| EAST (B on most pads) | Escape - cancels, closes a dialog |
+| D-pad | The arrow keys |
+| L1 + D-pad up / down | Page Up / Page Down |
+| NORTH | `toggle_select_down` |
+| WEST | `context_menu` |
+| START | `command_palette` |
+| SELECT | `menu` |
+| L1 + EAST | `go_parent` |
+| L1 + D-pad left / right | `go_back` / `go_forward` |
+| L2 / R2 | the [control panel](CONTROL_PANEL_FEATURE.md)'s previous / next page |
+
+In `KEY_BINDINGS` they are written like keyboard keys: `'NORTH'`,
+`'L1-DPAD_LEFT'`.
+
 ## Your own key bindings come on top
 
 `KEY_BINDINGS` in `config.py` holds **your changes** to the preset. Every
