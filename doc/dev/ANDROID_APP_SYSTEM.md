@@ -209,6 +209,18 @@ attached is the app's choice (it just does not open the window, or closes it).
 
 ---
 
+### Back
+
+Android's Back (the button, the edge gesture, or a pad that sends it) arrives
+as PuiKit's `back` key (`BrowserBack` in the bridge's key names). XeFM closes
+what is on top with it, as Escape would - a dialog, a menu, a viewer, the
+incremental search. On the file list and on a session's screen (a terminal, an
+agent chat) there is nothing to close, so Back is left to the system: XeFM
+calls `hide_main_window()`, which on Android sends the task to the back, and
+keeps running (decided 2026-11-29; to revisit after real use). The app's
+activity is `singleTask`, so the launcher brings back the running instance
+instead of starting a second one.
+
 ## 5. XeFM on Android: what it will meet
 
 - **Dependencies.** pygments and boto3 are pure Python; pillow comes from

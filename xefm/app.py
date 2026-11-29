@@ -15468,6 +15468,25 @@ class XeFMApp:
         gate = self._BACKEND_GATED.get(name)
         return gate is None or gate(self)
 
+    def _on_back(self) -> None:
+        """The platform's Back button (Android): close what is on top - a
+        dialog, a menu, a viewer, the incremental search - as Escape would.
+        On the file list or a session's screen (a terminal, an agent chat)
+        there is nothing to close, so it is the system's Back: the window
+        hides and XeFM keeps running, as an Android app does at its root."""
+        from puikit import Event
+        from xefm.screen_strip import top_surface
+        if self.panel.has_layers:
+            top = top_surface(self.panel)
+            transient = getattr(top, "palette_context", None) not in (_ctx.TERMINAL, _ctx.AGENT_CHAT)
+        else:
+            leaf = self.panel.focused_leaf()
+            transient = bool(getattr(leaf, "wants_text_input", False))
+        if transient:
+            self.on_event(Event(EventType.KEY, key="escape"))
+        else:
+            self.backend.hide_main_window()
+
     def _palette_surface(self):
         """The viewer or terminal on top, when it can tell the palette what it
         does (``palette_context`` / ``palette_actions`` / ``run_action``) - not
@@ -16275,6 +16294,10 @@ class XeFMApp:
                 and self.keys.is_action_for_event(event, "quit_app", context=_ctx.FILER)):
             self.key_sequence.cancel()
             self._on_quit_request()
+            return
+        # The platform's Back (Android): close what is on top, else leave.
+        if event.type is EventType.KEY and event.key == "back" and not event.modifiers:
+            self._on_back()
             return
         # The command palette opens over a viewer or the terminal too (#900),
         # by the key bound to it in that surface's context - offering the
