@@ -50,10 +50,12 @@ In this release:
   options and filters, Compare and Select, Connect to Server, Sort By, the
   file details, the progress of a running task, the viewers' key lists and
   their notices, and the names of the sort keys and the list's columns
+- the messages in the log pane: what an action did, a copy's or a move's
+  per-file lines and summary, and the list of what failed. The log file keeps
+  the English
 
-Some longer dialog texts (an extension's install details, a list of errors),
-the Tip of the Day, messages in the log pane and the longer explanation on an
-action's help page are still in English. They will be translated in later
+An extension's install details, the Tip of the Day and the longer
+explanation on an action's help page are still in English. They will be translated in later
 releases. Anything not translated yet is shown in English, so a partly
 translated screen mixes the two languages.
 

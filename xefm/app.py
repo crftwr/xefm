@@ -164,6 +164,7 @@ from xefm.progress_manager import OperationType
 from xefm.diff_viewer import show_diff_viewer
 from xefm.directory_diff_viewer import show_directory_diff_viewer
 from xefm.worker_pool import DaemonPool
+from xefm.file_operations import shown_verb as _shown_verb
 from xefm.file_operations import (CloseGate, FileOperationService,
                                   format_op_errors, format_op_summary,
                                   serialized_log, transfer_workers)
@@ -2433,7 +2434,7 @@ class XeFMApp:
             ),
         )
         # (the theme + picker list were resolved above, before the menu / widgets)
-        self.log_info(f"XeFM — {self.pm.left_pane['path']}")
+        self.log_info(_tr.message("log.init.xefm", path=self.pm.left_pane['path']))
         # Scans run on without XeFM (#571): say what finished while it was
         # closed, and keep watching what is still running.
         self._refresh_scans()
@@ -2446,8 +2447,7 @@ class XeFMApp:
                 parts.append(f"{len(unseen)} finished while XeFM was closed")
             if running:
                 parts.append(f"{len(running)} still running")
-            self.log_info(f"Similar-file scans: {', '.join(parts)} — "
-                          f"{self._keys_label('jobs')} shows them")
+            self.log_info(_tr.message("log.init.similar_file_scans_shows_them", join=', '.join(parts), keys_label=self._keys_label('jobs')))
 
         # Filesystem monitoring: observer threads post pane names to
         # ``reload_queue``; the main thread drains it via an animation tick (and
@@ -2551,7 +2551,7 @@ class XeFMApp:
         self._report_python_packages()
         loaded = load_user_entries(config)
         for warning in loaded.warnings:
-            self.log_info(f"Config warning: {warning}")
+            self.log_info(_tr.message("log.load_user_entries.config_warning", warning=warning))
         notice = preview_notice(hooks=loaded.hooks,
                                 image_decoders=loaded.image_decoders,
                                 lexers=loaded.lexers,
@@ -2568,7 +2568,7 @@ class XeFMApp:
         # otherwise open every session with a wall of warnings.
         renamed = deprecated_names_notice(getattr(config, "KEY_BINDINGS", None) or {})
         if renamed:
-            self.log_info(f"Config warning: {renamed}")
+            self.log_info(_tr.message("log.load_user_entries.config_warning2", renamed=renamed))
         # A key bound to a printable one on a surface that takes typing — the
         # search bar, a list picker, the search dialog — can never fire, since
         # the field takes every glyph first, and would look like the binding was
@@ -2577,7 +2577,7 @@ class XeFMApp:
         swallowed = printable_text_notice(
             getattr(config, "KEY_BINDINGS", None) or {})
         if swallowed:
-            self.log_info(f"Config warning: {swallowed}")
+            self.log_info(_tr.message("log.load_user_entries.config_warning3", swallowed=swallowed))
         # Ctrl-I/J/M/H arrive as Tab/Enter/Backspace in a terminal, so a binding
         # there looks ignored at random too. Only where the backend says so: a
         # PuiKit too old to declare ctrl_letter_keys is not taken as a terminal.
@@ -2585,7 +2585,7 @@ class XeFMApp:
         if "ctrl_letter_keys" in caps and not caps.supports("ctrl_letter_keys"):
             shadowed = terminal_shadowed_notice(keymap_presets.overrides(config))
             if shadowed:
-                self.log_info(f"Config warning: {shadowed}")
+                self.log_info(_tr.message("log.load_user_entries.config_warning4", shadowed=shadowed))
 
     def install_extension(self) -> None:
         """Ask for an extension package to install: a folder holding
@@ -2640,7 +2640,7 @@ class XeFMApp:
         it rather than in a message box."""
         from xefm import extensions as _ext
         if self._ext_fetch_busy:
-            self.log_info("Install Extension is already fetching a package")
+            self.log_info(_tr.message("log.fetch_extension.install_extension_is_already_fetching_a"))
             if done is not None:
                 done({"status": "busy",
                       "message": "Install Extension is already fetching a package"})
@@ -2648,7 +2648,7 @@ class XeFMApp:
         self._ext_fetch_busy = True
         self._ext_fetch_hooks = (done, around, asker)
         if source.startswith(("github:", "https://")):
-            self.log_info(f"Install Extension: downloading {source}…")
+            self.log_info(_tr.message("log.fetch_extension.install_extension_downloading", source=source))
         layout = _ext.Layout(config_manager.config_dir)
 
         def worker() -> None:
@@ -2685,7 +2685,7 @@ class XeFMApp:
         self._ext_fetch_hooks = (None, None, None)
         report = done or (lambda outcome: None)
         if isinstance(outcome, (_ext.InstallError, _ext.ManifestError, OSError)):
-            self.log_info(f"Install Extension: {outcome}")
+            self.log_info(_tr.message("log.pump_extension_fetch.install_extension", outcome=outcome))
             report({"status": "failed", "message": str(outcome)})
             return True
         if isinstance(outcome, Exception):
@@ -2696,8 +2696,7 @@ class XeFMApp:
         if _ext.errors(problems):
             shutil.rmtree(work, ignore_errors=True)
             if done is not None:
-                self.log_info(f"Install Extension: {manifest.id or source} cannot be "
-                              "installed")
+                self.log_info(_tr.message("log.pump_extension_fetch.install_extension_cannot_be_installed", value=manifest.id or source))
                 done({"status": "refused", "problems": [str(p) for p in problems],
                       "message": f"{manifest.id or source} cannot be installed"})
                 return True
@@ -2717,10 +2716,10 @@ class XeFMApp:
                     installed = _ext.install(source, _ext.Layout(config_manager.config_dir),
                                              fetched=root)
                 except (_ext.InstallError, _ext.ManifestError, OSError) as exc:
-                    self.log_info(f"Install Extension failed: {exc}")
+                    self.log_info(_tr.message("log.pump_extension_fetch.install_extension_failed", exc=exc))
                     report({"status": "failed", "message": str(exc)})
                     return
-                self.log_info(f"Installed extension {installed.id} {installed.version}")
+                self.log_info(_tr.message("log.pump_extension_fetch.installed_extension", id=installed.id, version=installed.version))
                 self.reload_config()
                 report({"status": "installed", "id": installed.id,
                         "version": installed.version,
@@ -2778,11 +2777,11 @@ class XeFMApp:
         dialog; Upgrade installs through the same check an install runs."""
         from xefm import extensions as _ext
         if self._ext_updates_busy:
-            self.log_info("Check for Extension Updates is already running")
+            self.log_info(_tr.message("log.check_extension_updates.check_for_extension_updates_is_already_r"))
             return
         layout = _ext.Layout(config_manager.config_dir)
         self._ext_updates_busy = True
-        self.log_info("Checking extension packages for newer versions…")
+        self.log_info(_tr.message("log.check_extension_updates.checking_extension_packages_for_newer_ve"))
 
         def worker() -> None:
             try:
@@ -2799,8 +2798,7 @@ class XeFMApp:
         from xefm import extensions as _ext
         layout = _ext.Layout(config_manager.config_dir)
         self._ext_updates_busy = True
-        self.log_info("Upgrading " + ", ".join(f"{c.id} to {c.latest}" for c in checks)
-                      + "…")
+        self.log_info(_tr.message("log.ext.upgrading", list=_i18n.join(", ", (_tr.label("log.ext.upgrade_item", id=c.id, version=c.latest) for c in checks))))
 
         def worker() -> None:
             lines, needs_packages = [], False
@@ -2837,7 +2835,7 @@ class XeFMApp:
                 self.sync_python_packages()
             return True
         if isinstance(outcome, Exception):
-            self.log_info(f"Check for Extension Updates failed: {outcome}")
+            self.log_info(_tr.message("log.pump_extension_updates.check_for_extension_updates_failed", outcome=outcome))
             return True
         newer = [c for c in outcome if c.outdated]
         notes = [f"{c.id}: could not check — {c.problem}" for c in outcome if c.failed]
@@ -2880,18 +2878,16 @@ class XeFMApp:
             return
         if report.loaded:
             names = ", ".join(f"{m.id} {m.version}" for m in report.loaded)
-            self.log_info(f"Extensions: {names} (API "
-                          f"{_extensions._api_version()})")
+            self.log_info(_tr.message("log.report_extensions.extensions_api", names=names, api_version=_extensions._api_version()))
             for manifest in report.loaded:
                 sections = _extensions.preview_sections(manifest)
                 if sections:
-                    self.log_info(f"Extension {manifest.id} uses Preview "
-                                  f"manifest sections: {', '.join(sections)}")
+                    self.log_info(_tr.message("log.report_extensions.extension_uses_preview_manifest_sections", id=manifest.id, join=', '.join(sections)))
         for label, reason in report.skipped:
             if reason != "disabled":
-                self.log_info(f"Extension {label} not loaded: {reason}")
+                self.log_info(_tr.message("log.report_extensions.extension_not_loaded", label=label, reason=reason))
         for warning in report.warnings:
-            self.log_info(f"Extension warning: {warning}")
+            self.log_info(_tr.message("log.report_extensions.extension_warning", warning=warning))
 
     #: Set while a Sync Python Packages runs; the worker leaves its outcome
     #: (a SyncResult or the exception) in ``_python_packages_done`` for the pump.
@@ -2913,11 +2909,11 @@ class XeFMApp:
         outcome is reported, and the config reloaded, by the pump."""
         from xefm import python_packages
         if self._python_packages_syncing:
-            self.log_info("Sync Python Packages is already running")
+            self.log_info(_tr.message("log.sync_python_packages.sync_python_packages_is_already_running"))
             return
         layout = python_packages.Layout(config_manager.config_dir)
         self._python_packages_syncing = True
-        self.log_info(f"Syncing Python packages from {layout.requirements}…")
+        self.log_info(_tr.message("log.sync_python_packages.syncing_python_packages_from", requirements=layout.requirements))
 
         def pip_line(line: str) -> None:
             self._log_queue.put(("STDOUT", line))
@@ -2944,20 +2940,19 @@ class XeFMApp:
         self._python_packages_done = None
         self._python_packages_syncing = False
         if isinstance(outcome, python_packages.SyncError):
-            self.log_info(f"Sync Python Packages failed: {outcome}")
+            self.log_info(_tr.message("log.pump_python_packages.sync_python_packages_failed", outcome=outcome))
             return True
         if isinstance(outcome, Exception):
             getLogger("Main").error(f"Sync Python Packages failed: {outcome}")
             return True
         names = ", ".join(outcome.installed) or "nothing"
-        self.log_info(f"Python packages synced: {names}")
+        self.log_info(_tr.message("log.pump_python_packages.python_packages_synced", names=names))
         if outcome.pruned:
-            self.log_info(f"Already provided by XeFM, left out: {', '.join(outcome.pruned)}")
+            self.log_info(_tr.message("log.pump_python_packages.already_provided_by_xefm_left_out", join=', '.join(outcome.pruned)))
         if outcome.pending_restart:
-            self.log_info("The packages in use are replaced when XeFM next starts.")
+            self.log_info(_tr.message("log.pump_python_packages.the_packages_in_use_are_replaced_when_xe"))
             return True
-        self.log_info("Packages already imported keep their old version until "
-                      "XeFM restarts.")
+        self.log_info(_tr.message("log.pump_python_packages.packages_already_imported_keep_their_old"))
         self.reload_config()
         return True
 
@@ -3140,7 +3135,7 @@ class XeFMApp:
 
             self.state_manager.cleanup_session()
         except Exception as e:
-            self.log_info(f"Could not save application state: {e}")
+            self.log_info(_tr.message("log.save_application_state.could_not_save_application_state", e=e))
 
     def _quit(self) -> None:
         """Stop monitoring, save state, then end the event loop. Once only:
@@ -3811,7 +3806,9 @@ class XeFMApp:
             self._wake_pump()
             return
         self.log.append(message)
-        event_log.write("message", source="info", text=message)
+        # The pane shows the language in force; the event log - read by tests,
+        # tools and agents - keeps the English (#882).
+        event_log.write("message", source="info", text=_i18n.english(message))
 
     def _log_result(self, result) -> None:
         """Log the (success, message) a FileListManager action returns."""
@@ -3845,7 +3842,7 @@ class XeFMApp:
         cursor and selection are untouched, and come back when it closes."""
         if self._quick_view is not None:
             self._close_quick_view()
-            self.log_info("Quick view closed")
+            self.log_info(_tr.message("log.quick_view.quick_view_closed"))
             return
         side = "right" if self.pm.active_pane == "left" else "left"
         view = QuickView(self.panel)
@@ -3859,8 +3856,7 @@ class XeFMApp:
         self._quick_view = view
         self._quick_view_side = side
         self._quick_view_follow()
-        self.log_info(f"Quick view — {self._keys_label('quick_view')} or Esc "
-                      f"closes it")
+        self.log_info(_tr.message("log.quick_view.quick_view_or_esc_closes_it", keys_label=self._keys_label('quick_view')))
 
     def _close_quick_view(self) -> None:
         view = self._quick_view
@@ -3984,7 +3980,8 @@ class XeFMApp:
         pane = self.active_pane()
         stack = pane.get(source) or []
         if not stack:
-            self.log_info(f"Nothing to go {word} to")
+            self.log_info(_tr.message("log.step_history.nothing_back" if word == "back"
+                                      else "log.step_history.nothing_forward"))
             return
         # The stacks move now, not when the listing lands, so a second press
         # before then steps on from here rather than repeating this one.
@@ -4387,8 +4384,8 @@ class XeFMApp:
             self.state_manager.save_recent_directories(
                 self._recent_dirs_most_recent_first(), _HISTORY_MAX)
         except Exception as e:
-            self.log_info(f"Could not save directory history: {e}")
-        self.log_info(f"Removed from history: {path}")
+            self.log_info(_tr.message("log.forget_history_path.could_not_save_directory_history", e=e))
+        self.log_info(_tr.message("log.forget_history_path.removed_from_history", path=path))
         return True
 
     def _recent_dirs_most_recent_first(self) -> list[str]:
@@ -4642,9 +4639,7 @@ class XeFMApp:
         if self._quick_view is not None and action in self._OTHER_PANE_ACTIONS:
             # The other pane is a preview: its directory is hidden behind it,
             # so an operation aimed there would land somewhere not on screen.
-            self.log_info(f"Quick view is open — close it "
-                          f"({self._keys_label('quick_view')} or Esc) to "
-                          f"work with the other pane")
+            self.log_info(_tr.message("log.run_action.quick_view_is_open_close_it_or_esc_to_wo", keys_label=self._keys_label('quick_view')))
             return True
         # Guarded like a user action, and for the same reason: a built-in
         # handler reads the config too, so a mistake there (#428) must cost one
@@ -4690,13 +4685,13 @@ class XeFMApp:
         Japanese."""
         pattern = self._last_isearch_pattern
         if not pattern:
-            self.log_info("No previous search")
+            self.log_info(_tr.message("log.act_search_again.no_previous_search"))
             return
         pane = self.active_pane()
         matches = self.flm.find_matches(
             pane, pattern, match_all=True, return_indices_only=True)
         if not matches:
-            self.log_info(f"Not found: {pattern}")
+            self.log_info(_tr.message("log.act_search_again.not_found", pattern=pattern))
             return
         cur = pane["focused_index"]
         if direction > 0:
@@ -4798,15 +4793,15 @@ class XeFMApp:
         # The virtual-aware path keeps the set; the new flag applies to the
         # next real listing (the hidden filter never applies to a result set).
         self._relist(self.active_pane())
-        self.log_info(f"Hidden files: {'shown' if self.flm.show_hidden else 'hidden'}")
+        self.log_info(_tr.message("log.hidden_files.shown") if self.flm.show_hidden else _tr.message("log.hidden_files.hidden"))
 
     def _act_clear_filter(self) -> None:
         pane = self.active_pane()
         if pane["filter_pattern"]:
             self._apply_filter(pane, "")
-            self.log_info("Filter cleared")
+            self.log_info(_tr.message("log.act_clear_filter.filter_cleared"))
         else:
-            self.log_info("No filter to clear")
+            self.log_info(_tr.message("log.act_clear_filter.no_filter_to_clear"))
 
     def _act_reset_pane_boundary(self) -> None:
         self.pane_splitter.fraction = 0.5
@@ -4823,13 +4818,13 @@ class XeFMApp:
             # Other pane is a results view: its "location" is the highlighted
             # hit's directory, cursor on that file.
             self._go_to_dir(pane, other_hit.parent, other_hit.name)
-            self.log_info(f"Go to: {other_hit}")
+            self.log_info(_tr.message("log.act_sync_current_to_other.go_to", other_hit=other_hit))
         elif pane.get("virtual"):
             # Standing on the results view: O behaves like a normal pane —
             # leave the results and open the other pane's directory (cursor
             # synced to the other pane's cursor).
             self._go_to_dir(pane, other["path"], self._focused_name(other))
-            self.log_info(f"Go to {other['path']}")
+            self.log_info(_tr.message("log.act_sync_current_to_other.go_to2", path=other['path']))
         elif pane["path"] == other["path"]:
             # Both panes already show the same directory: a second O moves
             # this pane's cursor onto the file the other pane is highlighting.
@@ -4845,7 +4840,7 @@ class XeFMApp:
         if self._reveal_result_other():
             pass
         elif self.pm.get_inactive_pane().get("virtual"):
-            self.log_info("The other pane is a search-results view")
+            self.log_info(_tr.message("log.act_sync_other_to_current.the_other_pane_is_a_search_results_view"))
         elif pane["path"] == self.pm.get_inactive_pane()["path"]:
             # Both panes already show the same directory: a second press
             # moves the other pane's cursor onto this pane's focused file.
@@ -4868,10 +4863,9 @@ class XeFMApp:
                 pane["focused_index"] = i
                 return
         if not selected:
-            self.log_info("No selection")
+            self.log_info(_tr.message("log.focus_adjacent_selected.no_selection"))
         else:
-            self.log_info("No selected item "
-                          + ("below" if direction > 0 else "above"))
+            self.log_info(_tr.message("log.no_selected_below") if direction > 0 else _tr.message("log.no_selected_above"))
 
     def _exit_virtual(self, pane: dict) -> None:
         """Drop a pane out of virtual (search-results) mode so a subsequent
@@ -4979,7 +4973,7 @@ class XeFMApp:
                 if _hooks.fire("file_open", self._user_ctx, path=entry):
                     return
         except Exception as exc:
-            self.log_info(f"Cannot open {entry.name}: {exc}")
+            self.log_info(_tr.message("log.open.cannot_open", name=entry.name, exc=exc))
             return
         try:
             if entry.is_dir():
@@ -4987,7 +4981,7 @@ class XeFMApp:
                 self._exit_virtual(pane)  # entering a dir leaves the result set
                 pane["path"] = entry
                 self._refresh(pane, on_ready=self._restore_remembered_cursor)
-                self.log_info(f"Entered {entry.name}/")
+                self.log_info(_tr.message("log.open.entered", name=entry.name))
             elif (self._readable_archive_format(entry.name) and not self._is_archive(entry)
                   and not get_builtin_handler_for_file(entry.name)[0]):
                 # A recognised archive file with no 'enter' rule of its own (a
@@ -5004,7 +4998,7 @@ class XeFMApp:
                 self._exit_virtual(pane)
                 pane["path"] = Path(f"archive://{entry.absolute()}#")
                 self._refresh(pane, on_ready=self._restore_remembered_cursor)
-                self.log_info(f"Entered archive {entry.name}")
+                self.log_info(_tr.message("log.open.entered_archive", name=entry.name))
             else:
                 # A plain file. Enter is the *casual* open: it stays inside XeFM
                 # (``open_with_os`` is the one that hands off to another app), so
@@ -5012,7 +5006,7 @@ class XeFMApp:
                 # or an action rather than a program to launch.
                 self._enter_file(pane, entry)
         except Exception as exc:
-            self.log_info(f"Cannot open {entry.name}: {exc}")
+            self.log_info(_tr.message("log.open.cannot_open", name=entry.name, exc=exc))
 
     def _enter_file(self, pane: dict, entry) -> None:
         """Handle Enter on a plain file, inside XeFM.
@@ -5046,7 +5040,7 @@ class XeFMApp:
                 is_dir = False
             if is_dir:
                 self._go_to_dir(pane, target, None)
-                self.log_info(f"Go to: {target}")
+                self.log_info(_tr.message("log.enter_file.go_to", target=target))
                 return
         # A .xft file is entered like an archive, whatever FILE_ASSOCIATIONS
         # says: the extension means nothing else, and a config written before
@@ -5056,12 +5050,12 @@ class XeFMApp:
             self._exit_virtual(pane)
             pane["path"] = Path(xft.uri_for(entry.absolute()))
             self._refresh(pane, on_ready=self._restore_remembered_cursor)
-            self.log_info(f"Opened {entry.name}")
+            self.log_info(_tr.message("log.enter_file.opened", name=entry.name))
             self._watch_xft()
             return
         configured, handler = get_builtin_handler_for_file(entry.name)
         if configured and handler is None:
-            self.log_info(f"Nothing configured to open {entry.name}")
+            self.log_info(_tr.message("log.enter_file.nothing_configured_to_open", name=entry.name))
             return
         if configured and handler not in BUILTIN_HANDLERS:
             # An action: an extension's ('preview.show') or a built-in one,
@@ -5075,7 +5069,7 @@ class XeFMApp:
             self._exit_virtual(pane)
             pane["path"] = Path(f"archive://{entry.absolute()}#")
             self._refresh(pane, on_ready=self._restore_remembered_cursor)
-            self.log_info(f"Entered archive {entry.name}")
+            self.log_info(_tr.message("log.enter_file.entered_archive", name=entry.name))
             return
         if handler == "list":
             self._open_list_files(self._pane_name_of(pane), [entry])
@@ -5123,10 +5117,8 @@ class XeFMApp:
         """
         keys = keys_label_for_action("open_with_os")
         if keys:
-            return (f"No built-in viewer for {entry.name} — "
-                    f"press {keys} to open it in an external program")
-        return (f"No built-in viewer for {entry.name} — bind 'open_with_os' "
-                f"to open it in an external program")
+            return _tr.message("log.no_viewer.press", name=entry.name, keys=keys)
+        return _tr.message("log.no_viewer.bind", name=entry.name)
 
     def _go_parent(self, pane: dict) -> None:
         # From a virtual pane, "up" leaves the result set and lists the search
@@ -5146,7 +5138,7 @@ class XeFMApp:
                         break
 
             self._refresh(pane, on_ready=land_on_origin if back_to else None)
-            self.log_info(f"Up to {pane['path']}")
+            self.log_info(_tr.message("log.go_parent.up_to", path=pane['path']))
             return
         parent = pane["path"].parent
         if str(parent) != str(pane["path"]):
@@ -5163,7 +5155,7 @@ class XeFMApp:
                         break
 
             self._refresh(pane, on_ready=land_on_child)
-            self.log_info(f"Up to {parent}")
+            self.log_info(_tr.message("log.go_parent.up_to2", parent=parent))
 
     @staticmethod
     def _top_level_name(path, root) -> str | None:
@@ -5197,10 +5189,10 @@ class XeFMApp:
         path = pane["path"]
         root = Path(path.anchor)
         if not pane.get("virtual") and str(root) == str(path):
-            self.log_info(f"Already at {root}")
+            self.log_info(_tr.message("log.go_root.already_at", root=root))
             return
         self._go_to_dir(pane, root, self._top_level_name(path, root))
-        self.log_info(f"Up to {root}")
+        self.log_info(_tr.message("log.go_root.up_to", root=root))
 
     # --- folder tabs (#563) --------------------------------------------------
 
@@ -5223,7 +5215,7 @@ class XeFMApp:
         entry = self._focused_entry()
         info = (pane.get("file_info") or {}).get(str(entry)) if entry else None
         if entry is None or not (info or {}).get("is_dir"):
-            self.log_info("Open in New Folder Tab: put the cursor on a directory")
+            self.log_info(_tr.message("log.open_in_new_tab.open_in_new_folder_tab_put_the_cursor_on"))
             return
         self._open_tab(self.pm.active_pane, entry)
 
@@ -5234,7 +5226,7 @@ class XeFMApp:
         self.pm.open_tab(side, tab)
         self._show_tab(side, focus=focus)
         n = len(self.pm.tabs[side])
-        self.log_info(f"New tab: {path}  ({self.pm.tab_index[side] + 1} of {n})")
+        self.log_info(_tr.message("log.open_tab.new_tab_of", path=path, value=self.pm.tab_index[side] + 1, n=n))
 
     def close_tab(self) -> None:
         """Close the active pane's current tab and show the next one. A pane's
@@ -5242,12 +5234,12 @@ class XeFMApp:
         side = self.pm.active_pane
         pane = self.pane(side)
         if len(self.pm.tabs[side]) < 2:
-            self.log_info("This is the pane's only tab")
+            self.log_info(_tr.message("log.close_tab.this_is_the_pane_s_only_tab"))
             return
         self._remember_cursor(pane)
         self.pm.close_tab(side)
         self._show_tab(side)
-        self.log_info(f"Closed tab: {_tab_label(pane)}")
+        self.log_info(_tr.message("log.close_tab.closed_tab", tab_label=_tab_label(pane)))
 
     def close_tab_at(self, side: str, index: int) -> None:
         """Close tab ``index`` of ``side`` - its ``×`` in the strip. The
@@ -5266,7 +5258,7 @@ class XeFMApp:
         closed = tabs.pop(index)
         if index < self.pm.tab_index[side]:
             self.pm.tab_index[side] -= 1
-        self.log_info(f"Closed tab: {_tab_label(closed)}")
+        self.log_info(_tr.message("log.close_tab_at.closed_tab", tab_label=_tab_label(closed)))
 
     def move_tab_left(self) -> None:
         """``move_tab_left``: the active pane's current tab one place left."""
@@ -5290,8 +5282,7 @@ class XeFMApp:
     def _step_tab(self, delta: int) -> None:
         side = self.pm.active_pane
         if len(self.pm.tabs[side]) < 2:
-            self.log_info("This pane has one tab — "
-                          f"{self._keys_label('new_tab')} opens another")
+            self.log_info(_tr.message("log.step_tab.this_pane_has_one_tab_opens_another", keys_label=self._keys_label('new_tab')))
             return
         self.select_tab(side, self.pm.tab_index[side] + delta)
 
@@ -5849,9 +5840,9 @@ class XeFMApp:
                           file=sys.__stdout__)
                     input()
         except FileNotFoundError:
-            self.log_info(f"Command not found: {argv[0]}")
+            self.log_info(_tr.message("log.run_in_terminal.command_not_found", value=argv[0]))
         except Exception as exc:
-            self.log_info(f"Command failed: {exc}")
+            self.log_info(_tr.message("log.run_in_terminal.command_failed", exc=exc))
         return result.returncode if result is not None else None
 
     #: Seconds :meth:`_terminal_suspended` waits for the panes' re-read
@@ -5907,7 +5898,7 @@ class XeFMApp:
         """
         for entry in entries:
             if not self._is_local(entry):
-                self.log_info(f"{entry.name}: external programs need a local file")
+                self.log_info(_tr.message("log.launch_associated.external_programs_need_a_local_file", name=entry.name))
                 return False
         return self._run_configured(list(command), [str(e) for e in entries],
                                     terminal=terminal,
@@ -6007,7 +5998,8 @@ class XeFMApp:
     def _files_label(entries) -> str:
         """A log-message subject for a batch of entries: the file's name for
         one, a count for several."""
-        return entries[0].name if len(entries) == 1 else f"{len(entries)} files"
+        return entries[0].name if len(entries) == 1 else \
+            _tr.label("log.files_label", count=len(entries))
 
     def _editor_argv(self) -> list:
         """The configured ``TEXT_EDITOR`` as an argv list — a string command
@@ -6034,7 +6026,7 @@ class XeFMApp:
         entry = _real_entry(focused)
         if entry is None:
             if focused is not None:
-                self.log_info(f"{focused.name} points at no file")
+                self.log_info(_tr.message("log.edit_file.points_at_no_file", name=focused.name))
             return
         self._edit_entries([entry])
 
@@ -6058,14 +6050,13 @@ class XeFMApp:
         for entry in targets:
             if not self._is_local(entry):
                 if self._is_archive(entry) or not can_write_back(entry):
-                    self.log_info(f"{entry.name}: read-only here — copy it out "
-                                  "to edit it")
+                    self.log_info(_tr.message("log.edit_entries.read_only_here_copy_it_out_to_edit_it", name=entry.name))
                 else:
                     remote.append(entry)
                 continue
             try:
                 if entry.is_dir():
-                    self.log_info(f"{entry.name} is a directory")
+                    self.log_info(_tr.message("log.edit_entries.is_a_directory", name=entry.name))
                     continue
             except Exception:
                 pass
@@ -6093,7 +6084,7 @@ class XeFMApp:
                 # Explicitly None: the config says this type has no editor (a
                 # PDF, say). Falling back to TEXT_EDITOR would ignore that on
                 # purpose.
-                self.log_info(f"No editor configured for {entry.name}")
+                self.log_info(_tr.message("log.edit_entries.no_editor_configured_for", name=entry.name))
             else:
                 fallback.append(entry)
         for action, group in actions.items():
@@ -6102,15 +6093,15 @@ class XeFMApp:
         # once, before anything is edited, says what it did instead.
         for (command, terminal), batch in groups.items():
             if self._launch_associated(batch, list(command), terminal):
-                verb = "Edited" if self._blocks(terminal) else "Opened"
-                self.log_info(f"{verb} {self._files_label(batch)} with {command[0]}")
+                self.log_info(_tr.message(
+                    "log.edit_entries.edited_with" if self._blocks(terminal) else "log.edit_entries.opened_with",
+                    files_label=self._files_label(batch), value=command[0]))
             else:
                 fallback.extend(batch)
         if fallback:
             argv = self._editor_argv()
             if not argv:
-                self.log_info("No editor configured: set TEXT_EDITOR in "
-                              "~/.xefm/config.py")
+                self.log_info(_tr.message("log.edit_entries.no_editor_configured_set_text_editor_in"))
                 self.panel.render()
                 return
             label = self._files_label(fallback)
@@ -6118,8 +6109,8 @@ class XeFMApp:
             # a _run_editor of the plain (argv, subject) shape still fits.
             extra = {"on_done": on_done} if on_done is not None else {}
             if self._run_editor(argv + [str(e) for e in fallback], label, **extra):
-                self.log_info(f"Edited {label}" if self._editor_blocks()
-                              else f"Opened {label} in {argv[0]}")
+                self.log_info(_tr.message("log.edit.edited", label=label) if self._editor_blocks()
+                              else _tr.message("log.edit.opened_in", label=label, editor=argv[0]))
         self.panel.render()
 
     # --- edit anywhere (#581) ---------------------------------------------------
@@ -6160,14 +6151,13 @@ class XeFMApp:
 
         def on_done(res: dict) -> None:
             for message in res.get("failed", []):
-                self.log_info(f"Could not open for editing: {message}")
+                self.log_info(_tr.message("log.edit_remote.could_not_open_for_editing", message=message))
             opened = res.get("opened", [])
             if not opened:
                 self.panel.render()
                 return
             for session in opened:
-                self.log_info(f"Editing {session.remote} — saves are uploaded "
-                              f"from {session.local}")
+                self.log_info(_tr.message("log.edit_remote.editing_saves_are_uploaded_from", remote=session.remote, local=session.local))
             self._edit_entries([Path(str(s.local)) for s in opened])
             # A terminal editor has returned by now, so its saves are already on
             # disk: send them without waiting for the next poll.
@@ -6242,13 +6232,11 @@ class XeFMApp:
 
         def on_done(res: dict) -> None:
             for session in res.get("sent", []):
-                self.log_info(f"Uploaded {session.remote}")
+                self.log_info(_tr.message("log.upload_edits.uploaded", remote=session.remote))
                 self._relist_showing(session.remote)
             kept = res.get("kept", [])
             for session in kept:
-                self.log_info(f"Upload of {session.remote} failed: "
-                                  f"{session.error}; the edit is kept in "
-                                  f"{session.local}")
+                self.log_info(_tr.message("log.upload_edits.upload_of_failed_the_edit_is_kept_in", remote=session.remote, error=session.error, local=session.local))
             if kept:
                 body = "\n\n".join(f"{s.remote}: {s.error}\nYour edit is in "
                                     f"{s.local}" for s in kept)
@@ -6273,8 +6261,7 @@ class XeFMApp:
         if sessions is None:
             return
         for session in sessions.close_all():
-            self.log_info(f"Unsent edit of {session.remote} kept in "
-                                f"{session.local}")
+            self.log_info(_tr.message("log.close_edit_sessions.unsent_edit_of_kept_in", remote=session.remote, local=session.local))
 
     def _shell_launch(self) -> tuple[list, dict]:
         """The shell the subshell and every terminal session's shell run, and
@@ -6310,14 +6297,14 @@ class XeFMApp:
             return
         path = self.active_pane()["path"]
         if not self._is_local(path):
-            self.log_info("Subshell is only available for local directories")
+            self.log_info(_tr.message("log.subshell.subshell_is_only_available_for_local_dir"))
             return
         if is_desktop_mode():
             self._new_shell_session(str(path))
             return
         command, env = self._shell_launch()
         self._with_remote_env(env, "subshell")
-        self.log_info(f"Subshell in {path} — exit the shell to return")
+        self.log_info(_tr.message("log.subshell.subshell_in_exit_the_shell_to_return", path=path))
         self._run_in_terminal(command, cwd=str(path), env=env)
 
     # --- XeFM's terminal: terminal sessions (#900) and screens (#951) -----------
@@ -6332,9 +6319,7 @@ class XeFMApp:
         reason = self._terminal_unavailable()
         if reason is None:
             return True
-        self.log_info(f"XeFM's terminal is unavailable ({reason}). The app "
-                      f"bundles include it; elsewhere run XeFM in a terminal "
-                      f"(--backend vt) for the subshell and terminal programs")
+        self.log_info(_tr.message("log.terminal_ready.xefm_s_terminal_is_unavailable_the_app_b", reason=reason))
         self.panel.render()
         return False
 
@@ -6343,8 +6328,7 @@ class XeFMApp:
         ``what`` is not there (a key bound in config.py still reaches it)."""
         if is_desktop_mode():
             return True
-        self.log_info(f"{what} is only in the desktop app: in a terminal, use "
-                      f"the subshell, or your terminal's own tabs")
+        self.log_info(_tr.message("log.desktop_only.is_only_in_the_desktop_app_in_a_terminal", what=what))
         self.panel.render()
         return False
 
@@ -6521,8 +6505,7 @@ class XeFMApp:
         if not self._agents_ready():
             return
         if name not in {s.name for s in agent_skills.usable()}:
-            self.log_info(f"No skill {name} in {agent_skills.skills_dir()} "
-                          f"(or it fails `xefm skills check {name}`)")
+            self.log_info(_tr.message("log.run_skill.no_skill_in_or_it_fails_xefm_skills_chec", name=name, skills_dir=agent_skills.skills_dir(), name2=name))
             self.panel.render()
             return
         self._pick_agent(lambda entry: self._start_agent(
@@ -6534,14 +6517,12 @@ class XeFMApp:
         from xefm import agents
         found = agents.entries(self.config)
         if agents.turned_off(self.config):
-            self.log_info("AI agents are turned off: AGENTS is empty in config.py "
-                          "(see doc/AI_AGENT_SESSIONS_FEATURE.md)")
+            self.log_info(_tr.message("log.agents_ready.ai_agents_are_turned_off_agents_is_empty"))
         elif not found:
-            self.log_info("No AI agent is set up: add one to AGENTS in config.py "
-                          "(see doc/AI_AGENT_SESSIONS_FEATURE.md)")
+            self.log_info(_tr.message("log.agents_ready.no_ai_agent_is_set_up_add_one_to_agents"))
         elif not agents.available(self.config):
             missing = ", ".join(f"{e['name']} ({e['command'][0]})" for e in found)
-            self.log_info(f"No AI agent is installed: {missing} not found on PATH")
+            self.log_info(_tr.message("log.agents_ready.no_ai_agent_is_installed_not_found_on_pa", missing=missing))
         else:
             return True
         self.panel.render()
@@ -6560,7 +6541,7 @@ class XeFMApp:
             if chosen is not None:
                 then(chosen)
                 return
-            self.log_info(f"{prefer} is not set up or not installed; choose another agent")
+            self.log_info(_tr.message("log.pick_agent.is_not_set_up_or_not_installed_choose_an", prefer=prefer))
         if len(found) == 1:
             then(found[0])
             return
@@ -6633,8 +6614,7 @@ class XeFMApp:
         from xefm import agents
         from xefm.remote_dispatch import AGENT, USER
         if not agents.installed(entry):
-            self.log_info(f"{entry['name']}: {entry['command'][0]} is not installed "
-                           f"(not found on PATH)")
+            self.log_info(_tr.message("log.start_agent.is_not_installed_not_found_on_path", name=entry['name'], value=entry['command'][0]))
             self.panel.render()
             return
         pane = self.active_pane()
@@ -6650,7 +6630,7 @@ class XeFMApp:
             values = agents.prepare(self.config, entry, cwd=str(cwd), channel=channel)
         except OSError as exc:
             self._agent_ended(values)
-            self.log_info(f"{entry['name']}: could not prepare the session: {exc}")
+            self.log_info(_tr.message("log.start_agent.could_not_prepare_the_session", name=entry['name'], exc=exc))
             self.panel.render()
             return
         argv = agents.argv(entry, values, prompt)
@@ -6661,7 +6641,7 @@ class XeFMApp:
                                    policy=policy, prompt=prompt, resume=resume,
                                    lazy=lazy and resume is not None)
             return
-        self.log_info(f"Starting {entry['name']} in {cwd}")
+        self.log_info(_tr.message("log.start_agent.starting_in", name=entry['name'], cwd=cwd))
         if is_desktop_mode():
             if not self._terminal_ready():
                 self._agent_ended(values)
@@ -6738,8 +6718,7 @@ class XeFMApp:
         try:
             from xefm.agent_chat_view import ChatView
         except ImportError as e:  # a PuiKit before TextArea
-            self.log_info(f"{entry['name']}: the chat screen needs a "
-                          f"newer PuiKit ({e}); set 'terminal': True meanwhile")
+            self.log_info(_tr.message("log.start_agent_chat.the_chat_screen_needs_a_newer_puikit_set", name=entry['name'], e=e))
             self._agent_ended(values)
             self.panel.render()
             return None
@@ -6758,7 +6737,7 @@ class XeFMApp:
         argv = agents.chat_argv(entry, values)
         name = self._sessions.next_name(entry["name"])
         if not lazy:
-            self.log_info(f"Starting {entry['name']} in {cwd}")
+            self.log_info(_tr.message("log.start_agent_chat.starting_in", name=entry['name'], cwd=cwd))
         view = ChatView(
             argv, cwd=cwd, env=env, name=name,
             post=self._call_later,
@@ -6921,7 +6900,7 @@ class XeFMApp:
             with open(path, encoding="utf-8", newline="") as f:
                 current = f.read()
         except (OSError, UnicodeDecodeError) as e:
-            self.log_info(f"Compare: cannot read {path}: {e}")
+            self.log_info(_tr.message("log.agent_chat_diff.compare_cannot_read", path=path, e=e))
             current = None
         before = C.edit_before(item, current) if current is not None else None
         tmp = tempfile.mkdtemp(prefix="xefm-agent-diff-")
@@ -7252,7 +7231,7 @@ class XeFMApp:
         started - at once when that is one thing, else the one picked."""
         kinds = self._new_kinds()
         if not kinds:
-            self.log_info("Nothing to start here: no terminal and no AI agent installed")
+            self.log_info(_tr.message("log.new_tab_menu.nothing_to_start_here_no_terminal_and_no"))
             self.panel.render()
             return
         if len(kinds) == 1:
@@ -7483,8 +7462,7 @@ class XeFMApp:
         entry = next((e for e in agents.available(self.config)
                       if e["name"] == record.agent and agents.drawn(e)), None)
         if entry is None:
-            self.log_info(f"{record.agent} is not set up or not installed, or runs in "
-                          f"a terminal session: cannot resume {record.title}")
+            self.log_info(_tr.message("log.resume_agent.is_not_set_up_or_not_installed_or_runs_i", agent=record.agent, title=record.title))
             self.panel.render()
             return
         self._forget_closed(record)
@@ -7511,7 +7489,7 @@ class XeFMApp:
                 conv.add_notice(f"Resumed: {record.title}")
         view.conversation.state = C.STARTING
         view._panel = self.panel
-        self.log_info(f"Resuming {record.title} ({record.agent}) in {record.cwd}")
+        self.log_info(_tr.message("log.resume_into.resuming_in", title=record.title, agent=record.agent, cwd=record.cwd))
         view.protocol.restart(view, resume=True)
 
     def _name_agent_session(self, session) -> None:
@@ -7566,7 +7544,8 @@ class XeFMApp:
             if (not view.shown and since is not None
                     and time.monotonic() - since >= self._LONG_COMMAND_S):
                 ok = code in (0, None)
-                text = f"{session.name}: {'finished' if ok else f'failed ({code})'}"
+                text = (_tr.message("log.session.finished", name=session.name) if ok
+                        else _tr.message("log.session.failed", name=session.name, code=code))
                 session.attention = ("done" if ok else "failed", text)
                 self.log_info(text)
                 self.panel.render()
@@ -7617,7 +7596,7 @@ class XeFMApp:
                                  and getattr(view, "typed", False)):
             self._close_session(session)
             return
-        self.log_info(f"{session.name} exited with code {code}")
+        self.log_info(_tr.message("log.session_exited.exited_with_code", name=session.name, code=code))
         if not view.shown:
             session.attention = ("failed", f"{session.name}: failed ({code})")
         self.panel.render()
@@ -7745,8 +7724,8 @@ class XeFMApp:
             except Exception as e:
                 getLogger("Terminal").error(f"Could not reopen a session tab: {e}")
         if restored:
-            self.log_info(f"Reopened {restored} session tab{'s' if restored > 1 else ''} "
-                          f"from the last run")
+            self.log_info(_tr.message("log.sessions.reopened_one") if restored == 1
+                          else _tr.message("log.sessions.reopened_many", count=restored))
 
     def _close_terminal_sessions(self) -> None:
         """At exit: hang up every session (the quit confirm said so). A
@@ -7859,7 +7838,7 @@ class XeFMApp:
             if item is files or item is close_idle:
                 return False
             self._close_session(item)
-            self.log_info(f"Closed terminal session {item.name}")
+            self.log_info(_tr.message("log.remove.closed_terminal_session", name=item.name))
             return True
 
         def rename(item) -> bool:
@@ -7893,7 +7872,7 @@ class XeFMApp:
         drawn = {e["name"] for e in found if agents.drawn(e)}
         closed = [r for r in self._closed_agents() if r.agent in drawn]
         if not closed:
-            self.log_info("No closed AI conversation to resume")
+            self.log_info(_tr.message("log.resume_agent.no_closed_ai_conversation_to_resume"))
             self.panel.render()
             return
 
@@ -7920,7 +7899,8 @@ class XeFMApp:
         for session in idle:
             self._close_session(session)
         if idle:
-            self.log_info(f"Closed {len(idle)} idle session{'s' if len(idle) > 1 else ''}")
+            self.log_info(_tr.message("log.sessions.closed_idle_one") if len(idle) == 1
+                          else _tr.message("log.sessions.closed_idle_many", count=len(idle)))
         self.panel.render()
 
     def _rename_screen(self, item, back=None) -> None:
@@ -7986,13 +7966,13 @@ class XeFMApp:
         path = config_manager.config_file
         if not path.exists():
             if config_manager.create_default_config():
-                self.log_info(f"Created default config at {path}")
+                self.log_info(_tr.message("log.edit_config.created_default_config_at", path=path))
             else:
-                self.log_info(f"Could not create config file at {path}")
+                self.log_info(_tr.message("log.edit_config.could_not_create_config_file_at", path=path))
                 return
         argv = self._editor_argv()
         if not argv:
-            self.log_info(f"No editor configured: set TEXT_EDITOR in {path}")
+            self.log_info(_tr.message("log.edit_config.no_editor_configured_set_text_editor_in", path=path))
             return
         if self._editor_in_terminal_view():
             # The editor's exit is known, as in terminal mode: reload then.
@@ -8004,8 +7984,7 @@ class XeFMApp:
         if self._editor_blocks():
             self.reload_config()
         else:
-            self.log_info("Opened config — use Tools ▸ Reload Configuration to "
-                          "apply your changes once saved.")
+            self.log_info(_tr.message("log.edit_config.opened_config_use_tools_reload_configura"))
             self.panel.render()
 
     #: State key for the keymap preset chosen at first launch or from View >
@@ -8088,23 +8067,18 @@ class XeFMApp:
         configured = keymap_presets.canonical(getattr(self.config, "KEY_PRESET", None))
         name = keymap_presets.canonical(name)
         if configured and configured != name:
-            self.log_info(f"KEY_PRESET = {configured!r} in config.py decides "
-                          f"the keymap — change it there")
+            self.log_info(_tr.message("log.set_keymap_preset.key_preset_in_config_py_decides_the_keym", configured=f"{configured!r}"))
             return
         self.state_manager.set_state(self._KEYMAP_STATE, name)
         self._rebuild_keymap()
         hint = (" — typing a letter searches; F1 lists every key"
                 if keymap_presets.type_ahead(self.config) else "")
-        self.log_info(f"Keymap: {keymap_presets.LABELS[self._keymap_preset]}{hint}")
+        self.log_info(_tr.message("log.set_keymap_preset.keymap", value=keymap_presets.LABELS[self._keymap_preset], hint=hint))
         replaced = keymap_presets.replaced(self.config, name)
         if replaced:
             # A config.py from before the presets were peers carries the whole
             # AFX table, which now replaces this preset's keys too.
-            self.log_info(
-                f"KEY_BINDINGS in config.py replaces this keymap's keys for "
-                f"{len(replaced)} action(s): {', '.join(replaced[:5])}"
-                f"{' …' if len(replaced) > 5 else ''} — delete the entries you "
-                f"did not mean to keep")
+            self.log_info(_tr.message("log.keymap.key_bindings_replace", count=len(replaced), actions=', '.join(replaced[:5]) + (' …' if len(replaced) > 5 else '')))
         self.panel.render()
 
     def _type_ahead(self, event) -> bool:
@@ -8142,7 +8116,7 @@ class XeFMApp:
 
     def _set_layout(self, pane: dict, name: str) -> None:
         pane["layout"] = name
-        self.log_info(f"Layout: {layouts.layout_of(pane).label}")
+        self.log_info(_tr.message("log.set_layout.layout", label=layouts.layout_of(pane).label))
         self.panel.render()
 
     def _layout_menu(self) -> Menu:
@@ -8178,8 +8152,8 @@ class XeFMApp:
         pane["extras"] = extras
         extra = layouts.get_extra(name)
         shown = extra in layouts.active_extras(pane)
-        self.log_info(f"{extra.label if extra else name}: {state.capitalize()}"
-                      f"{' (shown here)' if shown else ' (not shown here)'}")
+        self.log_info((_tr.message("log.extra.state_shown", extra=extra.label if extra else name, state=state.capitalize())) if shown
+                      else _tr.message("log.extra.state_not_shown", extra=extra.label if extra else name, state=state.capitalize()))
         self.panel.render()
 
     def _extras_menu(self) -> Menu:
@@ -8235,11 +8209,10 @@ class XeFMApp:
         targets = self._selected_or_focused(pane)
         names = self._resolvable(pane)
         if not names:
-            self.log_info("Nothing to resolve: this pane shows no attribute "
-                          "that is worked out on request")
+            self.log_info(_tr.message("log.resolve_attribute.nothing_to_resolve_this_pane_shows_no_at"))
             return
         if not targets:
-            self.log_info("Nothing to resolve: no item selected or under the cursor")
+            self.log_info(_tr.message("log.resolve_attribute.nothing_to_resolve_no_item_selected_or_u"))
             return
         what = (f"{len(targets)} selected item(s)" if pane["selected_files"]
                 else f"'{name_key.compare_name(targets[0])}'")
@@ -8275,13 +8248,14 @@ class XeFMApp:
             # A file's size is already shown: only folders count.
             targets = [p for p in targets if records.get(str(p), {}).get("is_dir")]
             if not targets:
-                self.log_info("Size: no folder among the items")
+                self.log_info(_tr.message("log.resolve.size_no_folder_among_the_items"))
                 return
-        self.log_info(f"Resolving {attr.label} for {len(targets)} item(s)…")
+        self.log_info(_tr.message("log.resolve.resolving_for_item_s", label=attr.label, count=len(targets)))
 
         def done(count: int, cancelled: bool) -> None:
             self._call_later(lambda: self.log_info(
-                f"{attr.label}: {'stopped' if cancelled else f'{count} resolved'}"))
+                _tr.message("log.resolve.stopped", attribute=attributes.shown_label(attr)) if cancelled
+                else _tr.message("log.resolve.resolved", attribute=attributes.shown_label(attr), count=count)))
 
         attributes.store_of(pane).request(name, targets, records, on_done=done)
 
@@ -8294,7 +8268,7 @@ class XeFMApp:
         attributes.store_of(self.pm.right_pane).clear()
         self._relist(self.pm.left_pane)
         self._relist(self.pm.right_pane)
-        self.log_info("Re-read both panes")
+        self.log_info(_tr.message("log.reread.re_read_both_panes"))
         self.panel.render()
 
     def reload_config(self) -> None:
@@ -8312,7 +8286,7 @@ class XeFMApp:
         # Surface non-fatal validation problems (out-of-range ratios, bad sort
         # mode, …) but still apply — a reload should reflect what's on disk.
         for err in config_manager.validate_config(new_config):
-            self.log_info(f"Config warning: {err}")
+            self.log_info(_tr.message("log.reload_config.config_warning", err=err))
 
         self.config = new_config
         # User actions and event hooks reload the same way everything else does:
@@ -8338,9 +8312,7 @@ class XeFMApp:
                        self.left_view, self.right_view):
             holder.config = new_config
 
-        self.log_info("Configuration reloaded — key bindings, themes, fonts, "
-                      "language and file settings applied; layout and "
-                      "UI_FONT_NAME changes take effect on the next launch.")
+        self.log_info(_tr.message("log.reload_config.configuration_reloaded_key_bindings_them"))
         self.panel.render()
 
     def _apply_base_font(self, old_config, new_config) -> None:
@@ -8385,8 +8357,7 @@ class XeFMApp:
         launch starts from ``config.py`` again. A terminal draws in its own
         font, which XeFM cannot change, so there this only says so."""
         if not is_desktop_mode():
-            self.log_info("Font size: set by the terminal - use the terminal's "
-                          "own setting to change it")
+            self.log_info(_tr.message("log.step_font_size.font_size_set_by_the_terminal_use_the_te"))
             return
         base = self._configured_font_size()
         current = self._font_size_override or base
@@ -8394,12 +8365,12 @@ class XeFMApp:
         if size == current:
             if step:
                 limit = "largest" if step > 0 else "smallest"
-                self.log_info(f"Font size: {size} pt is the {limit}")
+                self.log_info(_tr.message("log.step_font_size.font_size_pt_is_the", size=size, limit=limit))
             return
         self._font_size_override = None if size == base else size
         self._push_base_font(self.config)
         note = " (FONT_SIZE)" if size == base else " until XeFM quits"
-        self.log_info(f"Font size: {size} pt{note}")
+        self.log_info(_tr.message("log.step_font_size.font_size_pt", size=size, note=note))
 
     def _reload_themes(self, config) -> None:
         """Rebuild ``self.themes`` from ``config`` and stay on the active theme by
@@ -8420,7 +8391,7 @@ class XeFMApp:
             except file_users.LookupUnavailable:
                 return
             if users:
-                line = f"{path} is in use by {file_users.describe(users)}"
+                line = _tr.message("log.file_users.in_use", path=path, users=file_users.describe(users))
                 self._call_later(lambda: (self.log_info(line), self.panel.render()))
 
         threading.Thread(target=worker, name="xefm-file-users", daemon=True).start()
@@ -8437,8 +8408,7 @@ class XeFMApp:
         local = [p for p in paths
                  if file_users.is_local(p) and not self._is_archive(p)]
         if not local:
-            self.log_info("Programs using it: only items on this computer "
-                          "can be looked up" if paths else "No item to look up")
+            self.log_info(_tr.message("log.file_users.local_only") if paths else _tr.message("log.file_users.no_item"))
             self.panel.render()
             return
         what = (local[0].name or str(local[0])) if len(local) == 1 \
@@ -8455,17 +8425,17 @@ class XeFMApp:
         def on_done(res: dict) -> None:
             if "users" not in res:
                 why = res.get("unavailable") or res.get("error") or "cancelled"
-                self.log_info(f"Cannot list the programs using {what}: {why}")
+                self.log_info(_tr.message("log.show_file_users.cannot_list_the_programs_using", what=what, why=why))
                 self.panel.render()
                 return
             users = res["users"]
             if users:
                 lines = [f"**{len(users)}** program(s) have {md_escape(what)} open:", ""]
                 lines += [f"- {md_escape(u.label())}" for u in users]
-                self.log_info(f"{what} is in use by {file_users.describe(users)}")
+                self.log_info(_tr.message("log.show_file_users.is_in_use_by", what=what, describe=file_users.describe(users)))
             else:
                 lines = [f"No program has {md_escape(what)} open."]
-                self.log_info(f"No program has {what} open")
+                self.log_info(_tr.message("log.show_file_users.no_program_has_open", what=what))
             show_message_box(self.panel, "\n".join(lines), title=_tr.title("dlg.show_file_users.title"),
                              icon="info", buttons=(_tr.button("dlg.show_file_users.button.ok"),), markdown=True)
             self.panel.render()
@@ -8499,7 +8469,7 @@ class XeFMApp:
         pane = self.active_pane()
         files = pane["files"]
         if not files:
-            self.log_info("No file to show details for")
+            self.log_info(_tr.message("log.file_details.no_file_to_show_details_for"))
             return
         selected = [f for f in files if str(f) in pane["selected_files"]]
         targets = selected if selected else [files[pane["focused_index"]]]
@@ -8797,7 +8767,7 @@ class XeFMApp:
         entry = _real_entry(focused)
         if entry is None:
             if focused is not None:
-                self.log_info(f"{focused.name} points at no file")
+                self.log_info(_tr.message("log.open_with_os.points_at_no_file", name=focused.name))
             return
         self._open_entries([entry])
 
@@ -8813,7 +8783,7 @@ class XeFMApp:
         for item in self._selected_or_focused(self.active_pane()):
             real = _real_entry(item)
             if real is None:
-                self.log_info(f"{item.name} points at no file")
+                self.log_info(_tr.message("log.open_items_with_os.points_at_no_file", name=item.name))
             else:
                 entries.append(real)
         if not entries:
@@ -8864,12 +8834,11 @@ class XeFMApp:
             redraw = self._run_action_on(pane, action, group) or redraw
         for (command, terminal), batch in groups.items():
             if self._launch_associated(batch, list(command), terminal):
-                self.log_info(f"Opened {self._files_label(batch)} with {command[0]}")
+                self.log_info(_tr.message("log.open_entries.opened_with", files_label=self._files_label(batch), value=command[0]))
             else:
                 system.extend(batch)
         if refused:
-            self.log_info(f"No external program configured for "
-                          f"{self._files_label(refused)}")
+            self.log_info(_tr.message("log.open_entries.no_external_program_configured_for", files_label=self._files_label(refused)))
         if system:
             self._open_with_system(system)
         if redraw:
@@ -8895,11 +8864,11 @@ class XeFMApp:
                 else:
                     subprocess.run(["xdg-open", str(batch[0])], check=True)
             except Exception as exc:
-                self.log_info(f"Failed to open {self._files_label(batch)}: {exc}")
+                self.log_info(_tr.message("log.open_with_system.failed_to_open", files_label=self._files_label(batch), exc=exc))
             else:
                 opened.extend(batch)
         if opened:
-            self.log_info(f"Opened {self._files_label(opened)} with the default app")
+            self.log_info(_tr.message("log.open_with_system.opened_with_the_default_app", files_label=self._files_label(opened)))
 
     #: State key of the app last chosen in Open With, per file type.
     _OPEN_WITH_STATE = "open_with.last"
@@ -8920,14 +8889,14 @@ class XeFMApp:
         for target in self._selected_or_focused(pane):
             entry = _real_entry(target)
             if entry is None:
-                self.log_info(f"{target.name} points at no file")
+                self.log_info(_tr.message("log.open_with.points_at_no_file", name=target.name))
                 continue
             if not self._is_local(entry):
-                self.log_info(f"{entry.name}: external programs need a local file")
+                self.log_info(_tr.message("log.open_with.external_programs_need_a_local_file", name=entry.name))
                 continue
             try:
                 if entry.is_dir():
-                    self.log_info(f"{entry.name} is a directory")
+                    self.log_info(_tr.message("log.open_with.is_a_directory", name=entry.name))
                     continue
             except Exception:
                 pass
@@ -8984,9 +8953,9 @@ class XeFMApp:
         try:
             open_with.launch(candidate, [str(e) for e in files])
         except Exception as exc:
-            self.log_info(f"Failed to open {label} with {candidate.name}: {exc}")
+            self.log_info(_tr.message("log.open_with_candidate.failed_to_open_with", label=label, name=candidate.name, exc=exc))
         else:
-            self.log_info(f"Opened {label} with {candidate.name}")
+            self.log_info(_tr.message("log.open_with_candidate.opened_with", label=label, name=candidate.name))
         self.panel.render()
 
     def reveal_in_os(self) -> None:
@@ -8996,7 +8965,7 @@ class XeFMApp:
         entry = _real_entry(focused)
         if entry is None:
             if focused is not None:
-                self.log_info(f"{focused.name} points at no file")
+                self.log_info(_tr.message("log.reveal_in_os.points_at_no_file", name=focused.name))
             return
         system = platform.system()
         try:
@@ -9007,9 +8976,9 @@ class XeFMApp:
             else:
                 subprocess.run(["xdg-open", str(entry.parent)], check=True)
         except Exception as exc:
-            self.log_info(f"Failed to reveal {entry.name}: {exc}")
+            self.log_info(_tr.message("log.reveal_in_os.failed_to_reveal", name=entry.name, exc=exc))
         else:
-            self.log_info(f"Revealed {entry.name}")
+            self.log_info(_tr.message("log.reveal_in_os.revealed", name=entry.name))
 
     def _sort_menu(self) -> Menu:
         """The menu-bar's 'Sort By' submenu, over the same keys the sort dialog
@@ -9049,7 +9018,7 @@ class XeFMApp:
                     pane["sort_mode"], pane["sort_reverse"] = mode, reverse
                     pane["sort_overlay"] = None
                 self._resort(pane)
-                self.log_info(f"Sort: {self.flm.get_sort_description(pane)}")
+                self.log_info(_tr.message("log.on_result.sort", get_sort_description=self.flm.get_sort_description(pane)))
             self.panel.render()
 
         if overlay is not None:
@@ -9180,7 +9149,7 @@ class XeFMApp:
         self._apply_surface_opacity(theme)
         self._apply_appearance(theme)
         self.state_manager.set_state("theme", name)  # remember across restarts
-        self.log_info(f"Theme: {name}")
+        self.log_info(_tr.message("log.apply_theme.theme", name=name))
 
     def _apply_post_effect(self, theme: Theme) -> None:
         """Push the theme's recommended post-processing effect (or ``None`` to
@@ -9242,14 +9211,14 @@ class XeFMApp:
         else:
             pane["sort_mode"] = mode
         self._resort(pane)
-        self.log_info(f"Sort: {self.flm.get_sort_description(pane)}")
+        self.log_info(_tr.message("log.quick_sort.sort", get_sort_description=self.flm.get_sort_description(pane)))
 
     def _set_sort(self, mode: str) -> None:
         pane = self.active_pane()
         pane["sort_overlay"] = None
         pane["sort_mode"] = mode
         self._resort(pane)
-        self.log_info(f"Sort: {self.flm.get_sort_description(pane)}")
+        self.log_info(_tr.message("log.set_sort.sort", get_sort_description=self.flm.get_sort_description(pane)))
         self.panel.render()
 
     def _toggle_reverse(self) -> None:
@@ -9261,7 +9230,7 @@ class XeFMApp:
             return
         pane["sort_reverse"] = not pane["sort_reverse"]
         self._resort(pane)
-        self.log_info(f"Sort: {self.flm.get_sort_description(pane)}")
+        self.log_info(_tr.message("log.toggle_reverse.sort", get_sort_description=self.flm.get_sort_description(pane)))
         self.panel.render()
 
     def _quit_shortcut(self) -> str | None:
@@ -9516,8 +9485,7 @@ class XeFMApp:
         for job, state, text in self._scan_rows:
             if before.get(job.id) in (similar_scan.RUNNING, similar_scan.STARTING) \
                     and state in similar_scan.FINISHED:
-                self.log_info(f"{job.label} scan: {text} — "
-                              f"{self._keys_label('jobs')} to open it")
+                self.log_info(_tr.message("log.pump_scans.scan_to_open_it", label=job.label, text=text, keys_label=self._keys_label('jobs')))
         return changed
 
     def _similar_roots(self, pane: dict) -> tuple[list, list, str | None]:
@@ -9543,7 +9511,7 @@ class XeFMApp:
         pane = self.active_pane()
         roots, selected, why = self._similar_roots(pane)
         if why is not None:
-            self.log_info(f"Find Similar Files: {why}")
+            self.log_info(_tr.message("log.find_similar.find_similar_files", why=why))
             return
         rows = []
         for method, _label in similar_scan.METHODS:
@@ -9557,7 +9525,7 @@ class XeFMApp:
                 return
             why = similar_scan.unavailable(method)
             if why is not None:
-                self.log_info(f"{similar_scan.LABELS[method]}: {why}")
+                self.log_info(_tr.message("log.find_similar.x", value=similar_scan.LABELS[method], why=why))
                 return
             if similar_scan.threshold_steps(method):
                 self._ask_similar_threshold(method)
@@ -9635,7 +9603,7 @@ class XeFMApp:
         pane = self.active_pane()
         roots, selected, why = self._similar_roots(pane)
         if why is not None:
-            self.log_info(f"Find Similar Files: {why}")
+            self.log_info(_tr.message("log.confirm_similar_scan.find_similar_files", why=why))
             return
         other = self.pm.get_inactive_pane()
         o_roots, o_selected, o_why = self._similar_roots(other)
@@ -9681,11 +9649,10 @@ class XeFMApp:
             job = similar_scan.start(roots, method, threshold=threshold,
                                      base=self._scans_base)
         except OSError as e:
-            self.log_info(f"Could not start the scan: {e}")
+            self.log_info(_tr.message("log.start_similar_scan.could_not_start_the_scan", e=e))
             return
         self._refresh_scans()
-        self.log_info(f"{job.title} scan of {what} started — it keeps running "
-                      f"if you quit XeFM; {self._keys_label('jobs')} shows it")
+        self.log_info(_tr.message("log.start_similar_scan.scan_of_started_it_keeps_running_if_you", title=job.title, what=what, keys_label=self._keys_label('jobs')))
         self.panel.render()
 
     def _open_scan(self, job) -> None:
@@ -9706,8 +9673,7 @@ class XeFMApp:
                     self._open_scan_result(job)
                 elif choice == "stop":
                     job.stop()
-                    self.log_info(f"{job.label} scan: stopping — the groups found "
-                                  f"so far will be kept")
+                    self.log_info(_tr.message("log.act.scan_stopping_the_groups_found_so_far_wi", label=job.label))
                 elif choice == "log":
                     self._show_scan_log(job)
                 self.panel.render()
@@ -9719,9 +9685,9 @@ class XeFMApp:
         self._refresh_scans()
         if state in (similar_scan.DONE, similar_scan.CANCELLED) and job.result_path.exists():
             self._open_scan_result(job)
-            self.log_info(f"{job.title}: {job.summary()} — Enter opens a group")
+            self.log_info(_tr.message("log.open_scan.enter_opens_a_group", title=job.title, summary=job.summary()))
         elif state in (similar_scan.DONE, similar_scan.CANCELLED):
-            self.log_info(f"{job.label}: nothing found")
+            self.log_info(_tr.message("log.open_scan.nothing_found", label=job.label))
         else:
             self._show_scan_log(job)
 
@@ -9736,7 +9702,7 @@ class XeFMApp:
         if job.log_path.exists():
             show_text_viewer(self.panel, Path(str(job.log_path)))
         else:
-            self.log_info(f"{job.label}: no log")
+            self.log_info(_tr.message("log.show_scan_log.no_log", label=job.label))
 
     def show_jobs(self) -> None:
         """List the background jobs and the similar-file scans. Choosing a
@@ -9750,7 +9716,7 @@ class XeFMApp:
         self._refresh_scans()
         jobs = self.tasks.background_tasks()
         if not jobs and not self._scan_rows:
-            self.log_info("No background jobs")
+            self.log_info(_tr.message("log.show_jobs.no_background_jobs"))
             return
 
         def label(task) -> str:
@@ -9793,7 +9759,7 @@ class XeFMApp:
                                and item.status is not TaskStatus.RUNNING)
                     self.tasks.bring_forward(item)
                     if dropped:
-                        self.log_info(f"Removed from the queue: {item.title.rstrip('… ')}")
+                        self.log_info(_tr.message("log.show_jobs.removed_from_the_queue", rstrip=item.title.rstrip('… ')))
                 else:
                     self._open_scan(item)
             self.panel.render()
@@ -9820,13 +9786,13 @@ class XeFMApp:
             try:
                 job.remove()
             except ValueError:
-                self.log_info(f"{job.label} scan is still running; stop it first")
+                self.log_info(_tr.message("log.remove.scan_is_still_running_stop_it_first", label=job.label))
                 return False
             except OSError as e:
                 getLogger("Main").error(f"Could not delete the {job.label} scan: {e}")
-                self.log_info(f"Could not delete the {job.label} scan: {e}")
+                self.log_info(_tr.message("log.remove.could_not_delete_the_scan", label=job.label, e=e))
                 return False
-            self.log_info(f"Deleted the {job.label} scan ({job.id})")
+            self.log_info(_tr.message("log.remove.deleted_the_scan", label=job.label, id=job.id))
             self._refresh_scans()
             return True
 
@@ -9868,10 +9834,9 @@ class XeFMApp:
     def _forget_favorite(self, fav: favorites.FavoriteEntry) -> bool:
         if not favorites.remove_favorite(fav):
             if not fav.removable:
-                self.log_info(f"'{fav.name}' is set in FAVORITES "
-                              "in config.py; remove it there")
+                self.log_info(_tr.message("log.forget_favorite.is_set_in_favorites_in_config_py_remove", name=fav.name))
             return False
-        self.log_info(f"Removed favorite: {fav.name} ({fav.path})")
+        self.log_info(_tr.message("log.forget_favorite.removed_favorite", name=fav.name, path=fav.path))
         return True
 
     def add_favorite(self) -> None:
@@ -9902,7 +9867,7 @@ class XeFMApp:
         # selection or the cursor item, where their storage keeps tags at all.
         candidates += self._tag_rows(pane)
         if not candidates:
-            self.log_info("Nothing to add to favorites")
+            self.log_info(_tr.message("log.add_favorite.nothing_to_add_to_favorites"))
             return
         # Manage tags… is always there where tags are, so it does not count
         # against going straight to the one favorite there is.
@@ -9977,7 +9942,7 @@ class XeFMApp:
 
     def _forget_known_tag(self, tag) -> bool:
         self._drop_known_tag(tag.name)
-        self.log_info(f"Forgot tag {tag.name} (files keep it)")
+        self.log_info(_tr.message("log.forget_known_tag.forgot_tag_files_keep_it", name=tag.name))
         return True
 
     def _drop_known_tag(self, name: str) -> None:
@@ -10020,7 +9985,7 @@ class XeFMApp:
         ``then``; a target that failed maps to its error."""
         store = self._tag_store_of(targets)
         if store is None:
-            self.log_info("Tags are not supported here")
+            self.log_info(_tr.message("log.read_tags_then.tags_are_not_supported_here"))
             return
         if store.cheap:
             then(store.read_many(targets))
@@ -10037,7 +10002,7 @@ class XeFMApp:
         :meth:`_read_tags_then` reads."""
         store = self._tag_store_of(targets)
         if store is None:
-            self.log_info("Tags are not supported here")
+            self.log_info(_tr.message("log.write_tags.tags_are_not_supported_here"))
             return
 
         def done(res: dict) -> None:
@@ -10075,8 +10040,8 @@ class XeFMApp:
         """Log what :meth:`_rewrite_tags` did and let every tab redraw the
         targets' tags."""
         for line in res.get("failed", []):
-            self.log_info(f"Tags not changed: {line}")
-        self.log_info(message + f" ({res.get('changed', 0)} item(s))")
+            self.log_info(_tr.message("log.report_tag_writes.tags_not_changed", line=line))
+        self.log_info(message + " " + _tr.message("log.tags.changed_count", count=res.get('changed', 0)))
         for side in ("left", "right"):
             for tab in self.pm.tabs[side]:
                 attributes.store_of(tab).forget(targets, "tags")
@@ -10162,7 +10127,7 @@ class XeFMApp:
         as they are."""
         store = self._tag_store_of(targets)
         if store is None:
-            self.log_info("Tags are not supported here")
+            self.log_info(_tr.message("log.edit_tags.tags_are_not_supported_here"))
             return
 
         def show(found: dict) -> None:
@@ -10239,11 +10204,11 @@ class XeFMApp:
         every file carrying it, not only the selection."""
         store = tags.store_for(root)
         if store is None:
-            self.log_info("Tags are not supported here")
+            self.log_info(_tr.message("log.manage_tags.tags_are_not_supported_here"))
             return
         known = self._known_tags()
         if not known:
-            self.log_info("No tags yet: add one with Edit tags…")
+            self.log_info(_tr.message("log.manage_tags.no_tags_yet_add_one_with_edit_tags"))
             self.panel.render()
             return
 
@@ -10317,8 +10282,7 @@ class XeFMApp:
         def on_done(res: dict) -> None:
             if "paths" not in res:
                 why = res.get("error") or "cancelled"
-                self.log_info(f"Tag {name} is now {what} for new tags; "
-                              f"files not changed ({why})")
+                self.log_info(_tr.message("log.recolor_tag.tag_is_now_for_new_tags_files_not_change", name=name, what=what, why=why))
             else:
                 self._report_tag_writes(res["paths"], res,
                                         f"Tag {name} is now {what}, {res['where']}")
@@ -10331,7 +10295,7 @@ class XeFMApp:
             names = tags.parse_names(text)
             if len(names) != 1 or names[0] == tag.name:
                 if len(names) > 1:
-                    self.log_info("A tag name cannot contain a comma")
+                    self.log_info(_tr.message("log.ask_tag_rename.a_tag_name_cannot_contain_a_comma"))
                 self.panel.render()
                 return
             self._rename_tag(root, store, tag, names[0])
@@ -10358,8 +10322,7 @@ class XeFMApp:
 
         def on_done(res: dict) -> None:
             if "paths" not in res:
-                self.log_info(f"Rename tag {old}: files not changed "
-                              f"({res.get('error') or 'cancelled'})")
+                self.log_info(_tr.message("log.rename_tag.rename_tag_files_not_changed", old=old, value=res.get('error') or 'cancelled'))
             else:
                 self._report_tag_writes(res["paths"], res,
                                         f"Renamed tag {old} to {new}, {res['where']}")
@@ -10379,13 +10342,13 @@ class XeFMApp:
 
         def found(res: dict) -> None:
             if "paths" not in res:
-                self.log_info(f"Delete tag {name}: {res.get('error') or 'cancelled'}")
+                self.log_info(_tr.message("log.found.delete_tag", name=name, value=res.get('error') or 'cancelled'))
                 self.panel.render()
                 return
             paths, where = res["paths"], res["where"]
             if not paths:
                 self._drop_known_tag(name)
-                self.log_info(f"Deleted tag {name} (no files carry it, {where})")
+                self.log_info(_tr.message("log.found.deleted_tag_no_files_carry_it", name=name, where=where))
                 self.panel.render()
                 return
 
@@ -10429,7 +10392,7 @@ class XeFMApp:
         files keep it."""
         root = self.active_pane()["path"]
         if tags.store_for(root) is None:
-            self.log_info("Tags are not supported here")
+            self.log_info(_tr.message("log.show_tag_search.tags_are_not_supported_here"))
             self.panel.render()
             return
         rows = self._known_tags()
@@ -10453,7 +10416,7 @@ class XeFMApp:
         root = self.active_pane()["path"]
         store = tags.store_for(root)
         if store is None:
-            self.log_info("Tags are not supported here")
+            self.log_info(_tr.message("log.find_by_tag.tags_are_not_supported_here"))
             return
         task = Task(_tr.label("tags.task.finding", name=name), config=self.config, kind="tags",
                     busy_label=_tr.label("tags.busy.searching"), exclusive=False)
@@ -10467,9 +10430,9 @@ class XeFMApp:
         def on_done(res: dict) -> None:
             hits = res.get("hits") or []
             if res.get("cancelled"):
-                self.log_info(f"Finding tag {name}: cancelled")
+                self.log_info(_tr.message("log.find_by_tag.finding_tag_cancelled", name=name))
             elif not hits:
-                self.log_info(f"No files tagged {name} under {root}")
+                self.log_info(_tr.message("log.find_by_tag.no_files_tagged_under", name=name, root=root))
             else:
                 self.open_path_list(pane_name, hits, title=_tr.label("tags.list_title", name=name))
             self.panel.render()
@@ -10527,7 +10490,7 @@ class XeFMApp:
         current name; one the config lists is left alone."""
         existing = favorites.find_favorite(str(path))
         if existing is not None and not existing.removable:
-            self.log_info(f"Already a favorite (from config.py): {existing.name}")
+            self.log_info(_tr.message("log.name_favorite.already_a_favorite_from_config_py", name=existing.name))
             self.panel.render()
             return
 
@@ -10535,11 +10498,11 @@ class XeFMApp:
             name = text.strip()
             status = favorites.add_favorite(name, str(path), is_file=is_file)
             if status == favorites.ADDED:
-                self.log_info(f"Added favorite: {name} ({path})")
+                self.log_info(_tr.message("log.name_favorite.added_favorite", name=name, path=path))
             elif status == favorites.RENAMED:
-                self.log_info(f"Renamed favorite: {name} ({path})")
+                self.log_info(_tr.message("log.name_favorite.renamed_favorite", name=name, path=path))
             else:
-                self.log_info(f"Could not save favorite: {path}")
+                self.log_info(_tr.message("log.name_favorite.could_not_save_favorite", path=path))
             self.panel.render()
 
         default = existing.name if existing else (path.name or str(path))
@@ -10767,7 +10730,7 @@ class XeFMApp:
             self.show_connect_server()
             return
         self._jump_pane_to(self.active_pane(), Path(drive["path"]),
-                           log=f"Drive: {drive['path']}")
+                           log=_tr.message("log.jump.drive", path=drive['path']))
 
     # --- connecting to a server (issue #406) ---------------------------------
 
@@ -10789,7 +10752,7 @@ class XeFMApp:
     def _connected_to_server(self, path: str, label: str) -> None:
         """A share is mounted (or already was): send the pane into it."""
         self._jump_pane_to(self.active_pane(), Path(path),
-                           log=f"Connected: {label} — {path}")
+                           log=_tr.message("log.jump.connected", label=label, path=path))
 
     def _drive_remove(self, drive: dict) -> bool:
         """The drives picker's remove key (``remove_list_item``): disconnect a
@@ -10833,7 +10796,7 @@ class XeFMApp:
         for pane in (self.pm.left_pane, self.pm.right_pane):
             if self._inside_volume(pane.get("path"), info.path):
                 self._jump_pane_to(pane, escape,
-                                   log=f"Left {info.path} before disconnecting")
+                                   log=_tr.message("log.jump.left_before_disconnect", path=info.path))
         self._sync_monitored_dirs()
 
         def work(_cancel) -> str:
@@ -10848,8 +10811,8 @@ class XeFMApp:
             if cancelled:
                 return
             if error is None:
-                self.log_info(f"{'Ejected' if ejecting else 'Disconnected'}: "
-                              f"{info.path}")
+                self.log_info(_tr.message("log.drives.ejected", path=info.path) if ejecting
+                              else _tr.message("log.drives.disconnected", path=info.path))
             else:
                 show_message_box(self.panel, str(error),
                                  title=(_tr.title("dlg.release_volume.title_a") if ejecting else _tr.title("dlg.release_volume.title_b")),
@@ -11097,7 +11060,7 @@ class XeFMApp:
         else:
             paths = list(results)
         if not paths:
-            self.log_info("No results to open")
+            self.log_info(_tr.message("log.feed_search_results.no_results_to_open"))
             self.panel.render()
             return
         virtual = {
@@ -11110,12 +11073,10 @@ class XeFMApp:
 
         def landed(p: dict) -> None:
             self._focus_result(p, focus)
-            self.log_info(f'Search results for {said}: '
-                          f'{len(virtual["results"])} item(s)  '
-                          f'— {self._virtual_keys_hint()}')
+            self.log_info(_tr.message("log.landed.search_results_for_item_s", said=said, count=len(virtual["results"]), virtual_keys_hint=self._virtual_keys_hint()))
 
         self._list_virtual(pane, virtual, on_ready=landed,
-                           on_empty=lambda _result: self.log_info("No results to open"))
+                           on_empty=lambda _result: self.log_info(_tr.message("log.feed_search_results.no_results_to_open")))
         self.panel.render()
 
     def _virtual_keys_hint(self) -> str:
@@ -11177,7 +11138,7 @@ class XeFMApp:
         pane = self.active_pane()
         pane["path"] = entry.parent
         self._refresh(pane, on_ready=lambda p: self._select_by_name(p, entry.name))
-        self.log_info(f"Found: {entry}")
+        self.log_info(_tr.message("log.go_to_result.found", entry=entry))
         self.panel.render()
 
     @staticmethod
@@ -11244,7 +11205,7 @@ class XeFMApp:
         other["path"] = entry.parent
         other["selected_files"].clear()
         self._refresh(other, on_ready=lambda p: self._select_by_name(p, entry.name))
-        self.log_info(f"Revealed in other pane: {entry.parent}")
+        self.log_info(_tr.message("log.reveal_result_other.revealed_in_other_pane", parent=entry.parent))
         self.panel.render()
         return True
 
@@ -11263,7 +11224,7 @@ class XeFMApp:
             elif entry.is_dir():
                 targets.extend(t for t in (c.target() for c in entry.iterdir()) if t)
         if not targets:
-            self.log_info("Nothing selected points at a file")
+            self.log_info(_tr.message("log.reveal_selected_targets.nothing_selected_points_at_a_file"))
             return True
         file_path, _key = xft.split(pane["path"])
         title = f"{_StdPath(file_path).name}: {len(targets)} selected"
@@ -11383,8 +11344,7 @@ class XeFMApp:
             else:
                 pane["path"] = Path(xft.uri_for(file_path))
                 self._refresh(pane)
-                self.log_info(f"The group '{top}' changed while the scan went on; "
-                              f"back at the top of the tree")
+                self.log_info(_tr.message("log.pump_xft.the_group_changed_while_the_scan_went_on", top=top))
         return changed
 
     def _note_xft_anchor(self, pane: dict) -> None:
@@ -11521,7 +11481,7 @@ class XeFMApp:
         pane = self.active_pane()
         pane["path"] = entry.parent
         self._refresh(pane, on_ready=lambda p: self._select_by_name(p, entry.name))
-        self.log_info(f"Match: {entry}:{hit['line']}")
+        self.log_info(_tr.message("log.go_to_content_hit.match", entry=entry, line=hit['line']))
         self.panel.render()
 
     def show_history(self) -> None:
@@ -11547,7 +11507,7 @@ class XeFMApp:
 
     def _go_to_history(self, path: str) -> None:
         self._jump_pane_to(self.active_pane(), Path(path),
-                           log=f"History: {path}")
+                           log=_tr.message("log.jump.history", path=path))
 
     def show_programs(self) -> None:
         """The external-programs picker: choose a configured program and launch it
@@ -11576,7 +11536,7 @@ class XeFMApp:
         pane = self.active_pane()
         command = list(program.get("command", []))
         if not command:
-            self.log_info(f"Program '{program.get('name')}' has no command")
+            self.log_info(_tr.message("log.run_program.program_has_no_command", get=program.get('name')))
             return
         env, cwd = self._program_env(pane)
         if pane.get("virtual"):
@@ -11697,17 +11657,17 @@ class XeFMApp:
                 stderr=subprocess.PIPE, text=True, errors="replace",
                 **SUBPROCESS_NO_WINDOW, **extra)
         except FileNotFoundError:
-            self.log_info(f"Command not found: {argv[0]}")
+            self.log_info(_tr.message("log.start_program.command_not_found", value=argv[0]))
             exited(None)
             self.panel.render()
             return False, None
         except Exception as exc:
-            self.log_info(f"Failed to launch {label}: {exc}")
+            self.log_info(_tr.message("log.start_program.failed_to_launch", label=label, exc=exc))
             exited(None)
             self.panel.render()
             return False, None
         if announce:
-            self.log_info(f"Launched: {label}")
+            self.log_info(_tr.message("log.start_program.launched", label=label))
         self._watch_program(label, proc, on_exit=exited if on_exit else None)
         if announce:
             self.panel.render()
@@ -11782,7 +11742,7 @@ class XeFMApp:
         canonical text-input dialog."""
         pane = self.active_pane()
         if self._is_archive(pane["path"]):
-            self.log_info("Cannot create a directory inside a read-only archive")
+            self.log_info(_tr.message("log.create_directory.cannot_create_a_directory_inside_a_read"))
             return
 
         def validate(name: str) -> str | None:
@@ -11798,9 +11758,9 @@ class XeFMApp:
             try:
                 (pane["path"] / name).mkdir(parents=True, exist_ok=False)
             except OSError as exc:
-                self.log_info(f"Failed to create directory '{name}': {exc}")
+                self.log_info(_tr.message("log.create_directory.failed_to_create_directory", name=name, exc=exc))
             else:
-                self.log_info(f"Created directory: {name}")
+                self.log_info(_tr.message("log.create_directory.created_directory", name=name))
                 # mkdir(parents=True) accepts "a/b"; the entry that appears in
                 # this pane is the first component.
                 top = _StdPath(name).parts[0]
@@ -11818,7 +11778,7 @@ class XeFMApp:
         """Prompt for a name and create an empty file in the active pane."""
         pane = self.active_pane()
         if self._is_archive(pane["path"]):
-            self.log_info("Cannot create a file inside a read-only archive")
+            self.log_info(_tr.message("log.create_file.cannot_create_a_file_inside_a_read_only"))
             return
 
         def validate(name: str) -> str | None:
@@ -11834,9 +11794,9 @@ class XeFMApp:
             try:
                 (pane["path"] / name).touch()
             except OSError as exc:
-                self.log_info(f"Failed to create file '{name}': {exc}")
+                self.log_info(_tr.message("log.create_file.failed_to_create_file", name=name, exc=exc))
             else:
-                self.log_info(f"Created file: {name}")
+                self.log_info(_tr.message("log.create_file.created_file", name=name))
                 self._relist(pane, on_ready=lambda p: self._select_by_name(p, name))
             self.panel.render()
 
@@ -11853,10 +11813,10 @@ class XeFMApp:
         (:mod:`xefm.templates`, discussion #917)."""
         pane = self.active_pane()
         if pane.get("virtual"):
-            self.log_info("A search-results pane has no folder to create in")
+            self.log_info(_tr.message("log.create_from_template.a_search_results_pane_has_no_folder_to_c"))
             return
         if self._is_archive(pane["path"]):
-            self.log_info("Cannot create a file inside a read-only archive")
+            self.log_info(_tr.message("log.create_from_template.cannot_create_a_file_inside_a_read_only"))
             return
         folder = templates_mod.templates_dir(config_manager.config_dir)
         found = templates_mod.list_templates(folder)
@@ -11864,7 +11824,7 @@ class XeFMApp:
             try:
                 folder.mkdir(parents=True, exist_ok=True)
             except OSError as exc:
-                self.log_info(f"Could not create {folder}: {exc}")
+                self.log_info(_tr.message("log.create_from_template.could_not_create", folder=folder, exc=exc))
             show_message_box(
                 self.panel,
                 _tr.message("dlg.create_from_template.message", folder=folder),
@@ -11935,13 +11895,13 @@ class XeFMApp:
         def on_done(res: dict) -> None:
             error = res.get("error")
             if res.get("cancelled"):
-                self.log_info(f"Cancelled creating '{name}' - what was written stays")
+                self.log_info(_tr.message("log.write_from_template.cancelled_creating_what_was_written_stay", name=name))
             elif error is not None:
-                self.log_info(f"Failed to create '{name}' from template: {error}")
+                self.log_info(_tr.message("log.write_from_template.failed_to_create_from_template", name=name, error=error))
             else:
                 for problem in res.get("problems", []):
-                    self.log_info(f"Template {template.label}: {problem}")
-                self.log_info(f"Created {name} from template {template.display}")
+                    self.log_info(_tr.message("log.write_from_template.template", label=template.label, problem=problem))
+                self.log_info(_tr.message("log.write_from_template.created_from_template", name=name, display=template.display))
             self._relist(pane, on_ready=lambda p: self._select_by_name(p, name))
             self.panel.render()
 
@@ -11953,10 +11913,10 @@ class XeFMApp:
         pane = self.active_pane()
         files = pane["files"]
         if not files:
-            self.log_info("No file to rename")
+            self.log_info(_tr.message("log.rename.no_file_to_rename"))
             return
         if self._is_archive(pane["path"]):
-            self.log_info("Cannot rename inside a read-only archive")
+            self.log_info(_tr.message("log.rename.cannot_rename_inside_a_read_only_archive"))
             return
         selected = [f for f in files if str(f) in pane["selected_files"]]
         if len(selected) > 1:
@@ -11989,11 +11949,11 @@ class XeFMApp:
                 release_archives_under(entry)
                 entry.rename(entry.parent / name)
             except OSError as exc:
-                self.log_info(f"Failed to rename '{original}': {exc}")
+                self.log_info(_tr.message("log.rename.failed_to_rename", original=original, exc=exc))
                 if file_users.is_local(entry) and file_users.may_be_in_use(exc, entry):
                     self._log_file_users(entry)
             else:
-                self.log_info(f"Renamed '{original}' to '{name}'")
+                self.log_info(_tr.message("log.rename.renamed_to", original=original, name=name))
                 self._relist(pane, on_ready=lambda p: self._select_by_name(p, name))
             self.panel.render()
 
@@ -12014,9 +11974,9 @@ class XeFMApp:
 
         def done(success: int, errors: list[str], renamed: dict[str, str]) -> None:
             for err in errors:
-                self.log_info(f"Rename failed: {err}")
-            self.log_info(f"Batch rename: {success} file(s) renamed"
-                          + (f", {len(errors)} failed" if errors else ""))
+                self.log_info(_tr.message("log.batch_rename.rename_failed", err=err))
+            self.log_info(_tr.message("log.batch_rename.done_failed", count=success, failed=len(errors)) if errors
+                          else _tr.message("log.batch_rename.done", count=success))
             pane["selected_files"].clear()
             # The focused file is usually one of the renamed ones, so the generic
             # "same file" anchor cannot find it — follow it to its new name, and
@@ -12044,21 +12004,20 @@ class XeFMApp:
         live in :mod:`xefm.rename_in_editor`; this is the editor round trip."""
         pane = self.active_pane()
         if self._is_archive(pane["path"]):
-            self.log_info("Cannot rename inside a read-only archive")
+            self.log_info(_tr.message("log.rename_in_editor.cannot_rename_inside_a_read_only_archive"))
             return
         files = [f for f in self._selected_or_focused(pane) if f.name != ".."]
         if not files:
-            self.log_info("No file to rename")
+            self.log_info(_tr.message("log.rename_in_editor.no_file_to_rename"))
             return
         try:
             text = names_text(files)
         except UnlistableName as exc:
-            self.log_info(f"Cannot rename in the editor: {exc}")
+            self.log_info(_tr.message("log.rename_in_editor.cannot_rename_in_the_editor", exc=exc))
             return
         argv = self._editor_argv()
         if not argv:
-            self.log_info("No editor configured: set TEXT_EDITOR in "
-                          "~/.xefm/config.py")
+            self.log_info(_tr.message("log.rename_in_editor.no_editor_configured_set_text_editor_in"))
             return
         fd, name = tempfile.mkstemp(prefix="xefm-rename-", suffix=".txt")
         with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
@@ -12078,7 +12037,7 @@ class XeFMApp:
             return
         started = time.monotonic()
         if not self._run_editor(argv + [list_path], "the name list"):
-            self._discard_rename_list(list_path, "Rename cancelled")
+            self._discard_rename_list(list_path, _tr.message("log.rename_list.cancelled"))
             return
         quick = time.monotonic() - started < self._EDITOR_RETURNED_AT_ONCE
         if self._read_rename_list(list_path) == written and (
@@ -12090,7 +12049,7 @@ class XeFMApp:
                 if _i18n.is_button(label, "dlg.rename_edit_round.button.apply"):
                     self._review_rename_list(pane, files, list_path, argv)
                 else:
-                    self._discard_rename_list(list_path, "Rename cancelled")
+                    self._discard_rename_list(list_path, _tr.message("log.rename_list.cancelled"))
 
             show_message_box(
                 self.panel,
@@ -12124,8 +12083,7 @@ class XeFMApp:
         would rename, and rename only on the user's say-so."""
         text = self._read_rename_list(list_path)
         if text is None:
-            self._discard_rename_list(list_path, "Rename cancelled: the name "
-                                      "list could not be read as UTF-8")
+            self._discard_rename_list(list_path, _tr.message("log.rename_list.not_utf8"))
             return
         plan = parse_plan(files, text)
 
@@ -12136,7 +12094,7 @@ class XeFMApp:
             elif _i18n.is_button(label, "dlg.review_rename_list.button.rename"):
                 self._apply_rename_plan(pane, plan, list_path)
             else:
-                self._discard_rename_list(list_path, "Rename cancelled")
+                self._discard_rename_list(list_path, _tr.message("log.rename_list.cancelled"))
 
         if not plan.ok:
             show_message_box(self.panel, "\n".join(plan.errors),
@@ -12146,7 +12104,7 @@ class XeFMApp:
             self.panel.render()
             return
         if not plan.renames:
-            self._discard_rename_list(list_path, "No names changed")
+            self._discard_rename_list(list_path, _tr.message("log.rename_list.no_change"))
             return
         rows = [f"{name_key.nfc(e.name)}  →  {new}"
                 for e, new in plan.renames[:self._RENAME_PREVIEW_ROWS]]
@@ -12170,10 +12128,10 @@ class XeFMApp:
 
         renamed, errors = apply_plan(plan, rename)
         for err in errors:
-            self.log_info(f"Rename failed: {err}")
+            self.log_info(_tr.message("log.apply_rename_plan.rename_failed", err=err))
         self._discard_rename_list(
-            list_path, f"Renamed {len(renamed)} item(s) in the editor"
-            + (f", {len(errors)} failed" if errors else ""))
+            list_path, _tr.message("log.rename_list.done_failed", count=len(renamed), failed=len(errors)) if errors
+            else _tr.message("log.rename_list.done", count=len(renamed)))
         pane["selected_files"].clear()
         new_name = renamed.get(focused) if focused else None
         self._relist(pane, on_ready=(
@@ -12198,7 +12156,7 @@ class XeFMApp:
 
         def answered(label: str) -> None:
             if not _i18n.is_button(label, "dlg.rename_for_api.button.rename"):
-                self.log_info("Rename cancelled")
+                self.log_info(_tr.message("log.rename_for_api.rename_cancelled"))
                 on_complete(None, [])
                 self.panel.render()
                 return
@@ -12209,9 +12167,9 @@ class XeFMApp:
 
             renamed, errors = apply_plan(plan, rename)
             for err in errors:
-                self.log_info(f"Rename failed: {err}")
-            self.log_info(f"Renamed {len(renamed)} item(s)"
-                          + (f", {len(errors)} failed" if errors else ""))
+                self.log_info(_tr.message("log.rename_for_api.rename_failed", err=err))
+            self.log_info(_tr.message("log.rename.done_failed", count=len(renamed), failed=len(errors)) if errors
+                          else _tr.message("log.rename.done", count=len(renamed)))
             folders = {str(e.parent) for e, _new in plan.renames}
             for pane in (self.pm.left_pane, self.pm.right_pane):
                 if str(pane["path"]) in folders or pane.get("virtual"):
@@ -12243,7 +12201,7 @@ class XeFMApp:
         if self.pm.active_pane != pane_name:
             self._activate_pane(pane_name)
         text = (prompt or "Select items").strip()
-        self.log_info(f"{text} - Enter to finish, Esc to cancel")
+        self.log_info(_tr.message("log.start_pick.enter_to_finish_esc_to_cancel", text=text))
         self.panel.render()
 
     def _cancel_pick(self) -> None:
@@ -12262,7 +12220,7 @@ class XeFMApp:
             return False
         self._pick = None
         if event.key == "escape":
-            self.log_info("Pick cancelled")
+            self.log_info(_tr.message("log.pick_key.pick_cancelled"))
             pick[0](None)
         else:
             from xefm.user_api import PaneApi
@@ -12290,7 +12248,7 @@ class XeFMApp:
             on_ready()
             return
         if state == "unsupported":
-            self.log_info(f"Cannot open {entry.name}: its encryption is not supported")
+            self.log_info(_tr.message("log.ensure_archive_password.cannot_open_its_encryption_is_not_suppor", name=entry.name))
             self.panel.render()
             return
         # state == "need": prompt for the password.
@@ -12372,12 +12330,12 @@ class XeFMApp:
         def on_done(res: dict) -> None:
             doc = res.get("document")
             if res.get("cancelled") or doc is None:
-                self.log_info(f"{entry.name}: not opened")
+                self.log_info(_tr.message("log.open_document.not_opened", name=entry.name))
             else:
                 if doc.problem:
                     key = keys_label_for_action("open_with_os")
                     hint = f" — {key} opens it in its application" if key else ""
-                    self.log_info(f"{entry.name}: {doc.problem}{hint}")
+                    self.log_info(_tr.message("log.open_document.x", name=entry.name, problem=doc.problem, hint=hint))
                 show_text_viewer(self.panel, entry, state_manager=self.state_manager,
                                  on_edit=lambda path, on_done=None: self._edit_entries([path], on_done=on_done),
                                  document=doc)
@@ -12438,8 +12396,8 @@ class XeFMApp:
                 is_dir = False
             (dirs if is_dir else files).append(entry)
         if dirs:
-            self.log_info(f"{dirs[0].name} is a directory" if len(dirs) == 1
-                          else f"Skipped {len(dirs)} directories")
+            self.log_info(_tr.message("log.view.is_directory", name=dirs[0].name) if len(dirs) == 1
+                          else _tr.message("log.view.skipped_directories", count=len(dirs)))
         actions: dict[str, list] = {}
         groups: dict[tuple, list] = {}
         builtin = []
@@ -12459,7 +12417,7 @@ class XeFMApp:
             redraw = self._run_action_on(pane, action, group) or redraw
         for (command, terminal), batch in groups.items():
             if self._launch_associated(batch, list(command), terminal):
-                self.log_info(f"Viewing {self._files_label(batch)} with {command[0]}")
+                self.log_info(_tr.message("log.view_entries.viewing_with", files_label=self._files_label(batch), value=command[0]))
             else:
                 builtin.extend(batch)
         if not builtin:
@@ -12469,8 +12427,7 @@ class XeFMApp:
         builtin.sort(key=files.index)
         first, rest = builtin[0], builtin[1:]
         if rest:
-            self.log_info(f"Not shown: {', '.join(e.name for e in rest)} - the "
-                          f"built-in viewer shows one file at a time")
+            self.log_info(_tr.message("log.view_entries.not_shown_the_built_in_viewer_shows_one", join=', '.join(e.name for e in rest)))
         self._ensure_archive_password(first, lambda: self._open_viewer(first, pane))
 
     def diff_files(self) -> None:
@@ -12490,7 +12447,7 @@ class XeFMApp:
             except Exception:
                 pass
         if len(files) != 2:
-            self.log_info(f"Select exactly 2 files to compare (selected {len(files)})")
+            self.log_info(_tr.message("log.diff_files.select_exactly_2_files_to_compare_select", count=len(files)))
             return
         self.open_diff(files[0], files[1])
 
@@ -12564,18 +12521,18 @@ class XeFMApp:
         pane = self.active_pane()
         targets = self._selected_or_focused(pane)
         if not targets:
-            self.log_info("Nothing to copy" if not cut else "Nothing to cut")
+            self.log_info(_tr.message("log.clipboard.nothing_to_copy") if not cut else _tr.message("log.clipboard.nothing_to_cut"))
             return
         local = [str(t) for t in targets if self._is_local(t)]
         to_os = self.clipboard.put(targets, cut=cut, local_paths=local)
         n = len(targets)
-        what = f"{n} item{'' if n == 1 else 's'}"
         paste = self._keys_label("clipboard_paste")
-        verb = "Cut" if cut else "Copied"
-        then = "they move when you paste" if cut else "paste puts copies"
-        note = " (also on the system clipboard)" if to_os else ""
-        self.log_info(f"{verb} {what} to the clipboard{note} — {then} "
-                      f"into the folder you are in ({paste})")
+        key = ("log.clipboard_put.cut" if cut else "log.clipboard_put.copied") + \
+            ("_os" if to_os else "")
+        self.log_info(_tr.message(key, count=n, paste=paste))
+        # The four ids the key above is built from, named for the catalog check.
+        _ids.message("log.clipboard_put.cut"), _ids.message("log.clipboard_put.cut_os")
+        _ids.message("log.clipboard_put.copied"), _ids.message("log.clipboard_put.copied_os")
         self._clipboard_changed()
 
     #: Paths the clipboard dialog lists before "and N more".
@@ -12583,7 +12540,7 @@ class XeFMApp:
 
     def clipboard_clear(self) -> None:
         self.clipboard.clear()
-        self.log_info("Clipboard cleared")
+        self.log_info(_tr.message("log.clipboard_clear.clipboard_cleared"))
         self._clipboard_changed()
 
     def clipboard_paste(self) -> None:
@@ -12594,15 +12551,14 @@ class XeFMApp:
         and the log says so."""
         contents = self.clipboard.contents()
         if contents is None:
-            self.log_info("The clipboard is empty")
+            self.log_info(_tr.message("log.clipboard_paste.the_clipboard_is_empty"))
             return
         pane = self.active_pane()
         if pane.get("virtual"):
-            self.log_info("Cannot paste here: this pane is a list of results, "
-                          "not a folder")
+            self.log_info(_tr.message("log.clipboard_paste.cannot_paste_here_this_pane_is_a_list_of"))
             return
         if self._is_archive(pane["path"]):
-            self.log_info("Cannot paste here: this is a read-only archive")
+            self.log_info(_tr.message("log.clipboard_paste.cannot_paste_here_this_is_a_read_only_ar"))
             return
         dest = pane["path"]
         sources = list(contents.paths)
@@ -12610,9 +12566,9 @@ class XeFMApp:
             # A cut pasted where it already is moves nothing.
             sources = [p for p in sources if str(p.parent) != str(dest)]
             if not sources:
-                self.log_info("Nothing to move: the cut items are already here")
+                self.log_info(_tr.message("log.clipboard_paste.nothing_to_move_the_cut_items_are_alread"))
                 return
-        origin = " from another app" if contents.from_other_app else ""
+        origin = (" " + _tr.label("log.paste.from_other_app")) if contents.from_other_app else ""
         kind = "move" if contents.cut else "copy"
 
         def on_complete(result: dict) -> None:
@@ -12644,8 +12600,7 @@ class XeFMApp:
         self._clipboard_ramp_shown = True
         c, m = self._keys_label("copy_files"), self._keys_label("move_files")
         if c and m:
-            self.log_info(f"Tip: {c} / {m} copy or move the selection straight to "
-                          f"the other pane, in one step")
+            self.log_info(_tr.message("log.clipboard_ramp_hint.tip_copy_or_move_the_selection_straight", c=c, m=m))
 
     def _clipboard_changed(self) -> None:
         """Re-mark the rows on the clipboard in both panes."""
@@ -12670,7 +12625,7 @@ class XeFMApp:
         click on the status bar's ``[COPY n]`` opens."""
         contents = self.clipboard.contents()
         if contents is None:
-            self.log_info("The clipboard is empty")
+            self.log_info(_tr.message("log.clipboard_show.the_clipboard_is_empty"))
             self.panel.render()
             return
         where = _tr.label("dlg.clipboard_show.from_other_app") if contents.from_other_app else ""
@@ -12734,7 +12689,7 @@ class XeFMApp:
         because the clipboard carries no anchor of its own."""
         lines = path_list.parse(self.panel.get_clipboard())
         if not lines:
-            self.log_info("The clipboard holds no paths to import")
+            self.log_info(_tr.message("log.open_list_from_clipboard.the_clipboard_holds_no_paths_to_import"))
             return
         self.open_path_list(self.pm.active_pane, lines,
                             title=_tr.label("clipboard.list_title"))
@@ -12762,8 +12717,7 @@ class XeFMApp:
         pane = self.active_pane()
         _env, cwd = self._program_env(pane)
         if path_schemes.is_uri(cwd):
-            self.log_info(f"Commands run in a local directory; this pane is "
-                          f"showing {cwd}")
+            self.log_info(_tr.message("log.open_list_from_command.commands_run_in_a_local_directory_this_p", cwd=cwd))
             return
 
         def run(text: str) -> None:
@@ -12838,11 +12792,11 @@ class XeFMApp:
         def on_done(res: dict) -> None:
             result = res.get("result")
             if res.get("cancelled") or result is None or result.cancelled:
-                self.log_info(f"{title}: stopped")
+                self.log_info(_tr.message("log.run_index_search.stopped", title=title))
             elif result.error:
-                self.log_info(f"{title}: {result.error}")
+                self.log_info(_tr.message("log.run_index_search.x", title=title, error=result.error))
             elif not result.paths:
-                self.log_info(f"{title}: nothing found")
+                self.log_info(_tr.message("log.run_index_search.nothing_found", title=title))
             else:
                 self.open_path_list(pane_name, result.paths, title=title, base=scope)
             self.panel.render()
@@ -12856,7 +12810,7 @@ class XeFMApp:
         try:
             query, scopes = os_index.read_saved_search(entry.read_bytes())
         except (OSError, ValueError) as e:
-            self.log_info(f"{entry.name}: {e}")
+            self.log_info(_tr.message("log.open_saved_search.x", name=entry.name, e=e))
             return
         self._run_index_search(
             self._pane_name_of(pane), query, str(pane["path"]), title=entry.stem,
@@ -12911,9 +12865,9 @@ class XeFMApp:
         def on_done(res: dict) -> None:
             output = res.get("output")
             if output is None or output.cancelled:
-                self.log_info(f"{command}: cancelled")
+                self.log_info(_tr.message("log.run_list_command.cancelled", command=command))
             elif output.code is None:
-                self.log_info(f"{command}: could not run: {output.error}")
+                self.log_info(_tr.message("log.run_list_command.could_not_run", command=command, error=output.error))
             else:
                 self._open_command_output(pane_name, command, cwd, output)
             self.panel.render()
@@ -12936,7 +12890,7 @@ class XeFMApp:
         lines = path_list.parse(output.stdout)
         if not lines:
             code = f" (exit code {output.code})" if output.code else ""
-            self.log_info(f"{command}: printed no paths{code}")
+            self.log_info(_tr.message("log.open_command_output.printed_no_paths", command=command, code=code))
             return
         self.open_path_list(pane_name, lines, title=command, base=cwd)
 
@@ -13002,20 +12956,17 @@ class XeFMApp:
 
         def landed(p: dict) -> None:
             n = len(virtual["results"])
-            self.log_info(f"{title}: {n} item{'' if n == 1 else 's'}"
-                          f"{details()}  — {self._virtual_keys_hint()}")
+            self.log_info(_tr.message("log.list.items_one" if n == 1 else "log.list.items_many", title=title, count=n, details=details(), hint=self._virtual_keys_hint()))
 
         def empty(result: dict) -> None:
             counted(result)
             total = report.get("total") or 0
             if not total:
-                self.log_info(f"{title}: no paths to show{details()}")
+                self.log_info(_tr.message("log.empty.no_paths_to_show", title=title, details=details()))
                 return
-            self.log_info(f"{title}: none of the {total} "
-                          f"path{'' if total == 1 else 's'} could be shown"
-                          f"{details()}")
+            self.log_info(_tr.message("log.list.none_shown_one" if total == 1 else "log.list.none_shown_many", title=title, count=total, details=details()))
 
-        self.log_info(f"{title}: reading…")
+        self.log_info(_tr.message("log.open_list.reading", title=title))
         self._list_virtual(pane, virtual, on_ready=landed, on_empty=empty,
                            on_result=counted, load=load)
         self.panel.render()
@@ -13035,8 +12986,7 @@ class XeFMApp:
         files = [f for f in self._selected_or_focused(pane)
                  if not (info.get(str(f)) or {}).get("is_dir")]
         if not files:
-            self.log_info("Open List from File: put the cursor on a text file "
-                          "that lists paths, one per line")
+            self.log_info(_tr.message("log.open_list_from_file.open_list_from_file_put_the_cursor_on_a"))
             return
         self._open_list_files(self.pm.active_pane, files)
 
@@ -13078,8 +13028,7 @@ class XeFMApp:
             self._go_parent(pane)
             return
         if virtual:
-            self.log_info("Flat view lists a directory's files; this pane is "
-                          "showing a list")
+            self.log_info(_tr.message("log.flat_view.flat_view_lists_a_directory_s_files_this"))
             return
         info = pane.get("file_info") or {}
         selected = [f for f in pane["files"] if str(f) in pane["selected_files"]]
@@ -13119,7 +13068,7 @@ class XeFMApp:
 
         def on_done(res: dict) -> None:
             if res.get("cancelled") or "entries" not in res:
-                self.log_info("Flat view: cancelled")
+                self.log_info(_tr.message("log.run_flat_walk.flat_view_cancelled"))
             else:
                 self._open_flat(pane_name, root, res["entries"])
             self.panel.render()
@@ -13132,7 +13081,7 @@ class XeFMApp:
         or the flat view key again, lands back on the row the cursor was on."""
         pane = self.pane(pane_name)
         if not entries:
-            self.log_info(f"Flat view: no files below {root}")
+            self.log_info(_tr.message("log.open_flat.flat_view_no_files_below", root=root))
             return
         files = pane["files"]
         idx = pane["focused_index"]
@@ -13143,9 +13092,7 @@ class XeFMApp:
 
         def landed(p: dict) -> None:
             n = len(virtual["results"])
-            self.log_info(f"Flat view: {n} file{'' if n == 1 else 's'} below "
-                          f"{root}  — {self._keys_label('flat_view')} or "
-                          f"{self._keys_label('go_parent')} back")
+            self.log_info(_tr.message("log.flat_view.files_one" if n == 1 else "log.flat_view.files_many", count=n, root=root, key=self._keys_label('flat_view'), back=self._keys_label('go_parent')))
 
         self._list_virtual(pane, virtual, on_ready=landed, entries=entries)
         self.panel.render()
@@ -13157,12 +13104,15 @@ class XeFMApp:
         message ("name" / "path")."""
         targets = self._selected_or_focused(self.active_pane())
         if not targets:
-            self.log_info(f"No files to copy {label}s from")
+            self.log_info(_tr.message("log.clipboard.no_names") if label == "name" else _tr.message("log.clipboard.no_paths"))
             return
         text = "\n".join(render(f) for f in targets)
         self._set_text_clipboard(text)
         count = len(targets)
-        self.log_info(f"Copied {count} {label}{'s' if count != 1 else ''} to clipboard")
+        if label == "name":
+            self.log_info(_tr.message("log.clipboard.copied_names_one" if count == 1 else "log.clipboard.copied_names_many", count=count))
+        else:
+            self.log_info(_tr.message("log.clipboard.copied_paths_one" if count == 1 else "log.clipboard.copied_paths_many", count=count))
 
     def copy_log_selection(self) -> None:
         """Copy the log pane's selected text — dragged out with the mouse — to
@@ -13188,11 +13138,11 @@ class XeFMApp:
         reach, and it is what "paste your log into the issue" actually wants."""
         lines = [text for text, _style in self.log.lines]
         if not lines:
-            self.log_info("Log is empty")
+            self.log_info(_tr.message("log.copy_log_all.log_is_empty"))
             return
         self._set_text_clipboard("\n".join(lines))
         count = len(lines)
-        self.log_info(f"Copied {count} log line{'s' if count != 1 else ''} to clipboard")
+        self.log_info(_tr.message("log.clipboard.copied_log_lines_one" if count == 1 else "log.clipboard.copied_log_lines_many", count=count))
 
     def copy_files(self) -> bool:
         """Copy the active pane's selection (or cursor entry) into the other
@@ -13229,14 +13179,14 @@ class XeFMApp:
         if pane.get("virtual"):
             # A search-results feed spans many directories — there is no single
             # directory to duplicate into. Reveal a real directory first.
-            self.log_info("Cannot duplicate: this pane is a search-results view")
+            self.log_info(_tr.message("log.duplicate_files.cannot_duplicate_this_pane_is_a_search_r"))
             return True
         if self._is_archive(pane["path"]):
-            self.log_info("Cannot duplicate inside a read-only archive")
+            self.log_info(_tr.message("log.duplicate_files.cannot_duplicate_inside_a_read_only_arch"))
             return True
         targets = self._selected_or_focused(pane)
         if not targets:
-            self.log_info("No file to duplicate")
+            self.log_info(_tr.message("log.duplicate_files.no_file_to_duplicate"))
             return True
         return self._run_duplicate(pane, targets)
 
@@ -13299,7 +13249,7 @@ class XeFMApp:
         button out — for a caller whose completion must run only once (the
         ``ctx`` operations)."""
         for name, users in (result.get("holders") or {}).items():
-            self.log_info(f"{name} is in use by {file_users.describe(users)}")
+            self.log_info(_tr.message("log.report_op_failures.is_in_use_by", name=name, describe=file_users.describe(users)))
         again = result.get("retry") if retry else None
         if not callable(again):
             again = None
@@ -13338,19 +13288,19 @@ class XeFMApp:
             # The other pane is a search-results feed, not a directory — there is
             # nowhere to write. Reveal a real destination first (the pane-sync
             # actions).
-            self.log_info(f"Cannot {kind}: the other pane is a search-results view")
+            self.log_info(_tr.message("log.transfer.other_is_results", verb=_shown_verb(kind.capitalize())))
             return True
         if self._is_archive(dst_pane["path"]):
             # Browsed archives are read-only — copy/move out, never in.
-            self.log_info(f"Cannot {kind}: the other pane is a read-only archive")
+            self.log_info(_tr.message("log.transfer.other_is_archive", verb=_shown_verb(kind.capitalize())))
             return True
         if kind == "move" and self._is_archive(src_pane["path"]):
             # Move = copy + delete source; the archive source can't be deleted.
-            self.log_info("Cannot move out of an archive — use copy instead")
+            self.log_info(_tr.message("log.transfer.cannot_move_out_of_an_archive_use_copy_i"))
             return True
         targets = self._selected_or_focused(src_pane)
         if not targets:
-            self.log_info(f"No file to {kind}")
+            self.log_info(_tr.message("log.transfer.no_file", verb=_shown_verb(kind.capitalize())))
             return True
         return self._run_transfer(kind, src_pane, targets, dst_pane["path"])
 
@@ -13371,7 +13321,7 @@ class XeFMApp:
                 # with ` (N)` instead of erroring (the dest/archive guards above have
                 # already cleared this directory as writable).
                 return self._run_duplicate(src_pane, targets)
-            self.log_info(f"Cannot {kind}: source and destination are the same directory")
+            self.log_info(_tr.message("log.run_transfer.same_dir", verb=_shown_verb(kind.capitalize())))
             return True
 
         def on_complete(result: dict) -> None:
@@ -13429,11 +13379,11 @@ class XeFMApp:
         verb = "Copy" if kind == "copy" else "Move"
         src_pane = self.active_pane()
         if kind == "move" and self._is_archive(src_pane["path"]):
-            self.log_info("Cannot move out of an archive — use copy instead")
+            self.log_info(_tr.message("log.transfer_to_path.cannot_move_out_of_an_archive_use_copy_i"))
             return True
         targets = self._selected_or_focused(src_pane)
         if not targets:
-            self.log_info(f"No file to {kind}")
+            self.log_info(_tr.message("log.transfer.no_file", verb=_shown_verb(kind.capitalize())))
             return True
         current = str(src_pane["path"])
 
@@ -13503,10 +13453,10 @@ class XeFMApp:
         pane = self.active_pane()
         targets = self._selected_or_focused(pane)
         if not targets:
-            self.log_info("No file to delete")
+            self.log_info(_tr.message("log.delete.no_file_to_delete"))
             return True
         if any(self._is_archive(t) for t in targets):
-            self.log_info("Cannot delete inside a read-only archive")
+            self.log_info(_tr.message("log.delete.cannot_delete_inside_a_read_only_archive"))
             return True
 
         to_trash = not permanent and all(trash.available(t) for t in targets)
@@ -14236,14 +14186,14 @@ class XeFMApp:
         pane = self.active_pane()
         sources = self._selected_or_focused(pane)
         if not sources:
-            self.log_info("No files to archive")
+            self.log_info(_tr.message("log.create_archive.no_files_to_archive"))
             return True
         if any(self._is_archive(s) for s in sources):
-            self.log_info("Cannot archive files that live inside a read-only archive")
+            self.log_info(_tr.message("log.create_archive.cannot_archive_files_that_live_inside_a"))
             return True
         dest_dir = self.pm.get_inactive_pane()["path"]
         if self._is_archive(dest_dir):
-            self.log_info("Cannot create an archive inside a read-only archive")
+            self.log_info(_tr.message("log.create_archive.cannot_create_an_archive_inside_a_read_o"))
             return True
         # Prefill a single item's name plus a dot, ready for the extension.
         initial = ""
@@ -14264,8 +14214,7 @@ class XeFMApp:
                     # read-only format like rar, or a libarchive whose 7z writer
                     # is missing. Better to say so than to append ".tar.gz" to a
                     # name the user clearly meant as something else.
-                    self.log_info(f"Cannot create {readable} archives — "
-                                  f"XeFM reads that format but cannot write it")
+                    self.log_info(_tr.message("log.create_archive.cannot_create_archives_xefm_reads_that_f", readable=readable))
                     self.panel.render()
                     return
                 name += ".tar.gz"  # no recognised extension → default to .tar.gz
@@ -14306,13 +14255,14 @@ class XeFMApp:
 
                 def on_done(res: dict) -> None:
                     if res.get("cancelled"):
-                        tail = f" — {name} removed" if res.get("removed") else ""
-                        self.log_info(f"Archive creation cancelled{tail}")
+                        self.log_info(_tr.message("log.create_archive.cancelled_removed", name=name)
+                                      if res.get("removed") else
+                                      _tr.message("log.create_archive.cancelled"))
                     elif res.get("error") is not None:
-                        self.log_info(f"Archive creation failed: {res['error']}")
+                        self.log_info(_tr.message("log.create_archive.archive_creation_failed", error=res['error']))
                     else:
                         self.log_info(
-                            f"Created {name} ({res.get('added', 0)} file(s)) in {dest_dir}")
+                            _tr.message("log.create_archive.created_file_s_in", name=name, get=res.get('added', 0), dest_dir=dest_dir))
                     self._relist(self.pm.get_inactive_pane())
                     self.panel.render()
 
@@ -14357,14 +14307,14 @@ class XeFMApp:
         why the caller then needs to redraw)."""
         targets = self._selected_or_focused(self.active_pane())
         if not targets:
-            self.log_info("No file to extract")
+            self.log_info(_tr.message("log.extract_archive.no_file_to_extract"))
             return True
         if any(self._is_archive(t) for t in targets):
-            self.log_info("Cannot extract an archive nested inside another archive")
+            self.log_info(_tr.message("log.extract_archive.cannot_extract_an_archive_nested_inside"))
             return True
         dest_dir = self.pm.get_inactive_pane()["path"]
         if self._is_archive(dest_dir):
-            self.log_info("Cannot extract into a read-only archive")
+            self.log_info(_tr.message("log.extract_archive.cannot_extract_into_a_read_only_archive"))
             return True
 
         plan: list[tuple] = []    # (entry, target, fmt) — what will be extracted
@@ -14386,11 +14336,10 @@ class XeFMApp:
             # A single target keeps its own diagnosis — it says *why* that file
             # cannot be extracted, which a count would throw away.
             self.log_info(skipped[0][1] if len(skipped) == 1 else
-                          f"None of the {len(skipped)} selected items is an archive")
+                          _tr.message("log.extract.none_archive", count=len(skipped)))
             return True
         if skipped:
-            self.log_info(f"Skipping {len(skipped)} selected item(s) "
-                          f"that are not archives")
+            self.log_info(_tr.message("log.extract_archive.skipping_selected_item_s_that_are_not_ar", count=len(skipped)))
         single = len(plan) == 1
 
         def password_prompt(entry, error: str | None):
@@ -14549,12 +14498,11 @@ class XeFMApp:
             def on_done(res: dict) -> None:
                 for entry, exc in res.get("failures") or []:
                     if isinstance(exc, NotImplementedError):
-                        self.log_info(f"Cannot extract {entry.name}: "
-                                      f"its encryption is not supported")
+                        self.log_info(_tr.message("log.extract_archive.cannot_extract_its_encryption_is_not_sup", name=entry.name))
                     elif single:
-                        self.log_info(f"Extraction failed: {exc}")
+                        self.log_info(_tr.message("log.extract_archive.extraction_failed", exc=exc))
                     else:
-                        self.log_info(f"Extraction failed for {entry.name}: {exc}")
+                        self.log_info(_tr.message("log.extract_archive.extraction_failed_for", name=entry.name, exc=exc))
                 done = res.get("done", 0)
                 entries = res.get("entries", 0)
                 if res.get("cancelled"):
@@ -14563,16 +14511,15 @@ class XeFMApp:
                     if not single:
                         detail.append(f"{done} of {len(plan)} archive(s) extracted")
                     if partial is not None:
-                        detail.append(f"{partial.name}/ is partly written")
-                    self.log_info("Extraction cancelled" +
-                                  (" — " + ", ".join(detail) if detail else ""))
+                        detail.append(_tr.label("log.extract.partly_written", name=partial.name))
+                    self.log_info(_tr.message("log.extract.cancelled_detail", detail=_i18n.join(", ", detail)) if detail
+                                  else _tr.message("log.extract.cancelled"))
                 elif done and single:
                     entry, target, _ = plan[0]
                     self.log_info(
-                        f"Extracted {entry.name} → {target.name}/ ({entries} entries)")
+                        _tr.message("log.extract_archive.extracted_entries", name=entry.name, name2=target.name, entries=entries))
                 elif done:
-                    self.log_info(f"Extracted {done} archive(s) → {dest_dir} "
-                                  f"({entries} entries)")
+                    self.log_info(_tr.message("log.extract_archive.extracted_archive_s_entries", done=done, dest_dir=dest_dir, entries=entries))
                 self._relist(self.pm.get_inactive_pane())
                 self.panel.render()
 
@@ -14635,10 +14582,10 @@ class XeFMApp:
                 # The item count only exists once the (async) listing lands, so
                 # the summary is logged from there — and redrawn by the same pump.
                 self._apply_filter(pane, pattern, on_count=lambda count:
-                                   self.log_info(f"Filter '{name}': {count} item(s)"))
+                                   self.log_info(_tr.message("log.apply.filter_item_s", name=name, count=count)))
             else:
                 self._apply_filter(pane, pattern)
-                self.log_info("Filter cleared")
+                self.log_info(_tr.message("log.apply.filter_cleared"))
             self.panel.render()
 
         def text_of(value) -> str:
@@ -14915,9 +14862,9 @@ class XeFMApp:
                 return False
             self.state_manager.set_state(_FILTER_HISTORY_KEY, kept)
         except Exception as e:
-            self.log_info(f"Could not update filter history: {e}")
+            self.log_info(_tr.message("log.forget_filter_pattern.could_not_update_filter_history", e=e))
             return False
-        self.log_info(f"Removed from filter history: {pattern}")
+        self.log_info(_tr.message("log.forget_filter_pattern.removed_from_filter_history", pattern=pattern))
         return True
 
     def _filter_history(self) -> list[str]:
@@ -15006,7 +14953,7 @@ class XeFMApp:
                 target_dir, target_name = target, None
             else:
                 target_dir, target_name = target.parent, target.name
-            self.log_info(f"Jumped to: {target}")
+            self.log_info(_tr.message("log.jump_to_path.jumped_to", target=target))
             self._go_to_dir(pane, target_dir, target_name)  # renders
 
         # Prefill with the current path plus a trailing separator, ready to type
@@ -15044,12 +14991,12 @@ class XeFMApp:
         pane = self.active_pane()
         other = self.pm.get_inactive_pane()
         if not pane["files"]:
-            self.log_info("No items to compare")
+            self.log_info(_tr.message("log.compare_selection.no_items_to_compare"))
             return
 
         def on_result(criteria) -> None:
             if criteria is None:
-                self.log_info("Compare & select cancelled")
+                self.log_info(_tr.message("log.on_result.compare_select_cancelled"))
             elif criteria.needs_content:
                 self._compare_with_content(pane, other, criteria)
                 return  # the task drives its own redraw
@@ -15136,7 +15083,7 @@ class XeFMApp:
 
         def on_done(res: dict) -> None:
             if res.get("cancelled"):
-                self.log_info("Compare & select cancelled")
+                self.log_info(_tr.message("log.compare_with_content.compare_select_cancelled"))
             elif res.get("result") is not None:
                 self._apply_compare_result(pane, criteria, res["result"])
             self.panel.render()
@@ -15152,16 +15099,24 @@ class XeFMApp:
             pane["selected_files"].update(result.paths)
 
         if result.total == 0:
-            self.log_info("Compare & select: no matching items")
+            self.log_info(_tr.message("log.apply_compare_result.compare_select_no_matching_items"))
             return
         parts = []
         if result.files:
-            parts.append(f"{result.files} file{'s' if result.files != 1 else ''}")
+            parts.append(_tr.label("log.compare.files_one" if result.files == 1 else
+                                   "log.compare.files_many", count=result.files))
         if result.dirs:
-            parts.append(f"{result.dirs} director{'ies' if result.dirs != 1 else 'y'}")
-        verb = "Selected" if criteria.mode == "replace" else "Added"
-        self.log_info(f"{verb} {result.total} item{'s' if result.total != 1 else ''} "
-                      f"({' and '.join(parts)})")
+            parts.append(_tr.label("log.compare.dirs_one" if result.dirs == 1 else
+                                   "log.compare.dirs_many", count=result.dirs))
+        what = (_tr.label("log.compare.and", first=parts[0], second=parts[1])
+                if len(parts) == 2 else "".join(parts))
+        n = result.total
+        if criteria.mode == "replace":
+            self.log_info(_tr.message("log.compare.selected_one" if n == 1 else
+                                      "log.compare.selected_many", count=n, what=what))
+        else:
+            self.log_info(_tr.message("log.compare.added_one" if n == 1 else
+                                      "log.compare.added_many", count=n, what=what))
 
     #: Help layout: (section title, [(action, description)]). Only actions the
     #: PuiKit port actually handles are listed, so the help never promises a
@@ -15398,7 +15353,7 @@ class XeFMApp:
         name = unquote(url[len(_ACTION_LINK):])
         action = _action_registry.resolve(_ctx.FILER, name)
         if action is None:
-            self.log_info(f"No action named '{name}'")
+            self.log_info(_tr.message("log.follow_action_link.no_action_named", name=name))
         else:
             # Over the dialog the link is in — the topmost layer, since only it
             # takes events — so the page is inset and dims the help behind it.
@@ -15833,9 +15788,9 @@ class XeFMApp:
         """Open ``url`` in the browser. A terminal backend cannot launch one,
         so PuiKit copies the link instead and the log says where it went."""
         if self.panel.open_url(url):
-            self.log_info(f"Opened {what} in the browser")
+            self.log_info(_tr.message("log.open_link.opened_in_the_browser", what=what))
         else:
-            self.log_info(f"Copied the link to {what} to the clipboard: {url}")
+            self.log_info(_tr.message("log.open_link.copied_the_link_to_to_the_clipboard", what=what, url=url))
         self.panel.render()
 
     def open_documentation(self) -> None:
@@ -15860,13 +15815,13 @@ class XeFMApp:
         """Ask PyPI for a newer XeFM, on a worker thread, and say what to do
         about it. Only when the user asks: XeFM never looks on its own."""
         if not updates.offers_update_check():
-            self.log_info("The Microsoft Store keeps this XeFM up to date")
+            self.log_info(_tr.message("log.check_for_updates.the_microsoft_store_keeps_this_xefm_up_t"))
             return
         if self._update_check_busy:
-            self.log_info("Check for Updates is already running")
+            self.log_info(_tr.message("log.check_for_updates.check_for_updates_is_already_running"))
             return
         self._update_check_busy = True
-        self.log_info("Checking for a newer XeFM…")
+        self.log_info(_tr.message("log.check_for_updates.checking_for_a_newer_xefm"))
 
         def worker() -> None:
             try:
@@ -15881,18 +15836,18 @@ class XeFMApp:
     def _show_update_check(self, outcome) -> None:
         self._update_check_busy = False
         if isinstance(outcome, Exception):
-            self.log_info(f"Check for Updates failed: {outcome}")
+            self.log_info(_tr.message("log.show_update_check.check_for_updates_failed", outcome=outcome))
             show_message_box(self.panel, _tr.message("dlg.show_update_check.message", outcome=outcome),
                              title=_tr.title("dlg.show_update_check.title2"), icon="warning")
             self.panel.render()
             return
         if not outcome.available:
-            self.log_info(f"XeFM {outcome.current} is the latest version")
+            self.log_info(_tr.message("log.show_update_check.xefm_is_the_latest_version", current=outcome.current))
             show_message_box(self.panel, _tr.message("dlg.show_update_check.message2", current=outcome.current),
                              title=_tr.title("dlg.show_update_check.title3"), icon="info")
             self.panel.render()
             return
-        self.log_info(f"XeFM {outcome.latest} is available (this is {outcome.current})")
+        self.log_info(_tr.message("log.show_update_check.xefm_is_available_this_is", latest=outcome.latest, current=outcome.current))
         body = (f"XeFM **{outcome.latest}** is available. This is {outcome.current}.\n\n"
                 + updates.upgrade_instructions(outcome.kind, outcome.latest))
 
@@ -16071,7 +16026,7 @@ class XeFMApp:
 
     def _copy_dir_path(self, pane: dict) -> None:
         self._set_text_clipboard(str(pane["path"]))
-        self.log_info(f"Copied path to clipboard: {pane['path']}")
+        self.log_info(_tr.message("log.copy_dir_path.copied_path_to_clipboard", path=pane['path']))
 
     def _open_dir_in_os(self, pane: dict) -> None:
         """Open the pane's directory in the OS file manager (Finder / Explorer
@@ -16086,9 +16041,9 @@ class XeFMApp:
             else:
                 subprocess.run(["xdg-open", path], check=True)
         except Exception as exc:
-            self.log_info(f"Failed to open {path}: {exc}")
+            self.log_info(_tr.message("log.open_dir_in_os.failed_to_open", path=path, exc=exc))
         else:
-            self.log_info(f"Opened {path} in the file manager")
+            self.log_info(_tr.message("log.open_dir_in_os.opened_in_the_file_manager", path=path))
 
     def _start_drag(self, pane_name: str, index: int, event) -> None:
         """A file row was dragged out: export it (or the whole selection, when the
@@ -16110,7 +16065,7 @@ class XeFMApp:
             entries = [dragged]
         paths = [str(f) for f in entries if self._is_local(f)]
         if not paths:
-            self.log_info("Only local files can be dragged out")
+            self.log_info(_tr.message("log.start_drag.only_local_files_can_be_dragged_out"))
             return
         # Remember which pane this drag came from *before* starting the session:
         # the TUI clipboard fallback fires on_complete synchronously, which would
@@ -16137,7 +16092,8 @@ class XeFMApp:
             return
         if operation and operation != "none":
             n = len(paths)
-            self.log_info(f"Dragged {n} item{'' if n == 1 else 's'} out ({operation})")
+            self.log_info(_tr.message("log.drag.out_move_one" if n == 1 else "log.drag.out_move_many", count=n) if operation == "move"
+                          else _tr.message("log.drag.out_copy_one" if n == 1 else "log.drag.out_copy_many", count=n))
             if operation == "move":
                 # The receiver moved them (Finder does the move itself), so the
                 # source listing is stale.
@@ -16362,7 +16318,7 @@ class XeFMApp:
             elif (action is None and event.key == "escape"
                     and self._quick_view is not None):
                 self._close_quick_view()
-                self.log_info("Quick view closed")
+                self.log_info(_tr.message("log.on_event.quick_view_closed"))
                 self.panel.render()
             elif action is None and self._type_ahead(event):
                 self.panel.render()

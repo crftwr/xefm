@@ -70,6 +70,18 @@ logger = getLogger("FileOp")
 #: Operation kind -> (verb label, progress-manager op type).
 _VERB = {"copy": "Copy", "move": "Move", "delete": "Delete", "duplicate": "Duplicate",
          "trash": "Trash"}
+#: What each ``_VERB`` reads as on screen (#882); ``_VERB`` itself is English,
+#: the key callers pass around.
+_VERB_IDS = {"Copy": _ids.label("op.verb.copy"), "Move": _ids.label("op.verb.move"),
+             "Delete": _ids.label("op.verb.delete"), "Duplicate": _ids.label("op.verb.duplicate"),
+             "Trash": (_ids.label("op.verb.trash_recycle_bin") if sys.platform == "win32"
+                       else _ids.label("op.verb.trash"))}
+
+
+def shown_verb(verb: str) -> str:
+    """``verb`` (``"Copy"``, ``"Move"``, …) in the language in force."""
+    ident = _VERB_IDS.get(verb)
+    return _tr.label(ident) if ident else verb
 def _home_short(path) -> str:
     """``path`` as the jobs list shows it: under the home directory as ``~``."""
     text = str(path)
@@ -410,7 +422,7 @@ class FileOperationService:
         / ``errors`` / ``items`` counts, over copies and deletions together."""
         if not copies and not deletes:
             if log is not None:
-                log("Nothing to sync")
+                log(_tr.message("op.nothing_to_sync"))
             return
         task = Task("Sync…", config=self.config, kind="sync")
         task.detail = (f"{len(copies)} cop{'y' if len(copies) == 1 else 'ies'}, "
@@ -479,7 +491,7 @@ class FileOperationService:
                 except Exception as exc:  # noqa: BLE001 — record + go on
                     errors.append(_error(target, exc))
                     if log is not None:
-                        log(f"Sync failed for {target.name}: {exc}")
+                        log(_tr.message("op.sync_failed", name=target.name, error=exc))
                     ok = 0
                 result["items"] += ok
                 result[_outcome(ok, len(errors) > before, collide)] += 1
@@ -505,7 +517,7 @@ class FileOperationService:
         inside the task."""
         if not targets:
             if log is not None:
-                log(f"No file to {kind}")
+                log(_tr.message("op.no_file", verb=shown_verb(_VERB.get(kind, kind))))
             return
         verb = _VERB[kind]
 
@@ -581,7 +593,7 @@ class FileOperationService:
             elif _i18n.is_button(label, "dlg.confirm_op.button.background"):
                 go(detached=True)
                 if log is not None:
-                    log(f"{verb} {len(targets)} item(s) in the background")
+                    log(_tr.message("op.in_background", verb=shown_verb(verb), count=len(targets)))
             else:
                 if on_declined is not None:
                     on_declined()
@@ -711,7 +723,7 @@ class FileOperationService:
                     except Exception as exc:  # noqa: BLE001 — unexpected; record + go on
                         errors.append(_error(target, exc))
                         if log is not None:
-                            log(f"{_VERB[kind]} failed for {target.name}: {exc}")
+                            log(_tr.message("op.failed_for", verb=shown_verb(_VERB[kind]), name=target.name, error=exc))
                         ok = 0
                     result["items"] += ok
                     status = _outcome(ok, len(errors) > before, collide)
@@ -755,7 +767,7 @@ class FileOperationService:
                 result.setdefault("targets", []).append(
                     (target, dest_base, "failed", [_error(target, exc)]))
                 if log is not None:
-                    log(f"{_VERB[kind]} failed for {target.name}: {exc}")
+                    log(_tr.message("op.failed_for", verb=shown_verb(_VERB[kind]), name=target.name, error=exc))
                 continue
             kept.append((target, dest_base, overwrite))
         return kept
@@ -899,7 +911,7 @@ class FileOperationService:
                 errors.append(_error(target, exc, exc.strerror or str(exc)))
                 return 0
             if log is not None:
-                log(f"Moved to {trash_mod.NAME}: {target}")
+                log(_tr.message("op.moved_to_recycle_bin" if sys.platform == "win32" else "op.moved_to_trash", path=target))
             return 1
         if (kind == "move" and _is_atomic_move(kind, target, dest_dir)
                 and not _merges_into(target, dest_base)):
@@ -1033,7 +1045,7 @@ class FileOperationService:
                 except Exception as exc:  # noqa: BLE001 — unexpected; record + go on
                     terr.append(_error(target, exc))
                     if log is not None:
-                        log(f"{_VERB[kind]} failed for {target.name}: {exc}")
+                        log(_tr.message("op.failed_for", verb=shown_verb(_VERB[kind]), name=target.name, error=exc))
                 if kind == "move" and dir_target:
                     # Wait for this target's own files (the pool keeps other
                     # targets' jobs running), then drop the source only if the
@@ -1446,22 +1458,23 @@ def format_op_summary(verb: str, result: dict) -> str:
     items = result.get("items", 0)
     n_err = len(result.get("errors") or [])
     top = done + skipped + failed
-    parts = [f"{done} done"]
+    parts = [_tr.label("op.summary.done", count=done)]
     if skipped:
-        parts.append(f"{skipped} skipped")
+        parts.append(_tr.label("op.summary.skipped", count=skipped))
     if failed:
-        parts.append(f"{failed} failed")
-    summary = f"{verb}: {', '.join(parts)}"
+        parts.append(_tr.label("op.summary.failed", count=failed))
+    summary = _tr.message("op.summary", verb=shown_verb(verb), parts=_i18n.join(", ", parts))
     extra = []
     if items > top:  # nested — the counts above are top-level
-        extra.append(f"{top} top-level items")
-        extra.append(f"{items} items total")
+        extra.append(_tr.label("op.summary.top_level", count=top))
+        extra.append(_tr.label("op.summary.total", count=items))
     if n_err > failed:  # per-file failures beyond any wholesale target failures
-        extra.append(f"{n_err} file{'s' if n_err != 1 else ''} failed")
+        extra.append(_tr.label("op.summary.files_failed_one" if n_err == 1
+                               else "op.summary.files_failed_many", count=n_err))
     if extra:
-        summary += f" ({', '.join(extra)})"
+        summary = _tr.message("op.summary.with_extra", summary=summary, extra=_i18n.join(", ", extra))
     if result.get("cancelled"):
-        summary += " — cancelled"
+        summary = _tr.message("op.summary.cancelled", summary=summary)
     return summary
 
 
@@ -1477,17 +1490,26 @@ def format_op_errors(verb: str, result: dict, limit: int = 12, *,
         return None
     shown = errors[:limit]
     holders = result.get("holders") or {}
-    lines = [f"**{verb}** failed for {len(errors)} item(s):", ""]
+    lines = [_tr.message("op.errors.head", verb=shown_verb(verb), count=len(errors)), ""]
     for name, msg in shown:
         lines.append(f"- {_code(name)} — {msg}")
         users = holders.get(name)
         if users:
-            lines.append(f"  - In use by {md_escape(file_users.describe(users))}")
+            lines.append("  - " + _tr.message("op.errors.in_use_by",
+                                              users=md_escape(file_users.describe(users))))
     if len(errors) > len(shown):
-        lines.append(f"- …and {len(errors) - len(shown)} more")
+        lines.append("- " + _tr.label("op.errors.and_more", count=len(errors) - len(shown)))
     if retry:
-        lines += ["", "Close the programs that have them open, then **Retry**."]
+        lines += ["", _tr.message("op.errors.retry", button=_tr.button("dlg.report_op_failures.button.retry"))]
     return "\n".join(lines)
+
+
+#: The ``[message]`` ID stem for each past-tense verb :func:`_log_op` takes.
+_PAST_IDS = {"Copied": "copied", "Moved": "moved", "Duplicated": "duplicated"}
+# Named literally so the catalog check counts them (each is built from the stem).
+_LOG_OP_IDS = (_ids.message("op.log.copied"), _ids.message("op.log.copied_renamed"),
+               _ids.message("op.log.moved"), _ids.message("op.log.moved_renamed"),
+               _ids.message("op.log.duplicated"), _ids.message("op.log.duplicated_renamed"))
 
 
 def _log_op(log, verb: str, src: Path, dest: Path) -> None:
@@ -1497,10 +1519,12 @@ def _log_op(log, verb: str, src: Path, dest: Path) -> None:
     ` (N)` result is visible."""
     if log is None:
         return
+    key = _PAST_IDS.get(verb, "copied")
     if src.name == dest.name:
-        log(f"{verb} '{dest.name}': {src.parent} → {dest.parent}")
+        log(_tr.message("op.log." + key, name=dest.name, src=str(src.parent), dest=str(dest.parent)))
     else:
-        log(f"{verb} '{src.name}' → '{dest.name}': {src.parent} → {dest.parent}")
+        log(_tr.message("op.log." + key + "_renamed", name=src.name, new=dest.name,
+                        src=str(src.parent), dest=str(dest.parent)))
 
 
 def _log_kept(log, overwrite: Any, src: Path) -> None:
@@ -1512,15 +1536,15 @@ def _log_kept(log, overwrite: Any, src: Path) -> None:
     older = (isinstance(overwrite, OverwriteOlder)
              or (isinstance(overwrite, _Collide) and overwrite.mode == "older"))
     if older:
-        log(f"Kept '{src.name}': the destination's copy is not older")
+        log(_tr.message("op.log.kept", name=src.name))
     else:
-        log(f"Skipped '{src.name}': it exists at the destination")
+        log(_tr.message("op.log.skipped", name=src.name))
 
 
 def _log_del(log, path: Path) -> None:
     """Log one delete compactly: the name once, then its directory."""
     if log is not None:
-        log(f"Deleted '{path.name}': {path.parent}")
+        log(_tr.message("op.log.deleted", name=path.name, folder=str(path.parent)))
 
 
 class CloseGate:
