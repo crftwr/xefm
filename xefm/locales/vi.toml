@@ -298,6 +298,7 @@
 "search_dialog.title.index" = "Tìm bằng {engine}"
 "sort_dialog.title" = "Sắp xếp theo"
 "tips_dialog.title" = "Mẹo trong ngày"
+"ext_install.cannot_install" = "Không cài được {name}"
 
 [action]
 "common.quit" = "Thoát XeFM, hoặc đóng trình xem đang mở"
@@ -1155,6 +1156,7 @@
 "log.paste.from_other_app" = "từ ứng dụng khác"
 "log.files_label" = "{count} tệp"
 "op.verb.trash_recycle_bin" = "Thùng rác"
+"ext_install.nothing" = "(không có)"
 
 [message]
 "help.libarchive_missing" = "7z, RAR, ISO, CAB, cpio và RPM do **libarchive** cung cấp, nhưng ở đây không có ({reason})."
@@ -1614,6 +1616,13 @@
 "log.step_history.nothing_forward" = "Không có chỗ để tiến tới"
 "log.create_archive.cancelled" = "Đã hủy tạo tệp nén"
 "log.create_archive.cancelled_removed" = "Đã hủy tạo tệp nén — đã xóa {name}"
+"ext_install.pypi" = "Khi cài cũng sẽ tải các gói Python của nó từ PyPI."
+"ext_install.asks" = "{asker} yêu cầu cài gói này."
+"ext_install.from" = "Từ {source}"
+"ext_install.permissions" = "Tiện ích mở rộng chạy trong XeFM với quyền của bạn."
+"ext_list.none" = "Không có gói tiện ích mở rộng trong {path}"
+"ext_list.check_updates" = "{item} ({menu}) tìm phiên bản mới hơn."
+"ext_list.manage" = "Quản lý chúng từ shell bằng `xefm ext list | install | uninstall | enable | disable | outdated | upgrade`."
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "Cập nhật"

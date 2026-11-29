@@ -298,6 +298,7 @@
 "search_dialog.title.index" = "Rechercher avec {engine}"
 "sort_dialog.title" = "Trier par"
 "tips_dialog.title" = "Astuce du jour"
+"ext_install.cannot_install" = "{name} ne peut pas être installé"
 
 [action]
 "common.quit" = "Quitter XeFM, ou fermer la visionneuse ouverte"
@@ -1155,6 +1156,7 @@
 "log.paste.from_other_app" = "depuis une autre app"
 "log.files_label" = "{count} fichiers"
 "op.verb.trash_recycle_bin" = "Corbeille"
+"ext_install.nothing" = "(rien)"
 
 [message]
 "help.libarchive_missing" = "7z, RAR, ISO, CAB, cpio et RPM sont fournis par **libarchive**, qui n’est pas disponible ici ({reason})."
@@ -1614,6 +1616,13 @@
 "log.step_history.nothing_forward" = "Rien vers quoi avancer"
 "log.create_archive.cancelled" = "Création de l’archive annulée"
 "log.create_archive.cancelled_removed" = "Création de l’archive annulée — {name} supprimé"
+"ext_install.pypi" = "L’installation télécharge aussi ses paquets Python depuis PyPI."
+"ext_install.asks" = "{asker} demande à installer ce paquet."
+"ext_install.from" = "Depuis {source}"
+"ext_install.permissions" = "Les extensions s’exécutent dans XeFM avec vos droits."
+"ext_list.none" = "Aucun paquet d’extension dans {path}"
+"ext_list.check_updates" = "{item} ({menu}) cherche des versions plus récentes."
+"ext_list.manage" = "Gérez-les depuis un shell avec `xefm ext list | install | uninstall | enable | disable | outdated | upgrade`."
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "Mettre à jour"

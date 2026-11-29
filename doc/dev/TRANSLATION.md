@@ -140,7 +140,9 @@ the table it sits in, in `xefm/locales/ja.toml`:
 | `title` | dialog and window titles | noun form: コマンドパレット |
 | `label` | field labels, column headers, short names | noun form: ファイル名, 更新日時 |
 | `action` | an action's one-line description | short form, no です・ます: 選択項目を反対側のペインへコピー, フォルダータブを閉じる |
-| `message` | status, log and notification sentences | です・ます: 3 個のファイルをコピーしました |
+| `message` | status and notification sentences in dialogs | です・ます: 3 個のファイルをコピーしました |
+| `message` `log.*` `op.*` | lines in the log pane | 体言止め, 「対象: 内容」, 件数は「{count} 件」: 上へ: {path} / コピー: 3 件 / 展開できない: {name} — 未対応の暗号化 |
+| `tip`, `details` | Tip of the Day, action help pages (may be left out) | です・ます, as `doc/` |
 | `prompt` | questions a dialog asks | です・ます: 上書きしますか？ |
 
 - Short form: end on the noun where the verb is a する-noun (コピー, 選択,

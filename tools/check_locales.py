@@ -29,6 +29,8 @@ def wanted() -> dict[str, set[str]]:
         for action in actions.registry.actions(context):
             if action.source == "builtin" and action.context == context:
                 found.setdefault("action", set()).add(i18n.action_id(action.name, context))
+                if action.details:
+                    found.setdefault("details", set()).add(action.name)
     return found
 
 

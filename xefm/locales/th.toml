@@ -298,6 +298,7 @@
 "search_dialog.title.index" = "ค้นหาด้วย {engine}"
 "sort_dialog.title" = "เรียงตาม"
 "tips_dialog.title" = "เคล็ดลับประจำวัน"
+"ext_install.cannot_install" = "ติดตั้ง {name} ไม่ได้"
 
 [action]
 "common.quit" = "ออกจาก XeFM หรือปิดโปรแกรมดูที่เปิดอยู่"
@@ -1155,6 +1156,7 @@
 "log.paste.from_other_app" = "จากแอปอื่น"
 "log.files_label" = "{count} ไฟล์"
 "op.verb.trash_recycle_bin" = "ถังรีไซเคิล"
+"ext_install.nothing" = "(ไม่มี)"
 
 [message]
 "help.libarchive_missing" = "7z, RAR, ISO, CAB, cpio และ RPM มาจาก **libarchive** ซึ่งไม่มีในที่นี้ ({reason})"
@@ -1614,6 +1616,13 @@
 "log.step_history.nothing_forward" = "ไม่มีที่ให้ไปข้างหน้า"
 "log.create_archive.cancelled" = "ยกเลิกการสร้างไฟล์บีบอัดแล้ว"
 "log.create_archive.cancelled_removed" = "ยกเลิกการสร้างไฟล์บีบอัดแล้ว — ลบ {name} แล้ว"
+"ext_install.pypi" = "การติดตั้งจะดาวน์โหลดแพ็กเกจ Python ของส่วนขยายนี้จาก PyPI ด้วย"
+"ext_install.asks" = "{asker} ขอติดตั้งแพ็กเกจนี้"
+"ext_install.from" = "จาก {source}"
+"ext_install.permissions" = "ส่วนขยายทำงานใน XeFM ด้วยสิทธิ์ของคุณ"
+"ext_list.none" = "ไม่มีแพ็กเกจส่วนขยายใน {path}"
+"ext_list.check_updates" = "{item} ({menu}) ค้นหารุ่นที่ใหม่กว่า"
+"ext_list.manage" = "จัดการจากเชลล์ด้วย `xefm ext list | install | uninstall | enable | disable | outdated | upgrade`"
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "อัปเดต"

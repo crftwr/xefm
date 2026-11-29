@@ -48,6 +48,8 @@ def _wanted() -> dict[str, set[str]]:
         for action in actions.registry.actions(context):
             if action.source == "builtin" and action.context == context:
                 descriptions.add(i18n.action_id(action.name, context))
+                if action.details:
+                    wanted.setdefault("details", set()).add(action.name)
     return wanted
 
 
@@ -544,17 +546,20 @@ def test_every_language_builds_the_menus_without_a_bare_id(tag):
 
 @pytest.mark.parametrize("tag", LANGUAGES)
 def test_every_catalog_covers_exactly_the_english_ids(tag):
-    """Every language translates every ID of en.toml, of every kind, and
+    """Every language translates every ID of en.toml, of every kind but the
+    long-form ones (``i18n.PARTIAL_KINDS``: tips, action help pages), and
     nothing else - the policy is "translate all every time", so a release
-    never ships a screen that mixes in English. Runs in the release test
-    (make tag), with ``make check-locales STRICT=1`` before it."""
+    never ships a dialog or a menu that mixes in English. Runs in the release
+    test (make tag), with ``make check-locales STRICT=1`` before it."""
     english = i18n.read_source(i18n.CORE_LOCALES)
     tables, problems = i18n.read_catalog(i18n.CORE_LOCALES / f"{tag}.toml")
     assert problems == []
-    want = {(kind, ident) for kind, table in english.items() for ident in table}
+    want = {(kind, ident) for kind, table in english.items() for ident in table
+            if kind not in i18n.PARTIAL_KINDS}
     have = {(kind, ident) for kind, table in tables.items() for ident in table}
     assert not want - have, f"{tag} lacks: {sorted(want - have)[:10]}"
-    assert not have - want, f"{tag} has IDs en.toml does not: {sorted(have - want)[:10]}"
+    known = {(kind, ident) for kind, table in english.items() for ident in table}
+    assert not have - known, f"{tag} has IDs en.toml does not: {sorted(have - known)[:10]}"
 
 
 def test_a_class_hint_line_follows_the_language(language):
@@ -600,5 +605,17 @@ def test_a_log_line_is_translated_on_screen_and_english_in_the_event_log(languag
     from xefm import file_operations
     language("ja")
     summary = file_operations.format_op_summary("Copy", {"done": 2})
-    assert summary == "コピー: 2 個完了"
+    assert summary == "コピー: 完了 2 件"
     assert i18n.english(summary) == "Copy: 2 done"
+
+
+def test_long_form_text_falls_back_to_english_where_untranslated(language):
+    """Tips and action help pages are partial kinds (#882): Japanese has
+    them, a language that has not translated them yet shows the English."""
+    from xefm import tips
+    language("ja")
+    assert tips.render_tip(0).startswith("### XeFM へようこそ")
+    assert "ファイル一覧では" in i18n.core.details("quit")
+    language("de")
+    assert tips.render_tip(0).startswith("### Welcome to XeFM")
+    assert i18n.core.details("quit").startswith("In the file list")

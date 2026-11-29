@@ -298,6 +298,7 @@
 "search_dialog.title.index" = "Пошук через {engine}"
 "sort_dialog.title" = "Сортування"
 "tips_dialog.title" = "Порада дня"
+"ext_install.cannot_install" = "{name} не можна встановити"
 
 [action]
 "common.quit" = "Вийти з XeFM або закрити відкритий переглядач"
@@ -1155,6 +1156,7 @@
 "log.paste.from_other_app" = "з іншої програми"
 "log.files_label" = "файлів: {count}"
 "op.verb.trash_recycle_bin" = "Кошик"
+"ext_install.nothing" = "(нічого)"
 
 [message]
 "help.libarchive_missing" = "7z, RAR, ISO, CAB, cpio і RPM забезпечує **libarchive**, яка тут недоступна ({reason})."
@@ -1614,6 +1616,13 @@
 "log.step_history.nothing_forward" = "Нікуди йти вперед"
 "log.create_archive.cancelled" = "Створення архіву скасовано"
 "log.create_archive.cancelled_removed" = "Створення архіву скасовано — {name} видалено"
+"ext_install.pypi" = "Встановлення також завантажить його пакети Python із PyPI."
+"ext_install.asks" = "{asker} просить встановити цей пакет."
+"ext_install.from" = "Джерело: {source}"
+"ext_install.permissions" = "Розширення працюють у XeFM з вашими правами."
+"ext_list.none" = "У {path} немає пакетів розширень"
+"ext_list.check_updates" = "{item} ({menu}) шукає новіші версії."
+"ext_list.manage" = "Керуйте ними з оболонки: `xefm ext list | install | uninstall | enable | disable | outdated | upgrade`."
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "Оновити"
