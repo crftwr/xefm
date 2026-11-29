@@ -161,7 +161,25 @@ def _home_trash() -> LocalPath:
     return LocalPath(data) / "Trash"
 
 
+def _android_volume(path: str) -> Optional[str]:
+    """On Android, the shared-storage volume ``path`` is on: its user's root
+    (``/storage/emulated/0``) or a card's (``/storage/1234-ABCD``). FUSE
+    mounts them all under ``/storage``, so the st_dev walk below finds
+    ``/storage/emulated``, where nobody may write."""
+    parts = os.path.realpath(path).split(os.sep)
+    if len(parts) > 3 and parts[1] == "storage":
+        if parts[2] == "emulated" and len(parts) > 4:
+            return os.sep.join(parts[:4])
+        if parts[2] not in ("emulated", "self"):
+            return os.sep.join(parts[:3])
+    return None
+
+
 def _mount_point(path: str) -> str:
+    if sys.platform == "android":
+        volume = _android_volume(path)
+        if volume is not None:
+            return volume
     path = os.path.realpath(os.path.dirname(os.path.abspath(path)) or "/")
     dev = os.lstat(path).st_dev
     while True:
