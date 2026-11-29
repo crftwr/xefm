@@ -254,3 +254,130 @@ def test_typing_opens_it_up_and_folds_it_back(single, app, monkeypatch):
 def test_two_screens_never_fold(app):
     panel = _opened(app)
     assert not panel.single and not panel.compact
+
+
+# --- the window's tabs, per-screen pages, the terminal's and agent's pages ---
+
+def _tap(panel, what):
+    from puikit import Event, EventType
+    _rect, x, y = _centre(panel.view, what)
+    panel._on_event(Event(EventType.MOUSE_DOWN, x=x, y=y, button="left"))
+    panel._on_event(Event(EventType.MOUSE_UP, x=x, y=y, button="left"))
+
+
+def test_the_window_tabs_head_the_panel_and_plus_starts_a_shell(app, monkeypatch):
+    panel = _opened(app)
+    ran = []
+    monkeypatch.setattr(panel, "run", ran.append)
+    assert any(h[4] == ("screen", 0) for h in panel.view._hits)
+    _tap(panel, ("new_session", None))
+    assert ran == ["new_shell"]
+
+
+def test_each_kind_of_screen_has_its_pages_and_keeps_its_page(app, monkeypatch):
+    panel = _opened(app)
+    view = panel.view
+    view.show("operations")
+    assert view.page_id == "operations"
+    files_key = view._screen_key()
+    monkeypatch.setattr(panel, "screen_kind", lambda: "terminal")
+    monkeypatch.setattr(view, "_screen_key", lambda: "term-1")
+    assert view.pages[0] == "keyboard" and "composer" in view.pages and "hosts" in view.pages
+    monkeypatch.setattr(panel, "screen_kind", lambda: "files")
+    monkeypatch.setattr(view, "_screen_key", lambda: files_key)
+    assert view.page_id == "operations"          # the file manager's page, kept
+
+
+def test_the_composer_builds_a_command_and_sends_it_whole(app, monkeypatch):
+    panel = _opened(app)
+    view = panel.view
+    monkeypatch.setattr(panel, "screen_kind", lambda: "terminal")
+    monkeypatch.setattr(view, "_screen_key", lambda: "term-1")
+    sent = []
+    monkeypatch.setattr(panel, "type_text", lambda text, enter=False: sent.append((text, enter)))
+    view.show("composer")
+    panel.render()
+    for value in ("l", "s"):
+        _tap_key(panel, value)
+    assert view.composer == "ls"
+    _tap_key(panel, "enter")
+    assert sent == [("ls", True)] and view.composer == ""
+    _tap_key(panel, "up")                        # history
+    assert view.composer == "ls"
+
+
+def test_sym_types_the_punctuation_shift_does_not_reach(app, monkeypatch):
+    panel = _opened(app)
+    sent = []
+    monkeypatch.setattr(panel, "type_key", sent.append)
+    panel.view.page = control_panel.KEYBOARD_PAGE
+    panel.render()
+    _tap_key(panel, "sym")
+    _tap_key(panel, "e")
+    assert sent[-1].char == "|"
+
+
+def test_an_agents_question_is_answered_from_the_approval_page(app, monkeypatch):
+    panel = _opened(app)
+    view = panel.view
+    pressed = []
+    box = type("Box", (), {"buttons": ("Allow", "Deny"), "press": lambda self, b: pressed.append(b)})()
+    agent_view = object()
+    app.pending_approvals.append({"view": agent_view, "box": box, "buttons": ("Allow", "Deny"),
+                                  "text": "rm -rf build", "tool": "Bash"})
+    monkeypatch.setattr(panel, "screen_kind", lambda: "agent")
+    monkeypatch.setattr(view, "_screen_key", lambda: "agent-1")
+    monkeypatch.setattr(panel, "approvals", lambda: list(app.pending_approvals))
+    panel.render()
+    assert view.page_id == "approval"            # brought forward
+    assert "rm -rf build" in _window_text(panel)
+    target = id(app.pending_approvals[0])
+    _tap(panel, ("approve", (target, "Deny")))
+    assert pressed == ["Deny"]
+
+
+def test_a_job_that_starts_brings_the_activity_page_forward(app, monkeypatch):
+    panel = _opened(app)
+    view = panel.view
+    view.show("operations")
+    monkeypatch.setattr(app.tasks, "background_tasks",
+                        lambda: [type("T", (), {"title": "Copying", "detail": ""})()])
+    panel.render()
+    assert view.page_id == "activity"
+    view.show("operations")
+    panel.render()                               # the same job: not again
+    assert view.page_id == "operations"
+
+
+def test_the_copy_bar_points_the_way_a_copy_goes(app):
+    panel = _opened(app)
+    text = _window_text(panel)
+    assert "Copy →" in text                      # the left pane is active
+    app.pm.active_pane = "right"
+    panel.render()
+    assert "← Copy" in _window_text(panel)
+
+
+def test_a_physical_keyboard_puts_the_one_screen_panel_away(single, app, monkeypatch):
+    panel, sizes = single
+    monkeypatch.setattr(app.backend, "hardware_keyboard", lambda: True, raising=False)
+    panel.render()
+    assert panel.hidden and sizes[-1] == 0
+    monkeypatch.setattr(app.backend, "hardware_keyboard", lambda: False, raising=False)
+    panel.render()
+    assert not panel.hidden and sizes[-1] > 0
+
+
+def test_a_page_chosen_while_text_is_wanted_stays(app, monkeypatch):
+    # A terminal always takes text: the keyboard comes up when that starts,
+    # and another page chosen afterwards is not taken away again.
+    panel = _opened(app)
+
+    class Field:
+        wants_text_input = True
+    monkeypatch.setattr(app.panel, "focused_leaf", lambda: Field())
+    panel.render()
+    assert panel.view.page_id == "keyboard"
+    panel.view.show("activity")
+    panel.render()
+    assert panel.view.page_id == "activity"

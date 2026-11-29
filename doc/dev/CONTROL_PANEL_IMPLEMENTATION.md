@@ -25,6 +25,30 @@ XeFM Pocket, [ANDROID_APP_SYSTEM.md](ANDROID_APP_SYSTEM.md) §3 (crftwr/xefm#105
 main panel. Failure to open (a backend without `multi_window`, a platform
 refusal) is a logged warning and no panel.
 
+## Pages per screen
+
+`PAGE_SETS` gives the pages for what the main window shows - `files`,
+`terminal`, `agent` (`ControlPanel.screen_kind()` from `app._screens.current`)
+- and the view keeps the page index per screen id, so each screen comes back
+on its page. `TYPING_PAGES` (Keyboard, Compose) are never switched away from by
+the panel itself. `_auto_page` brings Activity forward when the background job
+count rises and Approval when a new entry for the agent on screen appears in
+`app.pending_approvals` - once each, so the user can leave. The keyboard comes
+up on the *start* of text input (`_was_wanting`), so a terminal, which always
+takes text, does not pin it.
+
+Approval answers through the same dialog: `_agent_chat_ask` records
+`{"view", "box", "buttons", "text", "tool"}` and the page calls
+`MessageBox.press(label)` (PuiKit), which closes the dialog and runs its
+`on_result`. Hosts reads `~/.ssh/config` (`SSHConfigParser`) and opens
+`XeFMApp.open_ssh_session(host)`; tmux buttons send Ctrl-B and a key; SSH Key
+runs `ssh-keygen` when there is no key. The keyboard's IME key calls
+`backend.set_soft_keyboard()` (PuiKit, guarded).
+
+A screen or a physical keyboard coming or going is a RESIZE from PuiKit:
+`render()` reopens the window when `single_touch_screen()` changed, and hides
+it on one screen while `backend.hardware_keyboard()` is true.
+
 ## Pages are a table
 
 `PAGES` lists each page's id, its tab label ID and its button rows; a button is

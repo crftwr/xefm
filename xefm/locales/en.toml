@@ -311,6 +311,7 @@
 "drives.eject" = "Eject"
 "ext_install.cannot_install" = "{name} cannot be installed"
 "control_panel.title" = "Control Panel"
+"control_panel.ssh_key" = "SSH Key"
 
 [action]
 "common.quit" = "Quit XeFM — or close the open viewer"
@@ -1188,10 +1189,17 @@
 "notify.task.failed" = "Failed"
 "notify.task.cancelled" = "Cancelled"
 "control_panel.page.keyboard" = "Keyboard"
+"control_panel.page.composer" = "Compose"
+"control_panel.page.hosts" = "Hosts"
+"control_panel.page.approval" = "Approval"
+"control_panel.no_hosts" = "No hosts in ~/.ssh/config"
+"control_panel.no_approvals" = "Nothing waiting on an answer"
+"control_panel.more_approvals" = "{count} more waiting"
 "control_panel.selected" = "{count} selected"
 "control_panel.no_jobs" = "No background jobs"
 
 [message]
+"control_panel.ssh_key" = "The public key, now on the clipboard - add it to the server's ~/.ssh/authorized_keys:\n\n`{key}`\n\n({path})"
 "help.libarchive_missing" = "7z, RAR, ISO, CAB, cpio and RPM come from **libarchive**, which is not available here ({reason})."
 "help.libarchive_using" = "Using {details} — `{path}`."
 "action_page.no_keys" = "**Keys:** none — bind one under `KEY_BINDINGS` in config.py"
@@ -1737,6 +1745,18 @@
 "control_panel.commands" = "Commands"
 "control_panel.more" = "▲ More"
 "control_panel.less" = "▼"
+"control_panel.back" = "◀ Back"
+"control_panel.forward" = "Forward ▶"
+"control_panel.copy_right" = "Copy →"
+"control_panel.copy_left" = "← Copy"
+"control_panel.send" = "Send"
+"control_panel.tmux_new" = "tmux New"
+"control_panel.tmux_prev" = "◀ Window"
+"control_panel.tmux_next" = "Window ▶"
+"control_panel.tmux_split" = "Split"
+"control_panel.tmux_detach" = "Detach"
+"control_panel.ssh_key" = "SSH Key"
+"control_panel.ok" = "OK"
 
 [prompt]
 "dlg.agent_chat_close_request.message" = "{name} is working. Stop it and close the session?"

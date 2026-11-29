@@ -29,48 +29,56 @@ class Config:
 
 The setting is read at start.
 
+## The window's tabs
+
+Along the top: the file manager and each session (a shell, a program, an AI
+agent), the one on screen highlighted. Tap one to show it on the main screen;
+**+** starts a shell. On a gamepad, L1 and R1 pressed on their own step through
+them.
+
 ## Pages
 
-Swipe left or right to turn the page, or tap a page's name along the top. The
-dots along the bottom show which page is showing.
+Under the tabs, the pages for what is on screen. Swipe left or right to turn
+the page, or tap a page's name. The dots along the bottom show which page is
+showing. Each screen keeps the page you left it on.
+
+The file manager:
 
 **Navigate** — the two panes side by side, as they stand above: the folder each
 one shows (the active pane's in the accent color), the item under its cursor,
 and how many items are selected. Tap the other pane's column to make it the
 active one. Below them: **↑ Up**, **↓ Down**, **Open**, **Parent**, **Select**
-(toggle the item and move down) and **Switch Pane**.
+(toggle the item and move down), **Switch Pane**, **◀ Back** and **Forward ▶**
+(the folder history), and the copy bar, **Copy →** or **← Copy**, pointing the
+way a copy goes.
 
 **Operate** — **Copy** and **Move** (to the other pane), **Rename**, **Delete**,
 **New Folder**, **View**, **Edit**, **Terminal** and **Jobs**.
 
 **Activity** — the [background jobs](BACKGROUND_JOBS_FEATURE.md) that are
 running (tap one to open the jobs list), and under them the log. A dot after
-the page's name means an error or a warning arrived since you last looked.
+the page's name means an error or a warning arrived since you last looked. When
+a job starts, this page comes forward by itself.
 
 **Keyboard** — XeFM's own keyboard, typing into whatever has focus in the main
-window: a rename, a search, the terminal. It comes up by itself while something
-there takes typed text, and goes back to the page you were on when it stops.
-**Shift**, **Ctrl** and **Alt** apply to the next key only.
+window: a rename, a search, the terminal. It comes up by itself when something
+there starts taking typed text, and goes back to the page you were on when it
+stops; over a text field it shows what the field holds. **Shift**, **Ctrl**,
+**Alt** and **Sym** apply to the next key only: **Sym** turns the letter keys
+into the punctuation a shell needs (`|`, `~`, `{`, `}`, `[`, `]`, ...). **あ**
+brings up the system's own keyboard, for kana-kanji conversion and other input
+methods; tap it again to put it away.
 
-## On a single screen
+A terminal: **Keyboard** first, then **Compose** - build a command on the
+keyboard and **Send** it whole (↑ and ↓ bring back the ones sent before) -
+**Hosts** - the hosts in `~/.ssh/config` (a tap opens `ssh` to one in a new
+session), tmux's common commands, and **SSH Key**, which shows your public key
+(making one first if there is none) and puts it on the clipboard - and
+**Activity**.
 
-With one touch screen, the control panel sits under the panes, folded to a
-single row: **Copy**, **Move**, **Terminal**, **Commands** (the command
-palette) and **▲ More**. **▲ More** opens it up to every page, and **▼** at the
-right end of the page names folds it again. It opens up by itself while you
-type - the keyboard needs the room - and folds back when you are done. A page
-key opens it up too.
-
-## What moves to the control panel
-
-While the control panel is open, the main window keeps the panes and gives the
-rest to it:
-
-- The **log** is on the Activity page. An error or a warning also shows on the
-  main window's status line for a few seconds.
-- The **menu bar** is gone; its commands are the control panel's buttons and the
-  [command palette](COMMAND_PALETTE_FEATURE.md).
-- The status line no longer lists keys; it still shows running jobs.
+An AI agent: **Approval** - what the agent asks to do, with its answers as
+buttons (the same as the dialog's); it comes forward when a question arrives -
+then **Keyboard** and **Activity**.
 
 Each button runs the same action as its key: **Copy** is `copy_files`, **Delete**
 is `delete_files`, and so on, so a button acts on the selection when there is

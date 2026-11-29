@@ -2215,6 +2215,9 @@ class XeFMApp:
         self.keys = KeyBindings(self.config.KEY_BINDINGS)
         # Central registry of running background tasks (file ops today; the seam
         # for future queued / non-modal tasks + a task-management UI).
+        #: Agents' questions waiting on an answer: {"view", "box" (the dialog),
+        #: "buttons", "text", "tool"}; the control panel answers them too.
+        self.pending_approvals: list = []
         self.tasks = TaskManager()
         self.tasks.listeners.append(self._on_task_event)
         self._work_tokens: dict = {}
@@ -6100,8 +6103,9 @@ class XeFMApp:
                 fallback.extend(batch)
         if fallback:
             argv = self._editor_argv()
-            if not argv and platform.system() == "Android":
-                # No TEXT_EDITOR on Android by default: an Android app edits.
+            if platform.system() == "Android" and (not argv or shutil.which(argv[0]) is None):
+                # Android has neither VS Code nor vim: unless TEXT_EDITOR names
+                # a program that is there, an Android app edits the file.
                 self._open_with_system(fallback)
                 self.panel.render()
                 return
@@ -6854,7 +6858,16 @@ class XeFMApp:
         allow, always, deny = _tr.button("agent_perm.allow"), _tr.button("agent_perm.always_allow"), _tr.button("agent_perm.deny")
         buttons = [allow, always, deny] if perm.suggestions else [allow, deny]
 
+        approvals = getattr(self, "pending_approvals", None)
+        if approvals is None:  # a stand-in app (tests)
+            approvals = self.pending_approvals = []
+        pending = {"view": view, "box": None, "buttons": buttons,
+                   "text": what if isinstance(what, str) else str(what),
+                   "tool": perm.tool}
+
         def answered(label: str) -> None:
+            if pending in approvals:
+                approvals.remove(pending)
             if _i18n.is_button(label, "agent_perm.allow"):
                 view.answer(perm, C.allow(perm))
             elif _i18n.is_button(label, "agent_perm.always_allow"):
@@ -6864,10 +6877,13 @@ class XeFMApp:
             self.panel.render()
 
         def open_dialog() -> None:
-            show_message_box(self.panel, "\n\n".join(lines), title=_tr.title("dlg.agent_chat_ask.title"),
-                             icon="question", buttons=buttons, default=None,
-                             cancel=len(buttons) - 1, markdown=True,
-                             on_result=answered)
+            pending["box"] = show_message_box(
+                self.panel, "\n\n".join(lines), title=_tr.title("dlg.agent_chat_ask.title"),
+                icon="question", buttons=buttons, default=None,
+                cancel=len(buttons) - 1, markdown=True,
+                on_result=answered)
+        # A second place may answer it too: the control panel's Approval page.
+        approvals.append(pending)
         self._on_screen_of(view, open_dialog)
         self.panel.render()
 
@@ -15556,6 +15572,15 @@ class XeFMApp:
         for hook in list(self.log_alert_hooks):
             hook(line)
         self.panel.call_later(self._ALERT_SECONDS + 0.1, self.panel.render)
+
+    def open_ssh_session(self, host: str):
+        """``ssh host`` in a terminal session of its own (a host from
+        ``~/.ssh/config``, picked on the control panel's Hosts page)."""
+        if not self._terminal_ready():
+            return None
+        _command, env = self._shell_launch()
+        return self._start_session(["ssh", host], cwd=None, env=env, name=host,
+                                   named=True, shell=False)
 
     def _on_task_event(self, event: str, task) -> None:
         """A job started on a thread or ended. While one runs the platform is
