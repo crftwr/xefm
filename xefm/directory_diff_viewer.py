@@ -1076,7 +1076,7 @@ class DirectoryDiffView(Widget):
         from the verdict already held when there is one (#631)."""
         node = self._current()
         if node is not None and node.type_mismatch:
-            self._notify("A file on one side, a folder on the other: no diff to show.")
+            self._notify(_tr.message("dir_diff.type_mismatch"))
             return
         if (node is not None and not node.is_directory
                 and node.left_path is not None and node.right_path is not None
@@ -1103,9 +1103,10 @@ class DirectoryDiffView(Widget):
         if self._panel is not None:
             self._panel.render()
 
-    def _notify(self, message: str, title: str = "Directory Diff") -> None:
+    def _notify(self, message: str, title: str | None = None) -> None:
         if self._panel is not None:
-            show_message_box(self._panel, message, title=title, icon="info", z=self._child_z)
+            show_message_box(self._panel, message, title=title or _tr.title("dir_diff.title"),
+                             icon="info", z=self._child_z)
 
     def _mirror_dest_dir(self, node: TreeNode) -> Path:
         """The directory on the opposite side that mirrors ``node``'s parent, so a
@@ -1120,7 +1121,7 @@ class DirectoryDiffView(Widget):
         """Shared completion for a viewer file op: rescan (re-evaluates verdicts,
         keeping the user's place) and surface any failures."""
         if result.get("failed"):
-            self._notify(f"{result['failed']} item(s) failed.")
+            self._notify(_tr.message("dir_diff.failed", count=result['failed']))
         self._restart_scan()
         self._render()
 
@@ -1133,7 +1134,8 @@ class DirectoryDiffView(Widget):
             return
         src = self._active_side_path(node)
         if src is None:
-            self._notify(f"'{node.name}' does not exist on the {self.active} side.")
+            self._notify(_tr.message("dir_diff.missing_left", name=node.name) if self.active == "left"
+                         else _tr.message("dir_diff.missing_right", name=node.name))
             return
         op = self._fileops.copy if kind == "copy" else self._fileops.move
         op(self._panel, [src], self._mirror_dest_dir(node),
@@ -1158,7 +1160,8 @@ class DirectoryDiffView(Widget):
             return
         path = self._active_side_path(node)
         if path is None:
-            self._notify(f"'{node.name}' does not exist on the {self.active} side.")
+            self._notify(_tr.message("dir_diff.missing_left", name=node.name) if self.active == "left"
+                         else _tr.message("dir_diff.missing_right", name=node.name))
             return
         # The file list's K goes to the trash where there is one; this K does
         # the same (#603).
@@ -1178,17 +1181,17 @@ class DirectoryDiffView(Widget):
         if node is None or node.is_directory or self._panel is None:
             return
         if node.type_mismatch:
-            self._notify("Merge needs a file on both sides.")
+            self._notify(_tr.message("dir_diff.merge_needs_files"))
             return
         if node.left_path is None or node.right_path is None:
-            self._notify("Merge needs the file present on both sides.")
+            self._notify(_tr.message("dir_diff.merge_needs_both"))
             return
         if "://" in str(node.left_path) or "://" in str(node.right_path):
-            self._notify("Merge is only available for local files.")
+            self._notify(_tr.message("dir_diff.merge_local_only"))
             return
         tool = getattr(self._config, "TEXT_DIFF", None) if self._config is not None else None
         if not tool:
-            self._notify("No TEXT_DIFF tool is configured.")
+            self._notify(_tr.message("viewer.no_text_diff"))
             return
         from xefm.external_programs import command_terminal, configured_runner
         runner = configured_runner()
@@ -1213,10 +1216,10 @@ class DirectoryDiffView(Widget):
             with backend.suspended():
                 subprocess.run(resolve_command(argv))
         except FileNotFoundError:
-            self._notify(f"Command not found: {argv[0]}")
+            self._notify(_tr.message("viewer.command_not_found", command=argv[0]))
             return
         except Exception as exc:  # noqa: BLE001
-            self._notify(f"Merge tool failed: {exc}")
+            self._notify(_tr.message("dir_diff.merge_tool_failed", error=exc))
             return
         self._restart_scan()
         self._render()
@@ -1282,28 +1285,28 @@ class DirectoryDiffView(Widget):
             (f'{self._keys_pair("dir_diff.cursor_up", "dir_diff.cursor_down")} · '
              f'{self._keys_pair("dir_diff.page_up", "dir_diff.page_down")} · '
              f'{self._keys_pair("dir_diff.cursor_top", "dir_diff.cursor_bottom")}',
-             "move cursor"),
+             _tr.label("viewer_help.dir_diff.move_cursor")),
             (self._keys_pair("dir_diff.expand", "dir_diff.collapse"),
-             "expand / collapse"),
-            (self._keys_label("dir_diff.activate", "Enter"), "open dir · diff file"),
+             _tr.label("viewer_help.dir_diff.expand_collapse")),
+            (self._keys_label("dir_diff.activate", "Enter"), _tr.label("viewer_help.dir_diff.open_dir_diff_file")),
             (self._keys_pair("dir_diff.next_change", "dir_diff.prev_change"),
-             "next / prev difference"),
-            (self._keys_label("dir_diff.switch_side", "Tab"), "switch active side"),
+             _tr.label("viewer_help.dir_diff.next_prev_difference")),
+            (self._keys_label("dir_diff.switch_side", "Tab"), _tr.label("viewer_help.dir_diff.switch_active_side")),
             (self._keys_pair("dir_diff.split_left", "dir_diff.split_right"),
-             "move centre split (drag gutter too)"),
-            ("Click / double-click", "focus side · open dir/diff"),
-            (copy, "copy focused → other side"),
-            (move, "move focused → other side"),
-            (delete, "delete focused (active side)"),
-            (merge, "merge sides in $TEXT_DIFF"),
+             _tr.label("viewer_help.dir_diff.move_centre_split_drag_gutter_too")),
+            (_tr.label("viewer_help.dir_diff.key_click_double_click"), _tr.label("viewer_help.dir_diff.focus_side_open_dir_diff")),
+            (copy, _tr.label("viewer_help.dir_diff.copy_focused_other_side")),
+            (move, _tr.label("viewer_help.dir_diff.move_focused_other_side")),
+            (delete, _tr.label("viewer_help.dir_diff.delete_focused_active_side")),
+            (merge, _tr.label("viewer_help.dir_diff.merge_sides_in_text_diff")),
             (self._keys_label("dir_diff.sync", "s"),
-             "sync: plan from active side · again to run"),
+             _tr.label("viewer_help.dir_diff.sync_plan_from_active_side_again")),
             (self._keys_label("dir_diff.cycle_sync_action", "Space"),
-             "change the focused node's sync action"),
+             _tr.label("viewer_help.dir_diff.change_the_focused_node_s_sync")),
             (self._keys_label("dir_diff.toggle_identical", "d"),
-             "show only differences / everything"),
-            (self._keys_label("dir_diff.rescan", "r"), "rescan"),
-            (self._keys_label("quit", "q") + " / Esc", "close"),
+             _tr.label("viewer_help.dir_diff.show_only_differences_everything")),
+            (self._keys_label("dir_diff.rescan", "r"), _tr.label("viewer_help.dir_diff.rescan")),
+            (self._keys_label("quit", "q") + " / Esc", _tr.label("viewer_help.dir_diff.close")),
         ]
         show_markdown(
             self._panel, keys_markdown(rows),
@@ -1948,11 +1951,10 @@ class DirectoryDiffView(Widget):
         if self._panel is None:
             return
         if self._fileops is None:
-            self._notify("Sync is not available here.")
+            self._notify(_tr.message("dir_diff.sync_unavailable"))
             return
         if self._scanning or not dir_sync.is_settled(self.root):
-            self._notify("The comparison is still running. Sync once it has "
-                         "finished.")
+            self._notify(_tr.message("dir_diff.still_running"))
             return
         src, dst = self.active, "right" if self.active == "left" else "left"
         rows = [
@@ -2045,12 +2047,11 @@ class DirectoryDiffView(Widget):
         if self._panel is None or self._plan is None:
             return
         if self._scanning:
-            self._notify("The comparison is still running. Sync once it has "
-                         "finished.")
+            self._notify(_tr.message("dir_diff.still_running"))
             return
         ops = self._plan.operations(self.root)
         if ops.empty:
-            self._notify("Nothing to sync: every difference is skipped.")
+            self._notify(_tr.message("dir_diff.nothing_to_sync"))
             return
         # Asking twice is for what cannot be undone: a deletion to the trash
         # can be (#603).
@@ -2076,13 +2077,12 @@ class DirectoryDiffView(Widget):
         verdicts show what is now on disk."""
         self._plan = None
         if result.get("cancelled"):
-            self._notify("Sync cancelled. What was done so far stays done.")
+            self._notify(_tr.message("dir_diff.sync_cancelled"))
         elif result.get("failed") or result.get("errors"):
             errors = result.get("errors") or []
             shown = "\n".join(f"- {name}: {msg}" for name, msg in errors[:5])
-            more = f"\n- … and {len(errors) - 5} more" if len(errors) > 5 else ""
-            self._notify(f"{len(errors) or result['failed']} item(s) failed.\n\n"
-                         f"{shown}{more}")
+            more = ("\n- " + _tr.label("dir_diff.and_more", count=len(errors) - 5)) if len(errors) > 5 else ""
+            self._notify(_tr.message("dir_diff.failed", count=len(errors) or result['failed']) + f"\n\n{shown}{more}")
         self._restart_scan()
         self._render()
 

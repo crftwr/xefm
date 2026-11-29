@@ -83,7 +83,7 @@ class HistoryInputDialog(FocusContainer, Widget):
         *,
         title: str = "",
         prompt: str = "",
-        heading: str = "History",
+        heading: str | None = None,
         to_label: Callable[[Any], str] = str,
         to_text: Callable[[Any], str] = str,
         on_accept: Callable[[str], None] | None = None,
@@ -94,7 +94,7 @@ class HistoryInputDialog(FocusContainer, Widget):
         self.all_items = list(items)
         self.title = title
         self.prompt = prompt
-        self.heading = heading
+        self.heading = heading or _tr.label("history_dialog.heading")
         self.to_label = to_label
         self.to_text = to_text
         self.on_accept = on_accept
@@ -399,7 +399,7 @@ def show_history_input(
     *,
     title: str = "",
     prompt: str = "",
-    heading: str = "History",
+    heading: str | None = None,
     to_label: Callable[[Any], str] = str,
     to_text: Callable[[Any], str] = str,
     on_accept: Callable[[str], None] | None = None,

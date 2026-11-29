@@ -135,7 +135,7 @@ class ProgressiveSearchDialog(FocusContainer, Widget):
         initial_mode: str = "filename",
         result_cap: int = _RESULT_CAP,
         options: OptionSet | None = None,
-        options_title: str = "Search Options",
+        options_title: str | None = None,
         ellipsis: str = "…",
         elide_where: str = "end",
         modes: tuple[str, ...] = ("filename", "content"),
@@ -148,7 +148,8 @@ class ProgressiveSearchDialog(FocusContainer, Widget):
         self.to_label = to_label
         self.on_accept = on_accept
         self.on_cancel = on_cancel
-        self._titles = titles or {"filename": "Search Files", "content": "Search Content"}
+        self._titles = titles or {"filename": _tr.title("search_dialog.title.filename"),
+                                  "content": _tr.title("search_dialog.title.content")}
         #: The modes Tab steps through, in order, and what the hint calls each.
         self.modes = tuple(modes)
         self._mode_names = mode_names or {}
@@ -177,7 +178,7 @@ class ProgressiveSearchDialog(FocusContainer, Widget):
         #: set notifies *this* widget so the search re-runs, which is why the
         #: callback is assigned here rather than passed in by whoever built it.
         self.options = options
-        self._options_title = options_title
+        self._options_title = options_title or _tr.title("search_dialog.options_title") or _tr.title("search_dialog.options_title")
         self._options_key: str | None = None  # lazily read back from the keymap
         if options is not None:
             options.on_change = self._on_option_change
@@ -259,7 +260,7 @@ class ProgressiveSearchDialog(FocusContainer, Widget):
                     if count >= cap:  # enough for the list; stop walking the tree
                         break
             except re.error as exc:
-                error = f"Invalid pattern: {exc}"
+                error = _tr.message("search_dialog.invalid_pattern", error=exc)
             except SearchFailed as exc:
                 error = str(exc)
             except Exception:
@@ -713,7 +714,7 @@ class ProgressiveSearchDialog(FocusContainer, Widget):
     def _chip_text(self, option, on: bool) -> str:
         if option.is_choice and on:
             return option.choice_label(self.options.get(option.name))
-        return option.flag
+        return option.shown_flag
 
     def _chip_at(self, event: Event) -> str | None:
         """The option a mouse event lands on, or ``None``. The strip is drawn
@@ -792,12 +793,16 @@ class ProgressiveSearchDialog(FocusContainer, Widget):
         n = len(self.results)
         if self._searching:
             spin = _SPINNER[self._spin % len(_SPINNER)]
-            capped = " (limit)" if n >= self.result_cap else ""
-            return f"{spin} Searching…  {n} found{capped}"
+            if n >= self.result_cap:
+                return f"{spin} " + _tr.label("search_dialog.searching_limit", count=n)
+            return f"{spin} " + _tr.label("search_dialog.searching", count=n)
         if not self._can_search(self.mode, self.query_edit.text.strip()):
-            return "Type to search"
-        capped = " (limit reached)" if n >= self.result_cap else ""
-        return f"{n} result{'' if n == 1 else 's'}{capped}"
+            return _tr.label("search_dialog.type_to_search")
+        if n >= self.result_cap:
+            return _tr.label("search_dialog.results_limit", count=n)
+        if n == 1:
+            return _tr.label("search_dialog.result_one")
+        return _tr.label("search_dialog.results", count=n)
 
     # --- events --------------------------------------------------------------
 
@@ -895,7 +900,7 @@ def show_progressive_search(
     initial_mode: str = "filename",
     result_cap: int = _RESULT_CAP,
     options: OptionSet | None = None,
-    options_title: str = "Search Options",
+    options_title: str | None = None,
     region: tuple[float, float] | None = None,
     ellipsis: str = "…",
     elide_where: str = "end",

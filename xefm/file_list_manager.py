@@ -14,6 +14,7 @@ from xefm.dir_scan import is_hidden
 from xefm.path import Path, attrs_via_path, listdir_attrs
 from datetime import datetime
 from xefm.str_format import format_size
+from xefm.i18n import core as _tr
 
 
 def file_extension(name):
@@ -603,7 +604,7 @@ class FileListManager:
             from xefm import attributes
             attr = attributes.get(overlay['attr'])
             arrow = '↓' if overlay['reverse'] else '↑'
-            return f"{attr.label if attr else overlay['attr']} {arrow} (this folder)"
+            return f"{attributes.shown_label(attr) if attr else overlay['attr']} {arrow} (this folder)"
         mode = pane_data['sort_mode']
         reverse = pane_data['sort_reverse']
 

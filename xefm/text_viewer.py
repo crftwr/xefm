@@ -102,13 +102,13 @@ def _search_help_rows(context: str) -> list:
     rows = []
     start = _label("isearch", context=context)
     if start:
-        rows.append((start, "incremental search"))
+        rows.append((start, _tr.label("viewer_help.text.incremental_search")))
     in_bar = _pair("isearch.prev_match", "isearch.next_match", context=ISEARCH)
     if in_bar:
-        rows.append((in_bar + " (in search)", "prev / next match"))
+        rows.append((in_bar + " (in search)", _tr.label("viewer_help.text.prev_next_match")))
     again = _pair(f"{context}.search_prev", f"{context}.search_next", context=context)
     if again:
-        rows.append((again, "prev / next match of the last search"))
+        rows.append((again, _tr.label("viewer_help.text.prev_next_match_of_the_last")))
     return rows
 
 
@@ -450,7 +450,8 @@ def _encoding_rows(names: list[str], detected: str | None) -> list[tuple[str, st
     what detection chose when known, so the picker doubles as an indicator —
     then one row per configured codec name (``Config.TEXT_ENCODINGS``, already
     filtered via :func:`xefm.text_encoding.picker_encodings`)."""
-    auto_label = f"Auto  ({detected})" if detected else "Auto"
+    auto_label = (_tr.label("text_viewer.auto_detected", encoding=detected) if detected
+                  else _tr.label("text_viewer.auto"))
     return [(AUTO_ENCODING, auto_label)] + \
         [(name, encoding_label(name)) for name in names]
 
@@ -781,7 +782,7 @@ class TextViewer(Widget):
         if doc is None or not doc.markdown.strip():
             return None
         from xefm.viewer_registry import _build_markdown
-        return RichRenderer(doc.label.split(" · ")[0] or "Document", _build_markdown)
+        return RichRenderer(doc.label.split(" · ")[0] or _tr.label("text_viewer.document"), _build_markdown)
 
     # --- syntax coloring -----------------------------------------------------
 
@@ -1825,25 +1826,25 @@ class TextViewer(Widget):
         if self._panel is None:
             return
         rows = [
-            (_pair("text_viewer.scroll_up", "text_viewer.scroll_down"), "scroll line"),
-            (_pair("text_viewer.page_up", "text_viewer.page_down"), "scroll page"),
-            (_pair("text_viewer.scroll_top", "text_viewer.scroll_bottom"), "top / bottom"),
+            (_pair("text_viewer.scroll_up", "text_viewer.scroll_down"), _tr.label("viewer_help.text.scroll_line")),
+            (_pair("text_viewer.page_up", "text_viewer.page_down"), _tr.label("viewer_help.text.scroll_page")),
+            (_pair("text_viewer.scroll_top", "text_viewer.scroll_bottom"), _tr.label("viewer_help.text.top_bottom")),
             (_pair("text_viewer.scroll_left", "text_viewer.scroll_right"),
-             "scroll horizontally (no-wrap)"),
-            (_label("toggle_wrap", "w"), "toggle line wrap"),
+             _tr.label("viewer_help.text.scroll_horizontally_no_wrap")),
+            (_label("toggle_wrap", "w"), _tr.label("viewer_help.text.toggle_line_wrap")),
             *_search_help_rows(_CONTEXT),
-            (_label("change_encoding", "Shift-E"), "change text encoding"),
+            (_label("change_encoding", "Shift-E"), _tr.label("viewer_help.text.change_text_encoding")),
         ]
         if self._on_edit is not None:
             rows.append((_label("edit_files", "E"),
-                         "edit in the configured editor"))
+                         _tr.label("viewer_help.text.edit_in_the_configured_editor")))
         # Only offer the view-mode toggle for a file type that has a rich renderer.
         if self._rich is not None:
             rows.append((_label("toggle_view_mode", "M"),
                          f"toggle {self._rich.name} / raw text"))
         rows += [
-            (_label("help", "F1"), "this help"),
-            (_label("quit", "q") + " / Esc", "close"),
+            (_label("help", "F1"), _tr.label("viewer_help.text.this_help")),
+            (_label("quit", "q") + " / Esc", _tr.label("viewer_help.text.close")),
         ]
         show_markdown(self._panel, keys_markdown(rows),
                       title=_tr.title("dlg.show_help.title"), z=self._child_z)

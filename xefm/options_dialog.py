@@ -60,11 +60,11 @@ class OptionsDialog(Widget):
         key("Esc", _tr.label("hint.options_dialog.done")),
     ))
 
-    def __init__(self, options: OptionSet, *, title: str = "Options",
+    def __init__(self, options: OptionSet, *, title: str | None = None,
                  mode: str | None = None,
                  on_close: Callable[[], None] | None = None):
         self.options = options
-        self.title = title
+        self.title = title or _tr.title("options_dialog.title")
         self.mode = mode
         self.on_close = on_close
         #: Only the options that apply in ``mode`` — captured once, so the list
@@ -100,7 +100,7 @@ class OptionsDialog(Widget):
         for option in self.rows:
             for value, _label in option.choices:
                 widest_state = max(widest_state, measure(state_label(value, option)))
-        rows = max((measure(o.label) for o in self.rows), default=0.0)
+        rows = max((measure(o.shown_label) for o in self.rows), default=0.0)
         return max(rows + _VALUE_GAP + widest_state, hints_width(self._HINT, measure))
 
     # --- lifecycle -----------------------------------------------------------
@@ -171,7 +171,7 @@ class OptionsDialog(Widget):
             row_bg = theme.selection_active_bg if selected else surface_bg
             value = self.options.get(option.name)
             on = option.is_set(value)
-            ctx.draw_text(3.0, y + row_vy, option.label,
+            ctx.draw_text(3.0, y + row_vy, option.shown_label,
                           Style(fg=theme.text, bg=row_bg))
             # The on/off word carries the same accent/muted reading as the chip
             # strip, so the two surfaces say the same thing about the same option.
@@ -243,7 +243,7 @@ class OptionsDialog(Widget):
             self._panel.render()
 
 
-def show_options_dialog(panel: Any, options: OptionSet, *, title: str = "Options",
+def show_options_dialog(panel: Any, options: OptionSet, *, title: str | None = None,
                         mode: str | None = None,
                         on_close: Callable[[], None] | None = None,
                         z: int = 90) -> OptionsDialog:

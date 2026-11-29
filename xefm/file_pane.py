@@ -45,6 +45,7 @@ from xefm import layouts
 from xefm import tags as tags_mod
 from xefm import name_key
 from xefm.dir_scan import is_hidden_path
+from xefm.i18n import core as _tr
 
 #: Size and date are numeric columns: pin them to a fixed-advance face so digits
 #: line up in their right-aligned columns. (Names keep the Panel's default
@@ -695,7 +696,7 @@ class FilePane(Widget):
                 # Blank until the load is slow enough to have crossed the
                 # deferred-indicator threshold (``_loading_shown``), so a fast
                 # (local) listing swaps in without ever flashing "Loading…".
-                msg = "Loading…" if self.pane.get("_loading_shown") else ""
+                msg = _tr.label("file_pane.loading") if self.pane.get("_loading_shown") else ""
             elif self.pane.get("error"):
                 msg = str(self.pane["error"])
             else:

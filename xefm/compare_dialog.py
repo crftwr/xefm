@@ -37,12 +37,19 @@ from xefm.dialog_geometry import (HINT_ROWS, animate_open, draw_hint_row,
                                   draw_title_bar, pane_anchored_box)
 from xefm.hint_bar import click_hint, hints_width, key, per_language
 from xefm.i18n import core as _tr
+from xefm.i18n import ids as _ids
 
 # (label, relation options). The Checkbox is the on/off; the options are the real
 # relations (no "any" — that is the box being unchecked). Values are CompareCriteria's.
-_SIZE = ("Size", ["equal", "differs"])
-_MTIME = ("Modified", ["same", "newer", "older"])
-_CONTENT = ("Content", ["equal", "differs"])
+_SIZE = (_ids.label("compare.size"), ["equal", "differs"])
+_MTIME = (_ids.label("compare.modified"), ["same", "newer", "older"])
+_CONTENT = (_ids.label("compare.content"), ["equal", "differs"])
+#: What each relation value reads as on screen.
+_OPTION_IDS = {"equal": _ids.label("compare.option.equal"),
+               "differs": _ids.label("compare.option.differs"),
+               "same": _ids.label("compare.option.same"),
+               "newer": _ids.label("compare.option.newer"),
+               "older": _ids.label("compare.option.older")}
 
 _OPT_GAP = 2.0  # base units between option segments
 _CB_MARK = 4.0  # checkbox mark + gap gutter in base units (PuiKit "[ ] " label_x)
@@ -60,8 +67,10 @@ class ConditionRow(Widget):
     opt_x0 = 14.0
 
     def __init__(self, label: str, options: list[str]):
-        self.checkbox = Checkbox(label, checked=False)
+        self.checkbox = Checkbox(_tr.label(label), checked=False)
         self.options = options
+        #: The options as drawn, in the language in force (#882).
+        self.shown = [_tr.label(_OPTION_IDS[o]) for o in options]
         self.index = 0
         self._cb_x = (1.0, 1.0)                       # checkbox hit range, set at draw
         self._opt_hits: list[tuple[float, float, int]] = []
@@ -109,7 +118,7 @@ class ConditionRow(Widget):
         vy = max(0.0, (hu - line_h) / 2.0)
         x = self.opt_x0
         self._opt_hits = []
-        for i, opt in enumerate(self.options):
+        for i, opt in enumerate(self.shown):
             w = ctx.measure_text(opt)
             current = i == self.index
             if current:
@@ -144,7 +153,7 @@ class CompareSelectDialog(FocusContainer, Widget):
     focus_stop_when_empty = True
 
     _TITLE_ROWS = 3.0  # rows the title bar occupies when sizing (grid; vector is less)
-    _INTRO = "Select items that also exist in the other pane, matching:"
+    _INTRO = per_language(lambda: _tr.label("compare.intro"))
     _HINT_COND = per_language(lambda: (
         key("←/→", _tr.label("hint.compare_dialog.choose")),
         key("Space", _tr.label("hint.compare_dialog.on_off")),
@@ -159,7 +168,7 @@ class CompareSelectDialog(FocusContainer, Widget):
 
     def __init__(self, on_result: Callable[[Optional[CompareCriteria]], None],
                  *, allow_path_match: bool = False):
-        self.title = "Compare and Select"
+        self.title = _tr.title("compare.title")
         self.on_result = on_result
         self._panel: Any = None
 
@@ -173,9 +182,9 @@ class CompareSelectDialog(FocusContainer, Widget):
         # left out rather than shown dead: PuiKit's Checkbox has no disabled
         # state, and inventing one here is the toolkit's job, not XeFM's.
         self._match_path = (
-            Checkbox("Match the whole path shown", checked=False)
+            Checkbox(_tr.label("compare.match_path"), checked=False)
             if allow_path_match else None)
-        self._preserve = Checkbox("Preserve current selection", checked=False)
+        self._preserve = Checkbox(_tr.label("compare.preserve_selection"), checked=False)
         #: The plain checkbox rows under the conditions, in focus/draw order.
         self._toggles = [c for c in (self._match_path, self._preserve) if c]
 
@@ -225,7 +234,7 @@ class CompareSelectDialog(FocusContainer, Widget):
         context's ``measure_text``), so the box fits what renders."""
         opt_x0 = self._opt_gutter(measure)
         row_w = max(
-            opt_x0 + sum(measure(o) for o in r.options)
+            opt_x0 + sum(measure(o) for o in r.shown)
             + _OPT_GAP * (len(r.options) - 1) + 0.7  # trailing pill pad
             for r in self._conditions)
         return max(

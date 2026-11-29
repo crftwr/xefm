@@ -102,14 +102,13 @@ def describe(left, right, result: ByteComparison) -> str:
     lines = [f"{names[0]}  {size(result.left_size)}",
              f"{names[1]}  {size(result.right_size)}", ""]
     if result.error is not None:
-        lines.append(f"Could not compare: {result.error}")
+        lines.append(_tr.message("binary_compare.failed", error=result.error))
     elif result.identical:
-        lines.append("Identical")
+        lines.append(_tr.message("binary_compare.identical"))
     elif result.offset is None:
-        lines.append("Different (sizes differ)")
+        lines.append(_tr.message("binary_compare.sizes_differ"))
     else:
-        lines.append(f"Different: first difference at offset "
-                     f"{result.offset:,} (0x{result.offset:X})")
+        lines.append(_tr.message("binary_compare.first_difference", offset=f"{result.offset:,}", hex=f"{result.offset:X}"))
     return "\n".join(lines)
 
 
@@ -151,8 +150,8 @@ def show_byte_comparison(panel: Any, tasks, left, right, *, config: Any = None,
         report(compare_bytes(left, right))
         return
 
-    task = Task(f"Comparing {left.name}", config=config, kind="compare",
-                busy_label="Comparing…", exclusive=False)
+    task = Task(_tr.label("binary_compare.task", name=left.name), config=config, kind="compare",
+                busy_label=_tr.label("binary_compare.busy"), exclusive=False)
 
     def run(t: Task) -> dict:
         prog = t.progress

@@ -744,13 +744,13 @@ class ImageViewer(Widget):
         if self._error is not None:
             return [self._error]
         if self._loading:
-            return ["Loading…"]
+            return [_tr.label("image_viewer.loading")]
         if not _have_pillow():
-            return ["Install pillow to view images"]
+            return [_tr.label("image_viewer.need_pillow")]
         if not ctx.images:
-            return ["This terminal cannot display images",
-                    "Try kitty, iTerm2, WezTerm or a sixel terminal"]
-        return ["This image could not be decoded"]
+            return [_tr.label("image_viewer.no_terminal_images"),
+                    _tr.label("image_viewer.try_terminals")]
+        return [_tr.label("image_viewer.cannot_decode")]
 
     def _draw_card(self, ctx, x: float, y: float, w: float, h: float,
                    text_fg, muted, bg) -> None:
@@ -927,23 +927,23 @@ class ImageViewer(Widget):
         if self._panel is None:
             return
         rows = [
-            (_keys_display("image_viewer.zoom_in", "+"), "zoom in"),
-            (_keys_display("image_viewer.zoom_out", "-"), "zoom out"),
-            (_keys_display("image_viewer.zoom_reset", "0"), "fit to window"),
-            (_pan_keys_label(), "pan (while zoomed in)"),
-            ("drag", "pan with the mouse"),
-            ("scroll", "zoom in / out"),
+            (_keys_display("image_viewer.zoom_in", "+"), _tr.label("viewer_help.image.zoom_in")),
+            (_keys_display("image_viewer.zoom_out", "-"), _tr.label("viewer_help.image.zoom_out")),
+            (_keys_display("image_viewer.zoom_reset", "0"), _tr.label("viewer_help.image.fit_to_window")),
+            (_pan_keys_label(), _tr.label("viewer_help.image.pan_while_zoomed_in")),
+            (_tr.label("viewer_help.image.key_drag"), _tr.label("viewer_help.image.pan_with_the_mouse")),
+            (_tr.label("viewer_help.image.key_scroll"), _tr.label("viewer_help.image.zoom_in_out")),
         ]
         if len(self.paths) > 1:
             rows += [
-                (_keys_display("image_viewer.next", "n"), "next image"),
-                (_keys_display("image_viewer.prev", "p"), "previous image"),
+                (_keys_display("image_viewer.next", "n"), _tr.label("viewer_help.image.next_image")),
+                (_keys_display("image_viewer.prev", "p"), _tr.label("viewer_help.image.previous_image")),
                 (f'{_keys_display("image_viewer.first")} / '
-                 f'{_keys_display("image_viewer.last")}', "first / last image"),
+                 f'{_keys_display("image_viewer.last")}', _tr.label("viewer_help.image.first_last_image")),
             ]
         rows += [
-            (_keys_display("help", "F1"), "this help"),
-            (_keys_display("quit", "q") + " / Esc", "close"),
+            (_keys_display("help", "F1"), _tr.label("viewer_help.image.this_help")),
+            (_keys_display("quit", "q") + " / Esc", _tr.label("viewer_help.image.close")),
         ]
         show_markdown(self._panel, keys_markdown(rows),
                       title=_tr.title("dlg.show_help.title"), z=self._child_z)

@@ -40,6 +40,8 @@ from typing import Optional
 
 from xefm.external_programs import xefm_python
 from xefm.log_manager import getLogger
+from xefm.i18n import core as _tr
+from xefm.i18n import ids as _ids
 
 logger = getLogger("SimilarScan")
 
@@ -58,6 +60,16 @@ METHODS = (
 )
 LABELS = {IDENTICAL: "Identical files", IMAGE: "Similar images",
           VIDEO: "Similar videos", AUDIO: "Similar audio"}
+#: What each method reads as on screen (#882); ``LABELS`` keeps the English
+#: a scan's files and the logs record.
+_LABEL_IDS = {IDENTICAL: _ids.label("similar.identical"), IMAGE: _ids.label("similar.image"),
+              VIDEO: _ids.label("similar.video"), AUDIO: _ids.label("similar.audio")}
+
+
+def shown_label(method: str) -> str:
+    """``method``'s label in the language in force."""
+    ident = _LABEL_IDS.get(method)
+    return _tr.label(ident) if ident else LABELS.get(method, method)
 
 #: How far the loose and strict steps sit from a method's default threshold
 #: (#889). Thresholds are similarities from 0 to 1, higher meaning closer.

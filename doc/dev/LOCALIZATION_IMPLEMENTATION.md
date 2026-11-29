@@ -133,6 +133,19 @@ Round one covers the menus and the action descriptions:
   the language. A viewer's own key list (the image viewer's help) is still
   English.
 
+- **Widget text** (round 2). What a dialog or viewer draws itself - a
+  title, a placeholder, a row, a task's name - is an ID at the place it is
+  made, never at import: a class attribute is a `per_language` descriptor, a
+  module constant a function. Data that the CLI, the API or a config also
+  reads keeps its English and gains a shown form beside it:
+  `Option.label_id` / `flag_id` / `choice_ids` (`shown_label`, `shown_flag`,
+  `choice_label`; `Option.key` stays the English initial, so the keys do not
+  move with the language), `attributes.shown_label`, `sort_keys.rows()`
+  (built-in labels; a config's own label wins), `keymap_presets.shown_label`
+  / `shown_description`, `similar_scan.shown_label`. A button a handler
+  compares is a `_tr.button` and compared with `is_button`. Still English:
+  the tips, an extension's install details, `format_op_errors`.
+
 The rest — log messages and `Action.details`
 (the long explanation on an action's page, ~5,000 words) — is still English
 literals, converted in later rounds. Data such as `sort_keys.BUILTIN` labels

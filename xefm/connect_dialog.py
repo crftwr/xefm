@@ -101,7 +101,7 @@ class ConnectFormDialog(FocusContainer, Widget):
                  with_drive_letter: bool = False,
                  on_accept: Callable[[ConnectRequest], None] | None = None,
                  on_cancel: Callable[[], None] | None = None):
-        self.title = "Connect to Server"
+        self.title = _tr.title("connect.title")
         self.on_accept = on_accept
         self.on_cancel = on_cancel
         self._error = error
@@ -111,22 +111,22 @@ class ConnectFormDialog(FocusContainer, Widget):
         self.address = TextEdit(text=request.address)
         self.user = TextEdit(text=request.user)
         self.password = TextEdit(text=request.password, mask="•")
-        self.save_password = Checkbox("Save password", request.save_password)
-        self.save_server = Checkbox("Save this server", request.save_server)
+        self.save_password = Checkbox(_tr.label("connect.save_password"), request.save_password)
+        self.save_server = Checkbox(_tr.label("connect.save_server"), request.save_server)
         self.drive_letter = TextEdit(text=request.drive_letter) if with_drive_letter else None
         self._name = request.name
 
         #: ``(label, widget)`` in focus and draw order. One list drives both, so
         #: a row cannot be drawn in one place and focused in another.
         self.rows: list[tuple[str, Any]] = [
-            ("Address", self.address),
-            ("User name", self.user),
-            ("Password", self.password),
+            (_tr.label("connect.address"), self.address),
+            (_tr.label("connect.user"), self.user),
+            (_tr.label("connect.password"), self.password),
             ("", self.save_password),
             ("", self.save_server),
         ]
         if self.drive_letter is not None:
-            self.rows.append(("Drive letter", self.drive_letter))
+            self.rows.append((_tr.label("connect.drive_letter"), self.drive_letter))
 
         for _label, widget in self.rows:
             if isinstance(widget, TextEdit):
@@ -439,7 +439,7 @@ class _BusyDialog(Widget):
 
 def run_connecting(panel: Any, message: str, work: Callable[[threading.Event], Any],
                    on_done: Callable[[Any, Optional[BaseException], bool], None],
-                   *, title: str = "Connect to Server", z: int = 75) -> None:
+                   *, title: str | None = None, z: int = 75) -> None:
     """Run ``work(cancel)`` on a worker thread behind a busy modal.
 
     ``on_done(result, error, cancelled)`` is called on the **UI thread** once
@@ -460,7 +460,7 @@ def run_connecting(panel: Any, message: str, work: Callable[[threading.Event], A
         except BaseException as exc:  # noqa: BLE001 — handed to on_done
             results.put((None, exc))
 
-    dialog = _BusyDialog(title, message, on_cancel=cancel.set)
+    dialog = _BusyDialog(title or _tr.title("connect.title"), message, on_cancel=cancel.set)
     sw, sh = panel.backend.size_units
     w = max(36.0, min(sw * 0.6, 60.0))
     dialog._panel = panel
@@ -646,7 +646,7 @@ class ConnectFlow:
                 return
             self._failed(request, target, user, error)
 
-        run_connecting(self.panel, f"Connecting to {target.host}…", work, done)
+        run_connecting(self.panel, _tr.label("connect.connecting", host=target.host), work, done)
 
     # --- browsing a server --------------------------------------------------
 
@@ -715,8 +715,8 @@ class ConnectFlow:
             self._show_shares(target, shares, name=name, user=account,
                               password=password, save_password=save_password)
 
-        run_connecting(self.panel, f"Asking {target.host} for its shares…",
-                       work, done, title="Connect to Server")
+        run_connecting(self.panel, _tr.label("connect.asking_shares", host=target.host),
+                       work, done)
 
     def _show_shares(self, target, shares: list, *, name: str, user: str,
                      password: str, save_password: bool = False) -> None:
@@ -741,7 +741,7 @@ class ConnectFlow:
 
         show_filter_list(
             self.panel, list(shares),
-            title=f"Shares on {name or target.host}",
+            title=_tr.title("connect.shares_on", host=name or target.host),
             on_accept=chosen, region=self.region, elide_where="middle")
         self.panel.render()
 
@@ -774,11 +774,11 @@ class ConnectFlow:
         # left that the user can supply and XeFM cannot.
         self.show_form(
             ConnectRequest(address=target.url + "/", user=user, name=name),
-            error=f"{detail} Add the share name after the server.")
+            error=_tr.message("connect.add_share_name", detail=detail))
 
     def _failed(self, request: ConnectRequest, target, user: str,
                 error: Optional[BaseException]) -> None:
-        message = str(error) if error else "The connection did not happen."
+        message = str(error) if error else _tr.message("connect.did_not_happen")
         auth = isinstance(error, netmount.MountError) and error.auth
         # Being turned down for credentials is the flow working, not a
         # failure. The first attempt is deliberately made with whatever is
@@ -841,7 +841,7 @@ def _row_label(row: Any) -> str:
     nothing to align, and each row already says what it is.
     """
     if row is NEW_CONNECTION:
-        return "New connection…"
+        return _tr.label("connect.new_connection")
     if isinstance(row, _DiscoveredRow):
         return f"{row.server.name}  —  {_ON_THE_NETWORK}"
     label = row.entry.name

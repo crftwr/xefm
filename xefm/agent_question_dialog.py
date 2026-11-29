@@ -39,7 +39,8 @@ from xefm.i18n import core as _tr
 _GRID_ROW_PITCH = 1.0
 _GUI_ROW_PITCH = 1.3
 _MAX_W = 96.0
-_OTHER = "Other:"
+def _other() -> str:
+    return _tr.label("question_dialog.other")
 #: The column a row's mark takes before its label: PuiKit's marks
 #: (``draw_radio_mark`` / ``draw_check_mark``) are a circle or a box on a
 #: vector backend and ``( )`` / ``[ ]`` on a grid, in the same slot.
@@ -72,12 +73,12 @@ class QuestionDialog(FocusContainer, Widget):
     focus_stop_when_empty = True
 
     def __init__(self, question: str, options: list[dict], *, multi: bool = False,
-                 title: str = "Question",
+                 title: str | None = None,
                  on_result: Callable[[Optional[list[str]]], None] | None = None):
         self.question = question
         self.options = [o for o in options if isinstance(o.get("label"), str)]
         self.multi = multi
-        self.title = title
+        self.title = title or _tr.title("question_dialog.title")
         self.on_result = on_result
         self.checked: set[int] = set()
         #: The row under the cursor; ``len(options)`` is the Other row.
@@ -195,8 +196,9 @@ class QuestionDialog(FocusContainer, Widget):
                            Style(bg=row_bg), radius=None, hints={"fill": True})
         self._draw_mark(ctx, theme, y, other_h, bool(self.other.text.strip()), sel, row_bg)
         ty = y + (other_h - line_h) / 2.0
-        ctx.draw_text(3.0 + _MARK_W, ty, _OTHER, Style(fg=theme.text, bg=row_bg))
-        fx = 3.0 + _MARK_W + ctx.measure_text(_OTHER + " ")
+        other = _other()
+        ctx.draw_text(3.0 + _MARK_W, ty, other, Style(fg=theme.text, bg=row_bg))
+        fx = 3.0 + _MARK_W + ctx.measure_text(other + " ")
         self.other.width = int(max(8.0, w - fx - 3.0))
         ctx.draw_child(self.other, fx, y, w - fx - 3.0, other_h, hints={"focused": sel})
         self._row_hits.append((len(self.options), y, y + other_h))
@@ -293,7 +295,7 @@ class QuestionDialog(FocusContainer, Widget):
 
 
 def show_question_dialog(panel: Any, question: str, options: list[dict], *,
-                         multi: bool = False, title: str = "Question",
+                         multi: bool = False, title: str | None = None,
                          on_result: Callable[[Optional[list[str]]], None] | None = None,
                          z: int = 90) -> QuestionDialog:
     """Push a :class:`QuestionDialog`; ``on_result`` gets the chosen labels,

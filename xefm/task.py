@@ -102,13 +102,13 @@ class Task:
     _WAIT_TICK = 0.05
 
     def __init__(self, title: str, *, config: Any = None, kind: str = "",
-                 busy_label: str = "Preparing…", exclusive: bool = True):
+                 busy_label: str | None = None, exclusive: bool = True):
         self.id = next(_task_ids)
         self.title = title
         self.kind = kind
         #: What the dialog says while the task has no item total to show — the
         #: counting phase of a copy, or the whole of a task that never has one.
-        self.busy_label = busy_label
+        self.busy_label = busy_label or _tr.label("task.preparing")
         self.status = TaskStatus.PENDING
         self.progress = ProgressManager(config)
         #: Files seen so far during the (pre-total) counting phase — display only.
@@ -734,7 +734,7 @@ class ProgressDialog(Widget):
         self._cancel_box: Any = None
         self._buttons = []
         if on_background is not None:
-            self._buttons.append(Button("Run in background", variant="secondary",
+            self._buttons.append(Button(_tr.label("task.run_in_background"), variant="secondary",
                                         on_click=self._send_to_background))
         self._buttons.append(Button("Cancel", variant="secondary",
                                     on_click=self._confirm_cancel))
@@ -825,7 +825,7 @@ class ProgressDialog(Widget):
         if waiting and self.task.suspended and not self.task.cancelled():
             # A writer in front, held until a background job pauses (#887).
             ctx.draw_child(self._busy, 2, 3.0, 2.0, 1.0, hints=child_hints)
-            ctx.draw_text(4, 3.0, f"Waiting for {waiting} to pause…", text_style)
+            ctx.draw_text(4, 3.0, _tr.label("task.waiting_for", task=waiting), text_style)
             return
         if op is None or op.get("counting"):
             self._draw_preparing(ctx, op, box_w, box_h, text_style, child_hints)
@@ -836,7 +836,7 @@ class ProgressDialog(Widget):
                                  child_hints)
             return
         if self.task.cancelled():
-            ctx.draw_text(2, 2.2, "Cancelling…", text_style)
+            ctx.draw_text(2, 2.2, _tr.label("task.cancelling"), text_style)
 
         # Current item above the bars, abbreviated the way the pane header is:
         # measured through the backend, so a wide CJK glyph and a proportional
@@ -911,7 +911,7 @@ class ProgressDialog(Widget):
         foot = box_h - 2.0
         first_row = foot - (_TRANSFER_ROWS - 1) * 0.9
         if self.task.cancelled():
-            ctx.draw_text(2, first_row, "Cancelling…", text_style)
+            ctx.draw_text(2, first_row, _tr.label("task.cancelling"), text_style)
             return
         rows = transfers
         extra = len(rows) - _TRANSFER_ROWS

@@ -37,6 +37,7 @@ from xefm.log_manager import getLogger
 from xefm.str_format import format_size, format_timestamp
 from xefm.text_encoding import decode_text, looks_binary_bytes
 from xefm.text_viewer import MONO, _expand_tabs, _highlight, _syntax_palette
+from xefm.i18n import core as _tr
 
 logger = getLogger("QuickView")
 
@@ -228,7 +229,7 @@ class QuickView(Widget):
         lines = [_expand_tabs(line) for line in text.splitlines()]
         if truncated and lines:
             lines = lines[:-1]  # the last line was cut mid-way
-        note = f"First {format_size(TEXT_CAP, compact=True)}" if truncated else ""
+        note = _tr.label("quick_view.first", size=format_size(TEXT_CAP, compact=True)) if truncated else ""
         return ("text", _highlight(lines, entry, palette), note, None)
 
     # --- drawing --------------------------------------------------------------
@@ -240,7 +241,7 @@ class QuickView(Widget):
         avail = max(0.0, w - 2 * pad)
         self._view_h = max(1, int(h) - 2)
         if self.entry is None:
-            ctx.draw_text(pad, 0, "Quick View", Style(fg=theme.muted_text))
+            ctx.draw_text(pad, 0, _tr.label("quick_view.empty"), Style(fg=theme.muted_text))
             return
         name = self.entry.name or str(self.entry)
         ctx.draw_text(pad, 0, elide(name, avail, where="middle",
@@ -286,7 +287,7 @@ class QuickView(Widget):
     def _details(self) -> str:
         parts = []
         if self.info.get("is_dir"):
-            parts.append("Folder")
+            parts.append(_tr.label("quick_view.folder"))
         elif self.info.get("size_str"):
             parts.append(self.info["size_str"].strip())
         if self.info.get("date_str"):
@@ -302,8 +303,8 @@ class QuickView(Widget):
         if scan is None:
             return
         size, files, folders, _errors = scan.grand_totals()
-        state = "Done" if scan.done else "Counting…"
-        for i, line in enumerate((f"{files:,} files, {folders:,} folders",
+        state = _tr.label("quick_view.done") if scan.done else _tr.label("quick_view.counting")
+        for i, line in enumerate((_tr.label("quick_view.files_folders", files=f"{files:,}", folders=f"{folders:,}"),
                                   f"{format_size(size)}", state)):
             ctx.draw_text(x, y + i, line,
                           Style(fg=theme.text if i < 2 else theme.muted_text))
