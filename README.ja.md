@@ -39,6 +39,7 @@ https://github.com/user-attachments/assets/f121401d-990b-445d-aa79-526d34e4a44e
 
 - **クロスプラットフォーム** - **Windows と macOS** ではネイティブのデスクトップアプリ、**Windows、macOS、Linux** ではターミナル（TUI）アプリとして動作
 - **2 画面表示** - 左右のペインを別々に移動でき、ペインをまたいだ操作が可能
+- **19 の表示言語** - メニュー、ダイアログ、ヒント、メッセージを OS の言語で表示（[一覧](#表示言語)）
 - **アーカイブのブラウズ** - ZIP、TAR、圧縮アーカイブを仮想ディレクトリとして移動
 - **SFTP 対応** - SSH 経由でリモートサーバーを高速にブラウズ・管理
 - **AWS S3 対応** - クラウドストレージを操作
@@ -140,7 +141,7 @@ make run         # launch XeFM through it, no activation needed
 - **[設定](doc/CONFIGURATION_FEATURE.ja.md)** - 設定のリファレンスとカスタマイズガイド
 - **[デスクトップモード](doc/DESKTOP_MODE_GUIDE.ja.md)** - Windows／macOS ネイティブのデスクトップアプリの導入とオプション
 - **[キーマッププリセット](doc/KEYMAP_PRESETS_FEATURE.ja.md)** - 4 つのキーマップと、それぞれのすべてのキーの一覧
-- **[表示言語](doc/LOCALIZATION_FEATURE.ja.md)** - メニューとアクションの説明を 19 言語で表示（XeFM と拡張機能）
+- **[表示言語](doc/LOCALIZATION_FEATURE.ja.md)** - 画面を 19 言語で表示（XeFM と拡張機能）
 - **[配色と視覚効果](doc/COLOR_SCHEMES_FEATURE.ja.md)** - テーマ、テーマで切り替えられる GPU 背景シーン、画面効果
 - **[画像ビューアー](doc/IMAGE_VIEWER_FEATURE.ja.md)**、**[Markdown ビューアー](doc/MARKDOWN_VIEWER_FEATURE.ja.md)**、**[JSON／CSV ビューアー](doc/JSON_CSV_VIEWERS_FEATURE.ja.md)** - 内蔵ビューアー
 - **[差分ビューアー](doc/DIFF_VIEWER_FEATURE.ja.md)**、**[一括リネーム](doc/BATCH_RENAME_FEATURE.ja.md)** - ファイル／ディレクトリの差分表示と、正規表現による複数ファイルの名前変更
@@ -238,6 +239,14 @@ xefm --backend gui                      # desktop window — development path on
 ```
 
 使えるフラグは `--backend {tui,curses,gui,macos,windows}`、`--left DIR`、`--right DIR`、`--version`、`--help` です。バックエンドの詳細は[デスクトップモードガイド](doc/DESKTOP_MODE_GUIDE.ja.md#バックエンドの選択)にあります。
+
+## 表示言語
+
+XeFM は、メニュー、ダイアログ、キーのヒント、メッセージを OS の言語で表示します。`config.py` の `LANGUAGE` で言語を指定することもできます。対応しているのは次の 19 言語です。
+
+英語、日本語、中国語（簡体字）、中国語（繁体字）、韓国語、スペイン語、フランス語、ドイツ語、ポルトガル語（ブラジル）、ロシア語、イタリア語、オランダ語、ポーランド語、トルコ語、ウクライナ語、スウェーデン語、ベトナム語、インドネシア語、タイ語
+
+日本語はレビュー済みです。ほかの言語は機械で下訳したもので、不自然な表現が残っているかもしれません。修正の提案を歓迎します。[Issue](https://github.com/crftwr/xefm/issues) で知らせるか、`xefm/locales/<言語>.toml` を直すプルリクエストを送ってください。今日のヒントとアクションのヘルプページは、今のところ英語と日本語だけです。**[表示言語](doc/LOCALIZATION_FEATURE.ja.md)** を参照してください。
 
 ## 設定
 

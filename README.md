@@ -57,6 +57,7 @@ https://github.com/user-attachments/assets/f121401d-990b-445d-aa79-526d34e4a44e
 - **AI agent sessions** - Open Claude Code, Codex, GitHub Copilot CLI or Antigravity CLI beside the file manager: it sees the panes and the selection, searches anywhere XeFM can go, and asks you before it copies, moves or trashes a file ([details](doc/AI_AGENT_SESSIONS_FEATURE.md))
 - **xefmctl** - Ask XeFM and drive it from a shell it started: read and move the panes, search anywhere XeFM can go, open the viewer or a diff ([details](doc/XEFMCTL_FEATURE.md))
 - **Themes & visual effects** - Fifteen built-in themes; desktop mode adds moving 3D pictures behind the panes ([video](https://www.youtube.com/watch?v=ZTpk-sUsPIk)), GPU background animations, CRT/phosphor screen effects, and text-reveal animations
+- **19 interface languages** - Menus, dialogs, hints and messages follow your OS language ([list](#interface-languages))
 - **Four keymap presets** - AFX style (one letter, one command), Orthodox (function keys), OS native (Finder's or Explorer's keys) or Vim style, chosen at first launch ([details](doc/KEYMAP_PRESETS_FEATURE.md))
 - **Customizable** - Fully configurable key bindings, settings, and external program launchers; a command palette finds every action by name
 - **Extensions** - Install packages that add actions, themes, filters, syntax highlighting and more — [browse the list](https://github.com/crftwr/xefm/wiki/Extensions) — or let an AI agent write one with the XeFM skill
@@ -178,7 +179,7 @@ lists every key of all four side by side.
 - **[Configuration](doc/CONFIGURATION_FEATURE.md)** - Complete configuration reference and customization guide
 - **[Desktop Mode](doc/DESKTOP_MODE_GUIDE.md)** - Native Windows / macOS desktop app setup and options
 - **[Keymap Presets](doc/KEYMAP_PRESETS_FEATURE.md)** - The four keymaps, and every key of each side by side
-- **[Interface Language](doc/LOCALIZATION_FEATURE.md)** - Menus and action descriptions in 19 languages, for XeFM and its extensions
+- **[Interface Language](doc/LOCALIZATION_FEATURE.md)** - The interface in 19 languages, for XeFM and its extensions
 - **[Color Schemes & Visual Effects](doc/COLOR_SCHEMES_FEATURE.md)** - Themes, themeable GPU background scenes, and screen effects
 - **[Image Viewer](doc/IMAGE_VIEWER_FEATURE.md)**, **[Markdown Viewer](doc/MARKDOWN_VIEWER_FEATURE.md)** & **[JSON / CSV Viewers](doc/JSON_CSV_VIEWERS_FEATURE.md)** - Built-in viewers
 - **[Diff Viewer](doc/DIFF_VIEWER_FEATURE.md)** & **[Batch Rename](doc/BATCH_RENAME_FEATURE.md)** - File / directory diffs and regex-based multi-file renaming
@@ -322,6 +323,20 @@ xefm --backend gui                      # desktop window — development path on
 The full flag set is `--backend {tui,curses,gui,macos,windows}`, `--left DIR`,
 `--right DIR`, `--version`, and `--help`. Backend details are in the
 [Desktop Mode Guide](doc/DESKTOP_MODE_GUIDE.md#choosing-the-backend).
+
+## Interface Languages
+
+XeFM shows its menus, dialogs, key hints and messages in the language of your
+OS, or in the one `LANGUAGE` in `config.py` names. It speaks 19 languages:
+
+English, 日本語 (Japanese), 简体中文 (Chinese, Simplified), 繁體中文 (Chinese, Traditional), 한국어 (Korean), Español, Français, Deutsch, Português (Brasil), Русский (Russian), Italiano, Nederlands, Polski, Türkçe, Українська (Ukrainian), Svenska, Tiếng Việt, Bahasa Indonesia, ไทย (Thai).
+
+Japanese has been reviewed; the other languages were drafted by machine, so
+some wording may read unnaturally. Corrections are very welcome — open an
+[issue](https://github.com/crftwr/xefm/issues), or send a pull request that
+edits `xefm/locales/<language>.toml`. The Tip of the Day and the action help
+pages are in English and Japanese so far. See
+**[Interface Language](doc/LOCALIZATION_FEATURE.md)**.
 
 ## Configuration
 
