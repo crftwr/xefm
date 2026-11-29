@@ -20,7 +20,13 @@ def bindings() -> dict:
         'toggle_select_down': ['NORTH'],           # Y on most pads: mark and move on
         'context_menu': ['WEST'],                  # X on most pads
         'command_palette': ['START'],
-        'menu': ['SELECT'],
+        # SELECT flips between the panes and the session used last, as
+        # Ctrl-` does - the way back from a terminal, whose keys otherwise
+        # all go to the program in it.
+        'switch_screen': ['SELECT'],
+        'terminal.switch_screen': ['SELECT'],
+        'agent_chat.switch_screen': ['SELECT'],
+        'menu': ['L1-SELECT'],
         'go_parent': ['L1-EAST'],                  # L1 + cancel: one level up
         'go_back': ['L1-DPAD_LEFT'],
         'go_forward': ['L1-DPAD_RIGHT'],

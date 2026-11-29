@@ -459,7 +459,8 @@ L1 held changes what the next button does, like a modifier key.
 | NORTH | `toggle_select_down` |
 | WEST | `context_menu` |
 | START | `command_palette` |
-| SELECT | `menu` |
+| SELECT | `switch_screen` - between the panes and the last session, also from inside a terminal |
+| L1 + SELECT | `menu` |
 | L1 + EAST | `go_parent` |
 | L1 + D-pad left / right | `go_back` / `go_forward` |
 | L2 / R2 | the [control panel](CONTROL_PANEL_FEATURE.md)'s previous / next page |
