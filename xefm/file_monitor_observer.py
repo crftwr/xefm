@@ -13,6 +13,9 @@ from pathlib import Path
 from typing import Callable, Optional
 from xefm.log_manager import getLogger
 
+#: How long stopping a watcher may take before XeFM goes on without it.
+STOP_TIMEOUT = 5.0
+
 try:
     from watchdog.observers import Observer
     from watchdog.observers.polling import PollingObserver
@@ -492,8 +495,21 @@ class FileMonitorObserver:
         
         try:
             self.logger.debug(f"Stopping monitoring for: {self.path}")
-            self.observer.stop()
-            self.observer.join(timeout=5.0)  # Wait up to 5 seconds for thread to finish
+            # watchdog's Observer.stop() joins its emitter threads with no
+            # timeout, and on Windows an emitter can stay blocked in
+            # ReadDirectoryChangesW: stop() then never returns, and neither
+            # does whoever closed the pane or quit XeFM (the 1.18.0 release
+            # test's qa-win workers died this way). So it runs on a daemon
+            # thread of its own, given the same time as the join below.
+            stopper = threading.Thread(target=self.observer.stop, daemon=True,
+                                       name="watchdog-stop")
+            stopper.start()
+            stopper.join(timeout=STOP_TIMEOUT)
+            if stopper.is_alive():
+                self.logger.warning(f"Observer did not stop within {STOP_TIMEOUT:.0f} s "
+                                    f"for: {self.path}; left to finish in the background")
+                return
+            self.observer.join(timeout=STOP_TIMEOUT)
             
             if self.observer.is_alive():
                 self.logger.warning(f"Observer thread did not stop cleanly for: {self.path}")
