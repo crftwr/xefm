@@ -140,7 +140,7 @@ make run         # launch XeFM through it, no activation needed
 - **[設定](doc/CONFIGURATION_FEATURE.ja.md)** - 設定のリファレンスとカスタマイズガイド
 - **[デスクトップモード](doc/DESKTOP_MODE_GUIDE.ja.md)** - Windows／macOS ネイティブのデスクトップアプリの導入とオプション
 - **[キーマッププリセット](doc/KEYMAP_PRESETS_FEATURE.ja.md)** - 4 つのキーマップと、それぞれのすべてのキーの一覧
-- **[表示言語](doc/LOCALIZATION_FEATURE.ja.md)** - メニューとアクションの説明を英語、日本語、中国語、韓国語、ヨーロッパの 6 言語で表示（XeFM と拡張機能）
+- **[表示言語](doc/LOCALIZATION_FEATURE.ja.md)** - メニューとアクションの説明を 19 言語で表示（XeFM と拡張機能）
 - **[配色と視覚効果](doc/COLOR_SCHEMES_FEATURE.ja.md)** - テーマ、テーマで切り替えられる GPU 背景シーン、画面効果
 - **[画像ビューアー](doc/IMAGE_VIEWER_FEATURE.ja.md)**、**[Markdown ビューアー](doc/MARKDOWN_VIEWER_FEATURE.ja.md)**、**[JSON／CSV ビューアー](doc/JSON_CSV_VIEWERS_FEATURE.ja.md)** - 内蔵ビューアー
 - **[差分ビューアー](doc/DIFF_VIEWER_FEATURE.ja.md)**、**[一括リネーム](doc/BATCH_RENAME_FEATURE.ja.md)** - ファイル／ディレクトリの差分表示と、正規表現による複数ファイルの名前変更

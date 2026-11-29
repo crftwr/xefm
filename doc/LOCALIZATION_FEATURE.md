@@ -19,6 +19,14 @@ unless you choose one.
 | Português do Brasil (Portuguese, Brazil) | `'pt-BR'` |
 | Русский (Russian) | `'ru'` |
 | Italiano (Italian) | `'it'` |
+| Nederlands (Dutch) | `'nl'` |
+| Polski (Polish) | `'pl'` |
+| Türkçe (Turkish) | `'tr'` |
+| Українська (Ukrainian) | `'uk'` |
+| Svenska (Swedish) | `'sv'` |
+| Tiếng Việt (Vietnamese) | `'vi'` |
+| Bahasa Indonesia (Indonesian) | `'id'` |
+| ไทย (Thai) | `'th'` |
 
 The Japanese translation is reviewed; the others were drafted by machine and
 are waiting for native speakers' corrections - an issue or a pull request on
@@ -68,8 +76,10 @@ language XeFM has no translation for shows English.
 In the terminal and in the Windows desktop app, `Alt` with a letter opens a menu
 and a letter picks an item, by the first letter of its name. In a language
 written in an alphabet (Spanish, Russian, ...) that is the translated name's
-own first letter: Spanish **Archivo** is `Alt-A`. In Japanese, Chinese and
-Korean the menus keep the English letters and show each one after the name,
+own first letter: Spanish **Archivo** is `Alt-A`. Where two menu-bar titles
+start alike, one takes a later letter of its name, as Windows menus in that
+language do: Spanish **Ayuda** is `Alt-U`. In Japanese, Chinese, Korean and
+Thai the menus keep the English letters and show each one after the name,
 the way Windows does: **ファイル(F)**, **反対側のペインへコピー(C)**, so `Alt-F` opens
 the File menu as in English. The macOS menu bar shows no letters, as in other
 Mac apps.
@@ -120,6 +130,9 @@ def compute(ctx):
     ...
     ctx.message(tr.message("hash.done", count=len(paths)))
 ```
+
+In a `[menu]` translation, `&` before a letter makes it the item's keyboard
+letter (`"Ay&uda"`, shown as "Ayuda"); `&&` is a literal `&`.
 
 Each kind has a method of its own (`tr.menu`, `tr.button`, … `tr.prompt`). It
 takes the ID and the values for the `{…}` fields, and returns the text in the

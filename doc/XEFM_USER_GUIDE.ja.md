@@ -222,7 +222,7 @@ XeFM を初めて起動すると、次のものが表示されます。
 **詳しいドキュメント**：
 - [配色](COLOR_SCHEMES_FEATURE.ja.md)
 - [全角文字への対応](WIDE_CHARACTER_SUPPORT_FEATURE.ja.md)
-- [表示言語](LOCALIZATION_FEATURE.ja.md) - メニューとアクションの説明を英語、日本語ほか 9 言語で表示
+- [表示言語](LOCALIZATION_FEATURE.ja.md) - メニューとアクションの説明を 19 言語で表示
 
 ---
 

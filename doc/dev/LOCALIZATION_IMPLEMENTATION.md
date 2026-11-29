@@ -57,7 +57,10 @@ A tag then falls back through its prefixes: `zh-Hant-TW` reads `zh.toml`,
 nothing but `en.toml`.
 
 Shipped: `ja` (reviewed), `zh-Hans`, `zh-Hant`, `ko`, `es`, `fr`, `de`,
-`pt-BR`, `ru`, `it` (machine-drafted, each file's header says so).
+`pt-BR`, `ru`, `it`, `nl`, `pl`, `tr`, `uk`, `sv`, `vi`, `id`, `th`
+(machine-drafted, each file's header says so). Thai has no spaces between
+words; the menus are single lines, and a description wraps where the text
+layer can break it.
 `test_every_language_builds_the_menus_without_a_bare_id` builds the real app
 in every one.
 
@@ -109,7 +112,17 @@ File). That still works for a translation in a cased script - Latin,
 Cyrillic, Greek: Spanish Archivo is Alt+A, as Spanish menus are. A label in an
 uncased script (Japanese, Chinese, Korean: `c.lower() == c.upper()` for its
 first character) has no letter to type, so `menu_when.MenuItem.__post_init__`
-sets `mnemonic` to the first letter of `label.english`. PuiKit 1.35.0 (`MenuItem.mnemonic`) matches on it and draws it the
+sets `mnemonic` to the first letter of `label.english`.
+
+Two titles of one menu bar sharing a first letter would leave the second
+unreachable by Alt (`mnemonic_index` opens the first match). A `[menu]` entry
+then marks another letter Windows-style, `"Ay&uda"`: `i18n.take_mnemonic`
+strips it (`&&` is a literal `&`) into `Text.mnemonic`, which
+`menu_when.MenuItem` prefers. PuiKit 1.36.0 treats a mnemonic the label
+contains as standing where it is (`Ay&uda` in Win32, no `(U)` suffix); 1.35.0
+still opens by it, drawn as `Ayuda(U)`.
+`test_every_menu_bar_title_opens_by_its_own_letter` holds every language to
+distinct bar letters. PuiKit 1.35.0 (`MenuItem.mnemonic`) matches on it and draws it the
 Windows way — `ファイル(F)`, `コピー(C)…` — in the drawn menu, marks it with `&` in
 Win32 menus, and ignores it on macOS. `menu_when.MenuItem` declares the field
 itself, so an older PuiKit still accepts it and just draws no letter.

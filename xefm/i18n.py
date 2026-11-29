@@ -260,14 +260,41 @@ def _fallbacks(tag: str) -> list[str]:
 
 class Text(str):
     """A string shown on screen, remembering its English (``english``) - the
-    same string when the language is English or the text untranslated."""
+    same string when the language is English or the text untranslated - and,
+    for a menu item, the keyboard letter its catalog marked (``mnemonic``)."""
 
     english: str
+    mnemonic: str | None
 
-    def __new__(cls, shown: str, english: str):
+    def __new__(cls, shown: str, english: str, mnemonic: str | None = None):
         self = super().__new__(cls, shown)
         self.english = english
+        self.mnemonic = mnemonic
         return self
+
+
+def take_mnemonic(text: str) -> tuple[str, str | None]:
+    """``text`` without its Windows-style mnemonic mark, and the marked letter:
+    ``"Ay&uda"`` -> ``("Ayuda", "u")``. ``&&`` is a literal ``&``. A menu
+    entry marks one when its language's labels would share a first letter
+    (Spanish Archivo and Ayuda)."""
+    out: list[str] = []
+    letter = None
+    i = 0
+    while i < len(text):
+        c = text[i]
+        if c == "&" and i + 1 < len(text):
+            if text[i + 1] == "&":
+                out.append("&")
+                i += 2
+                continue
+            if letter is None:
+                letter = text[i + 1]
+            i += 1
+            continue
+        out.append(c)
+        i += 1
+    return "".join(out), letter
 
 
 def english(text: str) -> str:
@@ -380,6 +407,9 @@ class Translator:
         if source is None:
             self._warn(kind, ident, "is not in en.toml")
             source = ident
+        source_letter = None
+        if kind == "menu":
+            source, source_letter = take_mnemonic(source)
         try:
             shown_english = source.format(**values) if values else source
         except (KeyError, IndexError, ValueError) as e:
@@ -387,11 +417,15 @@ class Translator:
             shown_english = source
         found = self._tables.get(kind, {}).get(ident)
         if found is not None:
+            letter = None
+            if kind == "menu":
+                found, letter = take_mnemonic(found)
             try:
-                return Text(found.format(**values) if values else found, shown_english)
+                return Text(found.format(**values) if values else found, shown_english,
+                            letter)
             except (KeyError, IndexError, ValueError) as e:
                 self._warn(kind, ident, f"the translation does not fit its values ({e})")
-        return Text(shown_english, shown_english)
+        return Text(shown_english, shown_english, source_letter)
 
     def english(self, kind: str, ident: str) -> str | None:
         """The English of ``ident`` of ``kind`` from ``en.toml``, whatever the

@@ -307,7 +307,34 @@ LANGUAGES = sorted(p.stem for p in i18n.CORE_LOCALES.glob("*.toml") if p.stem !=
 
 def test_the_shipped_languages():
     assert set(LANGUAGES) >= {"ja", "zh-Hans", "zh-Hant", "ko", "es", "fr", "de",
-                              "pt-BR", "ru", "it"}
+                              "pt-BR", "ru", "it", "nl", "pl", "tr", "uk", "sv",
+                              "vi", "id", "th"}
+
+
+def test_take_mnemonic():
+    assert i18n.take_mnemonic("Ay&uda") == ("Ayuda", "u")
+    assert i18n.take_mnemonic("R&&D") == ("R&D", None)
+    assert i18n.take_mnemonic("Plain") == ("Plain", None)
+
+
+def _letter(item):
+    """The letter Alt opens ``item`` by: its mnemonic, else its first letter."""
+    return (item.mnemonic or str(item.label).lstrip()[:1]).lower()
+
+
+@pytest.mark.parametrize("tag", ["en", *LANGUAGES])
+def test_every_menu_bar_title_opens_by_its_own_letter(tag, language):
+    """Two bar titles with one Alt letter would leave the second unreachable
+    from the keyboard (Spanish Archivo / Ayuda): the catalog marks another
+    letter with ``&`` (``Ay&uda``)."""
+    language(tag)
+    titles = [MenuItem(i18n.core.menu(ident)) for ident in
+              ("file", "edit", "go", "select", "view", "tools", "help")]
+    letters = [_letter(t) for t in titles]
+    assert len(set(letters)) == len(letters), \
+        f"{tag}: {[(str(t.label), l) for t, l in zip(titles, letters)]}"
+    for title in titles:
+        assert "&" not in str(title.label)
 
 
 # --- menus -----------------------------------------------------------------------
