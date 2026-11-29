@@ -1,10 +1,12 @@
-# XeFM — a dual-pane file manager for the desktop and the terminal
+# XeFM — a dual-pane file manager with AI agents built in, for the desktop and the terminal
 
 <!-- pypi-exclude-start -->
 English \| [日本語](README.ja.md)
 <!-- pypi-exclude-end -->
 
-XeFM — short for *Xenolith File Manager* — is a keyboard-driven dual-pane file manager that runs as a native desktop application on **Windows and macOS**, and in the terminal on **Windows, macOS, and Linux**. SSH servers, S3 buckets and archives open like any folder, and almost everything is yours to change in Python: install [ready-made extensions](https://github.com/crftwr/xefm/wiki/Extensions), write your own, or ask an AI coding agent to write one with [the XeFM skill](doc/AGENT_SKILL_FEATURE.md).
+XeFM — short for *Xenolith File Manager* — is a keyboard-driven dual-pane file manager that runs as a native desktop application on **Windows and macOS**, and in the terminal on **Windows, macOS, and Linux**. SSH servers, S3 buckets and archives open like any folder, and almost everything is yours to change in Python: install [ready-made extensions](https://github.com/crftwr/xefm/wiki/Extensions), write your own, or ask an AI coding agent to write one.
+
+**An AI coding agent works right beside the panes.** Claude Code, Codex, GitHub Copilot CLI or Antigravity CLI opens inside XeFM, sees the files you selected, searches anywhere XeFM can go, and shows you what it found — while every change it makes waits for your OK. Turn the requests you repeat into skills and run them on the selection with one key. See [AI agents built in](#ai-agents-built-in).
 
 <!-- pypi-exclude-start -->
 <p>
@@ -39,8 +41,54 @@ https://github.com/user-attachments/assets/f121401d-990b-445d-aa79-526d34e4a44e
   </tr>
 </table>
 
+## AI Agents Built In
+
+<a href="https://youtu.be/0jgQiIAbLO8">
+  <img src="doc/images/ai-agent-video.jpg" alt="Claude Code working inside XeFM: summarizing the selected files, asking before it runs a command, and writing a skill: play the video on YouTube" />
+</a>
+
+*Watch on YouTube: an agent summarizes and translates the selection, builds a
+virtual folder of the Markdown files with tables, writes a skill that tiles
+photos, and binds it to a key.*
+
+- **An agent beside the panes** - **Tools → Go to AI Agent** opens Claude
+  Code, Codex, GitHub Copilot CLI or Antigravity CLI in a tab of its own,
+  on a chat screen that looks the same in the desktop app and in the
+  terminal. Say "these files" and it reads what you selected; it searches
+  SSH servers, S3 buckets and archives as easily as your disk, and opens
+  what it found in XeFM's file list, viewer or diff.
+- **You stay in charge** - Every copy, move or trash the agent asks for
+  shows XeFM's own confirmation with the items listed, and goes ahead only
+  if you allow it. Deleting for good is refused, the agent's shell may not
+  `rm` or `mv`, and XeFM asks before the agent first reads a remote server,
+  a cloud bucket or an archive. These limits hold whatever the agent
+  decides; they are not just instructions it could ignore.
+- **Skills as one-key actions** - Ask the agent to write a skill ("sort
+  these photos into year/month folders") and it lands in `~/.xefm/skills/`.
+  Each skill becomes an action, `skill:<name>`: run it on the selection
+  from **Tools → Ask AI Agent…**, the command palette, or a key of your own.
+  Requests you repeat can be saved in `AGENT_PROMPTS` too.
+- **XeFM it can drive** - Every session gets `xefmctl` and the `xefm` skill,
+  so the agent knows how XeFM works: it reads the panes and moves them,
+  runs searches and actions, and shows you the results - within the limits
+  above.
+- **An agent that customizes XeFM** - The same skill teaches it your
+  `config.py` and the extension API: ask for a key binding, a theme or a
+  whole new feature, and it edits your configuration or writes an extension
+  package that `xefm ext check` confirms. This works with an agent you run
+  on your own, too.
+
+See [AI Agent Sessions](doc/AI_AGENT_SESSIONS_FEATURE.md),
+[xefmctl](doc/XEFMCTL_FEATURE.md) and
+[The XeFM Skill for AI Agents](doc/AGENT_SKILL_FEATURE.md). Each agent's
+program is installed and signed in to on its own; XeFM never sees its
+account or its model.
+
 ## Key Features
 
+- **AI agent sessions** - Open Claude Code, Codex, GitHub Copilot CLI or Antigravity CLI beside the file manager: it sees the panes and the selection, searches anywhere XeFM can go, and asks you before it copies, moves or trashes a file ([details](doc/AI_AGENT_SESSIONS_FEATURE.md))
+- **AI skills** - Your own agent skills run on the selection from a menu, the command palette or a key; ask an agent to write one ([details](doc/AI_AGENT_SESSIONS_FEATURE.md#your-own-skills-xefmskills))
+- **xefmctl** - Ask XeFM and drive it from a shell it started, or let an agent do it: read and move the panes, search anywhere XeFM can go, open the viewer or a diff ([details](doc/XEFMCTL_FEATURE.md))
 - **Cross-platform** - Native desktop app on **Windows and macOS**; terminal (TUI) app on **Windows, macOS, and Linux**
 - **Dual-pane interface** with independent navigation and cross-pane operations
 - **Archive browsing** - Navigate ZIP, TAR, and compressed archives as virtual directories
@@ -54,8 +102,6 @@ https://github.com/user-attachments/assets/f121401d-990b-445d-aa79-526d34e4a44e
 - **Compare & sync** - Side-by-side text diff down to the exact characters that changed; recursive directory compare, and a one-step sync (update or mirror) with the whole plan shown before anything is written ([diff](doc/DIFF_VIEWER_FEATURE.md), [sync](doc/DIRECTORY_SYNC_FEATURE.md))
 - **Find similar files** - Find duplicates, and images, videos and audio that are the same media resized, re-encoded or retagged ([details](doc/FIND_SIMILAR_FILES_FEATURE.md))
 - **Built-in terminal** - In the desktop app, the subshell and terminal programs (`vim`, `less`, a REPL) run inside the XeFM window as sessions that keep running behind the panes; **Screens…** switches between them and the file manager ([details](doc/TERMINAL_FEATURE.md))
-- **AI agent sessions** - Open Claude Code, Codex, GitHub Copilot CLI or Antigravity CLI beside the file manager: it sees the panes and the selection, searches anywhere XeFM can go, and asks you before it copies, moves or trashes a file ([details](doc/AI_AGENT_SESSIONS_FEATURE.md))
-- **xefmctl** - Ask XeFM and drive it from a shell it started: read and move the panes, search anywhere XeFM can go, open the viewer or a diff ([details](doc/XEFMCTL_FEATURE.md))
 - **Themes & visual effects** - Fifteen built-in themes; desktop mode adds moving 3D pictures behind the panes ([video](https://www.youtube.com/watch?v=ZTpk-sUsPIk)), GPU background animations, CRT/phosphor screen effects, and text-reveal animations
 - **19 interface languages** - Menus, dialogs, hints and messages follow your OS language ([list](#interface-languages))
 - **Four keymap presets** - AFX style (one letter, one command), Orthodox (function keys), OS native (Finder's or Explorer's keys) or Vim style, chosen at first launch ([details](doc/KEYMAP_PRESETS_FEATURE.md))
@@ -176,6 +222,8 @@ lists every key of all four side by side.
 
 ### User Documentation
 - **[Complete User Guide](doc/XEFM_USER_GUIDE.md)** - Comprehensive guide covering all features, configuration, and usage
+- **[AI Agent Sessions](doc/AI_AGENT_SESSIONS_FEATURE.md)** - An AI coding agent beside the file manager, your own skills, and the limits XeFM holds it to
+- **[The XeFM Skill for AI Agents](doc/AGENT_SKILL_FEATURE.md)** - Let an AI coding agent edit your configuration and write extensions
 - **[Configuration](doc/CONFIGURATION_FEATURE.md)** - Complete configuration reference and customization guide
 - **[Desktop Mode](doc/DESKTOP_MODE_GUIDE.md)** - Native Windows / macOS desktop app setup and options
 - **[Keymap Presets](doc/KEYMAP_PRESETS_FEATURE.md)** - The four keymaps, and every key of each side by side
@@ -192,9 +240,8 @@ lists every key of all four side by side.
 - **[Folder Tabs](doc/FOLDER_TABS_FEATURE.md)**, **[Quick View](doc/QUICK_VIEW_FEATURE.md)** & **[Command Palette](doc/COMMAND_PALETTE_FEATURE.md)** - Several places per pane, a live preview in the other pane, and every action by name
 - **[Searching the OS Index](doc/OS_INDEX_SEARCH_FEATURE.md)** & **[File Lists](doc/FILE_LIST_IMPORT_FEATURE.md)** - Spotlight / Windows Search results, or any tool's list of paths, as a pane
 - **[Find Similar Files](doc/FIND_SIMILAR_FILES_FEATURE.md)** - Identical files and similar images, videos and audio
-- **[Terminal](doc/TERMINAL_FEATURE.md)**, **[AI Agent Sessions](doc/AI_AGENT_SESSIONS_FEATURE.md)** & **[xefmctl](doc/XEFMCTL_FEATURE.md)** - Terminal sessions and screens, an AI agent beside the file manager, and XeFM from the shell
+- **[Terminal](doc/TERMINAL_FEATURE.md)** & **[xefmctl](doc/XEFMCTL_FEATURE.md)** - Terminal sessions and screens, and XeFM from the shell
 - **[Extension Packages](doc/EXTENSIONS_FEATURE.md)** - Install, upgrade and write extensions
-- **[The XeFM Skill for AI Agents](doc/AGENT_SKILL_FEATURE.md)** - Let an AI coding agent edit your configuration and write extensions
 
 Every feature guide is listed at the end of the [User Guide](doc/XEFM_USER_GUIDE.md#feature-documentation).
 Recipes and community extensions are collected on the **[XeFM wiki](https://github.com/crftwr/xefm/wiki)**.
@@ -294,20 +341,6 @@ xefmctl view README.md          # open a file in XeFM's viewer
 ```
 
 `xefmctl help` lists every command. See [xefmctl](doc/XEFMCTL_FEATURE.md).
-
-## AI Agent Sessions
-
-**Tools → Go to AI Agent** opens an AI coding agent beside the file manager.
-Claude Code, Codex, GitHub Copilot CLI and Antigravity CLI are set up out of
-the box, each offered once its program is installed. The agent knows it runs
-inside XeFM: it sees the panes and the selection, searches anywhere XeFM can
-go, and shows you what it found in XeFM. Every copy, move or trash it asks for
-waits for your OK, and it may not delete anything for good.
-**Tools → Ask AI Agent…** starts one with a request you type, or one you saved
-in `AGENT_PROMPTS`. The conversation has a chat screen of its own in XeFM, the same
-in the desktop app and in the terminal, and asks you there when the agent needs
-permission; the agent's own screen in a terminal session is one setting away. See
-[AI Agent Sessions](doc/AI_AGENT_SESSIONS_FEATURE.md).
 
 ## Command Line Options
 
