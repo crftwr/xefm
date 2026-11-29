@@ -95,7 +95,7 @@ class TestBackendGatedRows(HelpMarkdownCase):
         # table if something ever does.
         gates = dict(XeFMApp._BACKEND_GATED)
         gates.update({name: (lambda self: False)
-                      for name, _desc in dict(XeFMApp._HELP_SECTIONS)["Other"]})
+                      for name, _desc in dict(XeFMApp._HELP_SECTIONS)["help.section.other"]})
         self.addCleanup(setattr, XeFMApp, "_BACKEND_GATED",
                         XeFMApp._BACKEND_GATED)
         XeFMApp._BACKEND_GATED = gates

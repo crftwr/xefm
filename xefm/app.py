@@ -15134,169 +15134,152 @@ class XeFMApp:
     #: PuiKit port actually handles are listed, so the help never promises a
     #: feature that isn't wired yet.
     _HELP_SECTIONS = (
-        ("Navigation", (
-            ("cursor_up", "Move cursor up"),
-            ("cursor_down", "Move cursor down"),
-            ("page_up", "Scroll up by page"),
-            ("page_down", "Scroll down by page"),
-            ("cursor_top", "Move cursor to the first item"),
-            ("cursor_bottom", "Move cursor to the last item"),
-            ("open_item", "Open: enter a directory/archive, or view a file"),
-            ("go_parent", "Go to parent directory"),
-            ("go_root", "Go to the root of the current drive or location"),
-            ("switch_pane", "Switch active pane"),
-            ("quick_view", "Preview the item under the cursor in the other pane"),
-            ("jobs", "List background jobs; bring one forward or drop it from the queue"),
-            ("find_similar", "Find identical files, or similar images, videos or audio (Tools menu)"),
-            ("new_tab", "Open a new folder tab in this pane, at the same place"),
-            ("open_in_new_tab", "Open the directory under the cursor in a new folder tab"),
-            ("close_tab", "Close this pane's current folder tab"),
-            ("next_tab", "Show this pane's next folder tab"),
-            ("prev_tab", "Show this pane's previous folder tab"),
-            ("nav_left", "Focus left pane / go to parent"),
-            ("nav_right", "Focus right pane / go to parent"),
-            ("favorites", "Go to a favorite, or find files by tag"),
-            ("add_favorite", "Add a favorite, or tag the selection"),
-            ("context_menu", "Open the context menu for the item under the cursor"),
-            ("context_menu_dir", "Open the context menu for the current directory"),
-            ("jump_to_path", "Jump to a typed path"),
-            ("drives", "Open the drives / locations picker"),
-            ("history", "Go to a recently-visited directory"),
-            ("go_back", "Back to the directory shown before"),
-            ("go_forward", "Forward again after going back"),
-            ("flat_view", "Show every file below this directory as one list"),
-            ("open_list_from_clipboard",
-             "Open the paths on the clipboard as a list (Go menu)"),
-            ("open_list_from_command",
-             "Open the paths a command prints as a list (Go menu)"),
-            ("open_list_from_file",
-             "Open the list file under the cursor as a list (Go menu)"),
-            ("sync_current_to_other", "Go to the other pane's directory"),
-            ("sync_other_to_current", "Send this directory to the other pane"),
+        (_ids.title("help.section.navigation"), (
+            ("cursor_up", _ids.action("help.cursor_up")),
+            ("cursor_down", _ids.action("help.cursor_down")),
+            ("page_up", _ids.action("help.page_up")),
+            ("page_down", _ids.action("help.page_down")),
+            ("cursor_top", _ids.action("help.cursor_top")),
+            ("cursor_bottom", _ids.action("help.cursor_bottom")),
+            ("open_item", _ids.action("help.open_item")),
+            ("go_parent", _ids.action("help.go_parent")),
+            ("go_root", _ids.action("help.go_root")),
+            ("switch_pane", _ids.action("help.switch_pane")),
+            ("quick_view", _ids.action("help.quick_view")),
+            ("jobs", _ids.action("help.jobs")),
+            ("find_similar", _ids.action("help.find_similar")),
+            ("new_tab", _ids.action("help.new_tab")),
+            ("open_in_new_tab", _ids.action("help.open_in_new_tab")),
+            ("close_tab", _ids.action("help.close_tab")),
+            ("next_tab", _ids.action("help.next_tab")),
+            ("prev_tab", _ids.action("help.prev_tab")),
+            ("nav_left", _ids.action("help.nav_left")),
+            ("nav_right", _ids.action("help.nav_right")),
+            ("favorites", _ids.action("help.favorites")),
+            ("add_favorite", _ids.action("help.add_favorite")),
+            ("context_menu", _ids.action("help.context_menu")),
+            ("context_menu_dir", _ids.action("help.context_menu_dir")),
+            ("jump_to_path", _ids.action("help.jump_to_path")),
+            ("drives", _ids.action("help.drives")),
+            ("history", _ids.action("help.history")),
+            ("go_back", _ids.action("help.go_back")),
+            ("go_forward", _ids.action("help.go_forward")),
+            ("flat_view", _ids.action("help.flat_view")),
+            ("open_list_from_clipboard", _ids.action("help.open_list_from_clipboard")),
+            ("open_list_from_command", _ids.action("help.open_list_from_command")),
+            ("open_list_from_file", _ids.action("help.open_list_from_file")),
+            ("sync_current_to_other", _ids.action("help.sync_current_to_other")),
+            ("sync_other_to_current", _ids.action("help.sync_other_to_current")),
         )),
-        # 'toggle_select_up' and 'isearch.toggle_select_up' — mark and move
-        # *backwards* — are deliberately absent: both gave up their default key
-        # (Shift-SPACE went to 'select_range', Shift-UP to the log pane it always
-        # read as), and a row with no key and no menu route would advertise a
-        # feature while withholding the one way to reach it. Both are still
-        # registered actions, listed for rebinding in the File Selection and
-        # incremental-search blocks of _config.py.
-        ("Selection", (
-            ("toggle_select_down", "Toggle selection, move down"),
-            ("select_range", "Select from the nearest selected item to the cursor"),
-            ("toggle_select_files", "Toggle all files"),
-            ("toggle_select_items", "Toggle all items"),
-            ("select_all", "Select every item"),
-            ("unselect_all", "Clear selection"),
-            ("select_by_pattern", "Select the files matching a pattern"),
-            ("unselect_by_pattern", "Unselect the files matching a pattern"),
-            ("select_same_extension", "Select every file with the cursor file's extension (Select menu)"),
-            ("cursor_next_selected", "Move cursor to the next selected item"),
-            ("cursor_prev_selected", "Move cursor to the previous selected item"),
-            ("compare_selection", "Compare & select vs. other pane"),
+        (_ids.title("help.section.selection"), (
+            ("toggle_select_down", _ids.action("help.toggle_select_down")),
+            ("select_range", _ids.action("help.select_range")),
+            ("toggle_select_files", _ids.action("help.toggle_select_files")),
+            ("toggle_select_items", _ids.action("help.toggle_select_items")),
+            ("select_all", _ids.action("help.select_all")),
+            ("unselect_all", _ids.action("help.unselect_all")),
+            ("select_by_pattern", _ids.action("help.select_by_pattern")),
+            ("unselect_by_pattern", _ids.action("help.unselect_by_pattern")),
+            ("select_same_extension", _ids.action("help.select_same_extension")),
+            ("cursor_next_selected", _ids.action("help.cursor_next_selected")),
+            ("cursor_prev_selected", _ids.action("help.cursor_prev_selected")),
+            ("compare_selection", _ids.action("help.compare_selection")),
         )),
-        ("File Operations", (
-            ("create_directory", "Create new directory"),
-            ("create_file", "Create new file"),
-            ("create_from_template", "Create a file or folder from a template (File menu)"),
-            ("rename", "Rename file/directory"),
-            ("rename_in_editor", "Rename the selection in the TEXT_EDITOR"),
-            ("copy_files", "Copy selection to the other pane"),
-            ("clipboard_copy", "Copy files to the clipboard (or the log's selected text)"),
-            ("clipboard_cut", "Cut files to the clipboard: they move when pasted"),
-            ("clipboard_paste", "Paste the clipboard into this folder"),
-            ("clipboard_show", "Show what the file clipboard holds (Edit menu)"),
-            ("clipboard_clear", "Empty the file clipboard (Edit menu)"),
-            ("copy_names", "Copy selection's name(s) to the clipboard"),
-            ("copy_paths", "Copy selection's full path(s) to the clipboard"),
-            ("move_files", "Move selection to the other pane"),
-            ("copy_files_to", "Copy selection to a typed directory"),
-            ("move_files_to", "Move selection to a typed directory"),
-            ("delete_files", f"Move selection to the {trash.NAME}"),
-            ("delete_permanently", "Delete selection for good"),
-            ("create_archive", "Create archive from selection"),
-            ("extract_archive", "Extract the selected archive(s)"),
-            ("file_details", "Show file details"),
-            ("show_file_users", "List the programs that have the selection open (File menu)"),
-            ("edit_files", "Edit the selected file(s) in the configured TEXT_EDITOR"),
-            ("subshell", "Go to the terminal sessions, or open a shell here"),
-            ("new_shell", "Open another shell session here"),
-            ("switch_screen", "Switch between the file manager and the screen used last"),
-            ("next_screen", "Go to the window's next tab"),
-            ("prev_screen", "Go to the window's previous tab"),
-            ("move_screen_left", "Move the window's current tab one place left"),
-            ("move_screen_right", "Move the window's current tab one place right"),
-            ("screens", "List every screen, to go to, close or rename one"),
-            ("open_with_os", "Open with the default app"),
-            ("open_with", "Choose the app that opens the selection (File menu)"),
-            ("reveal_in_os", "Reveal in the OS file manager"),
-            ("programs", "Run an external program on the selection"),
+        (_ids.title("help.section.file_operations"), (
+            ("create_directory", _ids.action("help.create_directory")),
+            ("create_file", _ids.action("help.create_file")),
+            ("create_from_template", _ids.action("help.create_from_template")),
+            ("rename", _ids.action("help.rename")),
+            ("rename_in_editor", _ids.action("help.rename_in_editor")),
+            ("copy_files", _ids.action("help.copy_files")),
+            ("clipboard_copy", _ids.action("help.clipboard_copy")),
+            ("clipboard_cut", _ids.action("help.clipboard_cut")),
+            ("clipboard_paste", _ids.action("help.clipboard_paste")),
+            ("clipboard_show", _ids.action("help.clipboard_show")),
+            ("clipboard_clear", _ids.action("help.clipboard_clear")),
+            ("copy_names", _ids.action("help.copy_names")),
+            ("copy_paths", _ids.action("help.copy_paths")),
+            ("move_files", _ids.action("help.move_files")),
+            ("copy_files_to", _ids.action("help.copy_files_to")),
+            ("move_files_to", _ids.action("help.move_files_to")),
+            ("delete_files", _ids.action("help.delete_files.recycle_bin")
+             if sys.platform == "win32" else _ids.action("help.delete_files")),
+            ("delete_permanently", _ids.action("help.delete_permanently")),
+            ("create_archive", _ids.action("help.create_archive")),
+            ("extract_archive", _ids.action("help.extract_archive")),
+            ("file_details", _ids.action("help.file_details")),
+            ("show_file_users", _ids.action("help.show_file_users")),
+            ("edit_files", _ids.action("help.edit_files")),
+            ("subshell", _ids.action("help.subshell")),
+            ("new_shell", _ids.action("help.new_shell")),
+            ("switch_screen", _ids.action("help.switch_screen")),
+            ("next_screen", _ids.action("help.next_screen")),
+            ("prev_screen", _ids.action("help.prev_screen")),
+            ("move_screen_left", _ids.action("help.move_screen_left")),
+            ("move_screen_right", _ids.action("help.move_screen_right")),
+            ("screens", _ids.action("help.screens")),
+            ("open_with_os", _ids.action("help.open_with_os")),
+            ("open_with", _ids.action("help.open_with")),
+            ("reveal_in_os", _ids.action("help.reveal_in_os")),
+            ("programs", _ids.action("help.programs")),
         )),
-        ("Search", (
-            ("isearch", "Incremental search (jump to match)"),
-            ("filter", "Filter list by filename pattern"),
-            ("clear_filter", "Clear the filename filter"),
-            ("find_files", "Recursive filename search"),
-            ("find_in_files", "Recursive content (grep) search"),
-            ("index_search", "Search the OS index (Spotlight / Windows Search) under this folder"),
-            ("options", "In the search dialog: case, pattern, subfolders"),
+        (_ids.title("help.section.search"), (
+            ("isearch", _ids.action("help.isearch")),
+            ("filter", _ids.action("help.filter")),
+            ("clear_filter", _ids.action("help.clear_filter")),
+            ("find_files", _ids.action("help.find_files")),
+            ("find_in_files", _ids.action("help.find_in_files")),
+            ("index_search", _ids.action("help.index_search")),
+            ("options", _ids.action("help.options")),
         )),
-        # The only non-file-list surface here, and deliberately: the search bar
-        # sits on the pane rather than replacing it, so its keys are the ones a
-        # user reaches for mid-task and looks up in the same place as the rest.
-        # (The viewers keep their own footers.)
-        ("Incremental Search (while the search bar is open)", (
-            ("isearch.next_match", "Move to the next match"),
-            ("isearch.prev_match", "Move to the previous match"),
-            ("isearch.toggle_select_down", "Select, then move to the next match"),
-            ("isearch.select_matches", "Select every match (again: clear them)"),
-            ("isearch.accept", "Stop at the current match"),
-            ("isearch.cancel", "Cancel and restore the cursor"),
+        (_ids.title("help.section.incremental_search"), (
+            ("isearch.next_match", _ids.action("help.isearch.next_match")),
+            ("isearch.prev_match", _ids.action("help.isearch.prev_match")),
+            ("isearch.toggle_select_down", _ids.action("help.isearch.toggle_select_down")),
+            ("isearch.select_matches", _ids.action("help.isearch.select_matches")),
+            ("isearch.accept", _ids.action("help.isearch.accept")),
+            ("isearch.cancel", _ids.action("help.isearch.cancel")),
         )),
-        ("View", (
-            ("view_file", "View file (text viewer)"),
-            ("diff_files", "Compare two selected files"),
-            ("toggle_hidden", "Toggle hidden files"),
-            ("toggle_color_scheme", "Cycle color theme (View menu)"),
-            ("increase_font_size", "Larger text until XeFM quits (View menu)"),
-            ("decrease_font_size", "Smaller text until XeFM quits (View menu)"),
-            ("reset_font_size", "Text back to FONT_SIZE (View menu)"),
-            ("sort", "Sort dialog (key F/E/S/T + order)"),
-            ("quick_sort_name", "Quick-sort by name (repeat: reverse)"),
-            ("quick_sort_size", "Quick-sort by size (repeat: reverse)"),
-            ("quick_sort_date", "Quick-sort by date (repeat: reverse)"),
-            ("quick_sort_ext", "Quick-sort by extension (repeat: reverse)"),
+        (_ids.title("help.section.view"), (
+            ("view_file", _ids.action("help.view_file")),
+            ("diff_files", _ids.action("help.diff_files")),
+            ("toggle_hidden", _ids.action("help.toggle_hidden")),
+            ("toggle_color_scheme", _ids.action("help.toggle_color_scheme")),
+            ("increase_font_size", _ids.action("help.increase_font_size")),
+            ("decrease_font_size", _ids.action("help.decrease_font_size")),
+            ("reset_font_size", _ids.action("help.reset_font_size")),
+            ("sort", _ids.action("help.sort")),
+            ("quick_sort_name", _ids.action("help.quick_sort_name")),
+            ("quick_sort_size", _ids.action("help.quick_sort_size")),
+            ("quick_sort_date", _ids.action("help.quick_sort_date")),
+            ("quick_sort_ext", _ids.action("help.quick_sort_ext")),
         )),
-        ("Log Pane", (
-            ("scroll_log_up", "Scroll the log up one line"),
-            ("scroll_log_down", "Scroll the log down one line"),
-            ("scroll_log_page_up", "Scroll the log up one page"),
-            ("scroll_log_page_down", "Scroll the log down one page"),
-            ("adjust_log_up", "Make the log pane larger"),
-            ("adjust_log_down", "Make the log pane smaller"),
-            ("reset_log_height", "Reset the log pane height"),
-            ("copy_log_selection", "Copy the log's selected text — the copy key does it too (Edit menu)"),
-            # These three carry their menu: nothing binds them out of the box,
-            # so a row saying only "—" would name a feature and then withhold
-            # the one way to reach it. The menu is stated rather than "unbound
-            # by default", which stops being true the moment a config binds it.
-            ("copy_log_all", "Copy the whole log (Edit menu)"),
+        (_ids.title("help.section.log_pane"), (
+            ("scroll_log_up", _ids.action("help.scroll_log_up")),
+            ("scroll_log_down", _ids.action("help.scroll_log_down")),
+            ("scroll_log_page_up", _ids.action("help.scroll_log_page_up")),
+            ("scroll_log_page_down", _ids.action("help.scroll_log_page_down")),
+            ("adjust_log_up", _ids.action("help.adjust_log_up")),
+            ("adjust_log_down", _ids.action("help.adjust_log_down")),
+            ("reset_log_height", _ids.action("help.reset_log_height")),
+            ("copy_log_selection", _ids.action("help.copy_log_selection")),
+            ("copy_log_all", _ids.action("help.copy_log_all")),
         )),
-        ("Other", (
-            ("menu", "Open the menu bar (←/→ walk it, Esc closes)"),
-            ("command_palette", "Search every action by name and run it"),
-            ("edit_config", "Edit ~/.xefm/config.py, then reload (Tools menu)"),
-            ("reload_config", "Reload ~/.xefm/config.py (Tools menu)"),
-            ("install_extension", "Install an extension package: the one under the cursor, a .zip, a URL or github:owner/repo (Tools ▸ Advanced menu)"),
-            ("extensions", "List extension packages (Tools ▸ Advanced menu)"),
-            ("check_extension_updates", "Look for newer versions of extension packages (Tools ▸ Advanced menu)"),
-            ("sync_python_packages", "Install what ~/.xefm/requirements.txt lists (Tools ▸ Advanced menu)"),
-            ("open_documentation", "Open the XeFM documentation (Help menu)"),
-            ("release_notes", "Open this version's release notes (Help menu)"),
-            ("report_issue", "Open a bug report with this XeFM's details filled in (Help menu)"),
-            ("check_for_updates", "Look for a newer XeFM (Help menu)"),
-            ("help", "Show this help"),
-            ("quit", "Quit XeFM"),
+        (_ids.title("help.section.other"), (
+            ("menu", _ids.action("help.menu")),
+            ("command_palette", _ids.action("help.command_palette")),
+            ("edit_config", _ids.action("help.edit_config")),
+            ("reload_config", _ids.action("help.reload_config")),
+            ("install_extension", _ids.action("help.install_extension")),
+            ("extensions", _ids.action("help.extensions")),
+            ("check_extension_updates", _ids.action("help.check_extension_updates")),
+            ("sync_python_packages", _ids.action("help.sync_python_packages")),
+            ("open_documentation", _ids.action("help.open_documentation")),
+            ("release_notes", _ids.action("help.release_notes")),
+            ("report_issue", _ids.action("help.report_issue")),
+            ("check_for_updates", _ids.action("help.check_for_updates")),
+            ("help", _ids.action("help.help")),
+            ("quit", _ids.action("help.quit")),
         )),
     )
 
@@ -15358,7 +15341,7 @@ class XeFMApp:
         A row whose action has details links to its page
         (:meth:`_action_link`): click it, or Tab to it and press Enter, and the
         page opens over the help; Esc returns to the help where it was."""
-        show_markdown(self.panel, self._help_markdown(), title="Help",
+        show_markdown(self.panel, self._help_markdown(), title=_tr.title("help"),
                       on_link=self._follow_action_link)
         self.panel.render()
 
@@ -15545,21 +15528,19 @@ class XeFMApp:
         # a list would hang a lone bullet off the common case, which has only
         # the keys to state. The name is not repeated — it is the title.
         keys = self._palette_keys(action)
-        facts = [f"**Keys:** `{keys}`" if keys else
-                 "**Keys:** none — bind one under `KEY_BINDINGS` in config.py"]
+        facts = [_tr.label("action_page.keys", keys=keys) if keys else
+                 _tr.message("action_page.no_keys")]
         if action.resolved_selection() == "required":
-            facts.append("**Needs a selection:** its key does nothing until "
-                         "an item is marked")
+            facts.append(_tr.message("action_page.needs_selection"))
         elif action.resolved_selection() == "none":
-            facts.append("**Only without a selection:** its key is ignored "
-                         "while items are marked")
+            facts.append(_tr.message("action_page.only_without_selection"))
         if action.is_user:
-            facts.append(f"**Defined in:** {self._action_origin(action)}")
+            facts.append(_tr.label("action_page.defined_in", origin=self._action_origin(action)))
         elif action.func is not None:  # a skill (xefm.agent_skills)
-            facts.append("**Defined in:** your skills folder, `~/.xefm/skills/`")
+            facts.append(_tr.label("action_page.defined_in_skills"))
         if action.aliases:
             old = ", ".join(f"`{a}`" for a in action.aliases)
-            facts.append(f"**Formerly:** {old}")
+            facts.append(_tr.label("action_page.formerly", names=old))
         paragraphs.append("\\\n".join(facts))
         return "\n\n".join(paragraphs)
 
@@ -15572,11 +15553,12 @@ class XeFMApp:
         report = getattr(config_manager, "extension_report", None)
         owner = report.owners.get(("ACTIONS", action.name)) if report else None
         if owner is None:
-            return "your config.py (`ACTIONS`)"
+            return _tr.label("action_page.origin_config")
         manifest = next((m for m in report.loaded if m.id == owner), None)
         if manifest is None:
-            return f"the extension `{owner}`"
-        return f"the *{manifest.name}* extension (`{owner}` {manifest.version})"
+            return _tr.label("action_page.origin_extension_id", id=owner)
+        return _tr.label("action_page.origin_extension", name=manifest.name, id=owner,
+                         version=manifest.version)
 
     def _help_markdown(self) -> str:
         """The help dialog's whole body.
@@ -15590,13 +15572,20 @@ class XeFMApp:
         Split from :meth:`show_help` so the content can be built — and checked —
         without a panel to push it onto."""
         from xefm.const import VERSION
-        lines = ["# XeFM", f"Version {VERSION}", ""]
+        lines = ["# XeFM", _tr.label("help.version", version=VERSION), ""]
         lines += self._help_markers_section()
-        for title, entries in self._HELP_SECTIONS + self._user_help_sections():
+        # The built-in sections hold IDs (#882); the config's and the skills'
+        # sections are written in their author's words.
+        sections = [(_tr.title(title), [(action, _tr.action(desc)) for action, desc in entries])
+                    for title, entries in self._HELP_SECTIONS]
+        sections += list(self._user_help_sections())
+        header = (f"| {_tr.label('help.column.keys')} | "
+                  f"{_tr.label('help.column.action')} |")
+        for title, entries in sections:
             rows = self._help_entries(entries)
             if not rows:
                 continue
-            lines += [f"## {title}", "", "| Key(s) | Action |", "| --- | --- |"]
+            lines += [f"## {title}", "", header, "| --- | --- |"]
             for action, desc in rows:
                 label = self._keys_label(action)
                 # Only a real binding is set as code. An unbound action's "—" in
@@ -15634,10 +15623,15 @@ class XeFMApp:
             columns = [a.label for a in columns if a is not None]
             if not rows and not columns:
                 continue
-            place = ", ".join(
-                f"{m.marker.side} the {'name' if m.on == 'name' else m.on}"
-                for m in extra.markers)
-            out.append(f"**{extra.label}**" + (f" — marks {place}" if place else ""))
+            def side(m):
+                target = _tr.label("help.markers.name") if m.on == "name" else m.on
+                return (_tr.label("help.markers.before", target=target)
+                        if m.marker.side == "before"
+                        else _tr.label("help.markers.after", target=target))
+            place = ", ".join(side(m) for m in extra.markers)
+            label = _builtin_label(_EXTRA_MENU_IDS, extra.name, extra.label, extra.source)
+            out.append(f"**{label}**" + (" — " + _tr.label("help.markers.marks", place=place)
+                                          if place else ""))
             out.append("")
             # A list, not a table: kept short, so the key list's links are
             # still on the first screen, where Tab and Shift-Tab start.
@@ -15649,10 +15643,10 @@ class XeFMApp:
             if rows:
                 out.append("")
             if columns:
-                out += [f"Column: {', '.join(columns)}", ""]
+                out += [_tr.label("help.markers.column", columns=", ".join(columns)), ""]
         if not out:
             return []
-        return ["## Markers in this pane", ""] + out
+        return [f"## {_tr.title('help.section.markers')}", ""] + out
 
     def _archive_help_section(self) -> str:
         """The archive formats *this run* supports, as a closing help section.
@@ -15667,12 +15661,14 @@ class XeFMApp:
         normal case deserved — here it is one dialog away instead, and only when
         someone goes looking."""
         creatable = {label for _sfx, label in self._writable_formats()}
-        lines = ["## Archive Formats", "",
-                 "| Format | Extensions | Create |", "| --- | --- | --- |"]
+        lines = [f"## {_tr.title('help.section.archive_formats')}", "",
+                 f"| {_tr.label('help.column.format')} | {_tr.label('help.column.extensions')} "
+                 f"| {_tr.label('help.column.create')} |", "| --- | --- | --- |"]
+        yes = _tr.label("help.yes")
         for fmt in archive_readable_formats():
             extensions = " ".join(f"`{sfx}`" for sfx in fmt.suffixes)
             lines.append(f"| {fmt.description or fmt.label} | {extensions} | "
-                         f"{'yes' if fmt.label in creatable else '—'} |")
+                         f"{yes if fmt.label in creatable else '—'} |")
         lines += ["", self._libarchive_help_line(), ""]
         return "\n".join(lines)
 
@@ -15682,16 +15678,15 @@ class XeFMApp:
         why there is none. The formats it would add are named in the negative
         case so the sentence is useful to someone who does not know what
         libarchive is for."""
-        missing = ("7z, RAR, ISO, CAB, cpio and RPM come from **libarchive**, "
-                   "which is not available here")
         try:
             from xefm.archive_libarchive import libarchive_info
             info = libarchive_info()
         except Exception as exc:  # noqa: BLE001 — the binding is optional
-            return f"{missing} ({exc})."
+            return _tr.message("help.libarchive_missing", reason=exc)
         if not info.available:
-            return f"{missing} ({info.error})."
-        return f"Using {info.details} — `{info.library_path}`."
+            return _tr.message("help.libarchive_missing", reason=info.error)
+        return _tr.message("help.libarchive_using", details=info.details,
+                           path=info.library_path)
 
     def _user_help_sections(self) -> tuple:
         """The config's own actions as a final help section, or nothing when it
@@ -15704,10 +15699,10 @@ class XeFMApp:
                   if a.source == agent_skills.SOURCE]
         sections = []
         if user:
-            sections.append(("Your Actions (config.py)",
+            sections.append((_tr.title("help.section.your_actions"),
                              tuple((a.name, a.description) for a in user)))
         if skills:
-            sections.append(("Your Skills (~/.xefm/skills/)",
+            sections.append((_tr.title("help.section.your_skills"),
                              tuple((a.name, a.details or a.description) for a in skills)))
         return tuple(sections)
 

@@ -51,7 +51,9 @@ def generated_section_titles() -> list[str]:
     here: the static table, the config-actions section (present only when a
     config defines actions, so one is registered to make it appear), and the
     generated archive section's own Markdown heading."""
-    titles = [title for title, _entries in XeFMApp._HELP_SECTIONS]
+    # The table holds IDs (#882); the doc lists the English titles.
+    from xefm.i18n import core
+    titles = [core.title(title) for title, _entries in XeFMApp._HELP_SECTIONS]
 
     probe = Action(name="_help_doc_probe", context=_ctx.FILER,
                    description="probe", default_keys=(),
@@ -121,9 +123,11 @@ class TestHelpSectionActions(unittest.TestCase):
                          f"actions listed in two help sections: {duplicates}")
 
     def test_every_entry_has_a_description(self):
+        from xefm.i18n import core
         blank = [f"{title}: {name}"
                  for title, actions in XeFMApp._HELP_SECTIONS
-                 for name, desc in actions if not desc.strip()]
+                 for name, desc in actions
+                 if not core.english("action", desc) or not core.action(desc).strip()]
         self.assertEqual(blank, [], f"help entries with no description: {blank}")
 
 

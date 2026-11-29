@@ -528,6 +528,12 @@ def test_every_language_builds_the_menus_without_a_bare_id(tag):
                      app._dir_context_menu(pane)):
             for item in walk(menu):
                 assert str(item.label) not in en, f"{tag}: {item.label}"
+        # The help dialog and an action's page: no ID left showing.
+        import re
+        bare = re.compile(r"\b(?:help|action_page)\.[a-z_.]+")
+        page = app._action_page(actions.registry.resolve(actions.FILER, "copy_files"))
+        for text in (app._help_markdown(), page):
+            assert not bare.findall(text), f"{tag}: {bare.findall(text)[:5]}"
     finally:
         i18n.system_language = lambda: i18n.SOURCE
         i18n.set_language(i18n.SOURCE)
