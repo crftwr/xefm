@@ -84,6 +84,7 @@ from xefm.config import (format_key_for_display, get_keys_for_action,
 from xefm.dialog_geometry import (animate_open, draw_hint_row, draw_title_bar,
                                   hint_content_bottom, pane_anchored_box)
 from xefm.hint_bar import click_hint, hints_width, key
+from xefm.i18n import core as _tr
 from xefm.options import OptionSet
 from xefm.options_dialog import show_options_dialog
 
@@ -130,7 +131,7 @@ class ProgressiveSearchDialog(FocusContainer, Widget):
         on_accept: Callable[[str, Any], None] | None = None,
         on_cancel: Callable[[], None] | None = None,
         titles: dict[str, str] | None = None,
-        accept_hint: str = "choose",
+        accept_hint: str | None = None,
         initial_mode: str = "filename",
         result_cap: int = _RESULT_CAP,
         options: OptionSet | None = None,
@@ -169,7 +170,7 @@ class ProgressiveSearchDialog(FocusContainer, Widget):
         self._screen_origin = (0.0, 0.0)
         #: What the hint band says Enter does — the owner's knowledge, injected
         #: like ``titles``, because this widget only reports the accepted row.
-        self._accept_hint = accept_hint
+        self._accept_hint = accept_hint or _tr.label("hint.progressive_search_dialog.default_accept_hint")
         self.mode = initial_mode
         self.result_cap = result_cap
         #: The owner's declared options, or None for a dialog without any. The
@@ -760,20 +761,20 @@ class ProgressiveSearchDialog(FocusContainer, Widget):
         other_name = self._mode_names.get(other, other)
         #: (text, how readily it is dropped) — 0 never, then 1, then 2.
         items: list[tuple[Any, int]] = [
-            (key("↑/↓", "select"), 2),
+            (key("↑/↓", _tr.label("hint.progressive_search_dialog.select")), 2),
             (key("Enter", self._accept_hint), 0),
         ]
         if other != self.mode:
             items.append((key("Tab", other_name), 0))
         if self._history is not None:
-            items.append((key("Alt-↓", "recent"), 1))
+            items.append((key("Alt-↓", _tr.label("hint.progressive_search_dialog.recent")), 1))
         options_k = self._options_key_label() if self.options is not None else ""
         if options_k:
             # Read back from the keymap so a rebind is what the line says, and
             # dropped entirely where a config unbound it — the same rule the
             # pickers apply to their remove key.
-            items.append((key(options_k, "options"), 0))
-        items.append((key("Esc", "cancel"), 1))
+            items.append((key(options_k, _tr.label("hint.progressive_search_dialog.options")), 0))
+        items.append((key("Esc", _tr.label("hint.progressive_search_dialog.cancel")), 1))
 
         line = [part for part, _drop in items]
         if width is None or measure is None:
@@ -890,7 +891,7 @@ def show_progressive_search(
     on_accept: Callable[[str, Any], None] | None = None,
     on_cancel: Callable[[], None] | None = None,
     titles: dict[str, str] | None = None,
-    accept_hint: str = "choose",
+    accept_hint: str | None = None,
     initial_mode: str = "filename",
     result_cap: int = _RESULT_CAP,
     options: OptionSet | None = None,

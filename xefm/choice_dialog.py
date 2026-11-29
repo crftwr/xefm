@@ -54,7 +54,8 @@ from xefm.config import (format_key_for_display, get_keys_for_action,
                          is_action_for_event)
 from xefm.dialog_geometry import (HINT_ROWS, animate_open, draw_hint_row,
                                   draw_title_bar)
-from xefm.hint_bar import click_hint, hints_width, key
+from xefm.hint_bar import click_hint, hints_width, key, per_language
+from xefm.i18n import core as _tr
 
 #: Quiet time after which the type-ahead buffer resets.
 _TYPEAHEAD_TIMEOUT_S = 1.0
@@ -87,19 +88,23 @@ class ChoiceDialog(Widget):
     focusable = True
 
     _TITLE_ROWS = 3.0  # rows the title bar occupies when sizing (grid; vector is less)
-    _HINT = (key("↑/↓", "or type to choose"), key("Enter", "apply"), key("Esc", "cancel"))
+    _HINT = per_language(lambda: (
+        key("↑/↓", _tr.label("hint.choice_dialog.or_type_to_choose")),
+        key("Enter", _tr.label("hint.choice_dialog.apply")),
+        key("Esc", _tr.label("hint.choice_dialog.cancel")),
+    ))
 
     def __init__(self, title: str, rows: list[tuple[Any, str]], *,
                  current: Any = None,
                  on_result: Callable[[Optional[Any]], None] | None = None,
                  refresh: Callable[[], list[tuple[Any, str]]] | None = None,
                  on_remove: Callable[[Any], bool] | None = None,
-                 remove_label: str = "remove"):
+                 remove_label: str | None = None):
         self.title = title
         self.on_result = on_result
         #: Called with a row's value on the remove key; True drops the row.
         self.on_remove = on_remove
-        self.remove_label = remove_label
+        self.remove_label = remove_label or _tr.label("hint.choice_dialog.default_remove_label")
         self._rows = list(rows)
         #: Returns the rows as they are now, for a live list; None for a
         #: fixed one.
@@ -321,7 +326,7 @@ class ChoiceDialog(Widget):
         # (feedback for the jump — including a miss), else the key hint: what the
         # dialog answers to, which for the moment you are typing *is* the buffer.
         buffer = self._typeahead_buffer()
-        self._hint_hits = draw_hint_row(ctx, f"Jump to: {buffer}▏" if buffer else self._hint(),
+        self._hint_hits = draw_hint_row(ctx, _tr.label("hint.choice_dialog.jump_to", buffer=buffer) + "▏" if buffer else self._hint(),
                                         surface_bg=surface_bg, border=theme.popup_border)
 
     @staticmethod
@@ -406,7 +411,7 @@ def show_choice_dialog(panel: Any, title: str, rows: list[tuple[Any, str]], *,
                        z: int = 90,
                        refresh: Callable[[], list[tuple[Any, str]]] | None = None,
                        on_remove: Callable[[Any], bool] | None = None,
-                       remove_label: str = "remove"
+                       remove_label: str | None = None
                        ) -> ChoiceDialog:
     """Push a modal :class:`ChoiceDialog` over ``panel`` and return it.
     ``rows`` are ``(value, label)`` pairs; ``current`` seeds the selection on

@@ -1540,17 +1540,17 @@ class StatusBar(Widget):
     #: ``help`` leads: the bar elides from the right on narrow windows, and the
     #: help dialog is the hint that reveals every other binding.
     _HINTS = (
-        ("help", "help"),
-        ("quit", "quit"),
-        ("switch_pane", "switch"),
-        ("toggle_select_down", "select"),
-        ("open_item", "open"),
-        ("go_parent", "parent"),
-        ("copy_files", "copy"),
-        ("move_files", "move"),
-        ("delete_files", "delete"),
-        ("create_directory", "mkdir"),
-        ("isearch", "find"),
+        ("help", _ids.label("hint.filer.help")),
+        ("quit", _ids.label("hint.filer.quit")),
+        ("switch_pane", _ids.label("hint.filer.switch_pane")),
+        ("toggle_select_down", _ids.label("hint.filer.toggle_select_down")),
+        ("open_item", _ids.label("hint.filer.open_item")),
+        ("go_parent", _ids.label("hint.filer.go_parent")),
+        ("copy_files", _ids.label("hint.filer.copy_files")),
+        ("move_files", _ids.label("hint.filer.move_files")),
+        ("delete_files", _ids.label("hint.filer.delete_files")),
+        ("create_directory", _ids.label("hint.filer.create_directory")),
+        ("isearch", _ids.label("hint.filer.isearch")),
     )
 
     #: Shown in place of the hints while the footer isearch is open, so the bottom
@@ -1560,11 +1560,11 @@ class StatusBar(Widget):
     #: like ``_HINTS``, since the isearch keys are rebindable actions of their
     #: own context.
     _ISEARCH_HINTS = (
-        ("isearch.prev_match", "isearch.next_match", "prev/next match"),
-        ("isearch.toggle_select_up", "isearch.toggle_select_down", "select"),
-        ("isearch.select_matches", None, "all"),
-        ("isearch.accept", None, "stop"),
-        ("isearch.cancel", None, "cancel"),
+        ("isearch.prev_match", "isearch.next_match", _ids.label("hint.isearch.prev_next_match")),
+        ("isearch.toggle_select_up", "isearch.toggle_select_down", _ids.label("hint.isearch.select")),
+        ("isearch.select_matches", None, _ids.label("hint.isearch.all")),
+        ("isearch.accept", None, _ids.label("hint.isearch.stop")),
+        ("isearch.cancel", None, _ids.label("hint.isearch.cancel")),
     )
 
     def __init__(self, app: "XeFMApp"):
@@ -1603,7 +1603,7 @@ class StatusBar(Widget):
                 keys, _ = self.app.keys.get_keys_for_action(action)
                 if keys:
                     shown = self.app.keys.format_key_for_display(keys[0])
-                    parts.append(hint_key(shown, label, self._runner(action)))
+                    parts.append(hint_key(shown, _tr.label(label), self._runner(action)))
             self._hints_cache = parts
         return self._hints_cache
 
@@ -1624,13 +1624,13 @@ class StatusBar(Widget):
         than printing a label nothing triggers. A click presses the key, which
         the search bar answers."""
         if self._isearch_cache is None:
-            parts = [note("I-Search")]
+            parts = [note(_tr.label("hint.isearch.title"))]
             for first, second, label in self._ISEARCH_HINTS:
                 keys = [k for k in (self._isearch_key(first),
                                     self._isearch_key(second) if second else "")
                         if k]
                 if keys:
-                    parts.append(hint_key("/".join(keys), label))
+                    parts.append(hint_key("/".join(keys), _tr.label(label)))
             self._isearch_cache = parts
         return self._isearch_cache
 
@@ -1641,12 +1641,12 @@ class StatusBar(Widget):
         walk = "/".join(k for k in (self._isearch_key("isearch.prev_match"),
                                     self._isearch_key("isearch.next_match")) if k)
         close = self._isearch_key("isearch.cancel")
-        parts = [note("I-Search")]
+        parts = [note(_tr.label("hint.isearch.title"))]
         if walk:
-            parts.append(hint_key(walk, "prev/next match"))
+            parts.append(hint_key(walk, _tr.label("hint.isearch.quick_prev_next")))
         if close:
-            parts.append(hint_key(close, "close"))
-        parts.append(note("other keys act on the file"))
+            parts.append(hint_key(close, _tr.label("hint.isearch.quick_close")))
+        parts.append(note(_tr.label("hint.isearch.other_keys")))
         return parts
 
     def _parts(self) -> list:
@@ -1675,7 +1675,7 @@ class StatusBar(Widget):
         sequence = getattr(self.app, "key_sequence", None)
         if sequence is not None and sequence.pending:
             # Vim's showcmd: the keys of a sequence not finished yet (#587).
-            return [note(f"{sequence.pending_text()} …"), hint_key("Esc", "cancel")]
+            return [note(f"{sequence.pending_text()} …"), hint_key("Esc", _tr.label("hint.filer.pending_cancel"))]
         return self._hints()
 
     def _text(self) -> str:
@@ -7313,11 +7313,13 @@ class XeFMApp:
         if isinstance(parts, list):
             return parts
         if not getattr(view, "running", True):
-            return [hint_key("Enter", "close", lambda: view.on_close_request(view))]
+            return [hint_key("Enter", _tr.label("hint.terminal.close_finished"),
+                             lambda: view.on_close_request(view))]
         out = []
-        for action, label in (("terminal.switch_screen", "files"),
-                              ("terminal.close", "close"), ("terminal.new", "new"),
-                              ("command_palette", "commands")):
+        for action, label in (("terminal.switch_screen", _tr.label("hint.terminal.files")),
+                              ("terminal.close", _tr.label("hint.terminal.close")),
+                              ("terminal.new", _tr.label("hint.terminal.new")),
+                              ("command_palette", _tr.label("hint.terminal.commands"))):
             keys, _ = self.keys.get_keys_for_action(action, _ctx.TERMINAL)
             takes = getattr(view, "takes_key", None)
             if takes is not None:
@@ -7868,7 +7870,7 @@ class XeFMApp:
 
         dialog = show_filter_list(self.panel, items, title=_tr.title("dlg.screens.title"),
                                   to_label=label, to_right=right, on_accept=accept,
-                                  on_remove=remove, remove_label="close", on_rename=rename,
+                                  on_remove=remove, remove_label=_tr.label("hint.screens.close"), on_rename=rename,
                                   z=70)
         # The screen used last that is not on now: where you most likely go.
         shown = [files, *rows]
@@ -7906,7 +7908,7 @@ class XeFMApp:
                          to_label=lambda r: f"{r.title} - {_short(r.cwd)}",
                          to_right=lambda r: f"{r.agent}, closed {ago(r.closed_at)}",
                          on_accept=lambda r: self._resume_agent(r),
-                         on_remove=remove, remove_label="forget", on_rename=rename, z=70)
+                         on_remove=remove, remove_label=_tr.label("hint.resume_agent.forget"), on_rename=rename, z=70)
         self.panel.render()
 
     def _close_idle_sessions(self) -> None:
@@ -9820,7 +9822,7 @@ class XeFMApp:
             return True
 
         show_choice_dialog(self.panel, _tr.title("dlg.show_jobs.title"), rows(), on_result=chosen,
-                           refresh=rows, on_remove=remove, remove_label="delete scan")
+                           refresh=rows, on_remove=remove, remove_label=_tr.label("hint.show_jobs.delete_scan"))
         self.panel.render()
 
     def show_favorites(self) -> None:
@@ -10738,7 +10740,7 @@ class XeFMApp:
             to_label=self._drive_label,
             on_accept=self._go_to_drive,
             on_remove=self._drive_remove,
-            remove_label="disconnect",
+            remove_label=_tr.label("hint.show_drives.disconnect"),
             region=self._active_pane_region(),
             elide_where="middle",  # keep the path tail visible (issue #211)
             load_more=self._s3_drives_iter if self._s3_scan_available() else None)
@@ -11006,7 +11008,7 @@ class XeFMApp:
         dialog = show_progressive_search(
             self.panel, initial_mode=initial_mode,
             search_iter=search_iter, to_label=to_label, on_accept=on_accept,
-            titles=titles, accept_hint="feed", options=options,
+            titles=titles, accept_hint=_tr.label("hint.open_search.feed"), options=options,
             region=self._active_pane_region(), modes=modes,
             mode_names={"filename": "filenames", "content": "content",
                         "index": engine},
@@ -12761,7 +12763,7 @@ class XeFMApp:
         show_history_input(
             self.panel, self._list_command_history(),
             title=_tr.title("dlg.open_list_from_command.title"), prompt=_tr.label("dlg.open_list_from_command.prompt"),
-            accept_label="run", on_accept=run,
+            accept_label=_tr.label("hint.open_list_from_command.run"), on_accept=run,
             on_remove=self._forget_list_command, on_cancel=self.panel.render,
             region=self._active_pane_region())
         self.panel.render()
@@ -14638,7 +14640,7 @@ class XeFMApp:
         items = [self._FILTER_CLEAR, *filters.rows(), *self._filter_history()]
         show_history_input(
             self.panel, items, title=_tr.title("dlg.enter_filter.title"), prompt=_tr.label("dlg.enter_filter.prompt"),
-            heading="Filters and history", accept_label="apply",
+            heading="Filters and history", accept_label=_tr.label("hint.enter_filter.apply"),
             to_label=lambda v: v.label if isinstance(v, filters.Row) else v,
             to_text=text_of, on_accept=apply,
             on_remove=self._forget_filter_pattern, on_cancel=self.panel.render,
@@ -14864,7 +14866,7 @@ class XeFMApp:
             self.panel, [*filters.rows(), *self._filter_history()],
             title=(_tr.title("dlg.select_by_pattern.title_a") if select else _tr.title("dlg.select_by_pattern.title_b")),
             prompt=_tr.label("dlg.select_by_pattern.prompt"), heading="Filters and history",
-            accept_label="select" if select else "unselect",
+            accept_label=_tr.label("hint.select_by_pattern.select") if select else _tr.label("hint.select_by_pattern.unselect"),
             to_label=lambda v: v.label if isinstance(v, filters.Row) else v,
             to_text=lambda v: v.name if isinstance(v, filters.Row) else v,
             on_accept=apply, on_remove=self._forget_filter_pattern,

@@ -655,14 +655,15 @@ class DiffViewer(Widget):
                              _CONTEXT)
         pan_k = footer_pair("file_diff.scroll_left", "file_diff.scroll_right",
                             _CONTEXT)
-        hint = [note(f"{len(self.rows)} rows"), note(f"{len(self.blocks)} changes")]
+        hint = [note(_tr.label("hint.diff_viewer.rows", count=len(self.rows))),
+                note(_tr.label("hint.diff_viewer.changes", count=len(self.blocks)))]
         if jump_k:
-            hint.append(key(jump_k, "jump"))
+            hint.append(key(jump_k, _tr.label("hint.diff_viewer.jump")))
         hint += search_hint(_CONTEXT)
-        hint.append(key(edit_k, "edit"))
+        hint.append(key(edit_k, _tr.label("hint.diff_viewer.edit")))
         if pan_k:
-            hint.append(key(pan_k, "pan"))
-        hint.append(key(f"{quit_k}/Esc", "close"))
+            hint.append(key(pan_k, _tr.label("hint.diff_viewer.pan")))
+        hint.append(key(f"{quit_k}/Esc", _tr.label("hint.diff_viewer.close")))
         self._hint_hits = draw_status_bar(ctx, fy, hint, pad_x=pad_x, bottom_pad=pad_y)
 
     # --- events --------------------------------------------------------------

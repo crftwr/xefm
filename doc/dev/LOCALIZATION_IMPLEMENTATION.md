@@ -121,7 +121,19 @@ Round one covers the menus and the action descriptions:
   Message bodies assembled in variables (extension install details,
   `format_op_errors`) and the dialog widgets in `user_api` are still English.
 
-The rest — the status bar, log messages, and `Action.details`
+- **Key hints** (round 2). A hint part's words are `[label]` IDs,
+  `hint.<module>.<word>` (`hint.filer.copy_files` for the status bar's
+  `_HINTS` table, `hint.isearch.*`, `hint.terminal.*`), the counts as values
+  (`hint.diff_viewer.rows` = `{count} rows`). A dialog's hint line kept as a
+  class attribute is a `hint_bar.per_language` descriptor, rebuilt on every
+  read, so it is in the language in force rather than the one at import; a
+  label a caller passes (`remove_label=`, `accept_label=`) is an ID at the
+  call, its default looked up when the dialog is made. The status bar's cache
+  is dropped with the keymap's, which a config reload rebuilds after setting
+  the language. A viewer's own key list (the image viewer's help) is still
+  English.
+
+The rest — log messages and `Action.details`
 (the long explanation on an action's page, ~5,000 words) — is still English
 literals, converted in later rounds. Data such as `sort_keys.BUILTIN` labels
 and `trash.NAME` keep their English for the screens not yet converted.

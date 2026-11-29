@@ -61,6 +61,7 @@ from xefm.dialog_geometry import (animate_open, draw_hint_row, draw_title_bar,
                                   hint_content_bottom, hint_style,
                                   pane_anchored_box)
 from xefm.hint_bar import click_hint, key, note
+from xefm.i18n import core as _tr
 
 _REMOVE_ACTION = "remove_list_item"
 
@@ -88,7 +89,7 @@ class HistoryInputDialog(FocusContainer, Widget):
         on_accept: Callable[[str], None] | None = None,
         on_cancel: Callable[[], None] | None = None,
         on_remove: Callable[[Any], bool] | None = None,
-        accept_label: str = "use",
+        accept_label: str | None = None,
     ):
         self.all_items = list(items)
         self.title = title
@@ -102,7 +103,7 @@ class HistoryInputDialog(FocusContainer, Widget):
         #: row goes only if this returns True, so the owner decides what can be
         #: forgotten (the Filter prompt's "clear filter" row cannot).
         self.on_remove = on_remove
-        self.accept_label = accept_label
+        self.accept_label = accept_label or _tr.label("hint.history_input_dialog.default_accept_label")
 
         #: What was last *typed* — the query the list is filtered by. Distinct
         #: from the field's text while browsing, which holds a copied row.
@@ -259,17 +260,17 @@ class HistoryInputDialog(FocusContainer, Widget):
         if self.on_remove is not None:
             keys, _ = get_keys_for_action(_REMOVE_ACTION, FILTER_LIST)
             if keys:
-                remove = key(format_key_for_display(keys[0]), "remove")
+                remove = key(format_key_for_display(keys[0]), _tr.label("hint.history_input_dialog.remove"))
         if self.browsing:
-            parts = [key("↑/↓", "history"), key("Enter", "choose"), note("type to edit")]
+            parts = [key("↑/↓", _tr.label("hint.history_input_dialog.history")), key("Enter", _tr.label("hint.history_input_dialog.choose")), note(_tr.label("hint.history_input_dialog.type_to_edit"))]
             if remove:
                 parts.append(remove)
-            parts.append(key("Esc", "back"))
+            parts.append(key("Esc", _tr.label("hint.history_input_dialog.back")))
         else:
             parts = [key("Enter", self.accept_label)]
             if self.filtered:
-                parts.insert(0, key("↓", "history"))
-            parts.append(key("Esc", "cancel"))
+                parts.insert(0, key("↓", _tr.label("hint.history_input_dialog.history")))
+            parts.append(key("Esc", _tr.label("hint.history_input_dialog.cancel")))
         return parts
 
     # --- drawing -------------------------------------------------------------
@@ -404,7 +405,7 @@ def show_history_input(
     on_accept: Callable[[str], None] | None = None,
     on_cancel: Callable[[], None] | None = None,
     on_remove: Callable[[Any], bool] | None = None,
-    accept_label: str = "use",
+    accept_label: str | None = None,
     region: tuple[float, float] | None = None,
     z: int = 70,
 ) -> HistoryInputDialog:

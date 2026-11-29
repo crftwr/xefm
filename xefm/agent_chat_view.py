@@ -57,6 +57,7 @@ from xefm.actions import AGENT_CHAT
 from xefm.terminal import (key_event, no_program_receives, qualified_binding,
                            screen_action_handlers, strip_event)
 from xefm.hint_bar import click_hint, key, note
+from xefm.i18n import core as _tr
 from xefm.log_manager import getLogger
 
 logger = getLogger("AgentChat")
@@ -238,19 +239,19 @@ class ChatView(FocusContainer, Widget):
 
         if state == C.STARTING:
             # Run as the keys are: pressed (a key with no run of its own).
-            return [key("Enter", "send"), key(newline, "new line")]
+            return [key("Enter", _tr.label("hint.agent_chat_view.send")), key(newline, _tr.label("hint.agent_chat_view.new_line"))]
         if state == C.WORKING:
-            return [key("Esc", "stop", self.interrupt), key("Enter", "send next", send),
-                    key("PgUp/PgDn", "scroll")]
+            return [key("Esc", _tr.label("hint.agent_chat_view.stop"), self.interrupt), key("Enter", _tr.label("hint.agent_chat_view.send_next"), send),
+                    key("PgUp/PgDn", _tr.label("hint.agent_chat_view.scroll"))]
         if state == C.ASKING:
-            return [note("Answer the question"), key("Esc", "stop", self.interrupt)]
+            return [note(_tr.label("hint.agent_chat_view.answer_the_question")), key("Esc", _tr.label("hint.agent_chat_view.stop"), self.interrupt)]
         if state == C.EXITED:
-            return [key("Enter", "start again", send),
-                    key("/exit", "close", lambda: self.on_close_request(self))]
-        return [key("Enter", "send", send), key(newline, "new line", typed("\n")),
-                key("/", "commands", typed("/")), key("@", "files", typed("@")),
-                key("Shift+Tab", "mode", self.cycle_mode),
-                key("↑", "earlier message", lambda: self._recall(-1))]
+            return [key("Enter", _tr.label("hint.agent_chat_view.start_again"), send),
+                    key("/exit", _tr.label("hint.agent_chat_view.close"), lambda: self.on_close_request(self))]
+        return [key("Enter", _tr.label("hint.agent_chat_view.send"), send), key(newline, _tr.label("hint.agent_chat_view.new_line"), typed("\n")),
+                key("/", _tr.label("hint.agent_chat_view.commands"), typed("/")), key("@", _tr.label("hint.agent_chat_view.files"), typed("@")),
+                key("Shift+Tab", _tr.label("hint.agent_chat_view.mode"), self.cycle_mode),
+                key("↑", _tr.label("hint.agent_chat_view.earlier_message"), lambda: self._recall(-1))]
 
     # --- the process ------------------------------------------------------------
 

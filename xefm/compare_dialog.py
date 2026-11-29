@@ -35,7 +35,8 @@ from puikit.widgets.base import Widget
 from xefm.compare_selection import CompareCriteria
 from xefm.dialog_geometry import (HINT_ROWS, animate_open, draw_hint_row,
                                   draw_title_bar, pane_anchored_box)
-from xefm.hint_bar import click_hint, hints_width, key
+from xefm.hint_bar import click_hint, hints_width, key, per_language
+from xefm.i18n import core as _tr
 
 # (label, relation options). The Checkbox is the on/off; the options are the real
 # relations (no "any" — that is the box being unchecked). Values are CompareCriteria's.
@@ -144,9 +145,17 @@ class CompareSelectDialog(FocusContainer, Widget):
 
     _TITLE_ROWS = 3.0  # rows the title bar occupies when sizing (grid; vector is less)
     _INTRO = "Select items that also exist in the other pane, matching:"
-    _HINT_COND = (key("←/→", "choose"), key("Space", "on/off"), key("Enter", "select"),
-                  key("Esc", "cancel"))
-    _HINT_OTHER = (key("Space", "toggle"), key("Enter", "select"), key("Esc", "cancel"))
+    _HINT_COND = per_language(lambda: (
+        key("←/→", _tr.label("hint.compare_dialog.choose")),
+        key("Space", _tr.label("hint.compare_dialog.on_off")),
+        key("Enter", _tr.label("hint.compare_dialog.select")),
+        key("Esc", _tr.label("hint.compare_dialog.cancel")),
+    ))
+    _HINT_OTHER = per_language(lambda: (
+        key("Space", _tr.label("hint.compare_dialog.toggle")),
+        key("Enter", _tr.label("hint.compare_dialog.select")),
+        key("Esc", _tr.label("hint.compare_dialog.cancel")),
+    ))
 
     def __init__(self, on_result: Callable[[Optional[CompareCriteria]], None],
                  *, allow_path_match: bool = False):

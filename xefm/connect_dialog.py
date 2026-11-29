@@ -211,8 +211,8 @@ class ConnectFormDialog(FocusContainer, Widget):
         # pickers' and naming it pushed "Esc cancel" off the end even on a
         # wide terminal. The arrows are the keys worth naming — Tab in a form
         # is universal.
-        return [key("↑/↓", "move"), key("Space", "toggle"), key("Enter", "connect"),
-                key("Esc", "cancel")]
+        return [key("↑/↓", _tr.label("hint.connect_dialog.move")), key("Space", _tr.label("hint.connect_dialog.toggle")), key("Enter", _tr.label("hint.connect_dialog.connect")),
+                key("Esc", _tr.label("hint.connect_dialog.cancel"))]
 
     # --- events --------------------------------------------------------------
 
@@ -418,7 +418,7 @@ class _BusyDialog(Widget):
         # which on this surface is a black cell under the spinner.
         ctx.draw_child(self.busy, 2.0, y, 2.0, 1.0, hints={"bg": surface_bg})
         ctx.draw_text(4.5, y, self.message, Style(bg=surface_bg, fg=theme.text))
-        self._hint_hits = draw_hint_row(ctx, [key("Esc", "stop waiting")], surface_bg=surface_bg,
+        self._hint_hits = draw_hint_row(ctx, [key("Esc", _tr.label("hint.connect_dialog.stop_waiting"))], surface_bg=surface_bg,
                                         border=theme.popup_border)
 
     #: The keys the hint band names, as drawn: a click on one presses it
@@ -543,7 +543,7 @@ class ConnectFlow:
             on_accept=self._chosen,
             on_accept_text=self._typed,
             on_remove=_forget_row,
-            remove_label="forget",
+            remove_label=_tr.label("hint.connect_dialog.forget"),
             region=self.region,
             elide_where="middle",
             load_more=self._discover if netmount.can_discover() else None,

@@ -34,6 +34,7 @@ from puikit.widgets.text_edit import TextEdit
 
 from xefm.dialog_geometry import HINT_ROWS, animate_open, draw_hint_row, draw_title_bar
 from xefm.hint_bar import click_hint, hints_width, key
+from xefm.i18n import core as _tr
 
 _GRID_ROW_PITCH = 1.0
 _GUI_ROW_PITCH = 1.3
@@ -118,10 +119,10 @@ class QuestionDialog(FocusContainer, Widget):
 
     def _hint(self) -> list:
         if self.multi:
-            return [key("↑/↓", "move"), key("Space", "check"), key("Enter", "answer"),
-                    key("Esc", "decline")]
-        return [key("↑/↓", "or number to choose"), key("Enter", "answer"),
-                key("Esc", "decline")]
+            return [key("↑/↓", _tr.label("hint.agent_question_dialog.move")), key("Space", _tr.label("hint.agent_question_dialog.check")), key("Enter", _tr.label("hint.agent_question_dialog.answer")),
+                    key("Esc", _tr.label("hint.agent_question_dialog.decline"))]
+        return [key("↑/↓", _tr.label("hint.agent_question_dialog.or_number_to_choose")), key("Enter", _tr.label("hint.agent_question_dialog.answer")),
+                key("Esc", _tr.label("hint.agent_question_dialog.decline"))]
 
     # --- sizing ------------------------------------------------------------------
 

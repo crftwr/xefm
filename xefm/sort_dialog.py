@@ -38,7 +38,8 @@ from puikit.widgets.base import Widget
 from xefm import sort_keys
 from xefm.dialog_geometry import (HINT_ROWS, animate_open, draw_hint_row,
                                   draw_title_bar, pane_anchored_box)
-from xefm.hint_bar import click_hint, hints_width, key
+from xefm.hint_bar import click_hint, hints_width, key, per_language
+from xefm.i18n import core as _tr
 
 #: Order segments, indexed by ``sort_reverse`` (False = Ascending).
 _ORDERS = ("Ascending", "Descending")
@@ -59,8 +60,12 @@ class SortDialog(Widget):
     focusable = True
 
     _TITLE_ROWS = 3.0  # rows the title bar occupies when sizing (grid; vector is less)
-    _HINT = (key("↑/↓", "key"), key("←/→", "order"), key("Enter", "apply"),
-             key("Esc", "cancel"))
+    _HINT = per_language(lambda: (
+        key("↑/↓", _tr.label("hint.sort_dialog.key")),
+        key("←/→", _tr.label("hint.sort_dialog.order")),
+        key("Enter", _tr.label("hint.sort_dialog.apply")),
+        key("Esc", _tr.label("hint.sort_dialog.cancel")),
+    ))
 
     def __init__(self, *, mode: str = "name", reverse: bool = False,
                  extra: list | None = None,
