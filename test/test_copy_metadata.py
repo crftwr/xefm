@@ -26,3 +26,16 @@ def test_a_local_copy_survives_a_metadata_refusal(tmp_path, monkeypatch):
     monkeypatch.setattr(shutil, "copystat", _refuse)
     assert Path(str(src))._copy_to(Path(str(dest)))
     assert dest.read_text() == "hello"
+
+
+def test_a_filesystem_without_xattrs_reads_as_no_tags(tmp_path, monkeypatch):
+    import os
+    from xefm import tags
+
+    path = tmp_path / "a.txt"
+    path.write_text("x")
+    for code in (errno.ENOTSUP, errno.ENOTCONN):
+        def refuse(*_a, code=code):
+            raise OSError(code, os.strerror(code))
+        monkeypatch.setattr(os, "getxattr", refuse, raising=False)
+        assert tags.XdgTags().read(path) == []
