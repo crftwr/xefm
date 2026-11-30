@@ -310,6 +310,13 @@
 "drives.disconnect" = "Disconnect"
 "drives.eject" = "Eject"
 "ext_install.cannot_install" = "{name} cannot be installed"
+"xefmctl.ask.reading" = "Allow reading?"
+"xefmctl.ask.fetch" = "Allow fetch?"
+"xefmctl.ask.action" = "Allow {name}?"
+"xefmctl.ask.verb" = "Allow {verb}?"
+"xefmctl.ask.session" = "Allow terminal session?"
+"xefmctl.ask.end_session" = "End session?"
+"xefmctl.confirm" = "Confirm"
 
 [action]
 "common.quit" = "Quit XeFM — or close the open viewer"
@@ -1178,6 +1185,10 @@
 "log.files_label" = "{count} files"
 "op.verb.trash_recycle_bin" = "Recycle Bin"
 "ext_install.nothing" = "(nothing)"
+"xefmctl.asker.agent" = "The AI agent"
+"xefmctl.asker.shell" = "A shell"
+"task.busy.searching" = "Searching…"
+"task.busy.working" = "Working..."
 
 [message]
 "help.libarchive_missing" = "7z, RAR, ISO, CAB, cpio and RPM come from **libarchive**, which is not available here ({reason})."
@@ -1644,6 +1655,22 @@
 "ext_list.none" = "No extension packages in {path}"
 "ext_list.check_updates" = "{item} ({menu}) looks for newer versions."
 "ext_list.manage" = "Manage them from a shell with `xefm ext list | install | uninstall | enable | disable | outdated | upgrade`."
+"xefmctl.ask.read_folder" = "{asker} wants to read {path}.\n\nAllow it to read the files in {folder}, and below, for the rest of its session?"
+"xefmctl.ask.read_remote" = "{asker} wants to read from {place}.\n\nAllow it to read places outside this computer's disk (servers, cloud storage, archives) for the rest of its session?"
+"xefmctl.ask.fetch" = "{asker} wants to copy {src} to {dest}."
+"xefmctl.ask.fetch_replace" = "{asker} wants to copy {src} to {dest}. The file there is replaced."
+"xefmctl.ask.action.open_with_os" = "{asker} wants to open the item under the cursor with another program."
+"xefmctl.ask.action.open_items_with_os" = "{asker} wants to open the selected items with other programs."
+"xefmctl.ask.action.sync_python_packages" = "{asker} wants to install the Python packages ~/.xefm/requirements.txt lists."
+"xefmctl.ask.action.reload_config" = "{asker} wants to reload ~/.xefm/config.py, which runs what is in it."
+"xefmctl.ask.action.other" = "{asker} wants to run the action {name} ({description})."
+"xefmctl.ask.tag_add" = "{asker} wants to add the tag(s) {tags} to {count} item(s)."
+"xefmctl.ask.tag_remove" = "{asker} wants to remove the tag(s) {tags} from {count} item(s)."
+"xefmctl.ask.session_command" = "{asker} wants to run this in a new terminal session:\n\n{command}"
+"xefmctl.ask.session_command_in" = "{asker} wants to run this in a new terminal session:\n\n{command}\n\nin {cwd}"
+"xefmctl.ask.session_shell" = "{asker} wants to start a shell in a new terminal session."
+"xefmctl.ask.session_shell_in" = "{asker} wants to start a shell in a new terminal session.\n\nin {cwd}"
+"xefmctl.ask.end_session" = "{asker} wants to end the terminal session {name}."
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "Upgrade"

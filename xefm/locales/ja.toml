@@ -309,6 +309,13 @@
 "sort_dialog.title" = "並べ替え"
 "tips_dialog.title" = "今日のヒント"
 "ext_install.cannot_install" = "{name} はインストールできません"
+"xefmctl.ask.reading" = "読み取りの許可"
+"xefmctl.ask.fetch" = "取得の許可"
+"xefmctl.ask.action" = "{name} の許可"
+"xefmctl.ask.verb" = "{verb} の許可"
+"xefmctl.ask.session" = "ターミナルセッションの許可"
+"xefmctl.ask.end_session" = "セッションの終了"
+"xefmctl.confirm" = "確認"
 
 [action]
 "common.quit" = "XeFM を終了（ビューアーを開いているときはビューアーを閉じる）"
@@ -1177,6 +1184,10 @@
 "log.files_label" = "ファイル {count} 件"
 "op.verb.trash_recycle_bin" = "ごみ箱"
 "ext_install.nothing" = "（なし）"
+"xefmctl.asker.agent" = "AI エージェント"
+"xefmctl.asker.shell" = "シェル"
+"task.busy.searching" = "検索中…"
+"task.busy.working" = "処理中..."
 
 [message]
 "help.libarchive_missing" = "7z、RAR、ISO、CAB、cpio、RPM は **libarchive** が扱いますが、この環境では使えません（{reason}）。"
@@ -1643,6 +1654,22 @@
 "ext_list.none" = "{path} に拡張機能パッケージはありません"
 "ext_list.check_updates" = "{item}（{menu}）で新しいバージョンを確認できます。"
 "ext_list.manage" = "管理はシェルから `xefm ext list | install | uninstall | enable | disable | outdated | upgrade` で行います。"
+"xefmctl.ask.read_folder" = "{asker} が {path} を読み取ろうとしています。\n\nこのセッションの間、{folder} とその下のファイルの読み取りを許可しますか？"
+"xefmctl.ask.read_remote" = "{asker} が {place} から読み取ろうとしています。\n\nこのセッションの間、このコンピューターのディスク以外の場所（サーバー、クラウドストレージ、アーカイブ）の読み取りを許可しますか？"
+"xefmctl.ask.fetch" = "{asker} が {src} を {dest} にコピーしようとしています。"
+"xefmctl.ask.fetch_replace" = "{asker} が {src} を {dest} にコピーしようとしています。そこにあるファイルは置き換えられます。"
+"xefmctl.ask.action.open_with_os" = "{asker} がカーソル位置の項目をほかのプログラムで開こうとしています。"
+"xefmctl.ask.action.open_items_with_os" = "{asker} が選択項目をほかのプログラムで開こうとしています。"
+"xefmctl.ask.action.sync_python_packages" = "{asker} が ~/.xefm/requirements.txt に書かれた Python パッケージをインストールしようとしています。"
+"xefmctl.ask.action.reload_config" = "{asker} が ~/.xefm/config.py を再読み込みしようとしています。その中に書かれたものが実行されます。"
+"xefmctl.ask.action.other" = "{asker} がアクション {name}（{description}）を実行しようとしています。"
+"xefmctl.ask.tag_add" = "{asker} が {count} 個の項目にタグ {tags} を付けようとしています。"
+"xefmctl.ask.tag_remove" = "{asker} が {count} 個の項目からタグ {tags} を外そうとしています。"
+"xefmctl.ask.session_command" = "{asker} が新しいターミナルセッションで次を実行しようとしています:\n\n{command}"
+"xefmctl.ask.session_command_in" = "{asker} が新しいターミナルセッションで次を実行しようとしています:\n\n{command}\n\n場所: {cwd}"
+"xefmctl.ask.session_shell" = "{asker} が新しいターミナルセッションでシェルを開こうとしています。"
+"xefmctl.ask.session_shell_in" = "{asker} が新しいターミナルセッションでシェルを開こうとしています。\n\n場所: {cwd}"
+"xefmctl.ask.end_session" = "{asker} がターミナルセッション {name} を終了しようとしています。"
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "更新"

@@ -1851,10 +1851,11 @@ class ActionContext:
         a running background copy has paused at its next file. How such tasks
         are scheduled is XeFM's to decide, and may change.
         """
+        from xefm.i18n import core as _tr
         from xefm.task import Task
         app = self._app
         task = Task(str(title), config=app.config, kind="user",
-                    busy_label="Working...", exclusive=not read_only)
+                    busy_label=_tr.label("task.busy.working"), exclusive=not read_only)
         job = TaskJob(task)
 
         def run(_task) -> dict:
