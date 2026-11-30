@@ -63,6 +63,12 @@ Thumbs.db
 *.tmp
 *.log
 
+# Android app build artifacts (android_app/build/ is covered by build/ above)
+android_app/.gradle/
+android_app/.kotlin/
+android_app/local.properties
+!android_app/resources/wheels/
+
 # Windows app bundle build artifacts
 windows_app/build/
 windows_app/.cache/

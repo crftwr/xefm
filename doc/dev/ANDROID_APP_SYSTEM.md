@@ -322,9 +322,12 @@ still to come; emulator numbers only show the order of magnitude.
   | Canvas replay of a frame | 0-2 ms |
   | Python serialization (~25 ops) | ~0.2 ms |
 
-The prototype app (a Gradle project: Kotlin `MainActivity` / `PocketView`, a
-Python entry point, PuiKit packed from its worktree) is not in the tree yet;
-where it lives is decided once its shape settles.
+The app is `android_app/`, laid out like `macos_app/` and `windows_app/`: its
+entry point in `src/` (the Kotlin shell and `pocket_main.py`), bundled files in
+`resources/`, a single-project Gradle build that `build.sh` drives after
+staging the native parts and the `xefm` / `puikit` packages into `build/stage/`
+(`android_app/README.md`). Launched from the home screen it runs XeFM; the
+launcher's other `mode`s are development probes.
 
 - **XeFM by name.** The launcher registers its bridge
   (`android_backend.set_bridge`) and calls `xefm.app.main()` with

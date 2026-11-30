@@ -1,7 +1,7 @@
 #!/bin/bash
 # Start a test SSH server inside the emulator and point the app at it, so SFTP
 # panes and SSH terminals can be tried without a server elsewhere.
-#   bash android_app/run_test_sshd.sh [app package]   (default dev.xefm.pocket.proto)
+#   bash android_app/run_test_sshd.sh [app package]   (default dev.xefm.pocket)
 # The server runs as adb's shell user on 127.0.0.1:2222 from /data/local/tmp/ssh
 # (build_openssh.sh builds it). The app gets an ed25519 key, if it has none,
 # and a host alias in its ~/.ssh/config:
@@ -13,7 +13,7 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 source "$HERE/env.sh"
 
-APP="${1:-dev.xefm.pocket.proto}"
+APP="${1:-dev.xefm.pocket}"
 ABI="$(adb shell getprop ro.product.cpu.abi | tr -d '\r')"
 BIN="$ANDROID_DEV_ROOT/openssh/bin/$ABI"
 D=/data/local/tmp/ssh

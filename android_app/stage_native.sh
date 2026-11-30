@@ -1,7 +1,7 @@
 #!/bin/bash
 # Put the native programs and libraries an app ships into its jniLibs:
-#   bash android_app/stage_native.sh <app module dir> [abi ...]   (default: arm64-v8a x86_64)
-# <app module dir>/src/main/jniLibs/<abi>/ gets
+#   bash android_app/stage_native.sh <jniLibs dir> [abi ...]   (default: arm64-v8a x86_64)
+# build.sh passes android_app/build/stage/jniLibs. <jniLibs dir>/<abi>/ gets
 #   libghostty-vt.so                      (build_libghostty.sh)
 #   libssh.so, libssh-keygen.so, libsftp.so  (build_openssh.sh: programs
 #                                          named as libraries, so Android
@@ -14,7 +14,7 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 source "$HERE/env.sh"
 
-APP="${1:?usage: stage_native.sh <app module dir> [abi ...]}"
+OUT="${1:?usage: stage_native.sh <jniLibs dir> [abi ...]}"
 shift
 ABIS=("$@")
 [ ${#ABIS[@]} -gt 0 ] || ABIS=(arm64-v8a x86_64)
@@ -26,7 +26,7 @@ for abi in "${ABIS[@]}"; do
         echo "skipping $abi: run build_libghostty.sh $abi and build_openssh.sh $abi first" >&2
         continue
     fi
-    dest="$APP/src/main/jniLibs/$abi"
+    dest="$OUT/$abi"
     mkdir -p "$dest"
     cp "$ghostty" "$dest/libghostty-vt.so"
     for p in ssh ssh-keygen sftp; do
