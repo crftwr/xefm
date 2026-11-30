@@ -25,7 +25,12 @@
 # PuiKit is XeFM's UI/rendering framework (the TUI/GUI backend layer), published
 # on PyPI as of 1.0. For co-development against a local checkout, ``make venv``
 # additionally installs it editable from ../puikit, which overrides this pin.
-# 1.36.0 is the floor for a menu letter inside its label (puikit#252, #882):
+# 1.37.0 is the floor for XeFM Pocket (puikit#253, #1059): the Android backend
+# itself, and what the control panel reads on every backend - hardware_keyboard(),
+# set_soft_keyboard(), begin_background_work(), MessageBox.press, the gamepad's
+# key names, a press cancelled by a scroll. Soft away from Android: XeFM looks
+# each of them up and does without, so a desktop on 1.36.0 loses nothing.
+# 1.36.0 was the floor before for a menu letter inside its label (puikit#252, #882):
 # a title whose first letter another title has takes a later letter of its
 # own name - Spanish Ay&uda - shown in place. Soft: on 1.35.0 the letter
 # still opens it, drawn as Ayuda(U).
@@ -366,7 +371,7 @@
 # itself from under a covering confirm box -- issue #333), and
 # ``MenuBar.open_menu`` / ``open_menu_mnemonic`` (keyboard menu activation --
 # issue #304).
-puikit>=1.36.0
+puikit>=1.37.0
 pygments
 boto3
 watchdog
