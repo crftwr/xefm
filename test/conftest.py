@@ -5,12 +5,89 @@ Run with: python -m pytest test/ -v
 
 import os
 import shutil
+import sys
 import tempfile
 
 import pytest
 
 _saved_home_env = {}
 _fake_home = None
+
+
+# --- A Windows guest's worker dumps (#1056) ----------------------------------
+# quality-loop's Windows launcher points sys.stdout and sys.stderr at the log,
+# not the process's own standard handles: an xdist worker's stderr is the
+# console window on the guest's desktop, which nobody reads. faulthandler's
+# dump a second before pytest-timeout kills a test (faulthandler_timeout in
+# pytest.ini), and its report of a fatal error, went there, and the log said
+# only "node down: Not properly terminated". So in a Windows guest each
+# worker points faulthandler's file at one of its own, and when a worker goes
+# down the controller prints that file's tail into the log. Only
+# faulthandler's fd moves: fd 2, which the tests' child processes inherit,
+# stays as it was. XEFM_TEST_WORKER_DUMPS=1 turns it on anywhere.
+_WORKER_DUMPS_DIR = "XEFM_TEST_WORKER_DUMPS_DIR"
+_WORKER_DUMPS_LINES = 2000      # of a dead worker's dump; past that its head and tail
+
+
+def _worker_dumps_wanted() -> bool:
+    return bool(os.environ.get("XEFM_TEST_WORKER_DUMPS")) or (
+        sys.platform == "win32" and bool(os.environ.get("QUALITY_LOOP_IN_GUEST")))
+
+
+if _worker_dumps_wanted() and os.environ.get("PYTEST_XDIST_WORKER") is None:
+    # The controller, before it starts the workers: they inherit the folder.
+    os.environ.setdefault(_WORKER_DUMPS_DIR, tempfile.mkdtemp(prefix="xefm-worker-dumps-"))
+
+
+def pytest_sessionstart(session):
+    """A worker: faulthandler's fd (pytest's copy of stderr, which its plugin
+    made in pytest_configure) now writes to a file of this worker's own."""
+    worker = os.environ.get("PYTEST_XDIST_WORKER")
+    directory = os.environ.get(_WORKER_DUMPS_DIR)
+    if worker is None or not directory or not _worker_dumps_wanted():
+        return
+    try:
+        from _pytest.faulthandler import fault_handler_stderr_fd_key
+    except ImportError:
+        return
+    fd = session.config.stash.get(fault_handler_stderr_fd_key, None)
+    if fd is None:
+        return
+    path = os.path.join(directory, f"{worker}-{os.getpid()}.txt")
+    with open(path, "w", encoding="utf-8") as out:
+        out.write(f"faulthandler of {worker} (pid {os.getpid()})\n")
+        out.flush()
+        os.dup2(out.fileno(), fd)
+
+
+@pytest.hookimpl(optionalhook=True)    # an xdist hook: a run without xdist has no spec
+def pytest_testnodedown(node, error):
+    """The controller: print a dead worker's faulthandler output into the log."""
+    directory = os.environ.get(_WORKER_DUMPS_DIR)
+    if not error or not directory or not os.path.isdir(directory):
+        return
+    worker = node.gateway.id
+    files = sorted((os.path.join(directory, n) for n in os.listdir(directory)
+                    if n.startswith(f"{worker}-")), key=os.path.getmtime)
+    if not files:
+        return
+    with open(files[-1], encoding="utf-8", errors="replace") as f:
+        lines = f.read().splitlines()
+    # Newest thread first: the main thread, the test's, comes last. A suite's
+    # leftover threads can make it long; then keep the head and the tail.
+    if len(lines) > _WORKER_DUMPS_LINES:
+        head = _WORKER_DUMPS_LINES // 4
+        shown = (lines[:head] + [f"... {len(lines) - _WORKER_DUMPS_LINES} lines left out ..."]
+                 + lines[-(_WORKER_DUMPS_LINES - head):])
+    else:
+        shown = lines
+    report = node.config.pluginmanager.get_plugin("terminalreporter")
+    write = report.write_line if report is not None else print
+    write(f"---------- faulthandler of {worker}, which went down ({len(lines)} lines) "
+          f"----------")
+    for line in shown:
+        write(line)
+    write(f"---------- end of {worker}'s faulthandler ----------")
 
 
 def pytest_addoption(parser):
