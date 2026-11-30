@@ -299,6 +299,13 @@
 "sort_dialog.title" = "Ordina per"
 "tips_dialog.title" = "Suggerimento del giorno"
 "ext_install.cannot_install" = "{name} non può essere installato"
+"xefmctl.ask.reading" = "Consentire la lettura?"
+"xefmctl.ask.fetch" = "Consentire il recupero?"
+"xefmctl.ask.action" = "Consentire {name}?"
+"xefmctl.ask.verb" = "Consentire {verb}?"
+"xefmctl.ask.session" = "Consentire la sessione di terminale?"
+"xefmctl.ask.end_session" = "Terminare la sessione?"
+"xefmctl.confirm" = "Conferma"
 
 [action]
 "common.quit" = "Esci da XeFM, o chiudi il visualizzatore aperto"
@@ -1157,6 +1164,10 @@
 "log.files_label" = "{count} file"
 "op.verb.trash_recycle_bin" = "Cestino"
 "ext_install.nothing" = "(niente)"
+"xefmctl.asker.agent" = "L'agente IA"
+"xefmctl.asker.shell" = "Una shell"
+"task.busy.searching" = "Ricerca…"
+"task.busy.working" = "In corso..."
 
 [message]
 "help.libarchive_missing" = "7z, RAR, ISO, CAB, cpio e RPM vengono da **libarchive**, che qui non è disponibile ({reason})."
@@ -1623,6 +1634,22 @@
 "ext_list.none" = "Nessun pacchetto di estensioni in {path}"
 "ext_list.check_updates" = "{item} ({menu}) cerca versioni più recenti."
 "ext_list.manage" = "Gestiscili da una shell con `xefm ext list | install | uninstall | enable | disable | outdated | upgrade`."
+"xefmctl.ask.read_folder" = "{asker} vuole leggere {path}.\n\nConsentirgli di leggere i file in {folder} e nelle sottocartelle per il resto della sessione?"
+"xefmctl.ask.read_remote" = "{asker} vuole leggere da {place}.\n\nConsentirgli di leggere posizioni fuori dal disco di questo computer (server, archiviazione cloud, archivi) per il resto della sessione?"
+"xefmctl.ask.fetch" = "{asker} vuole copiare {src} in {dest}."
+"xefmctl.ask.fetch_replace" = "{asker} vuole copiare {src} in {dest}. Il file presente verrà sostituito."
+"xefmctl.ask.action.open_with_os" = "{asker} vuole aprire l'elemento sotto il cursore con un altro programma."
+"xefmctl.ask.action.open_items_with_os" = "{asker} vuole aprire gli elementi selezionati con altri programmi."
+"xefmctl.ask.action.sync_python_packages" = "{asker} vuole installare i pacchetti Python elencati in ~/.xefm/requirements.txt."
+"xefmctl.ask.action.reload_config" = "{asker} vuole ricaricare ~/.xefm/config.py, il che ne esegue il contenuto."
+"xefmctl.ask.action.other" = "{asker} vuole eseguire l'azione {name} ({description})."
+"xefmctl.ask.tag_add" = "{asker} vuole aggiungere i tag {tags} a {count} elementi."
+"xefmctl.ask.tag_remove" = "{asker} vuole rimuovere i tag {tags} da {count} elementi."
+"xefmctl.ask.session_command" = "{asker} vuole eseguire questo in una nuova sessione di terminale:\n\n{command}"
+"xefmctl.ask.session_command_in" = "{asker} vuole eseguire questo in una nuova sessione di terminale:\n\n{command}\n\nin {cwd}"
+"xefmctl.ask.session_shell" = "{asker} vuole avviare una shell in una nuova sessione di terminale."
+"xefmctl.ask.session_shell_in" = "{asker} vuole avviare una shell in una nuova sessione di terminale.\n\nin {cwd}"
+"xefmctl.ask.end_session" = "{asker} vuole terminare la sessione di terminale {name}."
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "Aggiorna"

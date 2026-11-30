@@ -299,6 +299,13 @@
 "sort_dialog.title" = "정렬 기준"
 "tips_dialog.title" = "오늘의 팁"
 "ext_install.cannot_install" = "{name}을(를) 설치할 수 없습니다"
+"xefmctl.ask.reading" = "읽기를 허용할까요?"
+"xefmctl.ask.fetch" = "가져오기를 허용할까요?"
+"xefmctl.ask.action" = "{name}을(를) 허용할까요?"
+"xefmctl.ask.verb" = "{verb}을(를) 허용할까요?"
+"xefmctl.ask.session" = "터미널 세션을 허용할까요?"
+"xefmctl.ask.end_session" = "세션을 종료할까요?"
+"xefmctl.confirm" = "확인"
 
 [action]
 "common.quit" = "XeFM 종료 (뷰어가 열려 있으면 뷰어 닫기)"
@@ -1157,6 +1164,10 @@
 "log.files_label" = "파일 {count}개"
 "op.verb.trash_recycle_bin" = "휴지통"
 "ext_install.nothing" = "(없음)"
+"xefmctl.asker.agent" = "AI 에이전트"
+"xefmctl.asker.shell" = "셸"
+"task.busy.searching" = "검색 중…"
+"task.busy.working" = "작업 중..."
 
 [message]
 "help.libarchive_missing" = "7z, RAR, ISO, CAB, cpio, RPM은 **libarchive**가 제공하지만 여기서는 사용할 수 없습니다 ({reason})."
@@ -1623,6 +1634,22 @@
 "ext_list.none" = "{path}에 확장 기능 패키지가 없습니다"
 "ext_list.check_updates" = "{item}({menu})에서 새 버전을 확인할 수 있습니다."
 "ext_list.manage" = "셸에서 `xefm ext list | install | uninstall | enable | disable | outdated | upgrade`로 관리합니다."
+"xefmctl.ask.read_folder" = "{asker}이(가) {path}을(를) 읽으려고 합니다.\n\n남은 세션 동안 {folder} 및 그 아래의 파일 읽기를 허용할까요?"
+"xefmctl.ask.read_remote" = "{asker}이(가) {place}에서 읽으려고 합니다.\n\n남은 세션 동안 이 컴퓨터의 디스크 밖의 위치(서버, 클라우드 저장소, 압축 파일) 읽기를 허용할까요?"
+"xefmctl.ask.fetch" = "{asker}이(가) {src}을(를) {dest}(으)로 복사하려고 합니다."
+"xefmctl.ask.fetch_replace" = "{asker}이(가) {src}을(를) {dest}(으)로 복사하려고 합니다. 그곳의 파일은 대체됩니다."
+"xefmctl.ask.action.open_with_os" = "{asker}이(가) 커서 위치의 항목을 다른 프로그램으로 열려고 합니다."
+"xefmctl.ask.action.open_items_with_os" = "{asker}이(가) 선택한 항목을 다른 프로그램으로 열려고 합니다."
+"xefmctl.ask.action.sync_python_packages" = "{asker}이(가) ~/.xefm/requirements.txt에 나열된 Python 패키지를 설치하려고 합니다."
+"xefmctl.ask.action.reload_config" = "{asker}이(가) ~/.xefm/config.py를 다시 불러오려고 합니다. 그 안의 내용이 실행됩니다."
+"xefmctl.ask.action.other" = "{asker}이(가) 액션 {name}({description})을(를) 실행하려고 합니다."
+"xefmctl.ask.tag_add" = "{asker}이(가) 항목 {count}개에 태그 {tags}을(를) 추가하려고 합니다."
+"xefmctl.ask.tag_remove" = "{asker}이(가) 항목 {count}개에서 태그 {tags}을(를) 제거하려고 합니다."
+"xefmctl.ask.session_command" = "{asker}이(가) 새 터미널 세션에서 다음을 실행하려고 합니다:\n\n{command}"
+"xefmctl.ask.session_command_in" = "{asker}이(가) 새 터미널 세션에서 다음을 실행하려고 합니다:\n\n{command}\n\n위치: {cwd}"
+"xefmctl.ask.session_shell" = "{asker}이(가) 새 터미널 세션에서 셸을 시작하려고 합니다."
+"xefmctl.ask.session_shell_in" = "{asker}이(가) 새 터미널 세션에서 셸을 시작하려고 합니다.\n\n위치: {cwd}"
+"xefmctl.ask.end_session" = "{asker}이(가) 터미널 세션 {name}을(를) 종료하려고 합니다."
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "업그레이드"

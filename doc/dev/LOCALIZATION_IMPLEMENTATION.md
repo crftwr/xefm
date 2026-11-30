@@ -118,8 +118,11 @@ Round one covers the menus and the action descriptions:
   command) passes a plain string. Texts that vary in count or OS get one ID
   each (`confirm_quit.sessions_one` / `_many`, `confirm_op.trash` /
   `trash_recycle_bin`), never an English fragment spliced into a template.
-  Message bodies assembled in variables (extension install details,
-  `format_op_errors`) and the dialog widgets in `user_api` are still English.
+  The questions XeFM asks on an agent's behalf (`xefmctl`, `remote_dispatch`)
+  are whole sentences per case - `xefmctl.ask.read_folder`,
+  `xefmctl.ask.session_command_in` - with the asker and the paths as values,
+  never an English verb phrase spliced into "{asker} wants to ...". What goes
+  back to the agent (a refusal's `note`) stays English: a program reads it.
 
 - **Key hints** (round 2). A hint part's words are `[label]` IDs,
   `hint.<module>.<word>` (`hint.filer.copy_files` for the status bar's
@@ -131,7 +134,7 @@ Round one covers the menus and the action descriptions:
   call, its default looked up when the dialog is made. The status bar's cache
   is dropped with the keymap's, which a config reload rebuilds after setting
   the language. A viewer's own key list (the image viewer's help) is still
-  English.
+  English? No longer: the image viewer's help rows are `viewer_help.image.*`.
 
 - **Widget text** (round 2). What a dialog or viewer draws itself - a
   title, a placeholder, a row, a task's name - is an ID at the place it is
@@ -143,8 +146,8 @@ Round one covers the menus and the action descriptions:
   move with the language), `attributes.shown_label`, `sort_keys.rows()`
   (built-in labels; a config's own label wins), `keymap_presets.shown_label`
   / `shown_description`, `similar_scan.shown_label`. A button a handler
-  compares is a `_tr.button` and compared with `is_button`. Still English:
-  the tips, an extension's install details, `format_op_errors`.
+  compares is a `_tr.button` and compared with `is_button`. A task's busy
+  label is a `[label]` too (`task.busy.*`).
 
 - **Log messages** (round 2). `log_info` takes `_tr.message("log.<method>.<words>", ...)`
   (file operations: `op.*`); the pane shows the translation and the event
@@ -165,8 +168,8 @@ Round one covers the menus and the action descriptions:
   a catalog may leave entries out and they show in English. `check_locales`
   does not report them missing, and the release's parity test exempts them -
   but what a catalog has is still checked (placeholders, unknown IDs,
-  staleness). Japanese has both; the other languages follow as translators
-  get to them.
+  staleness). Every catalog has both now (Japanese reviewed, the others
+  machine-drafted).
 
 ## Mnemonics
 

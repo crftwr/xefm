@@ -299,6 +299,13 @@
 "sort_dialog.title" = "Urutkan Menurut"
 "tips_dialog.title" = "Kiat Hari Ini"
 "ext_install.cannot_install" = "{name} tidak dapat dipasang"
+"xefmctl.ask.reading" = "Izinkan membaca?"
+"xefmctl.ask.fetch" = "Izinkan mengambil?"
+"xefmctl.ask.action" = "Izinkan {name}?"
+"xefmctl.ask.verb" = "Izinkan {verb}?"
+"xefmctl.ask.session" = "Izinkan sesi terminal?"
+"xefmctl.ask.end_session" = "Akhiri sesi?"
+"xefmctl.confirm" = "Konfirmasi"
 
 [action]
 "common.quit" = "Keluar dari XeFM, atau tutup penampil yang terbuka"
@@ -1157,6 +1164,10 @@
 "log.files_label" = "{count} berkas"
 "op.verb.trash_recycle_bin" = "Recycle Bin"
 "ext_install.nothing" = "(tidak ada)"
+"xefmctl.asker.agent" = "Agen AI"
+"xefmctl.asker.shell" = "Sebuah shell"
+"task.busy.searching" = "Mencari…"
+"task.busy.working" = "Memproses..."
 
 [message]
 "help.libarchive_missing" = "7z, RAR, ISO, CAB, cpio, dan RPM disediakan oleh **libarchive**, yang tidak tersedia di sini ({reason})."
@@ -1623,6 +1634,22 @@
 "ext_list.none" = "Tidak ada paket ekstensi di {path}"
 "ext_list.check_updates" = "{item} ({menu}) mencari versi yang lebih baru."
 "ext_list.manage" = "Kelola dari shell dengan `xefm ext list | install | uninstall | enable | disable | outdated | upgrade`."
+"xefmctl.ask.read_folder" = "{asker} ingin membaca {path}.\n\nIzinkan membaca berkas di {folder} dan di bawahnya selama sisa sesinya?"
+"xefmctl.ask.read_remote" = "{asker} ingin membaca dari {place}.\n\nIzinkan membaca lokasi di luar disk komputer ini (server, penyimpanan awan, arsip) selama sisa sesinya?"
+"xefmctl.ask.fetch" = "{asker} ingin menyalin {src} ke {dest}."
+"xefmctl.ask.fetch_replace" = "{asker} ingin menyalin {src} ke {dest}. Berkas di sana akan diganti."
+"xefmctl.ask.action.open_with_os" = "{asker} ingin membuka item di bawah kursor dengan program lain."
+"xefmctl.ask.action.open_items_with_os" = "{asker} ingin membuka item terpilih dengan program lain."
+"xefmctl.ask.action.sync_python_packages" = "{asker} ingin memasang paket Python yang tercantum di ~/.xefm/requirements.txt."
+"xefmctl.ask.action.reload_config" = "{asker} ingin memuat ulang ~/.xefm/config.py, yang menjalankan isinya."
+"xefmctl.ask.action.other" = "{asker} ingin menjalankan aksi {name} ({description})."
+"xefmctl.ask.tag_add" = "{asker} ingin menambahkan tag {tags} ke {count} item."
+"xefmctl.ask.tag_remove" = "{asker} ingin menghapus tag {tags} dari {count} item."
+"xefmctl.ask.session_command" = "{asker} ingin menjalankan ini di sesi terminal baru:\n\n{command}"
+"xefmctl.ask.session_command_in" = "{asker} ingin menjalankan ini di sesi terminal baru:\n\n{command}\n\ndi {cwd}"
+"xefmctl.ask.session_shell" = "{asker} ingin memulai shell di sesi terminal baru."
+"xefmctl.ask.session_shell_in" = "{asker} ingin memulai shell di sesi terminal baru.\n\ndi {cwd}"
+"xefmctl.ask.end_session" = "{asker} ingin mengakhiri sesi terminal {name}."
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "Perbarui"

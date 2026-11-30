@@ -299,6 +299,13 @@
 "sort_dialog.title" = "排序方式"
 "tips_dialog.title" = "每日提示"
 "ext_install.cannot_install" = "无法安装 {name}"
+"xefmctl.ask.reading" = "允许读取？"
+"xefmctl.ask.fetch" = "允许获取？"
+"xefmctl.ask.action" = "允许 {name}？"
+"xefmctl.ask.verb" = "允许 {verb}？"
+"xefmctl.ask.session" = "允许终端会话？"
+"xefmctl.ask.end_session" = "结束会话？"
+"xefmctl.confirm" = "确认"
 
 [action]
 "common.quit" = "退出 XeFM，或关闭打开的查看器"
@@ -1157,6 +1164,10 @@
 "log.files_label" = "{count} 个文件"
 "op.verb.trash_recycle_bin" = "回收站"
 "ext_install.nothing" = "（无）"
+"xefmctl.asker.agent" = "AI 代理"
+"xefmctl.asker.shell" = "某个 shell"
+"task.busy.searching" = "正在搜索…"
+"task.busy.working" = "处理中..."
 
 [message]
 "help.libarchive_missing" = "7z、RAR、ISO、CAB、cpio 和 RPM 由 **libarchive** 提供，但此处不可用（{reason}）。"
@@ -1623,6 +1634,22 @@
 "ext_list.none" = "{path} 中没有扩展包"
 "ext_list.check_updates" = "{item}（{menu}）可查找新版本。"
 "ext_list.manage" = "在 Shell 中用 `xefm ext list | install | uninstall | enable | disable | outdated | upgrade` 管理它们。"
+"xefmctl.ask.read_folder" = "{asker} 想要读取 {path}。\n\n是否允许其在本次会话的剩余时间内读取 {folder} 及其下的文件？"
+"xefmctl.ask.read_remote" = "{asker} 想要从 {place} 读取。\n\n是否允许其在本次会话的剩余时间内读取本机磁盘以外的位置（服务器、云存储、压缩包）？"
+"xefmctl.ask.fetch" = "{asker} 想要将 {src} 复制到 {dest}。"
+"xefmctl.ask.fetch_replace" = "{asker} 想要将 {src} 复制到 {dest}。那里的文件将被替换。"
+"xefmctl.ask.action.open_with_os" = "{asker} 想要用其他程序打开光标所在的项目。"
+"xefmctl.ask.action.open_items_with_os" = "{asker} 想要用其他程序打开所选项目。"
+"xefmctl.ask.action.sync_python_packages" = "{asker} 想要安装 ~/.xefm/requirements.txt 中列出的 Python 包。"
+"xefmctl.ask.action.reload_config" = "{asker} 想要重新加载 ~/.xefm/config.py，这会运行其中的内容。"
+"xefmctl.ask.action.other" = "{asker} 想要运行操作 {name}（{description}）。"
+"xefmctl.ask.tag_add" = "{asker} 想要为 {count} 个项目添加标签 {tags}。"
+"xefmctl.ask.tag_remove" = "{asker} 想要从 {count} 个项目移除标签 {tags}。"
+"xefmctl.ask.session_command" = "{asker} 想要在新的终端会话中运行：\n\n{command}"
+"xefmctl.ask.session_command_in" = "{asker} 想要在新的终端会话中运行：\n\n{command}\n\n位置：{cwd}"
+"xefmctl.ask.session_shell" = "{asker} 想要在新的终端会话中启动 shell。"
+"xefmctl.ask.session_shell_in" = "{asker} 想要在新的终端会话中启动 shell。\n\n位置：{cwd}"
+"xefmctl.ask.end_session" = "{asker} 想要结束终端会话 {name}。"
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "升级"

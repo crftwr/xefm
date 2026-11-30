@@ -299,6 +299,13 @@
 "sort_dialog.title" = "排序方式"
 "tips_dialog.title" = "每日提示"
 "ext_install.cannot_install" = "無法安裝 {name}"
+"xefmctl.ask.reading" = "允許讀取？"
+"xefmctl.ask.fetch" = "允許取得？"
+"xefmctl.ask.action" = "允許 {name}？"
+"xefmctl.ask.verb" = "允許 {verb}？"
+"xefmctl.ask.session" = "允許終端機工作階段？"
+"xefmctl.ask.end_session" = "結束工作階段？"
+"xefmctl.confirm" = "確認"
 
 [action]
 "common.quit" = "結束 XeFM，或關閉開啟中的檢視器"
@@ -1157,6 +1164,10 @@
 "log.files_label" = "{count} 個檔案"
 "op.verb.trash_recycle_bin" = "資源回收筒"
 "ext_install.nothing" = "（無）"
+"xefmctl.asker.agent" = "AI 代理程式"
+"xefmctl.asker.shell" = "某個 shell"
+"task.busy.searching" = "正在搜尋…"
+"task.busy.working" = "處理中..."
 
 [message]
 "help.libarchive_missing" = "7z、RAR、ISO、CAB、cpio 和 RPM 由 **libarchive** 提供，但此處無法使用（{reason}）。"
@@ -1623,6 +1634,22 @@
 "ext_list.none" = "{path} 中沒有擴充功能套件"
 "ext_list.check_updates" = "{item}（{menu}）可尋找新版本。"
 "ext_list.manage" = "在 Shell 中用 `xefm ext list | install | uninstall | enable | disable | outdated | upgrade` 管理它們。"
+"xefmctl.ask.read_folder" = "{asker} 想要讀取 {path}。\n\n是否允許其在此工作階段的剩餘時間內讀取 {folder} 及其下的檔案？"
+"xefmctl.ask.read_remote" = "{asker} 想要從 {place} 讀取。\n\n是否允許其在此工作階段的剩餘時間內讀取本機磁碟以外的位置（伺服器、雲端儲存空間、封存檔）？"
+"xefmctl.ask.fetch" = "{asker} 想要將 {src} 複製到 {dest}。"
+"xefmctl.ask.fetch_replace" = "{asker} 想要將 {src} 複製到 {dest}。那裡的檔案將被取代。"
+"xefmctl.ask.action.open_with_os" = "{asker} 想要用其他程式開啟游標所在的項目。"
+"xefmctl.ask.action.open_items_with_os" = "{asker} 想要用其他程式開啟所選項目。"
+"xefmctl.ask.action.sync_python_packages" = "{asker} 想要安裝 ~/.xefm/requirements.txt 中列出的 Python 套件。"
+"xefmctl.ask.action.reload_config" = "{asker} 想要重新載入 ~/.xefm/config.py，這會執行其中的內容。"
+"xefmctl.ask.action.other" = "{asker} 想要執行動作 {name}（{description}）。"
+"xefmctl.ask.tag_add" = "{asker} 想要為 {count} 個項目加上標籤 {tags}。"
+"xefmctl.ask.tag_remove" = "{asker} 想要從 {count} 個項目移除標籤 {tags}。"
+"xefmctl.ask.session_command" = "{asker} 想要在新的終端機工作階段中執行：\n\n{command}"
+"xefmctl.ask.session_command_in" = "{asker} 想要在新的終端機工作階段中執行：\n\n{command}\n\n位置：{cwd}"
+"xefmctl.ask.session_shell" = "{asker} 想要在新的終端機工作階段中啟動 shell。"
+"xefmctl.ask.session_shell_in" = "{asker} 想要在新的終端機工作階段中啟動 shell。\n\n位置：{cwd}"
+"xefmctl.ask.end_session" = "{asker} 想要結束終端機工作階段 {name}。"
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "升級"

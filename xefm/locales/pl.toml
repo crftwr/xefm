@@ -299,6 +299,13 @@
 "sort_dialog.title" = "Sortuj według"
 "tips_dialog.title" = "Wskazówka dnia"
 "ext_install.cannot_install" = "Nie można zainstalować {name}"
+"xefmctl.ask.reading" = "Zezwolić na odczyt?"
+"xefmctl.ask.fetch" = "Zezwolić na pobranie?"
+"xefmctl.ask.action" = "Zezwolić na {name}?"
+"xefmctl.ask.verb" = "Zezwolić na {verb}?"
+"xefmctl.ask.session" = "Zezwolić na sesję terminala?"
+"xefmctl.ask.end_session" = "Zakończyć sesję?"
+"xefmctl.confirm" = "Potwierdź"
 
 [action]
 "common.quit" = "Zakończ XeFM lub zamknij otwartą przeglądarkę"
@@ -1157,6 +1164,10 @@
 "log.files_label" = "pliki: {count}"
 "op.verb.trash_recycle_bin" = "Kosz"
 "ext_install.nothing" = "(nic)"
+"xefmctl.asker.agent" = "Agent AI"
+"xefmctl.asker.shell" = "Powłoka"
+"task.busy.searching" = "Wyszukiwanie…"
+"task.busy.working" = "Pracuję..."
 
 [message]
 "help.libarchive_missing" = "7z, RAR, ISO, CAB, cpio i RPM obsługuje **libarchive**, która nie jest tu dostępna ({reason})."
@@ -1623,6 +1634,22 @@
 "ext_list.none" = "Brak pakietów rozszerzeń w {path}"
 "ext_list.check_updates" = "{item} ({menu}) szuka nowszych wersji."
 "ext_list.manage" = "Zarządzaj nimi z powłoki poleceniem `xefm ext list | install | uninstall | enable | disable | outdated | upgrade`."
+"xefmctl.ask.read_folder" = "{asker} chce odczytać {path}.\n\nZezwolić na odczyt plików w {folder} i podfolderach do końca sesji?"
+"xefmctl.ask.read_remote" = "{asker} chce czytać z {place}.\n\nZezwolić na odczyt miejsc poza dyskiem tego komputera (serwery, chmura, archiwa) do końca sesji?"
+"xefmctl.ask.fetch" = "{asker} chce skopiować {src} do {dest}."
+"xefmctl.ask.fetch_replace" = "{asker} chce skopiować {src} do {dest}. Istniejący tam plik zostanie zastąpiony."
+"xefmctl.ask.action.open_with_os" = "{asker} chce otworzyć element pod kursorem innym programem."
+"xefmctl.ask.action.open_items_with_os" = "{asker} chce otworzyć zaznaczone elementy innymi programami."
+"xefmctl.ask.action.sync_python_packages" = "{asker} chce zainstalować pakiety Pythona wymienione w ~/.xefm/requirements.txt."
+"xefmctl.ask.action.reload_config" = "{asker} chce ponownie wczytać ~/.xefm/config.py, co uruchamia jego zawartość."
+"xefmctl.ask.action.other" = "{asker} chce uruchomić akcję {name} ({description})."
+"xefmctl.ask.tag_add" = "{asker} chce dodać tagi {tags} do elementów: {count}."
+"xefmctl.ask.tag_remove" = "{asker} chce usunąć tagi {tags} z elementów: {count}."
+"xefmctl.ask.session_command" = "{asker} chce uruchomić to w nowej sesji terminala:\n\n{command}"
+"xefmctl.ask.session_command_in" = "{asker} chce uruchomić to w nowej sesji terminala:\n\n{command}\n\nw {cwd}"
+"xefmctl.ask.session_shell" = "{asker} chce uruchomić powłokę w nowej sesji terminala."
+"xefmctl.ask.session_shell_in" = "{asker} chce uruchomić powłokę w nowej sesji terminala.\n\nw {cwd}"
+"xefmctl.ask.end_session" = "{asker} chce zakończyć sesję terminala {name}."
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "Aktualizuj"

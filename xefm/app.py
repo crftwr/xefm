@@ -12780,7 +12780,7 @@ class XeFMApp:
         Esc stops it — and open what it found as ``pane_name``'s list."""
         engine = os_index.engine() or _tr.label("search_dialog.index_engine")
         title = title or f"{engine}: {query}"
-        task = Task(title, config=self.config, kind="index_search", busy_label="Searching…",
+        task = Task(title, config=self.config, kind="index_search", busy_label=_tr.label("task.busy.searching"),
                     exclusive=False)
         search = run_search or (lambda t: os_index.search(
             query, scope, cancelled=t.cancelled,

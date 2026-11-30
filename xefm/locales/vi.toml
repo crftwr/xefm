@@ -299,6 +299,13 @@
 "sort_dialog.title" = "Sắp xếp theo"
 "tips_dialog.title" = "Mẹo trong ngày"
 "ext_install.cannot_install" = "Không cài được {name}"
+"xefmctl.ask.reading" = "Cho phép đọc?"
+"xefmctl.ask.fetch" = "Cho phép tải về?"
+"xefmctl.ask.action" = "Cho phép {name}?"
+"xefmctl.ask.verb" = "Cho phép {verb}?"
+"xefmctl.ask.session" = "Cho phép phiên terminal?"
+"xefmctl.ask.end_session" = "Kết thúc phiên?"
+"xefmctl.confirm" = "Xác nhận"
 
 [action]
 "common.quit" = "Thoát XeFM, hoặc đóng trình xem đang mở"
@@ -1157,6 +1164,10 @@
 "log.files_label" = "{count} tệp"
 "op.verb.trash_recycle_bin" = "Thùng rác"
 "ext_install.nothing" = "(không có)"
+"xefmctl.asker.agent" = "Tác tử AI"
+"xefmctl.asker.shell" = "Một shell"
+"task.busy.searching" = "Đang tìm…"
+"task.busy.working" = "Đang xử lý..."
 
 [message]
 "help.libarchive_missing" = "7z, RAR, ISO, CAB, cpio và RPM do **libarchive** cung cấp, nhưng ở đây không có ({reason})."
@@ -1623,6 +1634,22 @@
 "ext_list.none" = "Không có gói tiện ích mở rộng trong {path}"
 "ext_list.check_updates" = "{item} ({menu}) tìm phiên bản mới hơn."
 "ext_list.manage" = "Quản lý chúng từ shell bằng `xefm ext list | install | uninstall | enable | disable | outdated | upgrade`."
+"xefmctl.ask.read_folder" = "{asker} muốn đọc {path}.\n\nCho phép đọc các tệp trong {folder} và bên dưới trong suốt phần còn lại của phiên?"
+"xefmctl.ask.read_remote" = "{asker} muốn đọc từ {place}.\n\nCho phép đọc các vị trí ngoài ổ đĩa của máy này (máy chủ, lưu trữ đám mây, tệp nén) trong suốt phần còn lại của phiên?"
+"xefmctl.ask.fetch" = "{asker} muốn chép {src} sang {dest}."
+"xefmctl.ask.fetch_replace" = "{asker} muốn chép {src} sang {dest}. Tệp ở đó sẽ bị thay thế."
+"xefmctl.ask.action.open_with_os" = "{asker} muốn mở mục tại con trỏ bằng chương trình khác."
+"xefmctl.ask.action.open_items_with_os" = "{asker} muốn mở các mục đã chọn bằng chương trình khác."
+"xefmctl.ask.action.sync_python_packages" = "{asker} muốn cài các gói Python được liệt kê trong ~/.xefm/requirements.txt."
+"xefmctl.ask.action.reload_config" = "{asker} muốn tải lại ~/.xefm/config.py, việc này sẽ chạy nội dung trong đó."
+"xefmctl.ask.action.other" = "{asker} muốn chạy hành động {name} ({description})."
+"xefmctl.ask.tag_add" = "{asker} muốn thêm thẻ {tags} vào {count} mục."
+"xefmctl.ask.tag_remove" = "{asker} muốn bỏ thẻ {tags} khỏi {count} mục."
+"xefmctl.ask.session_command" = "{asker} muốn chạy lệnh này trong một phiên terminal mới:\n\n{command}"
+"xefmctl.ask.session_command_in" = "{asker} muốn chạy lệnh này trong một phiên terminal mới:\n\n{command}\n\ntại {cwd}"
+"xefmctl.ask.session_shell" = "{asker} muốn mở một shell trong phiên terminal mới."
+"xefmctl.ask.session_shell_in" = "{asker} muốn mở một shell trong phiên terminal mới.\n\ntại {cwd}"
+"xefmctl.ask.end_session" = "{asker} muốn kết thúc phiên terminal {name}."
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "Cập nhật"

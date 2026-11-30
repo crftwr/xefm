@@ -299,6 +299,13 @@
 "sort_dialog.title" = "Sortera efter"
 "tips_dialog.title" = "Dagens tips"
 "ext_install.cannot_install" = "{name} kan inte installeras"
+"xefmctl.ask.reading" = "Tillåta läsning?"
+"xefmctl.ask.fetch" = "Tillåta hämtning?"
+"xefmctl.ask.action" = "Tillåta {name}?"
+"xefmctl.ask.verb" = "Tillåta {verb}?"
+"xefmctl.ask.session" = "Tillåta terminalsession?"
+"xefmctl.ask.end_session" = "Avsluta sessionen?"
+"xefmctl.confirm" = "Bekräfta"
 
 [action]
 "common.quit" = "Avsluta XeFM, eller stäng den öppna visaren"
@@ -1157,6 +1164,10 @@
 "log.files_label" = "{count} filer"
 "op.verb.trash_recycle_bin" = "Papperskorgen"
 "ext_install.nothing" = "(inget)"
+"xefmctl.asker.agent" = "AI-agenten"
+"xefmctl.asker.shell" = "Ett skal"
+"task.busy.searching" = "Söker…"
+"task.busy.working" = "Arbetar..."
 
 [message]
 "help.libarchive_missing" = "7z, RAR, ISO, CAB, cpio och RPM kommer från **libarchive**, som inte är tillgängligt här ({reason})."
@@ -1623,6 +1634,22 @@
 "ext_list.none" = "Inga tilläggspaket i {path}"
 "ext_list.check_updates" = "{item} ({menu}) söker efter nyare versioner."
 "ext_list.manage" = "Hantera dem från ett skal med `xefm ext list | install | uninstall | enable | disable | outdated | upgrade`."
+"xefmctl.ask.read_folder" = "{asker} vill läsa {path}.\n\nTillåta att den läser filerna i {folder} och nedåt under resten av sessionen?"
+"xefmctl.ask.read_remote" = "{asker} vill läsa från {place}.\n\nTillåta att den läser platser utanför datorns disk (servrar, molnlagring, arkiv) under resten av sessionen?"
+"xefmctl.ask.fetch" = "{asker} vill kopiera {src} till {dest}."
+"xefmctl.ask.fetch_replace" = "{asker} vill kopiera {src} till {dest}. Filen där ersätts."
+"xefmctl.ask.action.open_with_os" = "{asker} vill öppna objektet under markören med ett annat program."
+"xefmctl.ask.action.open_items_with_os" = "{asker} vill öppna de markerade objekten med andra program."
+"xefmctl.ask.action.sync_python_packages" = "{asker} vill installera Python-paketen som ~/.xefm/requirements.txt listar."
+"xefmctl.ask.action.reload_config" = "{asker} vill läsa in ~/.xefm/config.py igen, vilket kör det som står i den."
+"xefmctl.ask.action.other" = "{asker} vill köra åtgärden {name} ({description})."
+"xefmctl.ask.tag_add" = "{asker} vill lägga till taggen/taggarna {tags} på {count} objekt."
+"xefmctl.ask.tag_remove" = "{asker} vill ta bort taggen/taggarna {tags} från {count} objekt."
+"xefmctl.ask.session_command" = "{asker} vill köra detta i en ny terminalsession:\n\n{command}"
+"xefmctl.ask.session_command_in" = "{asker} vill köra detta i en ny terminalsession:\n\n{command}\n\ni {cwd}"
+"xefmctl.ask.session_shell" = "{asker} vill starta ett skal i en ny terminalsession."
+"xefmctl.ask.session_shell_in" = "{asker} vill starta ett skal i en ny terminalsession.\n\ni {cwd}"
+"xefmctl.ask.end_session" = "{asker} vill avsluta terminalsessionen {name}."
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "Uppdatera"

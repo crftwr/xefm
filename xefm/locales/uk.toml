@@ -299,6 +299,13 @@
 "sort_dialog.title" = "Сортування"
 "tips_dialog.title" = "Порада дня"
 "ext_install.cannot_install" = "{name} не можна встановити"
+"xefmctl.ask.reading" = "Дозволити читання?"
+"xefmctl.ask.fetch" = "Дозволити отримання?"
+"xefmctl.ask.action" = "Дозволити {name}?"
+"xefmctl.ask.verb" = "Дозволити {verb}?"
+"xefmctl.ask.session" = "Дозволити сеанс термінала?"
+"xefmctl.ask.end_session" = "Завершити сеанс?"
+"xefmctl.confirm" = "Підтвердження"
 
 [action]
 "common.quit" = "Вийти з XeFM або закрити відкритий переглядач"
@@ -1157,6 +1164,10 @@
 "log.files_label" = "файлів: {count}"
 "op.verb.trash_recycle_bin" = "Кошик"
 "ext_install.nothing" = "(нічого)"
+"xefmctl.asker.agent" = "ШІ-агент"
+"xefmctl.asker.shell" = "Оболонка"
+"task.busy.searching" = "Пошук…"
+"task.busy.working" = "Виконується..."
 
 [message]
 "help.libarchive_missing" = "7z, RAR, ISO, CAB, cpio і RPM забезпечує **libarchive**, яка тут недоступна ({reason})."
@@ -1623,6 +1634,22 @@
 "ext_list.none" = "У {path} немає пакетів розширень"
 "ext_list.check_updates" = "{item} ({menu}) шукає новіші версії."
 "ext_list.manage" = "Керуйте ними з оболонки: `xefm ext list | install | uninstall | enable | disable | outdated | upgrade`."
+"xefmctl.ask.read_folder" = "{asker} хоче прочитати {path}.\n\nДозволити читати файли в {folder} і вкладених теках до кінця сеансу?"
+"xefmctl.ask.read_remote" = "{asker} хоче читати з {place}.\n\nДозволити читати місця поза диском цього комп'ютера (сервери, хмарне сховище, архіви) до кінця сеансу?"
+"xefmctl.ask.fetch" = "{asker} хоче скопіювати {src} до {dest}."
+"xefmctl.ask.fetch_replace" = "{asker} хоче скопіювати {src} до {dest}. Файл там буде замінено."
+"xefmctl.ask.action.open_with_os" = "{asker} хоче відкрити елемент під курсором іншою програмою."
+"xefmctl.ask.action.open_items_with_os" = "{asker} хоче відкрити вибрані елементи іншими програмами."
+"xefmctl.ask.action.sync_python_packages" = "{asker} хоче встановити пакети Python з ~/.xefm/requirements.txt."
+"xefmctl.ask.action.reload_config" = "{asker} хоче перезавантажити ~/.xefm/config.py, що виконає його вміст."
+"xefmctl.ask.action.other" = "{asker} хоче виконати дію {name} ({description})."
+"xefmctl.ask.tag_add" = "{asker} хоче додати теги {tags} до елементів: {count}."
+"xefmctl.ask.tag_remove" = "{asker} хоче видалити теги {tags} з елементів: {count}."
+"xefmctl.ask.session_command" = "{asker} хоче виконати це в новому сеансі термінала:\n\n{command}"
+"xefmctl.ask.session_command_in" = "{asker} хоче виконати це в новому сеансі термінала:\n\n{command}\n\nу {cwd}"
+"xefmctl.ask.session_shell" = "{asker} хоче запустити оболонку в новому сеансі термінала."
+"xefmctl.ask.session_shell_in" = "{asker} хоче запустити оболонку в новому сеансі термінала.\n\nу {cwd}"
+"xefmctl.ask.end_session" = "{asker} хоче завершити сеанс термінала {name}."
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "Оновити"

@@ -299,6 +299,13 @@
 "sort_dialog.title" = "Sıralama"
 "tips_dialog.title" = "Günün İpucu"
 "ext_install.cannot_install" = "{name} yüklenemiyor"
+"xefmctl.ask.reading" = "Okumaya izin verilsin mi?"
+"xefmctl.ask.fetch" = "Getirmeye izin verilsin mi?"
+"xefmctl.ask.action" = "{name} izni verilsin mi?"
+"xefmctl.ask.verb" = "{verb} izni verilsin mi?"
+"xefmctl.ask.session" = "Terminal oturumuna izin verilsin mi?"
+"xefmctl.ask.end_session" = "Oturum sonlandırılsın mı?"
+"xefmctl.confirm" = "Onayla"
 
 [action]
 "common.quit" = "XeFM’den çık veya açık görüntüleyiciyi kapat"
@@ -1157,6 +1164,10 @@
 "log.files_label" = "{count} dosya"
 "op.verb.trash_recycle_bin" = "Geri Dönüşüm Kutusu"
 "ext_install.nothing" = "(hiçbir şey)"
+"xefmctl.asker.agent" = "Yapay zekâ ajanı"
+"xefmctl.asker.shell" = "Bir kabuk"
+"task.busy.searching" = "Aranıyor…"
+"task.busy.working" = "Çalışıyor..."
 
 [message]
 "help.libarchive_missing" = "7z, RAR, ISO, CAB, cpio ve RPM **libarchive** ile gelir, ancak burada kullanılamıyor ({reason})."
@@ -1623,6 +1634,22 @@
 "ext_list.none" = "{path} içinde uzantı paketi yok"
 "ext_list.check_updates" = "{item} ({menu}) daha yeni sürümleri arar."
 "ext_list.manage" = "Bunları bir kabukta `xefm ext list | install | uninstall | enable | disable | outdated | upgrade` ile yönetin."
+"xefmctl.ask.read_folder" = "{asker}, {path} dosyasını okumak istiyor.\n\nOturumun geri kalanında {folder} ve altındaki dosyaları okumasına izin verilsin mi?"
+"xefmctl.ask.read_remote" = "{asker}, {place} konumundan okumak istiyor.\n\nOturumun geri kalanında bu bilgisayarın diski dışındaki yerleri (sunucular, bulut depolama, arşivler) okumasına izin verilsin mi?"
+"xefmctl.ask.fetch" = "{asker}, {src} öğesini {dest} konumuna kopyalamak istiyor."
+"xefmctl.ask.fetch_replace" = "{asker}, {src} öğesini {dest} konumuna kopyalamak istiyor. Oradaki dosyanın yerine geçecek."
+"xefmctl.ask.action.open_with_os" = "{asker}, imleçteki öğeyi başka bir programla açmak istiyor."
+"xefmctl.ask.action.open_items_with_os" = "{asker}, seçili öğeleri başka programlarla açmak istiyor."
+"xefmctl.ask.action.sync_python_packages" = "{asker}, ~/.xefm/requirements.txt dosyasında listelenen Python paketlerini kurmak istiyor."
+"xefmctl.ask.action.reload_config" = "{asker}, ~/.xefm/config.py dosyasını yeniden yüklemek istiyor; bu, içindekileri çalıştırır."
+"xefmctl.ask.action.other" = "{asker}, {name} eylemini ({description}) çalıştırmak istiyor."
+"xefmctl.ask.tag_add" = "{asker}, {count} öğeye {tags} etiket(ler)ini eklemek istiyor."
+"xefmctl.ask.tag_remove" = "{asker}, {count} öğeden {tags} etiket(ler)ini kaldırmak istiyor."
+"xefmctl.ask.session_command" = "{asker}, bunu yeni bir terminal oturumunda çalıştırmak istiyor:\n\n{command}"
+"xefmctl.ask.session_command_in" = "{asker}, bunu yeni bir terminal oturumunda çalıştırmak istiyor:\n\n{command}\n\nkonum: {cwd}"
+"xefmctl.ask.session_shell" = "{asker}, yeni bir terminal oturumunda kabuk başlatmak istiyor."
+"xefmctl.ask.session_shell_in" = "{asker}, yeni bir terminal oturumunda kabuk başlatmak istiyor.\n\nkonum: {cwd}"
+"xefmctl.ask.end_session" = "{asker}, {name} terminal oturumunu sonlandırmak istiyor."
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "Güncelle"

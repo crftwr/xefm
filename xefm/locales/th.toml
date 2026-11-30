@@ -299,6 +299,13 @@
 "sort_dialog.title" = "เรียงตาม"
 "tips_dialog.title" = "เคล็ดลับประจำวัน"
 "ext_install.cannot_install" = "ติดตั้ง {name} ไม่ได้"
+"xefmctl.ask.reading" = "อนุญาตให้อ่านไหม"
+"xefmctl.ask.fetch" = "อนุญาตให้ดึงไฟล์ไหม"
+"xefmctl.ask.action" = "อนุญาต {name} ไหม"
+"xefmctl.ask.verb" = "อนุญาต {verb} ไหม"
+"xefmctl.ask.session" = "อนุญาตเซสชันเทอร์มินัลไหม"
+"xefmctl.ask.end_session" = "จบเซสชันไหม"
+"xefmctl.confirm" = "ยืนยัน"
 
 [action]
 "common.quit" = "ออกจาก XeFM หรือปิดโปรแกรมดูที่เปิดอยู่"
@@ -1157,6 +1164,10 @@
 "log.files_label" = "{count} ไฟล์"
 "op.verb.trash_recycle_bin" = "ถังรีไซเคิล"
 "ext_install.nothing" = "(ไม่มี)"
+"xefmctl.asker.agent" = "เอเจนต์ AI"
+"xefmctl.asker.shell" = "เชลล์"
+"task.busy.searching" = "กำลังค้นหา…"
+"task.busy.working" = "กำลังทำงาน..."
 
 [message]
 "help.libarchive_missing" = "7z, RAR, ISO, CAB, cpio และ RPM มาจาก **libarchive** ซึ่งไม่มีในที่นี้ ({reason})"
@@ -1623,6 +1634,22 @@
 "ext_list.none" = "ไม่มีแพ็กเกจส่วนขยายใน {path}"
 "ext_list.check_updates" = "{item} ({menu}) ค้นหารุ่นที่ใหม่กว่า"
 "ext_list.manage" = "จัดการจากเชลล์ด้วย `xefm ext list | install | uninstall | enable | disable | outdated | upgrade`"
+"xefmctl.ask.read_folder" = "{asker} ต้องการอ่าน {path}\n\nอนุญาตให้อ่านไฟล์ใน {folder} และโฟลเดอร์ย่อยตลอดเซสชันนี้ไหม"
+"xefmctl.ask.read_remote" = "{asker} ต้องการอ่านจาก {place}\n\nอนุญาตให้อ่านตำแหน่งนอกดิสก์ของคอมพิวเตอร์นี้ (เซิร์ฟเวอร์ คลาวด์ ไฟล์บีบอัด) ตลอดเซสชันนี้ไหม"
+"xefmctl.ask.fetch" = "{asker} ต้องการคัดลอก {src} ไปยัง {dest}"
+"xefmctl.ask.fetch_replace" = "{asker} ต้องการคัดลอก {src} ไปยัง {dest} ไฟล์ที่อยู่ที่นั่นจะถูกแทนที่"
+"xefmctl.ask.action.open_with_os" = "{asker} ต้องการเปิดรายการที่เคอร์เซอร์ด้วยโปรแกรมอื่น"
+"xefmctl.ask.action.open_items_with_os" = "{asker} ต้องการเปิดรายการที่เลือกด้วยโปรแกรมอื่น"
+"xefmctl.ask.action.sync_python_packages" = "{asker} ต้องการติดตั้งแพ็กเกจ Python ที่ระบุใน ~/.xefm/requirements.txt"
+"xefmctl.ask.action.reload_config" = "{asker} ต้องการโหลด ~/.xefm/config.py ใหม่ ซึ่งจะรันสิ่งที่อยู่ในไฟล์"
+"xefmctl.ask.action.other" = "{asker} ต้องการเรียกใช้แอ็กชัน {name} ({description})"
+"xefmctl.ask.tag_add" = "{asker} ต้องการเพิ่มแท็ก {tags} ให้กับ {count} รายการ"
+"xefmctl.ask.tag_remove" = "{asker} ต้องการเอาแท็ก {tags} ออกจาก {count} รายการ"
+"xefmctl.ask.session_command" = "{asker} ต้องการเรียกใช้สิ่งนี้ในเซสชันเทอร์มินัลใหม่:\n\n{command}"
+"xefmctl.ask.session_command_in" = "{asker} ต้องการเรียกใช้สิ่งนี้ในเซสชันเทอร์มินัลใหม่:\n\n{command}\n\nใน {cwd}"
+"xefmctl.ask.session_shell" = "{asker} ต้องการเริ่มเชลล์ในเซสชันเทอร์มินัลใหม่"
+"xefmctl.ask.session_shell_in" = "{asker} ต้องการเริ่มเชลล์ในเซสชันเทอร์มินัลใหม่\n\nใน {cwd}"
+"xefmctl.ask.end_session" = "{asker} ต้องการจบเซสชันเทอร์มินัล {name}"
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "อัปเดต"
