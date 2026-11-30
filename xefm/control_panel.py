@@ -589,11 +589,8 @@ class ControlPanel:
         """Answer an agent's question from the Approval page, as its dialog's
         button would."""
         box = pending.get("box")
-        press = getattr(box, "press", None)
-        if press is not None:
-            press(label)
-        elif box is not None:
-            box._close(list(box.buttons).index(label))  # a PuiKit before press()
+        if box is not None:
+            box.press(label)  # MessageBox.press, PuiKit 1.37.0 (the floor)
         self.app.panel.render()
 
     def show_screen(self, index: int) -> None:
