@@ -17,6 +17,9 @@ version that changed its license, has to be added here.
 | Kotlin standard library | 2.4 | Apache-2.0 | kotlinlang.org |
 | libghostty-vt | 1.0.1 (`build_libghostty.sh`) | MIT | `tools/licenses/libghostty/` (with simdutf, Highway, Wuffs, which it includes statically) |
 | OpenSSH: `ssh`, `ssh-keygen`, `sftp` | 10.6p2 (`build_openssh.sh`, `openssh-android.patch`) | BSD-style (several authors) | the source's `LICENCE` |
+| micro (the text editor) | 2.0.15 (`build_micro.sh`) | MIT | the source's `LICENSE` |
+| micro's Go dependencies, linked into it | as pinned by micro's `go.sum` | MIT, Apache-2.0 (tcell, encoding, yaml.v2), BSD-3-Clause (golang.org/x/*), MPL-2.0 (gopher-luar) | each module's `LICENSE` |
+| Go runtime and standard library, linked into micro | 1.27.4 | BSD-3-Clause | the Go distribution's `LICENSE` |
 | Material Icons (round), the control panel's icons | as fetched by `tools/fetch_control_panel_icons.py` | Apache-2.0 | `xefm/assets/control_panel/LICENSE.txt` |
 | Noto Sans / Noto Sans Mono / Noto Sans CJK | as in PuiKit's `fonts/` | SIL OFL 1.1 | PuiKit's font licenses |
 | pygments | 2.x | BSD-2-Clause | its distribution |
@@ -30,6 +33,14 @@ version that changed its license, has to be added here.
 Notes:
 
 - OpenSSH is built without OpenSSL and without zlib, so neither is bundled.
+- micro's dependencies, listed with `go list -deps` for GOOS=android: blang/semver,
+  creack/pty, dustin/go-humanize, go-errors/errors, kballard/go-shellquote,
+  lucasb-eyer/go-colorful, mattn/go-isatty, mattn/go-runewidth,
+  micro-editor/json5, micro-editor/terminal, mitchellh/go-homedir,
+  rivo/uniseg, sergi/go-diff, yuin/gopher-lua, zyedidia/clipper,
+  zyedidia/glob (MIT); micro-editor/tcell, gdamore/encoding, gopkg.in/yaml.v2
+  (Apache-2.0); golang.org/x/sys, x/term, x/text (BSD-3-Clause);
+  layeh.com/gopher-luar (MPL-2.0, unmodified: its source is the module's).
 - The test server (`sshd`, `sshd-session`, `sshd-auth`, `sftp-server`) is
   never put into the app; `run_test_sshd.sh` pushes it to the emulator only.
 - The fonts' licenses require the license text to travel with them; the

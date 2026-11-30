@@ -162,7 +162,8 @@ def _run_xefm(bridge, home, storage=None, left=None, right=None):
 
 #: Programs the APK carries as lib<name>.so (jniLibs), by the name a shell or
 #: XeFM runs them under.
-_PROGRAMS = {"ssh": "libssh.so", "ssh-keygen": "libssh-keygen.so", "sftp": "libsftp.so"}
+_PROGRAMS = {"ssh": "libssh.so", "ssh-keygen": "libssh-keygen.so", "sftp": "libsftp.so",
+             "micro": "libmicro.so"}
 
 
 def _install_programs(home):

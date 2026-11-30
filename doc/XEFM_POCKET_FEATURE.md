@@ -69,8 +69,11 @@ background and keeps running; open it again from the launcher or Recents.
 ## Files and other apps
 
 XeFM asks for **All files access** at first start, so the panes can reach your
-shared storage by plain paths. **Open** with the system's default and **Edit**
-hand a file to the Android app you choose. A long copy goes on with XeFM in the
+shared storage by plain paths. **Open** with the system's default hands a
+file to the Android app you choose. **Edit** opens it in micro, the text editor
+that comes with XeFM Pocket, in a terminal session: `Ctrl-S` saves and `Ctrl-Q`
+closes it, and a tap moves the cursor. To use an editor app instead, open the
+file with the system's default. A long copy goes on with XeFM in the
 background, and a notification says when it is done.
 
 ## SSH and SFTP

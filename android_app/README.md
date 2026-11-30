@@ -22,6 +22,7 @@ source android_app/env.sh               # adb, emulator, gradle on PATH for this
 adb devices
 bash android_app/build_libghostty.sh    # the native parts, once (and after a version bump)
 bash android_app/build_openssh.sh
+bash android_app/build_micro.sh       # the text editor (fetches its own Go)
 bash android_app/build.sh               # the APK: build/outputs/apk/debug/XeFMPocket-debug.apk
 bash android_app/run_app.sh             # install it, start XeFM, print its log
 bash android_app/screenshot.sh first    # temp/android_shots/first-{top,bottom}.png
@@ -59,10 +60,11 @@ checkout of `make install-puikit`).
 | `run_emulator.sh` | Boots the AVD in the background (log: `$ANDROID_DEV_ROOT/emulator.log`) and waits for boot to complete |
 | `screenshot.sh <name> [dir]` | Captures both displays; `adb screencap` cannot reach the secondary one |
 | `build_libghostty.sh [abi ...]` | Builds libghostty-vt (the terminal's VT core) for Android with Zig and the NDK, both installed under `$ANDROID_DEV_ROOT`; output `ghostty/jniLibs/<abi>/libghostty-vt.so` for `stage_native.sh` |
-| `stage_native.sh <jniLibs dir> [abi ...]` | Copies the built libghostty-vt and OpenSSH programs into `<jniLibs dir>/<abi>/` (`build.sh` passes `build/stage/jniLibs`) |
+| `stage_native.sh <jniLibs dir> [abi ...]` | Copies the built libghostty-vt, OpenSSH programs and micro into `<jniLibs dir>/<abi>/` (`build.sh` passes `build/stage/jniLibs`) |
 | `build.sh [debug\|release]` | Stages the native parts and the Python packages into `build/stage/`, then runs Gradle; the APK lands in `build/outputs/apk/<variant>/` |
 | `run_app.sh [mode] [wait_s]` | Installs the debug APK on the running emulator or device, starts it (`mode` defaults to `xefm`; extra `am start` options in `AM_EXTRA`) and prints its log |
 | `build_openssh.sh [abi ...]` | Builds OpenSSH 10.6p2 for Android (arm64-v8a, x86_64) (no OpenSSL, `openssh-android.patch` for bionic): `ssh`, `ssh-keygen`, `sftp` for the app, and a test server; output `openssh/bin/` |
+| `build_micro.sh [abi ...]` | Builds the micro text editor 2.0.15 (MIT) for Android with a pinned Go 1.27.4 fetched into `$ANDROID_DEV_ROOT/go` and the NDK's clang; output `micro/bin/<abi>/micro`, shipped as `libmicro.so` and linked onto PATH as `micro` |
 | `run_test_sshd.sh [package]` | Starts that server in the emulator (adb's shell user, `127.0.0.1:2222`), gives the app a key and the host alias `pocket-test`: `ssh://pocket-test/data/local/tmp` in a pane, `ssh pocket-test` in the terminal |
 
 Versions are pinned at the top of each script and can be overridden from the

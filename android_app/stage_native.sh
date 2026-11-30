@@ -8,6 +8,9 @@
 #                                          extracts them where an app may
 #                                          exec; the launcher links them onto
 #                                          PATH as ssh, ssh-keygen, sftp)
+#   libmicro.so                           (build_micro.sh: the text editor,
+#                                          on PATH as micro; left out with a
+#                                          note when not built)
 # An ABI whose files are not built yet is skipped with a note.
 set -euo pipefail
 
@@ -32,5 +35,12 @@ for abi in "${ABIS[@]}"; do
     for p in ssh ssh-keygen sftp; do
         cp "$ssh/$p" "$dest/lib$p.so"
     done
+    micro="$ANDROID_DEV_ROOT/micro/bin/$abi/micro"
+    if [ -x "$micro" ]; then
+        cp "$micro" "$dest/libmicro.so"
+    else
+        rm -f "$dest/libmicro.so"
+        echo "$abi: no text editor - run build_micro.sh $abi to bundle micro" >&2
+    fi
     echo "$abi: $(ls "$dest" | tr '\n' ' ')"
 done

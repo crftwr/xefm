@@ -55,14 +55,33 @@ def test_no_notification_while_the_window_shows(app, monkeypatch):
     assert posted == []
 
 
-def test_on_android_files_open_and_edit_in_android_apps(app, monkeypatch, tmp_path):
+def test_without_xdg_open_files_open_through_the_backend(app, monkeypatch, tmp_path):
+    """Android has no xdg-open: the backend's open_url hands the file to
+    another app. So does a Linux server, whose terminal backend copies the
+    path instead."""
+    import shutil
     opened = []
-    monkeypatch.setattr(platform, "system", lambda: "Android")
+    monkeypatch.setattr(platform, "system", lambda: "Linux")
+    real_which = shutil.which
+    monkeypatch.setattr(shutil, "which", lambda name, *a, **k: None if name == "xdg-open" else real_which(name, *a, **k))
     monkeypatch.setattr(app.panel, "open_url", lambda url: opened.append(url) or True)
-    monkeypatch.setattr(app.config, "TEXT_EDITOR", None, raising=False)
     from xefm.path import Path
     f = os.path.join(os.path.realpath(str(tmp_path)), "a.txt")
     open(f, "w").close()
     app._open_with_system([Path(f)])
-    app._edit_entries([Path(f)])
-    assert opened == [f, f]
+    assert opened == [f]
+
+
+def test_the_android_default_editor_is_the_bundled_micro(monkeypatch):
+    """Android ships no text editor; the app bundles micro and the config's
+    default runs it in a terminal session."""
+    import importlib
+    import sys
+    from xefm import _config
+    monkeypatch.setattr(sys, "platform", "android")
+    try:
+        reloaded = importlib.reload(_config)
+        assert reloaded.Config.TEXT_EDITOR == {"command": "micro", "terminal": True}
+    finally:
+        monkeypatch.undo()
+        importlib.reload(_config)
