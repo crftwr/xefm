@@ -767,6 +767,54 @@ class InTheApp(unittest.TestCase):
         self.assertTrue(self._asks(Event(type=EventType.RESIZE)))
         self.assertFalse(self._asks(Event(type=EventType.RESIZE)), "asked once")
 
+    def test_a_keyboard_attached_mid_task_waits_for_the_file_list(self):
+        """Attached over a viewer, a dialog or a terminal, the question waits:
+        a key meant for what is on top would answer it. It comes with the
+        first event after the file list is bare again."""
+        self._forget()
+        state = self._touch(False)
+        bare = {"on": False}
+        patch.object(self.app, "_on_bare_file_list", lambda: bare["on"]).start()
+        later = []
+        patch.object(self.app.panel, "call_later",
+                     lambda delay, cb: later.append(cb)).start()
+        state["keyboard"] = True
+        self.assertFalse(self._asks(Event(type=EventType.RESIZE)))
+        self.assertTrue(self.app._keymap_pending)
+        # Still busy: the next event looks, and keeps waiting.
+        self.assertFalse(self._asks(_key("down")))
+        self.assertFalse(self._run(later))
+        self.assertTrue(self.app._keymap_pending)
+        # Back on the file list: the event after it asks.
+        bare["on"] = True
+        self.assertFalse(self._asks(_key("down")))
+        self.assertTrue(self._run(later))
+        self.assertFalse(self.app._keymap_pending)
+
+    def _run(self, later):
+        asked = []
+        with patch.object(xefm_app, "show_message_box",
+                          lambda *a, **k: asked.append(k)):
+            while later:
+                later.pop(0)()
+        return bool(asked)
+
+    def test_the_file_list_is_bare_only_with_nothing_on_top(self):
+        self.assertTrue(self.app._on_bare_file_list())
+        self.app.show_tips()
+        self.assertFalse(self.app._on_bare_file_list())
+
+    def test_the_launch_asks_whatever_is_on_top(self):
+        """At launch nothing the user started is open; the question comes
+        first, as it always has."""
+        self._forget()
+        patch.object(self.app, "_on_bare_file_list", lambda: False).start()
+        self.addCleanup(patch.stopall)
+        asked = []
+        with patch.object(xefm_app, "show_message_box",
+                          lambda *a, **k: asked.append(k)):
+            self.assertTrue(self.app._maybe_ask_keymap_preset(at_launch=True))
+
     def test_a_touch_device_with_a_keyboard_asks_at_launch(self):
         self._forget()
         self._touch(True)

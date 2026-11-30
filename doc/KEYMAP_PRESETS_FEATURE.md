@@ -30,6 +30,8 @@ On a phone or a tablet ([XeFM Pocket](XEFM_POCKET_FEATURE.md)) a keymap only
 matters for a physical keyboard: touch and the gamepad work the same under
 every preset. So XeFM does not ask at launch there. It asks the first time a
 physical keyboard is attached, or at launch when one is already attached.
+If you are in the middle of something then (a viewer, a dialog, a rename, a
+terminal), the question waits until you are back on the file list.
 
 If you are updating and want the keys you have been using, choose **AFX
 style**. Your `config.py` may hold a full copy of the old keymap. See

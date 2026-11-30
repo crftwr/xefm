@@ -50,7 +50,8 @@ brings up Android's own keyboard for Japanese and other input methods.
 XeFM Pocket does not ask for a keymap at launch: touch and the gamepad work
 the same under every preset. The first time you attach a physical keyboard,
 it asks which [keymap preset](KEYMAP_PRESETS_FEATURE.md) to use, as the
-desktop version does at its first launch.
+desktop version does at its first launch. If a viewer, a dialog or a
+terminal is open at that moment, it asks once you are back on the file list.
 
 Android keeps some keys for itself (the Meta key's shortcuts, switching apps
 and input methods), and many tablet keyboards have no function keys or no

@@ -8050,18 +8050,35 @@ class XeFMApp:
         probe = getattr(self.backend, "hardware_keyboard", None)
         return bool(probe is not None and probe())
 
-    def _maybe_ask_keymap_preset(self) -> bool:
+    def _maybe_ask_keymap_preset(self, at_launch: bool = False) -> bool:
         """Ask for a keymap once none is chosen and a physical keyboard is in
         hand: at launch, or on a touch device when the first keyboard is
         attached. Without one, :data:`keymap_presets.FALLBACK` stands in and
-        nothing is asked. True when the dialog opened."""
+        nothing is asked. True when the dialog opened.
+
+        A keyboard attached later finds the user in the middle of something -
+        a viewer, a dialog, a rename, a terminal. The question waits for the
+        bare file list rather than landing on top of that: a key meant for
+        the other dialog would answer this one."""
+        self._keymap_pending = False
         if self._keymap_preset is not None or self.__dict__.get("_keymap_asked"):
             return False
         if not self._keyboard_in_hand():
             return False
+        if not at_launch and not self._on_bare_file_list():
+            self._keymap_pending = True    # on_event looks again
+            return False
         self._keymap_asked = True
         self._ask_keymap_preset()
         return True
+
+    def _on_bare_file_list(self) -> bool:
+        """Nothing over the file list: no dialog, menu, viewer or session
+        screen, and no typing into a field or an incremental search."""
+        if self.panel.has_layers or self.__dict__.get("_isearch_active"):
+            return False
+        leaf = self.panel.focused_leaf()
+        return not getattr(leaf, "wants_text_input", False)
 
     def _ask_keymap_preset(self) -> None:
         """Which keymap, asked at the first launch with none chosen — a new
@@ -16425,6 +16442,11 @@ class XeFMApp:
         return False
 
     def on_event(self, event) -> None:
+        # A keymap question waiting for the file list: look again once this
+        # event is handled - it may be the one that closed what was on top.
+        if self.__dict__.get("_keymap_pending"):
+            self._keymap_pending = False
+            self.panel.call_later(0, self._maybe_ask_keymap_preset)
         # Flush any filesystem reloads that landed since the last frame, so user
         # input and idle ticks both surface them; render if a pane changed.
         if self._pump_monitoring():
@@ -16555,7 +16577,7 @@ class XeFMApp:
         # After the first full render, so the dialog opens over a live UI.
         # Here rather than __init__: tests construct the app without run().
         # The first launch's keymap question comes before any tip of the day.
-        if not self._maybe_ask_keymap_preset():
+        if not self._maybe_ask_keymap_preset(at_launch=True):
             self._maybe_show_startup_tip()
         self._layout_refresh_tick(first=True)
         try:
