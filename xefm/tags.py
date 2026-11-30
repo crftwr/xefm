@@ -556,11 +556,11 @@ def store_for(path) -> Optional[TagStore]:
         if _finder is None:
             _finder = FinderTags()
         return _finder
+    if sys.platform == "win32":
+        return _ntfs
     # os.getxattr exists only on the Linux kernel - Linux and Android alike.
     if hasattr(os, "getxattr"):
         return _xdg
-    if sys.platform == "win32":
-        return _ntfs
     return None
 
 

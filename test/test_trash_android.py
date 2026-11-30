@@ -1,6 +1,14 @@
 """Trash on Android's shared storage: the volume's root, not /storage/emulated."""
 
+import sys
+
+import pytest
+
 from xefm import trash
+
+# Android's paths are POSIX paths; the code runs only there (and these tests
+# on any POSIX host), never on Windows, where realpath gives C:\storage\...
+pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="Android paths are POSIX")
 
 
 def test_the_volume_of_a_shared_storage_path():

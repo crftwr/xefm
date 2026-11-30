@@ -132,8 +132,12 @@ def test_lsof_timeout_is_skipped(monkeypatch, tmp_path):
 
 
 def test_no_lsof_on_macos_is_unavailable(monkeypatch):
+    # macOS: no lsof found, and no Linux procfs to read instead.
     monkeypatch.setattr(file_users, "_lsof_path", lambda: None)
     monkeypatch.setattr(file_users.sys, "platform", "darwin")
+    real_isdir = os.path.isdir
+    monkeypatch.setattr(file_users.os.path, "isdir",
+                        lambda p: False if p == "/proc/self/fd" else real_isdir(p))
     with pytest.raises(file_users.LookupUnavailable):
         file_users._posix_users(["/tmp/x"], 1.0, None)
 
