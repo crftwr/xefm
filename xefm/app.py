@@ -1667,9 +1667,12 @@ class StatusBar(Widget):
         alert = alert_fn() if alert_fn is not None else None
         if alert is not None:
             return [note(alert)]
-        if getattr(self.app, "_chrome_elsewhere", False) and not self.app._isearch_active:
+        if (getattr(self.app, "_chrome_elsewhere", False) and not self.app._isearch_active
+                and not self.app._keyboard_in_hand()):
             # The control panel shows what to press; this line only says
             # where you are (the concept's thin, non-interactive status line).
+            # With a physical keyboard attached the keys matter again, and
+            # the line names them as on the desktop.
             return [note(self.app._where_text())]
         if self.app._isearch_active:
             if getattr(self.app, "_isearch_quick", False):

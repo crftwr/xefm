@@ -204,6 +204,21 @@ def test_closing_the_panel_gives_the_chrome_back(app):
     assert not app._chrome_elsewhere
 
 
+def test_the_status_line_names_keys_only_with_a_keyboard(app, monkeypatch):
+    """Touch only: the control panel shows what to press, so the status line
+    says where you are. A physical keyboard brings the key hints back."""
+    _opened(app)
+    keyboard = {"on": False}
+    monkeypatch.setattr(app, "_keyboard_in_hand", lambda: keyboard["on"])
+    where = app.status._text()
+    assert str(app.active_pane()["path"]) in where
+    keyboard["on"] = True
+    hints = app.status._text()
+    assert hints != where and str(app.active_pane()["path"]) not in hints
+    keyboard["on"] = False
+    assert app.status._text() == where
+
+
 @pytest.fixture
 def single(app, monkeypatch):
     """A touch device with one screen."""
