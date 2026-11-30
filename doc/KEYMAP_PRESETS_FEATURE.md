@@ -3,7 +3,8 @@
 English \| [日本語](KEYMAP_PRESETS_FEATURE.ja.md)
 
 XeFM has four complete keymaps, called **presets**. None is the default:
-the first time XeFM starts, it asks which one you want.
+the first time XeFM starts, it asks which one you want. On a phone or a
+tablet it asks when you first attach a physical keyboard instead.
 
 | Preset | Bare letters | Commands are on |
 |--------|--------------|-----------------|
@@ -24,6 +25,11 @@ When no preset has been chosen yet, XeFM starts with a **Keymap** dialog
 with one button per preset. That includes the first start after updating from
 a version without presets. The dialog has no Cancel, and `Esc` does not close
 it: choose one to go on. You can switch later from Tools → Advanced → Keymap….
+
+On a phone or a tablet ([XeFM Pocket](XEFM_POCKET_FEATURE.md)) a keymap only
+matters for a physical keyboard: touch and the gamepad work the same under
+every preset. So XeFM does not ask at launch there. It asks the first time a
+physical keyboard is attached, or at launch when one is already attached.
 
 If you are updating and want the keys you have been using, choose **AFX
 style**. Your `config.py` may hold a full copy of the old keymap. See

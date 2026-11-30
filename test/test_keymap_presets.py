@@ -722,6 +722,61 @@ class InTheApp(unittest.TestCase):
         self.assertEqual(self.app._keymap_preset, "orthodox")
         self.assertEqual(self._action(_key("f5")), "copy_files")
 
+    def _touch(self, keyboard):
+        """Make the backend a touch device with ``keyboard`` attached (True),
+        detached (False) or not yet reported (None)."""
+        caps = self.app.backend.capabilities
+        patch.object(caps, "supports",
+                     lambda name, _orig=caps.supports: name == "touch" or _orig(name)).start()
+        state = {"keyboard": keyboard}
+        patch.object(self.app.backend, "hardware_keyboard",
+                     lambda: state["keyboard"], create=True).start()
+        self.addCleanup(patch.stopall)
+        return state
+
+    def _asks(self, event=None):
+        asked = []
+        with patch.object(xefm_app, "show_message_box",
+                          lambda *a, **k: asked.append(k)):
+            if event is None:
+                opened = self.app._maybe_ask_keymap_preset()
+                self.assertEqual(opened, bool(asked))
+            else:
+                self.app.on_event(event)
+        return bool(asked)
+
+    def test_a_desktop_or_terminal_asks_at_launch(self):
+        self._forget()
+        self.assertTrue(self._asks())
+        self.assertFalse(self._asks(), "asked once per launch")
+
+    def test_a_touch_device_without_a_keyboard_does_not_ask(self):
+        """Touch and the gamepad work the same under every preset; the
+        fallback stands in, unchosen."""
+        self._forget()
+        self._touch(False)
+        self.assertFalse(self._asks())
+        self.assertIsNone(self.app._keymap_preset)
+        self.assertIsNone(self.app.state_manager.get_state("keymap.preset"))
+
+    def test_a_touch_device_asks_when_the_first_keyboard_comes(self):
+        self._forget()
+        state = self._touch(False)
+        self.assertFalse(self._asks(Event(type=EventType.RESIZE)))
+        state["keyboard"] = True
+        self.assertTrue(self._asks(Event(type=EventType.RESIZE)))
+        self.assertFalse(self._asks(Event(type=EventType.RESIZE)), "asked once")
+
+    def test_a_touch_device_with_a_keyboard_asks_at_launch(self):
+        self._forget()
+        self._touch(True)
+        self.assertTrue(self._asks())
+
+    def test_a_chosen_keymap_is_never_asked_for_again(self):
+        self.app.set_keymap_preset("vim")
+        self._touch(True)
+        self.assertFalse(self._asks())
+
     def _menu_dialog(self):
         asked = []
         with patch.object(xefm_app, "show_message_box",

@@ -45,6 +45,18 @@ The control panel's keyboard types into whatever has focus: a rename, a
 search, the terminal. **Sym** gives the punctuation a shell needs, and **あ**
 brings up Android's own keyboard for Japanese and other input methods.
 
+## A physical keyboard
+
+XeFM Pocket does not ask for a keymap at launch: touch and the gamepad work
+the same under every preset. The first time you attach a physical keyboard,
+it asks which [keymap preset](KEYMAP_PRESETS_FEATURE.md) to use, as the
+desktop version does at its first launch.
+
+Android keeps some keys for itself (the Meta key's shortcuts, switching apps
+and input methods), and many tablet keyboards have no function keys or no
+`Esc`. A preset built on letters (AFX style, Vim style) loses the least on
+such a keyboard; Back works as `Esc`.
+
 ## Back
 
 Android's Back closes what is on top - a dialog, a menu, a viewer, a search.

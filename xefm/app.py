@@ -8039,9 +8039,34 @@ class XeFMApp:
         for session in self.__dict__.get("_sessions", ()):
             self._share_menu_bar(session.view)  # the rebuilt bar
 
+    def _keyboard_in_hand(self) -> bool:
+        """Whether keys come from a physical keyboard: always on a desktop and
+        in a terminal; on a touch device only while one is attached. A keymap
+        is a choice about such keys - touch and the gamepad work the same
+        under every preset."""
+        caps = getattr(self.backend, "capabilities", None)
+        if caps is None or not caps.supports("touch"):
+            return True
+        probe = getattr(self.backend, "hardware_keyboard", None)
+        return bool(probe is not None and probe())
+
+    def _maybe_ask_keymap_preset(self) -> bool:
+        """Ask for a keymap once none is chosen and a physical keyboard is in
+        hand: at launch, or on a touch device when the first keyboard is
+        attached. Without one, :data:`keymap_presets.FALLBACK` stands in and
+        nothing is asked. True when the dialog opened."""
+        if self._keymap_preset is not None or self.__dict__.get("_keymap_asked"):
+            return False
+        if not self._keyboard_in_hand():
+            return False
+        self._keymap_asked = True
+        self._ask_keymap_preset()
+        return True
+
     def _ask_keymap_preset(self) -> None:
         """Which keymap, asked at the first launch with none chosen — a new
-        install and one from before presets alike (#597). None is the
+        install and one from before presets alike (#597) — or, on a touch
+        device, when the first physical keyboard is attached. None is the
         default, so there is no Cancel and Esc does nothing; one must be
         chosen. Quit before choosing, and the next launch asks again."""
         self._keymap_dialog(first_launch=True)
@@ -16405,6 +16430,9 @@ class XeFMApp:
         if self._pump_monitoring():
             self.panel.render()
         if event.type is EventType.RESIZE:
+            # A screen or a physical keyboard came or went; the keyboard may be
+            # the first one, which asks for a keymap.
+            self._maybe_ask_keymap_preset()
             self.panel.render()
             return
         if event.type is EventType.MOUSE_MOVE:
@@ -16527,9 +16555,7 @@ class XeFMApp:
         # After the first full render, so the dialog opens over a live UI.
         # Here rather than __init__: tests construct the app without run().
         # The first launch's keymap question comes before any tip of the day.
-        if self._keymap_preset is None:
-            self._ask_keymap_preset()
-        else:
+        if not self._maybe_ask_keymap_preset():
             self._maybe_show_startup_tip()
         self._layout_refresh_tick(first=True)
         try:
