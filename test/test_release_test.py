@@ -64,3 +64,25 @@ def test_one_at_a_time_when_asked(tmp_path):
     started = time.monotonic()
     assert release_test.run_jobs(jobs, workers=1) == 0
     assert time.monotonic() - started >= 1.2
+
+
+def test_a_vmware_guest_runs_alone_after_the_others(tmp_path):
+    """VMware takes 16 GB of the host's 32: Tart and Docker run side by side,
+    then the VMware guest with nothing beside it."""
+    jobs = [_job(tmp_path, n, 0, seconds=0.5) for n in ("qa-mac", "qa-win", "qa-linux", "musl")]
+    alone = lambda name: name == "qa-win"
+    assert [[j.name for j in p] for p in release_test.phases(jobs, alone)] == \
+        [["qa-mac", "qa-linux", "musl"], ["qa-win"]]
+    started = time.monotonic()
+    assert release_test.run_jobs(jobs, workers=4, alone=alone) == 0
+    assert 1.0 <= time.monotonic() - started < 2.0   # two phases of 0.5 s
+
+
+def test_runs_alone_reads_vmx_from_the_guest_table(tmp_path, monkeypatch):
+    table = tmp_path / "guests.toml"
+    table.write_text('[qa-win]\nvmx = "~/w.vmx"\n[qa-mac]\ntart = "m"\n')
+    monkeypatch.setenv("QUALITY_LOOP_GUESTS", str(table))
+    pytest.importorskip("quality_loop.guest")
+    assert release_test.runs_alone("qa-win")
+    assert not release_test.runs_alone("qa-mac")
+    assert not release_test.runs_alone("qa-linux")

@@ -436,9 +436,9 @@ run-linux-musl: linux-musl-image
 # The host runs only the tests of its own tooling (--host-only: what stages a
 # guest, what reviews a release); the suite runs in every guest on our
 # packages as PyPI has them - what a user's pip installs - and musl's
-# libarchive probe. The guests and the probe run side by side
-# (tools/release_test.py), so it takes as long as the slowest guest - qa-win,
-# about ten minutes; RELEASE_TEST_JOBS=1 runs them one after another.
+# libarchive probe. Tart, Docker and the probe run side by side, then the
+# VMware guest (qa-win, 16 GB) alone (tools/release_test.py);
+# RELEASE_TEST_JOBS=1 runs them one after another.
 RELEASE_GUESTS ?= qa-mac qa-win qa-linux qa-linux-floor
 RELEASE_TEST_JOBS ?= 0
 

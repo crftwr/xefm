@@ -1,13 +1,16 @@
-"""The guests of `make release-test`, all at once.
+"""The guests of `make release-test`: Tart and Docker side by side, VMware alone.
 
     python3 tools/release_test.py [--jobs N] <guest>...     # make release-test
 
 Each guest runs `tools/vm.py test --packages pypi <guest>`, and the musl
-probe runs `make test-linux-musl`, side by side: they share nothing but the
-pip download cache on the share, which pip writes atomically. Run one after
-another they took about half an hour; together they take as long as the
-slowest guest (qa-win, ten minutes or so). ``--jobs 1`` runs them in turn,
-for a host short of memory (each VM takes 8 GB).
+probe runs `make test-linux-musl`. The Tart guest and the Docker containers
+run side by side: they share nothing but the pip download cache on the
+share, which pip writes atomically, and together they take as long as the
+slowest of them. A VMware guest (a `vmx` in guests.toml - qa-win) runs after
+them, with nothing else: it takes 16 GB of the host's 32, and beside the
+others its xdist workers died now and then ("node down"), a different test
+each time - about one run in two side by side, none in seven alone.
+``--jobs 1`` runs every job in turn.
 
 Each job's output goes to its own log, temp/release-test-<time>/<name>.log,
 so the guests' lines do not interleave here; a line says when each one
@@ -49,6 +52,15 @@ class Job:
     seconds: float = 0.0
 
 
+def runs_alone(guest: str) -> bool:
+    """Whether ``guest`` is a VMware VM, which runs with nothing beside it."""
+    try:
+        from quality_loop.guest import settings_for
+    except ImportError:
+        return False
+    return "vmx" in settings_for(guest)
+
+
 def jobs_for(guests: list[str], logs: pathlib.Path, musl: bool = True) -> list[Job]:
     make = shutil.which("make") or "make"
     jobs = [Job(guest, [sys.executable, str(ROOT / "tools" / "vm.py"), "test",
@@ -73,20 +85,26 @@ def _run(job: Job) -> Job:
     return job
 
 
-def run_jobs(jobs: list[Job], workers: int) -> int:
-    """Every job to its end, ``workers`` at a time; 0 when all passed."""
+def phases(jobs: list[Job], alone=runs_alone) -> list[list[Job]]:
+    """The jobs that run side by side, then each one that runs alone."""
+    together = [j for j in jobs if not alone(j.name)]
+    return [p for p in [together, *([j] for j in jobs if alone(j.name))] if p]
+
+
+def run_jobs(jobs: list[Job], workers: int, alone=runs_alone) -> int:
+    """Every job to its end, phase by phase (:func:`phases`), ``workers`` at a
+    time within one; 0 when all passed."""
     for job in jobs:
         job.log.parent.mkdir(parents=True, exist_ok=True)
-    with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
-        pending = {}
-        for job in jobs:
-            pending[pool.submit(_run, job)] = job
-        _say(f"started {', '.join(j.name for j in jobs)}; logs in "
-             f"{_shown(jobs[0].log.parent)}")
-        for future in concurrent.futures.as_completed(pending):
-            job = future.result()
-            verdict = "passed" if job.code == 0 else f"FAILED (exit {job.code})"
-            _say(f"{job.name} {verdict} in {job.seconds:.0f}s")
+    for phase in phases(jobs, alone):
+        with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, min(workers, len(phase)))) as pool:
+            pending = {pool.submit(_run, job): job for job in phase}
+            _say(f"started {', '.join(j.name for j in phase)}; logs in "
+                 f"{_shown(phase[0].log.parent)}")
+            for future in concurrent.futures.as_completed(pending):
+                job = future.result()
+                verdict = "passed" if job.code == 0 else f"FAILED (exit {job.code})"
+                _say(f"{job.name} {verdict} in {job.seconds:.0f}s")
     failed = [j for j in jobs if j.code != 0]
     for job in failed:
         lines = job.log.read_text(encoding="utf-8", errors="replace").splitlines()
