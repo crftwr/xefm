@@ -187,7 +187,7 @@ class _View:
 
 def _app(monkeypatch, *, desktop=True):
     import xefm.app as app_mod
-    monkeypatch.setattr(app_mod, "is_desktop_mode", lambda: desktop)
+    monkeypatch.setattr(app_mod, "in_terminal", lambda: not desktop)
     app = SimpleNamespace(_sessions=SessionRegistry(), logged=[])
     app.panel = SimpleNamespace(render=lambda: None)
     app.log_info = app.logged.append

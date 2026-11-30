@@ -503,8 +503,8 @@ def sandbox_of(app, req) -> str:
 
 
 def _desktop() -> bool:
-    from xefm.user_api import is_desktop_mode
-    return bool(is_desktop_mode())
+    from xefm.backend_detector import in_terminal
+    return not in_terminal()
 
 
 def _c_pane_path(app, req):
@@ -1622,8 +1622,8 @@ def _c_keys(app, req):
     wanted, problem = keys_cli._matcher(names)
     if problem:
         raise _Refused(problem, USAGE)
-    from xefm.user_api import is_desktop_mode
-    backend = "gui" if is_desktop_mode() else "tui"
+    from xefm.backend_detector import in_terminal
+    backend = "tui" if in_terminal() else "gui"
     # What this XeFM loaded and uses: nothing is loaded again (that would
     # register the user's actions a second time).
     report = keys_cli.check_config(app.config, config_manager)

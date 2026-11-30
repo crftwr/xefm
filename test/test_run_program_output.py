@@ -180,7 +180,7 @@ class TestTerminalOption(RunProgramBase):
         program = {'name': 'Less', 'command': ['less'],
                    'options': {'terminal': True}}
         with patch.object(self.app, '_run_in_terminal') as handoff, \
-                patch('xefm.app.is_desktop_mode', return_value=False):
+                patch('xefm.app.in_terminal', return_value=True):
             self.app._run_program(program)
 
         handoff.assert_called_once()
@@ -203,7 +203,7 @@ class TestTerminalOption(RunProgramBase):
                 patch('xefm.app.subprocess.Popen') as popen, \
                 patch.object(self.app, '_terminal_unavailable', return_value=None), \
                 patch.object(self.app, '_start_session') as start, \
-                patch('xefm.app.is_desktop_mode', return_value=True):
+                patch('xefm.app.in_terminal', return_value=False):
             self.app._run_program(program)
 
         handoff.assert_not_called()
@@ -225,7 +225,7 @@ class TestTerminalOption(RunProgramBase):
                 patch.object(self.app, '_terminal_unavailable',
                              return_value='libghostty-vt is missing'), \
                 patch('xefm.app.subprocess.Popen') as popen, \
-                patch('xefm.app.is_desktop_mode', return_value=True):
+                patch('xefm.app.in_terminal', return_value=False):
             self.app._run_program(program)
         popen.assert_not_called()
         self.assertIn('libghostty-vt is missing', log.call_args[0][0])
@@ -276,7 +276,7 @@ class TestActionContextRunProgram(RunProgramBase):
         """terminal=True suspends via _run_in_terminal, in the pane's dir"""
         with patch.object(self.app, '_run_in_terminal',
                           return_value=7) as handoff, \
-                patch('xefm.app.is_desktop_mode', return_value=False):
+                patch('xefm.app.in_terminal', return_value=True):
             code = self.ctx().run_program('massren --flag', terminal=True)
 
         self.assertEqual(code, 7)
@@ -291,7 +291,7 @@ class TestActionContextRunProgram(RunProgramBase):
 
     def test_terminal_run_really_waits_for_the_child(self):
         """End to end through the memory backend's suspend: the code comes back"""
-        with patch('xefm.app.is_desktop_mode', return_value=False), \
+        with patch('xefm.app.in_terminal', return_value=True), \
                 patch('builtins.input', return_value=''):
             code = self.ctx().run_program(
                 [sys.executable, '-c', 'import sys; sys.exit(4)'],
@@ -302,7 +302,7 @@ class TestActionContextRunProgram(RunProgramBase):
         with patch.object(self.app, '_run_in_terminal') as handoff, \
                 patch.object(self.app, '_terminal_unavailable', return_value=None), \
                 patch.object(self.app, '_start_session') as start, \
-                patch('xefm.app.is_desktop_mode', return_value=True):
+                patch('xefm.app.in_terminal', return_value=False):
             code = self.ctx().run_program(['vim'], terminal=True,
                                           env={'MY_VAR': 'hello'})
 
@@ -315,7 +315,7 @@ class TestActionContextRunProgram(RunProgramBase):
         other = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, other, ignore_errors=True)
         with patch.object(self.app, '_run_in_terminal') as handoff, \
-                patch('xefm.app.is_desktop_mode', return_value=False):
+                patch('xefm.app.in_terminal', return_value=True):
             self.ctx().run_program(['ls'], terminal=True, cwd=other)
         self.assertEqual(handoff.call_args[1]['cwd'], other)
 
@@ -376,7 +376,7 @@ class TestTerminalBackendSuspended(RunProgramBase):
         self.assertEqual(len(errors), 1)
 
     def test_subprocess_inside_reads_input_and_captures_stdout(self):
-        with patch('xefm.user_api.is_desktop_mode', return_value=False):
+        with patch('xefm.user_api._in_terminal', return_value=True):
             ctx = self.ctx()
             with ctx.terminal_backend_suspended():
                 r = subprocess.run(
@@ -397,7 +397,7 @@ class TestTerminalBackendSuspended(RunProgramBase):
                 yield
             events.append('resume')
 
-        with patch('xefm.user_api.is_desktop_mode', return_value=False), \
+        with patch('xefm.user_api._in_terminal', return_value=True), \
                 patch.object(self.backend, 'suspended', suspended), \
                 patch.object(self.app, '_relist',
                              side_effect=lambda pane, **kw: events.append('relist')):
@@ -414,7 +414,7 @@ class TestTerminalBackendSuspended(RunProgramBase):
         self.app._list_pane('left')
         self.app._list_pane('right')
         self.app._settle_listings()
-        with patch('xefm.user_api.is_desktop_mode', return_value=False):
+        with patch('xefm.user_api._in_terminal', return_value=True):
             ctx = self.ctx()
             self.assertEqual([e.name for e in ctx.pane.entries], ['before.txt'])
             with ctx.terminal_backend_suspended():
@@ -429,7 +429,7 @@ class TestTerminalBackendSuspended(RunProgramBase):
         self.app._list_pane('left')
         self.app._list_pane('right')
         self.app._settle_listings()
-        with patch('xefm.user_api.is_desktop_mode', return_value=False), \
+        with patch('xefm.user_api._in_terminal', return_value=True), \
                 patch.object(self.app, '_settle_listings') as settle:
             ctx = self.ctx()
             with ctx.terminal_backend_suspended():
@@ -439,7 +439,7 @@ class TestTerminalBackendSuspended(RunProgramBase):
         self.app._settle_listings()
 
     def test_terminal_is_taken_back_after_an_exception(self):
-        with patch('xefm.user_api.is_desktop_mode', return_value=False), \
+        with patch('xefm.user_api._in_terminal', return_value=True), \
                 patch.object(self.app, '_relist') as relist:
             with self.assertRaises(KeyError):
                 with self.ctx().terminal_backend_suspended():
@@ -450,7 +450,7 @@ class TestTerminalBackendSuspended(RunProgramBase):
                 pass
 
     def test_nesting_is_an_error(self):
-        with patch('xefm.user_api.is_desktop_mode', return_value=False):
+        with patch('xefm.user_api._in_terminal', return_value=True):
             ctx = self.ctx()
             with ctx.terminal_backend_suspended():
                 with self.assertRaises(RuntimeError):
@@ -458,7 +458,7 @@ class TestTerminalBackendSuspended(RunProgramBase):
                         pass
 
     def test_desktop_app_is_an_error(self):
-        with patch('xefm.user_api.is_desktop_mode', return_value=True):
+        with patch('xefm.user_api._in_terminal', return_value=False):
             ctx = self.ctx()
             self.assertFalse(ctx.is_terminal_backend)
             with self.assertRaises(RuntimeError):
@@ -475,7 +475,7 @@ class TestTerminalBackendSuspended(RunProgramBase):
             except RuntimeError as exc:
                 errors.append(exc)
 
-        with patch('xefm.user_api.is_desktop_mode', return_value=False):
+        with patch('xefm.user_api._in_terminal', return_value=True):
             t = threading.Thread(target=worker)
             t.start()
             t.join()
@@ -488,7 +488,7 @@ class TestSubshellEnv(RunProgramBase):
         this to test anything stable — and return (argv, kwargs)."""
         with patch.object(self.app, '_run_in_terminal') as handoff, \
                 patch.object(self.app.config, 'SUBSHELL', shell, create=True), \
-                patch('xefm.app.is_desktop_mode', return_value=False):
+                patch('xefm.app.in_terminal', return_value=True):
             self.app.subshell()
         handoff.assert_called_once()
         return handoff.call_args[0][0], handoff.call_args[1]
@@ -526,7 +526,7 @@ class TestSubshellEnv(RunProgramBase):
                 patch.object(self.app.config, 'SUBSHELL', '/bin/zsh', create=True), \
                 patch.object(self.app, '_terminal_unavailable', return_value=None), \
                 patch.object(self.app, '_start_session') as start, \
-                patch('xefm.app.is_desktop_mode', return_value=True):
+                patch('xefm.app.in_terminal', return_value=False):
             self.app.subshell()
 
         handoff.assert_not_called()

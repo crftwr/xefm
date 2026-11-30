@@ -288,7 +288,7 @@ def picker(monkeypatch, rules):
     monkeypatch.setattr(xefm_app, "show_filter_list", show_filter_list)
     monkeypatch.setattr(xefm_app, "show_message_box",
                         lambda panel, message, **kw: shown.setdefault("message", message))
-    monkeypatch.setattr(xefm_app, "is_desktop_mode", lambda: True)
+    monkeypatch.setattr(xefm_app, "in_terminal", lambda: False)
     monkeypatch.setattr(open_with, "os_candidates", lambda paths: [])
     return shown
 
@@ -308,7 +308,7 @@ def test_lists_xefm_entries_then_the_os_apps(picker, monkeypatch):
 
 
 def test_no_os_apps_over_ssh(picker, monkeypatch):
-    monkeypatch.setattr(xefm_app, "is_desktop_mode", lambda: False)
+    monkeypatch.setattr(xefm_app, "in_terminal", lambda: True)
     monkeypatch.setenv("SSH_CONNECTION", "1 2 3 4")
     monkeypatch.setattr(open_with, "os_candidates",
                         lambda paths: pytest.fail("asked the OS over SSH"))

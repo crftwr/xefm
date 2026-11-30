@@ -8,7 +8,7 @@ are in :mod:`xefm.keymap_presets`.
 
 import sys
 
-from xefm.backend_detector import is_desktop_mode
+from xefm.backend_detector import in_terminal
 
 
 def own_bindings() -> dict:
@@ -113,7 +113,7 @@ def own_bindings() -> dict:
         "file_diff.search_next": ["F3"],
         "file_diff.search_prev": ["Shift-F3"],
     }
-    if is_desktop_mode() and sys.platform == "win32":
+    if not in_terminal() and sys.platform == "win32":
         # TC's Ctrl-Num - clears the selection, so the Windows app's Ctrl-MINUS
         # stays unselect_all here. Larger goes with it rather than standing
         # alone: both are on View > Font Size. Ctrl-0 (back to FONT_SIZE) stays.

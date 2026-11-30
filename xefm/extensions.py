@@ -2229,8 +2229,8 @@ class LoadReport:
 
 
 def _current_backend() -> str:
-    from xefm.backend_detector import is_desktop_mode
-    return "desktop" if is_desktop_mode() else "tui"
+    from xefm.backend_detector import in_terminal
+    return "desktop" if not in_terminal() else "tui"
 
 
 def _current_platform() -> str:

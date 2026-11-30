@@ -89,7 +89,7 @@ from xefm.archive import (ArchiveFormatError, archive_format_for_name,
                           archive_strip_suffix, archive_writable_formats,
                           get_archive_cache, get_member_archive_path,
                           release_archives_under, tar_zstd_supported)
-from xefm.backend_detector import is_desktop_mode
+from xefm.backend_detector import in_terminal
 from xefm import updates
 # Every background scene XeFM offers is a fragment shader; a theme's ``animation`` key
 # names one of these and ``_resolve_background`` turns it into a puikit ``Shader``.
@@ -5909,8 +5909,8 @@ class XeFMApp:
         only a terminal program in terminal mode, which holds the terminal
         until it exits."""
         if terminal is None:
-            terminal = not is_desktop_mode()
-        return terminal and not is_desktop_mode()
+            terminal = in_terminal()
+        return terminal and in_terminal()
 
     def _run_configured(self, argv: list, args: list, *, terminal: bool | None,
                         subject: str, on_exit=None) -> bool:
@@ -5935,12 +5935,12 @@ class XeFMApp:
         if not argv:
             return False
         if terminal is None:
-            terminal = not is_desktop_mode()
+            terminal = in_terminal()
         env = os.environ.copy()
         ensure_common_paths_in_env(env)
         path = self.active_pane()["path"]
         cwd = str(path) if self._is_local(path) else None
-        if terminal and not is_desktop_mode():
+        if terminal and in_terminal():
             code = self._run_in_terminal(list(argv) + list(args), cwd=cwd, env=env)
             if on_exit is not None:
                 self._call_later(lambda: on_exit(code))
@@ -5956,18 +5956,18 @@ class XeFMApp:
         True``, or unmarked in terminal mode (see :meth:`_run_configured`)."""
         from xefm.external_programs import command_terminal
         terminal = command_terminal(getattr(self.config, "TEXT_EDITOR", None))
-        return (not is_desktop_mode()) if terminal is None else terminal
+        return (in_terminal()) if terminal is None else terminal
 
     def _editor_blocks(self) -> bool:
         """Whether running ``TEXT_EDITOR`` returns only once it has exited:
         a terminal editor in terminal mode. Anything else returns at once."""
-        return self._editor_terminal() and not is_desktop_mode()
+        return self._editor_terminal() and in_terminal()
 
     def _editor_in_terminal_view(self) -> bool:
         """Whether the desktop app runs ``TEXT_EDITOR`` in a terminal session
         of its own (marked ``{'terminal': True}``: vim, nano), so its exit
         tells XeFM the editing is done (#900)."""
-        return (is_desktop_mode() and self._editor_terminal()
+        return (not in_terminal() and self._editor_terminal()
                 and self._terminal_unavailable() is None)
 
     def _run_editor(self, argv: list, subject: str,
@@ -6293,13 +6293,13 @@ class XeFMApp:
         there is none (#900): exiting the shell closes it, and it can be
         hidden to keep running behind the panes. Local directories only."""
         from xefm.terminal_sessions import GROUP_TERMINAL
-        if is_desktop_mode() and self._go_to_group(GROUP_TERMINAL):
+        if not in_terminal() and self._go_to_group(GROUP_TERMINAL):
             return
         path = self.active_pane()["path"]
         if not self._is_local(path):
             self.log_info(_tr.message("log.subshell.subshell_is_only_available_for_local_dir"))
             return
-        if is_desktop_mode():
+        if not in_terminal():
             self._new_shell_session(str(path))
             return
         command, env = self._shell_launch()
@@ -6326,7 +6326,7 @@ class XeFMApp:
     def _desktop_only(self, what: str) -> bool:
         """Whether this is the desktop app; in terminal mode the log says that
         ``what`` is not there (a key bound in config.py still reaches it)."""
-        if is_desktop_mode():
+        if not in_terminal():
             return True
         self.log_info(_tr.message("log.desktop_only.is_only_in_the_desktop_app_in_a_terminal", what=what))
         self.panel.render()
@@ -6555,7 +6555,7 @@ class XeFMApp:
         """The Tools menu's shell items. The desktop app goes back to its
         terminal screens, or starts another shell (#1019); terminal mode hands
         its terminal to a subshell."""
-        if not is_desktop_mode():
+        if in_terminal():
             return [MenuItem(_tr.menu("tools.subshell_here"), on_select=self.subshell,
                              shortcut=sc("subshell"))]
         # "Go to": the terminal screen used last - a shell or a program in
@@ -6642,7 +6642,7 @@ class XeFMApp:
                                    lazy=lazy and resume is not None)
             return
         self.log_info(_tr.message("log.start_agent.starting_in", name=entry['name'], cwd=cwd))
-        if is_desktop_mode():
+        if not in_terminal():
             if not self._terminal_ready():
                 self._agent_ended(values)
                 return
@@ -7150,7 +7150,7 @@ class XeFMApp:
         if others:
             self._show_screen(others[0])
             self.panel.render()
-        elif is_desktop_mode():
+        elif not in_terminal():
             self.new_terminal_session()
         else:
             self.subshell()
@@ -7216,10 +7216,10 @@ class XeFMApp:
         installed (drawn ones only in a terminal)."""
         from xefm import agents
         kinds = []
-        if is_desktop_mode() and self._terminal_unavailable() is None:
+        if not in_terminal() and self._terminal_unavailable() is None:
             kinds.append((_tr.label("new_session.shell"), self.new_terminal_session))
         found = agents.available(self.config) if not agents.turned_off(self.config) else []
-        if not is_desktop_mode():
+        if in_terminal():
             found = [e for e in found if agents.drawn(e)]
         for entry in found:
             kinds.append((_tr.label("new_session.agent", name=entry['name']),
@@ -7699,7 +7699,7 @@ class XeFMApp:
             return
         if not saved:
             return
-        terminal = is_desktop_mode() and self._terminal_unavailable() is None
+        terminal = not in_terminal() and self._terminal_unavailable() is None
         drawn: dict = {}
         if any(kind == AGENT for kind, *_ in saved) and not agents.turned_off(self.config):
             drawn = {e["name"]: e for e in agents.available(self.config) if agents.drawn(e)}
@@ -8356,7 +8356,7 @@ class XeFMApp:
         this run, or put it back to ``FONT_SIZE`` (0). Not saved: the next
         launch starts from ``config.py`` again. A terminal draws in its own
         font, which XeFM cannot change, so there this only says so."""
-        if not is_desktop_mode():
+        if not self._fonts_adjustable():
             self.log_info(_tr.message("log.step_font_size.font_size_set_by_the_terminal_use_the_te"))
             return
         base = self._configured_font_size()
@@ -8906,7 +8906,7 @@ class XeFMApp:
             return
         paths = [str(e) for e in files]
         candidates = open_with.xefm_candidates([e.name for e in files])
-        if open_with.os_apps_available(is_desktop_mode()):
+        if open_with.os_apps_available(not in_terminal()):
             candidates += open_with.os_candidates(paths)
         if not candidates:
             message = ("No app can open all selected files." if len(files) > 1
@@ -9099,7 +9099,7 @@ class XeFMApp:
         """Whether there are screens to switch between: always in the desktop
         app (terminal sessions); in terminal mode, which hands its terminal
         over (#900), only with an AI agent XeFM draws set up (#959)."""
-        if is_desktop_mode():
+        if not in_terminal():
             return True
         config = getattr(self, "config", None)
         if config is None:
@@ -9121,10 +9121,16 @@ class XeFMApp:
                      shortcut=sc("screens"), when="always"),
         ]
 
+    def _fonts_adjustable(self) -> bool:
+        """Whether XeFM chooses the faces and sizes it draws in (the backend's
+        ``fonts`` capability) - not a terminal, which draws in its own."""
+        caps = getattr(getattr(self, "backend", None), "capabilities", None)
+        return bool(caps is not None and caps.supports("fonts"))
+
     def _font_size_menu(self, sc) -> list:
         """View > Font Size, in the desktop app only: a terminal draws in its
         own font, so there is nothing for it to change there."""
-        if not is_desktop_mode():
+        if not self._fonts_adjustable():
             return []
         return [MenuItem(_tr.menu("view.font_size"), when="always", submenu=Menu(
             MenuItem(_tr.menu("view.font_size.larger"), on_select=lambda: self._menu("increase_font_size"),
@@ -11619,7 +11625,7 @@ class XeFMApp:
                 self._call_later(lambda: on_exit(code))
 
         if terminal:
-            if is_desktop_mode():
+            if not in_terminal():
                 # A terminal session (#900): the program runs in the window,
                 # like terminal mode's hand-over, can be hidden while it runs,
                 # and the panes re-read when it ends. Not waited for: the UI
@@ -15286,9 +15292,9 @@ class XeFMApp:
     _BACKEND_GATED = {
         "menu": lambda self: self.menu_bar.takes_activation_key,
         # A terminal draws in its own font (View > Font Size is not there).
-        "increase_font_size": lambda self: is_desktop_mode(),
-        "decrease_font_size": lambda self: is_desktop_mode(),
-        "reset_font_size": lambda self: is_desktop_mode(),
+        "increase_font_size": lambda self: self._fonts_adjustable(),
+        "decrease_font_size": lambda self: self._fonts_adjustable(),
+        "reset_font_size": lambda self: self._fonts_adjustable(),
         # Terminal sessions are the desktop app's (terminal mode hands its
         # terminal over, #900); in terminal mode the screens are the AI
         # agent conversations XeFM draws (#959).
@@ -15298,7 +15304,7 @@ class XeFMApp:
         "prev_screen": lambda self: self._has_screens(),
         "move_screen_left": lambda self: self._has_screens(),
         "move_screen_right": lambda self: self._has_screens(),
-        "new_shell": lambda self: is_desktop_mode(),
+        "new_shell": lambda self: not in_terminal(),
     }
 
     def _help_entries(self, entries):
@@ -15808,7 +15814,7 @@ class XeFMApp:
         """Open the bug report form with the version, install, OS and terminal
         filled in. Nothing is sent: the user sees and edits the form in the
         browser, and the log is theirs to paste."""
-        terminal = "" if is_desktop_mode() else updates.terminal_description()
+        terminal = "" if not in_terminal() else updates.terminal_description()
         url = updates.issue_url(terminal=terminal, python=self._python_text())
         self._open_link(url, "a new XeFM bug report")
 
@@ -16016,7 +16022,7 @@ class XeFMApp:
             MenuItem(_file_manager_open_label(),
                      on_select=lambda: self._open_dir_in_os(pane), enabled=local),
             MenuItem(_tr.menu("context.dir.subshell_here"),
-                     on_select=self.new_shell if is_desktop_mode() else self.subshell,
+                     on_select=self.new_shell if not in_terminal() else self.subshell,
                      enabled=local),
             # What keeps this folder (or the volume, at its root) busy (#916).
             MenuItem(_tr.menu("context.dir.programs_using_it"),
@@ -16561,7 +16567,7 @@ def main() -> None:
         if sys.platform == "win32":
             create_parser().error(curses_notice)
         getLogger("Main").warning(curses_notice)
-    # Publish the resolved backend so is_desktop_mode() (used by the config,
+    # Publish the resolved backend so in_terminal() (used by the config,
     # e.g. TEXT_EDITOR = 'code' in GUI vs 'vim' in terminal) reads it directly
     # rather than re-sniffing sys.argv. Set before get_config()/XeFMApp load the
     # config below.

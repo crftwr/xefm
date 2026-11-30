@@ -48,7 +48,7 @@ class Walk:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text)
         monkeypatch.setattr(agents, "cache_root", lambda: root / "cache")
-        monkeypatch.setattr("xefm.app.is_desktop_mode", lambda: False)
+        monkeypatch.setattr("xefm.app.in_terminal", lambda: True)
         self.backend = create_backend("memory")
         self.backend.open()
         own = self.at("own")

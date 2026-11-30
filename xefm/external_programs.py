@@ -10,7 +10,7 @@ import shlex
 import shutil
 import time
 from xefm.path import Path
-from xefm.backend_detector import is_desktop_mode
+from xefm.backend_detector import in_terminal
 from xefm.log_manager import getLogger
 
 
@@ -75,6 +75,39 @@ xefm_python = _resolve_xefm_python()
 #: the terminal (``options {'terminal': True}``, the sub-shell).
 SUBPROCESS_NO_WINDOW = (
     {'creationflags': subprocess.CREATE_NO_WINDOW} if sys.platform == 'win32' else {})
+
+
+#: Terminal editors TEXT_EDITOR falls back to in XeFM's own window when VS
+#: Code is not there, in this order: micro has no modes (and is what XeFM
+#: Pocket bundles), vim and vi are on nearly every POSIX system.
+_TERMINAL_EDITORS = ("micro", "vim", "vi")
+
+
+def default_text_editor():
+    """``TEXT_EDITOR``'s default, chosen by what is installed rather than by
+    platform: in a terminal, ``vim``; in a window of XeFM's own, VS Code where
+    ``code`` is found, else the first terminal editor found (micro, vim, vi),
+    run in a terminal session; ``'code'`` when there is none, so the first
+    Edit says what is missing."""
+    if in_terminal():
+        return 'vim'
+    if shutil.which('code'):
+        return 'code'
+    for name in _TERMINAL_EDITORS:
+        if shutil.which(name):
+            return {'command': name, 'terminal': True}
+    return 'code'
+
+
+def default_text_diff():
+    """``TEXT_DIFF``'s default, like :func:`default_text_editor`: ``vimdiff``
+    in a terminal; in XeFM's own window ``code --diff`` where ``code`` is
+    found, else ``vimdiff`` in a terminal session where it is."""
+    if in_terminal():
+        return 'vimdiff'
+    if not shutil.which('code') and shutil.which('vimdiff'):
+        return {'command': 'vimdiff', 'terminal': True}
+    return ['code', '--diff']
 
 
 def xefm_tool(tool_name):
@@ -411,7 +444,7 @@ class ExternalProgramManager:
     def execute_external_program(self, pane_manager, program):
         """Execute an external program with environment variables set"""
         # Detect if running in desktop mode
-        desktop_mode = is_desktop_mode()
+        desktop_mode = not in_terminal()
         
         # In terminal mode, restore stdout/stderr to allow subprocess to use terminal
         # In desktop mode, keep LogCapture active so subprocess output goes to log pane

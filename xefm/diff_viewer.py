@@ -38,7 +38,7 @@ from xefm import migemo_search
 from xefm.actions import ISEARCH
 from xefm import surface_actions
 from xefm.actions import FILE_DIFF as _CONTEXT
-from xefm.backend_detector import is_desktop_mode
+from xefm.backend_detector import in_terminal
 from xefm.config import (find_action_for_event, format_key_for_display,
                          get_config, get_keys_for_action)
 from xefm.external_programs import command_argv, resolve_command
@@ -483,7 +483,7 @@ class DiffViewer(Widget):
         argv = argv + [str(self.path1), str(self.path2)]
         backend = getattr(self._panel, "backend", None)
         try:
-            if is_desktop_mode():
+            if not in_terminal():
                 subprocess.Popen(resolve_command(argv))
                 return
             with backend.suspended():

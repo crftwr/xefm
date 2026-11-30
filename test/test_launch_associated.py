@@ -35,7 +35,7 @@ class FakeEntry:
 def app(app_with, monkeypatch):
     def make(desktop, local=True, popen=None):
         real, _ = app_with()
-        monkeypatch.setattr(xefm_app, "is_desktop_mode", lambda: desktop)
+        monkeypatch.setattr(xefm_app, "in_terminal", lambda: not desktop)
         monkeypatch.setattr(real, "_is_local", lambda entry: local)
         real.logged = []
         monkeypatch.setattr(real, "log_info", real.logged.append)

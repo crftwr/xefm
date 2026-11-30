@@ -51,7 +51,7 @@ class EditSubshellBase(unittest.TestCase):
         # is_desktop_mode() caches process-global detection other tests can
         # leave True; desktop mode detaches the editor (#644) instead of the
         # subprocess.run these tests stand in for, so pin terminal mode.
-        desktop = patch("xefm.app.is_desktop_mode", return_value=False)
+        desktop = patch("xefm.app.in_terminal", return_value=True)
         desktop.start()
         self.addCleanup(desktop.stop)
 
@@ -101,7 +101,7 @@ class EditFile(EditSubshellBase):
         self._focus("note.txt")
         entry = self.app._focused_entry()
         self.app.config.TEXT_EDITOR = "code --wait"
-        with patch("xefm.app.is_desktop_mode", return_value=True), \
+        with patch("xefm.app.in_terminal", return_value=False), \
              patch("shutil.which", return_value=None), \
              patch.object(self.app.backend, "suspended") as suspended, \
              patch("subprocess.run") as run, \
@@ -119,7 +119,7 @@ class EditFile(EditSubshellBase):
         self._focus("note.txt")
         self.app.config.TEXT_EDITOR = "code --wait"
         events = []
-        with patch("xefm.app.is_desktop_mode", return_value=True), \
+        with patch("xefm.app.in_terminal", return_value=False), \
              patch("shutil.which", return_value=None), \
              patch("subprocess.Popen"), \
              patch.object(self.app, "log_info",
@@ -132,7 +132,7 @@ class EditFile(EditSubshellBase):
     def test_desktop_mode_reports_a_missing_editor(self):
         self._focus("note.txt")
         self.app.config.TEXT_EDITOR = "no-such-editor"
-        with patch("xefm.app.is_desktop_mode", return_value=True), \
+        with patch("xefm.app.in_terminal", return_value=False), \
              patch("subprocess.Popen", side_effect=FileNotFoundError), \
              patch.object(self.app, "log_info") as log:
             self.app.edit_files()
@@ -191,7 +191,7 @@ class EditorSetting(EditSubshellBase):
         self._focus("note.txt")
         self.app.config.TEXT_EDITOR = editor
         entry = self.app._focused_entry()
-        with patch("shutil.which", return_value=None),              patch("xefm.app.is_desktop_mode", return_value=False),              patch("subprocess.run") as run:
+        with patch("shutil.which", return_value=None),              patch("xefm.app.in_terminal", return_value=True),              patch("subprocess.run") as run:
             self.app.edit_files()
         return run, str(entry)
 
@@ -213,7 +213,7 @@ class EditorSetting(EditSubshellBase):
 
     def test_edit_config_honors_the_list_spelling(self):
         self.app.config.TEXT_EDITOR = ["wt", "nt", "vim"]
-        with patch("shutil.which", return_value=None),              patch("xefm.app.is_desktop_mode", return_value=False),              patch.object(self.app, "reload_config"),              patch("subprocess.run") as run:
+        with patch("shutil.which", return_value=None),              patch("xefm.app.in_terminal", return_value=True),              patch.object(self.app, "reload_config"),              patch("subprocess.run") as run:
             self.app.edit_config()
         run.assert_called_once()
         self.assertEqual(run.call_args.args[0][:3], ["wt", "nt", "vim"])
@@ -281,7 +281,7 @@ class EditSelectedFiles(EditSubshellBase):
         # other tests can pollute) so both launches go through subprocess.run.
         with patch("xefm.app.get_command_for_file", side_effect=assoc), \
              patch("xefm.app.has_explicit_association", return_value=False), \
-             patch("xefm.app.is_desktop_mode", return_value=False), \
+             patch("xefm.app.in_terminal", return_value=True), \
              patch("subprocess.run") as run:
             self.app.edit_files()
         # One run for the .md pair (mdedit a.md b.md), one TEXT_EDITOR run
@@ -310,7 +310,7 @@ class Subshell(EditSubshellBase):
         # exercises the $SHELL fallback rather than whatever they configured.
         with patch.dict(os.environ, {"SHELL": "/bin/zsh"}, clear=False), \
              patch.object(self.app.config, "SUBSHELL", None, create=True), \
-             patch("xefm.app.is_desktop_mode", return_value=False), \
+             patch("xefm.app.in_terminal", return_value=True), \
              patch("subprocess.run") as run:
             self.app.subshell()
         run.assert_called_once()
@@ -320,7 +320,7 @@ class Subshell(EditSubshellBase):
 
     def test_skips_remote_directory(self):
         self.app.active_pane()["path"] = Path("s3://bucket/")
-        with patch("xefm.app.is_desktop_mode", return_value=False), \
+        with patch("xefm.app.in_terminal", return_value=True), \
              patch("subprocess.run") as run:
             self.app.subshell()
         run.assert_not_called()

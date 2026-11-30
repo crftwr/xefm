@@ -22,8 +22,9 @@ English \| [日本語](CUSTOMIZATION_FEATURE.ja.md)
 > `ctx.show_markdown`, `ctx.copy_text`, `ctx.diff`, `ctx.view`, `ctx.find_files`,
 > `ctx.find_in_files`, `ctx.index_search`, `ctx.entries`, `ctx.find_similar`,
 > `ctx.path_schemes`, the tag and attribute calls, `ctx.rename`, `ctx.actions`,
-> `pane.open_list`, `pane.selected_or_focused`, `pane.shows_list` and
-> `pane.pick`. A config that
+> `pane.open_list`, `pane.selected_or_focused`, `pane.shows_list`,
+> `pane.pick`, and `in_terminal`, `default_text_editor` and
+> `default_text_diff` for config.py. A config that
 > uses a Preview table gets one line in the log pane saying so, and the first
 > call to a Preview function logs one line naming it.
 
