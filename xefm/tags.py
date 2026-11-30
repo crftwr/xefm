@@ -556,8 +556,8 @@ def store_for(path) -> Optional[TagStore]:
         if _finder is None:
             _finder = FinderTags()
         return _finder
-    # Android ("android" since Python 3.13) has the Linux kernel's xattrs.
-    if (sys.platform.startswith("linux") or sys.platform == "android") and hasattr(os, "getxattr"):
+    # os.getxattr exists only on the Linux kernel - Linux and Android alike.
+    if hasattr(os, "getxattr"):
         return _xdg
     if sys.platform == "win32":
         return _ntfs

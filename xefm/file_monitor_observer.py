@@ -321,7 +321,9 @@ class FileMonitorObserver:
         """
         system = platform.system()
         
-        # Android reports itself as "Android" but has the Linux kernel's inotify.
+        # Android reports itself as "Android" but has the Linux kernel's
+        # inotify. (Importing watchdog's inotify module elsewhere fails in
+        # ways that differ by platform, so this one asks the name.)
         if system in ("Linux", "Android"):
             # Check if inotify is available
             # On Linux, watchdog uses inotify which is available in kernel 2.6.13+

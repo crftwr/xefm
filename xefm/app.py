@@ -1172,8 +1172,8 @@ def _stem_selection(name: str, is_dir: bool) -> tuple[int, int] | None:
 def _subshell_command(config) -> list[str]:
     """The command the subshell action launches: ``SUBSHELL`` from the config
     if set, else ``$SHELL``, else the platform default — ``%COMSPEC%``
-    (cmd.exe) on Windows, ``/system/bin/sh`` on Android (which has no
-    ``/bin``), ``/bin/sh`` elsewhere (issue #288). A string names a
+    (cmd.exe) on Windows, else ``/bin/sh``, or ``/system/bin/sh`` where
+    there is no ``/bin`` (Android) (issue #288). A string names a
     single command; a list carries arguments. No shlex-splitting: a Windows
     path like ``C:\\Windows\\system32\\cmd.exe`` must survive intact."""
     shell = getattr(config, "SUBSHELL", None) or os.environ.get("SHELL")
@@ -1181,7 +1181,9 @@ def _subshell_command(config) -> list[str]:
         if os.name == "nt":
             shell = os.environ.get("COMSPEC", "cmd.exe")
         else:
-            shell = "/system/bin/sh" if sys.platform == "android" else "/bin/sh"
+            # Android keeps its shell in /system/bin and has no /bin.
+            shell = next((sh for sh in ("/bin/sh", "/system/bin/sh") if os.path.exists(sh)),
+                         "/bin/sh")
     return list(shell) if isinstance(shell, (list, tuple)) else [shell]
 
 
@@ -6106,12 +6108,6 @@ class XeFMApp:
                 fallback.extend(batch)
         if fallback:
             argv = self._editor_argv()
-            if platform.system() == "Android" and (not argv or shutil.which(argv[0]) is None):
-                # Android has neither VS Code nor vim: unless TEXT_EDITOR names
-                # a program that is there, an Android app edits the file.
-                self._open_with_system(fallback)
-                self.panel.render()
-                return
             if not argv:
                 self.log_info(_tr.message("log.edit_entries.no_editor_configured_set_text_editor_in"))
                 self.panel.render()
@@ -8923,11 +8919,6 @@ class XeFMApp:
             try:
                 if system == "Darwin":
                     subprocess.run(["open", *[str(e) for e in batch]], check=True)
-                elif system == "Android":
-                    # No xdg-open: the app hands the file to an Android app
-                    # (an intent, through PuiKit's open_url).
-                    if not self.panel.open_url(str(batch[0])):
-                        raise OSError("no app to open it")
                 elif system == "Windows":
                     # ShellExecute directly, not cmd.exe's `start`: the
                     # shell=True command line quotes only ASCII blanks, so
@@ -8935,13 +8926,24 @@ class XeFMApp:
                     # opened its first half (#508).
                     os.startfile(str(batch[0]))
                 else:
-                    subprocess.run(["xdg-open", str(batch[0])], check=True)
+                    self._xdg_open(str(batch[0]))
             except Exception as exc:
                 self.log_info(_tr.message("log.open_with_system.failed_to_open", files_label=self._files_label(batch), exc=exc))
             else:
                 opened.extend(batch)
         if opened:
             self.log_info(_tr.message("log.open_with_system.opened_with_the_default_app", files_label=self._files_label(opened)))
+
+    def _xdg_open(self, path: str) -> None:
+        """Open ``path`` in its default app on a system other than macOS and
+        Windows: ``xdg-open`` where there is one (a Linux desktop); without it
+        (Android, a server) the backend's ``open_url``, which an app platform
+        answers (Android hands it to another app) and a terminal backend
+        turns into a copy of the path."""
+        if shutil.which("xdg-open"):
+            subprocess.run(["xdg-open", path], check=True)
+        elif not self.panel.open_url(path):
+            raise OSError("xdg-open not found; the path was copied to the clipboard")
 
     #: State key of the app last chosen in Open With, per file type.
     _OPEN_WITH_STATE = "open_with.last"
@@ -16250,11 +16252,8 @@ class XeFMApp:
                 subprocess.run(["open", path], check=True)
             elif system == "Windows":
                 os.startfile(path)
-            elif system == "Android":
-                if not self.panel.open_url(path):
-                    raise OSError("no app to open it")
             else:
-                subprocess.run(["xdg-open", path], check=True)
+                self._xdg_open(path)
         except Exception as exc:
             self.log_info(_tr.message("log.open_dir_in_os.failed_to_open", path=path, exc=exc))
         else:

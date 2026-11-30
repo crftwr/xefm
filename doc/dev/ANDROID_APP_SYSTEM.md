@@ -251,6 +251,25 @@ instead of starting a second one.
   `ServerAliveInterval 30` notices a dead link after sleep or a network
   change. The patch makes the master's socket a rename instead of a hard
   link, which SELinux refuses in an app's storage.
+- **A text editor.** Android ships none, terminal or otherwise, and the
+  default app for a text file is often a read-only viewer or nothing.
+  `android_app/build_micro.sh` builds micro 2.0.15 (MIT; Go dependencies MIT,
+  Apache-2.0, BSD-3-Clause and MPL-2.0 - `THIRD_PARTY_NOTICES.md`) with a
+  pinned Go and the NDK's clang (`GOOS=android`, cgo), shipped as
+  `libmicro.so` and linked onto `PATH` as `micro` like the OpenSSH programs.
+  micro fits a touch device: no modes, Ctrl-S / Ctrl-Q, taps as clicks, its
+  own terminfo. The config template's default on Android is
+  `TEXT_EDITOR = {'command': 'micro', 'terminal': True}`, so Edit opens a
+  terminal session - the same path as vim on the desktop, no branch in
+  `app.py`. A built-in editor would replace it later.
+- **Platform checks.** XeFM names Android in three places only: the config
+  template's `TEXT_EDITOR` default, the file monitor's inotify check
+  (`file_monitor_observer`), and the shared-storage trash volume (`trash`).
+  Everything else asks for the capability or the program: `os.getxattr`
+  (tags), `/proc/self/fd` (file users), `xdg-open` before falling back to
+  the backend's `open_url` (Open), `/bin/sh` before `/system/bin/sh`
+  (subshell), and the backend's `touch`, `hardware_keyboard()` and
+  `screen_frames()` for the control panel.
 - **The platform's services.** PuiKit's existing `open_url`, clipboard and
   `post_notification` reach Android (an intent with the app's own
   `ContentProvider` for files, `ClipboardManager`, a notification channel);

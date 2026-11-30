@@ -61,10 +61,12 @@ class PlatformFallback(unittest.TestCase):
         with self._without("SHELL"), mock.patch.object(os, "name", "posix"):
             self.assertEqual(_subshell_command(_Config(SUBSHELL=None)), ["/bin/sh"])
 
-    def test_android_falls_back_to_system_bin_sh(self):
+    def test_without_bin_sh_falls_back_to_system_bin_sh(self):
         # Android has no /bin; its shell (mksh) is /system/bin/sh.
+        real = os.path.exists
         with self._without("SHELL"), mock.patch.object(os, "name", "posix"), \
-                mock.patch.object(sys, "platform", "android"):
+                mock.patch.object(os.path, "exists",
+                                  lambda p: p != "/bin/sh" and (p == "/system/bin/sh" or real(p))):
             self.assertEqual(_subshell_command(_Config(SUBSHELL=None)), ["/system/bin/sh"])
 
     def test_windows_falls_back_to_comspec(self):
