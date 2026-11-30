@@ -103,7 +103,7 @@ def _run_dual(backend):
         top.render()
 
         try:
-            window = backend.create_window(40, 8, display=_display)
+            window = backend.create_window(40, 8, platform_options={"android": {"display": _display}})
         except Exception as e:
             logger.warning("no secondary window: %s", e)
             window = None
