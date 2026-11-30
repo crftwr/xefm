@@ -24,7 +24,7 @@ by action; it ships nearly empty.
 
 import sys
 
-from xefm.backend_detector import is_desktop_mode
+from xefm.backend_detector import in_terminal
 
 
 def bindings() -> dict:
@@ -541,7 +541,7 @@ def bindings() -> dict:
     #
     # What is overridden per case below are strong platform idioms rather
     # than missing keys:
-    if is_desktop_mode():
+    if not in_terminal():
         if sys.platform == 'darwin':
             # The Finder gesture: a modifier on the same Enter that opens.
             KEY_BINDINGS['open_with_os'] = ['Command-ENTER', 'Ctrl-O']

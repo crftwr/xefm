@@ -34,9 +34,28 @@ def _is_desktop_backend_name(name):
     return name.lower() in _DESKTOP_BACKEND_NAMES
 
 
+def in_terminal():
+    """Whether XeFM draws inside a terminal - the one way of running that XeFM
+    tells apart itself (doc/dev/RUNTIME_AXES_SYSTEM.md).
+
+    True (terminal mode, the VT or curses backend): a program that needs a
+    terminal is handed this one while it runs, the terminal draws in its own
+    font, and only the keys a terminal can deliver arrive. False (the desktop
+    app, a browser, Android): XeFM draws in a window of its own, and such a
+    program runs in a terminal session inside it.
+
+    Known from the backend's name before any backend exists, so config.py can
+    read it. What else differs between platforms is asked of the backend's
+    capabilities, or of whether a program is there - not of this."""
+    return not is_desktop_mode()
+
+
 def is_desktop_mode():
     """
     Detect if XeFM is running in desktop mode (native GUI backend).
+
+    Kept for config.py and extensions (it is stable API); XeFM itself asks
+    :func:`in_terminal`, which names the one thing this ever meant here.
 
     This function checks multiple indicators to determine if XeFM is running
     with the native GUI backend (desktop mode — ``macos``/``windows``, launched

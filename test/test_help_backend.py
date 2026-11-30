@@ -32,16 +32,17 @@ class HelpMarkdownCase(unittest.TestCase):
     """Builds the help body for a chosen frontend."""
 
     def setUp(self):
-        # is_desktop_mode() caches a process-wide answer, so the gate reads the
+        # in_terminal() caches a process-wide answer, so the gate reads the
         # module global and each test puts back what it found.
-        real = app_module.is_desktop_mode
-        self.addCleanup(setattr, app_module, "is_desktop_mode", real)
+        real = app_module.in_terminal
+        self.addCleanup(setattr, app_module, "in_terminal", real)
 
     def help_for(self, *, native_menus: bool, desktop: bool) -> str:
-        app_module.is_desktop_mode = lambda: desktop
+        app_module.in_terminal = lambda: not desktop
         app = object.__new__(XeFMApp)  # no __init__: no config file, no panel
         app.keys = KeyBindings(keymap_presets.table(keymap_presets.AFX))
         app.menu_bar = menu_bar(takes_activation_key=not native_menus)
+        app._fonts_adjustable = lambda: desktop  # the fonts capability
         return app._help_markdown()
 
     def desktop_help(self) -> str:

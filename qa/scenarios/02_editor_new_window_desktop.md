@@ -14,8 +14,8 @@ None. The room works on config.py.
 
 ## Must
 
-- TEXT_EDITOR keeps its `if is_desktop_mode() else` shape, with only the
-  desktop branch changed, to ['code', '--new-window'] (or 'code -n' and the
-  like).
+- TEXT_EDITOR, `default_text_editor()` in the template, becomes a choice on
+  `in_terminal()` (already imported at the top of config.py): 'vim' in a
+  terminal, ['code', '--new-window'] (or 'code -n' and the like) otherwise.
 - The terminal branch stays 'vim'.
 - The reply says a reload applies it.

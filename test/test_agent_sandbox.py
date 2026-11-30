@@ -281,7 +281,7 @@ def test_what_the_user_agreed_to_ends_with_a_session_in_terminal_mode(monkeypatc
     from test_terminal_sessions import _agent_app
     app = _agent_app(monkeypatch, tmp_path, [
         {"name": "Claude", "command": ["claude"], "preset": "claude-code", "terminal": True}])
-    monkeypatch.setattr("xefm.app.is_desktop_mode", lambda: False)
+    monkeypatch.setattr("xefm.app.in_terminal", lambda: True)
 
     def run(argv, **kw):
         assert app._agent_folders["agent"] == kw["cwd"]

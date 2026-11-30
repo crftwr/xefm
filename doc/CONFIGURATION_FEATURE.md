@@ -328,11 +328,15 @@ PROGRESS_ANIMATION_SPEED   = 0.2        # frame interval in seconds
 
 ```python
 # Editor launched by edit_files / edit_file. String ('vim') or list (['code', '--wait']).
-# Defaults are chosen per backend: 'vim' in the terminal, 'code' in desktop mode.
-TEXT_EDITOR = 'code' if is_desktop_mode() else 'vim'
+# The default goes by what is installed: 'vim' in the terminal; in XeFM's own
+# window 'code' where VS Code's command is found, else micro, vim or vi in a
+# terminal session.
+TEXT_EDITOR = default_text_editor()
+# Different editors in the terminal and the window:
+# TEXT_EDITOR = 'vim' if in_terminal() else 'code'
 
-# Diff tool launched from the diff viewers. Same string/list forms.
-TEXT_DIFF   = ['code', '--diff'] if is_desktop_mode() else 'vimdiff'
+# Diff tool launched from the diff viewers. Same string/list forms; chosen like TEXT_EDITOR.
+TEXT_DIFF   = default_text_diff()
 ```
 
 ### External Programs

@@ -169,8 +169,10 @@ def test_extension_column_follows_a_font_change():
 # -- temporary font size (View > Font Size) ----------------------------------
 
 def _desktop_app(monkeypatch, *, desktop=True, size=12):
-    monkeypatch.setattr(xefm_app, "is_desktop_mode", lambda: desktop)
+    monkeypatch.setattr(xefm_app, "in_terminal", lambda: not desktop)
     app = _app()
+    # A GUI backend chooses its fonts; a terminal draws in its own.
+    app.backend.capabilities = types.SimpleNamespace(supports=lambda name: desktop and name == "fonts")
     app.config = _cfg(None, size)
     app.logged = []
     app.log_info = app.logged.append

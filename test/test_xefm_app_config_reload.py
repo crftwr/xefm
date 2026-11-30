@@ -78,7 +78,7 @@ class EditConfig(ConfigReloadBase):
             class Config:
                 TEXT_EDITOR = 'vim'
         """)
-        with patch("xefm.app.is_desktop_mode", return_value=False), \
+        with patch("xefm.app.in_terminal", return_value=True), \
              patch("subprocess.run") as run, \
              patch.object(self.app, "reload_config") as reload:
             self.app.edit_config()
@@ -96,7 +96,7 @@ class EditConfig(ConfigReloadBase):
             class Config:
                 TEXT_EDITOR = 'code'
         """)
-        with patch("xefm.app.is_desktop_mode", return_value=True), \
+        with patch("xefm.app.in_terminal", return_value=False), \
              patch("subprocess.run") as run, \
              patch("subprocess.Popen") as popen, \
              patch.object(self.app, "reload_config") as reload, \
@@ -116,7 +116,7 @@ class EditConfig(ConfigReloadBase):
             class Config:
                 pass
         """)
-        with patch("xefm.app.is_desktop_mode", return_value=True), \
+        with patch("xefm.app.in_terminal", return_value=False), \
              patch("subprocess.Popen", side_effect=FileNotFoundError), \
              patch.object(self.app, "log_info") as log:
             self.app.edit_config()
@@ -127,7 +127,7 @@ class EditConfig(ConfigReloadBase):
     def test_creates_default_config_when_missing(self):
         missing = Path(os.path.join(self.cfgdir, "nope", "config.py"))
         config_manager.config_file = missing
-        with patch("xefm.app.is_desktop_mode", return_value=False), \
+        with patch("xefm.app.in_terminal", return_value=True), \
              patch.object(config_manager, "create_default_config",
                           return_value=True) as create, \
              patch.object(self.app, "reload_config"), \

@@ -97,7 +97,7 @@ def _shown(panel):
 
 def _app(monkeypatch, *, desktop=True):
     import xefm.app as app_mod
-    monkeypatch.setattr(app_mod, "is_desktop_mode", lambda: desktop)
+    monkeypatch.setattr(app_mod, "in_terminal", lambda: not desktop)
     panel = _panel()
     app = SimpleNamespace(panel=panel, relisted=0, logged=[], _sessions=SessionRegistry(),
                           _screens=ScreenManager(panel))
@@ -602,7 +602,9 @@ def _ctx(app, monkeypatch):
     import xefm.app as app_mod
     import xefm.user_api as api
     from xefm.user_api import ActionContext
-    monkeypatch.setattr(api, "is_desktop_mode", app_mod.is_desktop_mode)
+    monkeypatch.setattr(api, "_in_terminal", app_mod.in_terminal)
+    from xefm import backend_detector
+    monkeypatch.setattr(backend_detector, "in_terminal", app_mod.in_terminal)
     app._call_later = lambda fn: app.later.append(fn)
     app.later = []
     app.panel_render = None
@@ -1086,7 +1088,7 @@ def test_an_antigravity_sessions_folder_goes_with_the_session(monkeypatch, tmp_p
 
 def test_an_antigravity_sessions_folder_goes_with_the_handed_terminal(monkeypatch, tmp_path):
     app, folders = _antigravity_app(monkeypatch, tmp_path)
-    monkeypatch.setattr("xefm.app.is_desktop_mode", lambda: False)
+    monkeypatch.setattr("xefm.app.in_terminal", lambda: True)
     during = []
 
     def run(argv, **kw):

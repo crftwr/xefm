@@ -34,7 +34,7 @@ def _pump(app, until, timeout=5.0):
 def test_terminal_mode_reports_the_code_after_returning(app_with):
     app, _ = app_with()
     got = []
-    with patch("xefm.app.is_desktop_mode", return_value=False), \
+    with patch("xefm.app.in_terminal", return_value=True), \
             patch.object(app, "_run_in_terminal", return_value=3):
         code = run(app, lambda ctx: ctx.run_program(
             ["vim"], terminal=True, on_done=lambda ctx, c: got.append((ctx, c))))
@@ -47,7 +47,7 @@ def test_terminal_mode_reports_the_code_after_returning(app_with):
 def test_a_terminal_session_reports_when_it_ends(app_with):
     app, _ = app_with()
     got = []
-    with patch("xefm.app.is_desktop_mode", return_value=True), \
+    with patch("xefm.app.in_terminal", return_value=False), \
             patch.object(app, "_terminal_unavailable", return_value=None), \
             patch.object(app, "_start_session") as start:
         assert run(app, lambda ctx: ctx.run_program(
@@ -62,7 +62,7 @@ def test_a_terminal_session_reports_when_it_ends(app_with):
 def test_no_terminal_in_the_desktop_app_reports_none(app_with):
     app, _ = app_with()
     got = []
-    with patch("xefm.app.is_desktop_mode", return_value=True), \
+    with patch("xefm.app.in_terminal", return_value=False), \
             patch.object(app, "_terminal_unavailable", return_value="no libghostty"):
         run(app, lambda ctx: ctx.run_program(
             ["vim"], terminal=True, on_done=lambda ctx, c: got.append(c)))

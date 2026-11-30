@@ -9,10 +9,13 @@ You can modify any of these settings to customize XeFM behavior.
 import platform
 import sys
 
-# xefm_tool and xefm_python, for PROGRAMS; is_desktop_mode, to tell the desktop
-# window from the terminal. (Older configs import them from
-# xefm.external_programs and xefm.backend_detector, which keeps working.)
-from xefm.user_api import is_desktop_mode, xefm_python, xefm_tool
+# xefm_tool and xefm_python, for PROGRAMS; in_terminal, to tell terminal mode
+# from XeFM's own window; default_text_editor / default_text_diff, the editor
+# and diff tool found on this machine. (Older configs import xefm_tool,
+# xefm_python and is_desktop_mode from xefm.external_programs and
+# xefm.backend_detector, which keeps working.)
+from xefm.user_api import (default_text_diff, default_text_editor, in_terminal,
+                           xefm_python, xefm_tool)
 
 class Config:
     """User configuration for XeFM"""
@@ -1090,15 +1093,19 @@ class Config:
     #   Unmarked (a string or list): terminal mode hands it the terminal, the
     #   desktop app starts it in the background.
 
-    # Text editor. Automatically set for the backend actually running:
-    # vim in terminal mode, VS Code in the desktop app. A terminal editor in
-    # the desktop app: TEXT_EDITOR = {'command': 'vim', 'terminal': True}
-    TEXT_EDITOR = 'code' if is_desktop_mode() else 'vim'
+    # Text editor. By default, what is installed: vim in terminal mode; in
+    # XeFM's own window VS Code where its `code` command is found, else the
+    # first of micro, vim and vi found, in a terminal session. To choose, e.g.
+    # a terminal editor in the desktop app:
+    #   TEXT_EDITOR = {'command': 'vim', 'terminal': True}
+    TEXT_EDITOR = default_text_editor()
 
     # Text diff tool, run by edit_file in the file diff and directory diff
-    # viewers on the two sides. Automatically set like TEXT_EDITOR. In the
-    # desktop app: TEXT_DIFF = {'command': 'vimdiff', 'terminal': True}
-    TEXT_DIFF = ['code', '--diff'] if is_desktop_mode() else 'vimdiff'
+    # viewers on the two sides. By default chosen like TEXT_EDITOR: vimdiff in
+    # terminal mode, `code --diff` in XeFM's own window (vimdiff in a terminal
+    # session without VS Code). E.g.:
+    #   TEXT_DIFF = {'command': 'vimdiff', 'terminal': True}
+    TEXT_DIFF = default_text_diff()
 
     # New from Template (File > New from Template...). Each file or folder in
     # ~/.xefm/templates/ is a template; {{name}}, {{date}}, {{time}},

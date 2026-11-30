@@ -191,7 +191,7 @@ class AppRoundTrip(unittest.TestCase):
         # is_desktop_mode() caches process-global detection other tests can
         # leave True; desktop mode detaches the editor (#644) instead of the
         # subprocess.run these tests stand in for, so pin terminal mode.
-        desktop = patch("xefm.app.is_desktop_mode", return_value=False)
+        desktop = patch("xefm.app.in_terminal", return_value=True)
         desktop.start()
         self.addCleanup(desktop.stop)
         pane = self.app.active_pane()
@@ -277,7 +277,7 @@ class AppRoundTrip(unittest.TestCase):
     def test_desktop_mode_detaches_the_editor_and_waits_for_apply(self):
         """In the desktop app the editor is never waited for (#644), so even
         ``code --wait`` takes the Apply path."""
-        with patch.object(xefm_app, "is_desktop_mode", return_value=True), \
+        with patch.object(xefm_app, "in_terminal", return_value=False), \
              patch("subprocess.run") as run, \
              patch("subprocess.Popen") as popen:
             self.app.rename_in_editor()
@@ -291,7 +291,7 @@ class AppRoundTrip(unittest.TestCase):
         self.assertEqual(self._names(), ["a.txt", "beta.txt"])
 
     def test_an_editor_that_cannot_start_cancels_and_removes_the_list(self):
-        with patch.object(xefm_app, "is_desktop_mode", return_value=True), \
+        with patch.object(xefm_app, "in_terminal", return_value=False), \
              patch("subprocess.Popen", side_effect=FileNotFoundError) as popen:
             self.app.rename_in_editor()
         layers = self.app.panel._layers
@@ -300,7 +300,7 @@ class AppRoundTrip(unittest.TestCase):
 
     def test_nothing_changed_in_a_blocking_editor_just_says_so(self):
         with patch.object(xefm_app.XeFMApp, "_EDITOR_RETURNED_AT_ONCE", 0.0), \
-             patch.object(xefm_app, "is_desktop_mode", return_value=False), \
+             patch.object(xefm_app, "in_terminal", return_value=True), \
              self._editor(lambda t: t):
             self.app.rename_in_editor()
         layers = self.app.panel._layers

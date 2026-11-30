@@ -204,7 +204,7 @@ class AppEditRemote(unittest.TestCase):
         # is_desktop_mode() caches process-global detection other tests can
         # leave True; desktop mode detaches the editor (#644) instead of the
         # subprocess.run these tests stand in for, so pin terminal mode.
-        desktop = patch("xefm.app.is_desktop_mode", return_value=False)
+        desktop = patch("xefm.app.in_terminal", return_value=True)
         desktop.start()
         self.addCleanup(desktop.stop)
 
