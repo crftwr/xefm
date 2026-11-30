@@ -78,6 +78,18 @@ _VERB_IDS = {"Copy": _ids.label("op.verb.copy"), "Move": _ids.label("op.verb.mov
                        else _ids.label("op.verb.trash"))}
 
 
+
+def copy_metadata(src, dest) -> None:
+    """``shutil.copystat`` after the data has arrived, best-effort: a copy
+    whose bytes are all there is a copy even where its times, mode or xattrs
+    could not follow. Android's shared storage (a FUSE mount) answers xattr
+    calls with ENOTCONN, which ``shutil`` re-raises (#1059); other filesystems
+    refuse a mode or a time. Logged, never raised."""
+    try:
+        shutil.copystat(str(src), str(dest))
+    except OSError as e:
+        logger.info(f"Copied {dest} without its metadata: {e}")
+
 def shown_verb(verb: str) -> str:
     """``verb`` (``"Copy"``, ``"Move"``, …) in the language in force."""
     ident = _VERB_IDS.get(verb)
@@ -1402,7 +1414,7 @@ class FileOperationService:
                         # Cancelled or failed: this file is about to be removed,
                         # so it does not queue behind anyone else's transfer.
                         out.close()
-            shutil.copystat(str(src), str(dest))
+            copy_metadata(src, dest)
         except Cancelled:
             try:
                 dest.unlink()  # drop the partial file so a cancel leaves no stub

@@ -592,6 +592,10 @@ _FILER_ACTIONS = [
     # Background jobs (#567). Ctrl-G: a plain Ctrl+letter every terminal sends
     # and nothing else uses.
     _a("jobs", FILER),
+    # The control panel's pages (CONTROL_PANEL, #1059): a gamepad's L2 / R2
+    # (xefm.keymaps.gamepad); no keyboard key.
+    _a("control_panel_prev_page", FILER, default_keys=()),
+    _a("control_panel_next_page", FILER, default_keys=()),
     # Similar-file scans (#571), run by similar-files as their own process.
     # Unbound: the Tools menu and the palette reach it.
     _a("find_similar", FILER,

@@ -44,6 +44,15 @@ def _keys(config, action):
     return value["keys"] if isinstance(value, dict) else value
 
 
+def _keyboard_keys(config, action):
+    """``_keys`` without the gamepad's (keymaps/gamepad.py), which every
+    preset carries alike - what a test of a preset's keyboard keys compares."""
+    from xefm.keymaps import gamepad
+    pad = {k for keys in gamepad.bindings().values() for k in keys}
+    keys = _keys(config, action)
+    return keys if keys is None else [k for k in keys if k not in pad]
+
+
 class Apply(unittest.TestCase):
 
     def test_afx_is_its_whole_table(self):
@@ -93,7 +102,7 @@ class Apply(unittest.TestCase):
             "select_all": ["Ctrl-A"], "quick_sort_date": ["Ctrl-F5"],
         }
         for action, keys in expected.items():
-            self.assertEqual(_keys(config, action), keys, action)
+            self.assertEqual(_keyboard_keys(config, action), keys, action)
 
     def test_actions_this_xefm_lacks_are_skipped(self):
         """The table may name actions of features not merged yet; where the
@@ -713,6 +722,109 @@ class InTheApp(unittest.TestCase):
         self.assertEqual(self.app._keymap_preset, "orthodox")
         self.assertEqual(self._action(_key("f5")), "copy_files")
 
+    def _touch(self, keyboard):
+        """Make the backend a touch device with ``keyboard`` attached (True),
+        detached (False) or not yet reported (None)."""
+        caps = self.app.backend.capabilities
+        patch.object(caps, "supports",
+                     lambda name, _orig=caps.supports: name == "touch" or _orig(name)).start()
+        state = {"keyboard": keyboard}
+        patch.object(self.app.backend, "hardware_keyboard",
+                     lambda: state["keyboard"], create=True).start()
+        self.addCleanup(patch.stopall)
+        return state
+
+    def _asks(self, event=None):
+        asked = []
+        with patch.object(xefm_app, "show_message_box",
+                          lambda *a, **k: asked.append(k)):
+            if event is None:
+                opened = self.app._maybe_ask_keymap_preset()
+                self.assertEqual(opened, bool(asked))
+            else:
+                self.app.on_event(event)
+        return bool(asked)
+
+    def test_a_desktop_or_terminal_asks_at_launch(self):
+        self._forget()
+        self.assertTrue(self._asks())
+        self.assertFalse(self._asks(), "asked once per launch")
+
+    def test_a_touch_device_without_a_keyboard_does_not_ask(self):
+        """Touch and the gamepad work the same under every preset; the
+        fallback stands in, unchosen."""
+        self._forget()
+        self._touch(False)
+        self.assertFalse(self._asks())
+        self.assertIsNone(self.app._keymap_preset)
+        self.assertIsNone(self.app.state_manager.get_state("keymap.preset"))
+
+    def test_a_touch_device_asks_when_the_first_keyboard_comes(self):
+        self._forget()
+        state = self._touch(False)
+        self.assertFalse(self._asks(Event(type=EventType.RESIZE)))
+        state["keyboard"] = True
+        self.assertTrue(self._asks(Event(type=EventType.RESIZE)))
+        self.assertFalse(self._asks(Event(type=EventType.RESIZE)), "asked once")
+
+    def test_a_keyboard_attached_mid_task_waits_for_the_file_list(self):
+        """Attached over a viewer, a dialog or a terminal, the question waits:
+        a key meant for what is on top would answer it. It comes with the
+        first event after the file list is bare again."""
+        self._forget()
+        state = self._touch(False)
+        bare = {"on": False}
+        patch.object(self.app, "_on_bare_file_list", lambda: bare["on"]).start()
+        later = []
+        patch.object(self.app.panel, "call_later",
+                     lambda delay, cb: later.append(cb)).start()
+        state["keyboard"] = True
+        self.assertFalse(self._asks(Event(type=EventType.RESIZE)))
+        self.assertTrue(self.app._keymap_pending)
+        # Still busy: the next event looks, and keeps waiting.
+        self.assertFalse(self._asks(_key("down")))
+        self.assertFalse(self._run(later))
+        self.assertTrue(self.app._keymap_pending)
+        # Back on the file list: the event after it asks.
+        bare["on"] = True
+        self.assertFalse(self._asks(_key("down")))
+        self.assertTrue(self._run(later))
+        self.assertFalse(self.app._keymap_pending)
+
+    def _run(self, later):
+        asked = []
+        with patch.object(xefm_app, "show_message_box",
+                          lambda *a, **k: asked.append(k)):
+            while later:
+                later.pop(0)()
+        return bool(asked)
+
+    def test_the_file_list_is_bare_only_with_nothing_on_top(self):
+        self.assertTrue(self.app._on_bare_file_list())
+        self.app.show_tips()
+        self.assertFalse(self.app._on_bare_file_list())
+
+    def test_the_launch_asks_whatever_is_on_top(self):
+        """At launch nothing the user started is open; the question comes
+        first, as it always has."""
+        self._forget()
+        patch.object(self.app, "_on_bare_file_list", lambda: False).start()
+        self.addCleanup(patch.stopall)
+        asked = []
+        with patch.object(xefm_app, "show_message_box",
+                          lambda *a, **k: asked.append(k)):
+            self.assertTrue(self.app._maybe_ask_keymap_preset(at_launch=True))
+
+    def test_a_touch_device_with_a_keyboard_asks_at_launch(self):
+        self._forget()
+        self._touch(True)
+        self.assertTrue(self._asks())
+
+    def test_a_chosen_keymap_is_never_asked_for_again(self):
+        self.app.set_keymap_preset("vim")
+        self._touch(True)
+        self.assertFalse(self._asks())
+
     def _menu_dialog(self):
         asked = []
         with patch.object(xefm_app, "show_message_box",
@@ -800,3 +912,33 @@ class InTheApp(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class GamepadKeys(unittest.TestCase):
+    """The gamepad's keys (keymaps/gamepad.py) are added to every preset."""
+
+    def test_every_preset_carries_them(self):
+        from xefm.keymaps import gamepad
+        for preset in keymap_presets.PRESETS:
+            config = _config_with()
+            keymap_presets.apply(config, preset)
+            for action, keys in gamepad.bindings().items():
+                with self.subTest(preset=preset, action=action):
+                    self.assertTrue(set(keys) <= set(_keys(config, action) or []))
+
+    def test_they_are_added_not_laid_over(self):
+        config = _config_with()
+        keymap_presets.apply(config, keymap_presets.AFX)
+        self.assertEqual(_keys(config, "go_back")[-1], "L1-DPAD_LEFT")
+        self.assertIn("Alt-LEFT", _keys(config, "go_back"))
+
+    def test_config_py_still_has_the_last_word(self):
+        config = _config_with(go_back=["Alt-LEFT"])
+        keymap_presets.apply(config, keymap_presets.AFX)
+        self.assertEqual(_keys(config, "go_back"), ["Alt-LEFT"])
+
+    def test_gamepad_names_parse_as_keys(self):
+        from xefm.config import key_problem
+        for keys in __import__("xefm.keymaps.gamepad", fromlist=["x"]).bindings().values():
+            for key in keys:
+                self.assertIsNone(key_problem(key), key)

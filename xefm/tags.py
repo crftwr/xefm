@@ -231,6 +231,14 @@ class FinderTags(TagStore):
 _XDG_ATTR = "user.xdg.tags"
 
 
+#: A read that means "no tags here": the attribute is absent, or the
+#: filesystem keeps no xattrs at all - ENOTSUP (vfat, some network mounts) and
+#: ENOTCONN, which Android's shared-storage FUSE mount answers (#1059). Writing
+#: there still reports the error: the user asked for a tag it cannot keep.
+_XDG_NO_TAGS = frozenset({errno.ENODATA, getattr(errno, "ENOATTR", errno.ENODATA),
+                          errno.ENOTSUP, errno.ENOTCONN})
+
+
 class XdgTags(TagStore):
     label = "tags"
 
@@ -238,7 +246,7 @@ class XdgTags(TagStore):
         try:
             raw = os.getxattr(str(path), _XDG_ATTR)
         except OSError as exc:
-            if exc.errno in (errno.ENODATA, getattr(errno, "ENOATTR", errno.ENODATA)):
+            if exc.errno in _XDG_NO_TAGS:
                 return []
             raise TagError(exc.errno, exc.strerror, str(path)) from None
         names = raw.decode("utf-8", "replace").split(",")
@@ -548,10 +556,11 @@ def store_for(path) -> Optional[TagStore]:
         if _finder is None:
             _finder = FinderTags()
         return _finder
-    if sys.platform.startswith("linux") and hasattr(os, "getxattr"):
-        return _xdg
     if sys.platform == "win32":
         return _ntfs
+    # os.getxattr exists only on the Linux kernel - Linux and Android alike.
+    if hasattr(os, "getxattr"):
+        return _xdg
     return None
 
 

@@ -563,6 +563,11 @@ class SSHPathImpl(PathImpl):
             if not parent.exists():
                 parent.mkdir(mode=mode, parents=True, exist_ok=True)
         
+        # SFTP v3 has no "already exists" status: OpenSSH's server answers
+        # mkdir of an existing directory with a bare FAILURE, which the
+        # connection logs as an error. With exist_ok, look first.
+        if exist_ok and self.is_dir():
+            return
         try:
             conn.create_directory(self.remote_path)
         except Exception as e:

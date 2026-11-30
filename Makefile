@@ -1,6 +1,6 @@
 # XeFM Makefile
 
-.PHONY: api-snapshot api-compat release-review check-docs check-locales fix-docs skill-zip skill-references release-skill qa help banner run run-gui run-web run-linux run-linux-musl run-linux-shell linux-musl-image test test-quick test-linux test-linux-musl test-vm run-vm shell-vm release-test clean clean-python install uninstall dev-install lint format demo build publish-testpypi tag release-github release-whl release-macos-dmg release-windows-zip release-status icons icons-check macos-app clean-macos macos-refresh-icon macos-dmg install-macos-dmg uninstall-macos-dmg windows-toolchain windows-app clean-windows clean-windows-cache windows-zip install-windows-zip uninstall-windows-zip windows-msix windows-msixbundle install-windows-msix uninstall-windows-msix install-config keymap-reset venv clean-venv check-venv install-puikit
+.PHONY: api-snapshot api-compat release-review check-docs check-locales fix-docs skill-zip skill-references release-skill qa help banner run run-gui run-web run-linux run-linux-musl run-linux-shell linux-musl-image test test-quick test-linux test-linux-musl test-vm run-vm shell-vm release-test clean clean-python install uninstall dev-install lint format demo build publish-testpypi tag release-github release-whl release-macos-dmg release-windows-zip release-status icons icons-check android-app clean-android macos-app clean-macos macos-refresh-icon macos-dmg install-macos-dmg uninstall-macos-dmg windows-toolchain windows-app clean-windows clean-windows-cache windows-zip install-windows-zip uninstall-windows-zip windows-msix windows-msixbundle install-windows-msix uninstall-windows-msix install-config keymap-reset venv clean-venv check-venv install-puikit
 
 # Python interpreter selection
 # All Python is run through the project virtual environment (.venv). There is no
@@ -136,6 +136,8 @@ help:
 	@echo "  banner            - Render doc/images/banner.svg to the GitHub Pages JPEGs (needs Chrome)"
 	@echo ""
 	@echo "macOS App Bundle:"
+	@echo "  android-app         - Build the XeFM Pocket APK (android_app/README.md)"
+	@echo "  clean-android       - Remove android_app/build/ and Gradle's caches there"
 	@echo "  macos-app           - Build native macOS application bundle"
 	@echo "  clean-macos         - Remove macos_app/build/ (the .app AND the DMG)"
 	@echo "  macos-refresh-icon  - Refresh macOS icon cache (after icon changes)"
@@ -845,6 +847,15 @@ release-status:
 macos-app:
 	@echo "Building macOS application bundle..."
 	@cd macos_app && ./build.sh
+
+# XeFM Pocket (android_app/README.md): needs install_toolchain.sh,
+# build_libghostty.sh and build_openssh.sh there first.
+android-app:
+	@bash android_app/build.sh
+
+clean-android:
+	@rm -rf android_app/build/ android_app/.gradle/ android_app/.kotlin/
+	@echo "Android build artifacts removed"
 
 # Everything macos_app/build/ holds, which is more than `macos-app` wrote: the
 # .app and its compiled executable, plus the DMG from macos-dmg and any mount

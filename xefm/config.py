@@ -41,6 +41,9 @@ logger = getLogger("Config")
 _MODIFIER_ALIASES = {
     "SHIFT": "shift", "CONTROL": "ctrl", "CTRL": "ctrl",
     "ALT": "alt", "OPTION": "alt", "COMMAND": "cmd", "CMD": "cmd",
+    # A gamepad's shoulder buttons held as modifiers (PuiKit puikit.gamepad):
+    # 'L1-DPAD_LEFT' is L1 held, then the D-pad's left.
+    "L1": "l1", "R1": "r1",
 }
 
 # Named non-text keys: config token (upper) -> PuiKit key identity.
@@ -62,6 +65,16 @@ _NAMED_KEYS = {
     "APPS": "apps",
 }
 _NAMED_KEYS.update({f"F{n}": f"f{n}" for n in range(1, 13)})
+# A gamepad's buttons, by where they sit (PuiKit puikit.gamepad): the four face
+# buttons by compass point - which letter is where differs between pads - and
+# the rest by name. Confirm (SOUTH), cancel (EAST) and the plain D-pad arrive as
+# ENTER, ESCAPE and the arrows; these names are what is left to bind.
+_NAMED_KEYS.update({name.upper(): name for name in (
+    "south", "east", "west", "north",
+    "dpad_up", "dpad_down", "dpad_left", "dpad_right",
+    "l1", "r1",   # a shoulder pressed and released alone (held, a modifier)
+    "l2", "r2", "start", "select", "thumb_l", "thumb_r",
+)})
 
 # Named punctuation: config token (upper) -> base (unshifted) glyph.
 _PUNCT_NAMES = {

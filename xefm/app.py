@@ -1172,12 +1172,18 @@ def _stem_selection(name: str, is_dir: bool) -> tuple[int, int] | None:
 def _subshell_command(config) -> list[str]:
     """The command the subshell action launches: ``SUBSHELL`` from the config
     if set, else ``$SHELL``, else the platform default — ``%COMSPEC%``
-    (cmd.exe) on Windows, ``/bin/sh`` elsewhere (issue #288). A string names a
+    (cmd.exe) on Windows, else ``/bin/sh``, or ``/system/bin/sh`` where
+    there is no ``/bin`` (Android) (issue #288). A string names a
     single command; a list carries arguments. No shlex-splitting: a Windows
     path like ``C:\\Windows\\system32\\cmd.exe`` must survive intact."""
     shell = getattr(config, "SUBSHELL", None) or os.environ.get("SHELL")
     if not shell:
-        shell = os.environ.get("COMSPEC", "cmd.exe") if os.name == "nt" else "/bin/sh"
+        if os.name == "nt":
+            shell = os.environ.get("COMSPEC", "cmd.exe")
+        else:
+            # Android keeps its shell in /system/bin and has no /bin.
+            shell = next((sh for sh in ("/bin/sh", "/system/bin/sh") if os.path.exists(sh)),
+                         "/bin/sh")
     return list(shell) if isinstance(shell, (list, tuple)) else [shell]
 
 
@@ -1659,6 +1665,17 @@ class StatusBar(Widget):
         bar is the exception: it is a layer too, but it hands its keys to the bar
         to show, which is the point of a footer overlay.
         """
+        alert_fn = getattr(self.app, "_alert_on_status", None)
+        alert = alert_fn() if alert_fn is not None else None
+        if alert is not None:
+            return [note(alert)]
+        if (getattr(self.app, "_chrome_elsewhere", False) and not self.app._isearch_active
+                and not self.app._keyboard_in_hand()):
+            # The control panel shows what to press; this line only says
+            # where you are (the concept's thin, non-interactive status line).
+            # With a physical keyboard attached the keys matter again, and
+            # the line names them as on the desktop.
+            return [note(self.app._where_text())]
         if self.app._isearch_active:
             if getattr(self.app, "_isearch_quick", False):
                 return self._quick_hints()
@@ -2203,7 +2220,12 @@ class XeFMApp:
         self.keys = KeyBindings(self.config.KEY_BINDINGS)
         # Central registry of running background tasks (file ops today; the seam
         # for future queued / non-modal tasks + a task-management UI).
+        #: Agents' questions waiting on an answer: {"view", "box" (the dialog),
+        #: "buttons", "text", "tool"}; the control panel answers them too.
+        self.pending_approvals: list = []
         self.tasks = TaskManager()
+        self.tasks.listeners.append(self._on_task_event)
+        self._work_tokens: dict = {}
         # Shared copy/move/delete engine (confirm dialogs + threaded progress),
         # used by both this view and the directory diff viewer; submits through
         # the shared task manager.
@@ -2364,6 +2386,9 @@ class XeFMApp:
         # Same chrome inset as the bars: the log's surface fills its slot, its
         # text breathes in from the frame (BAR_PAD_PX on GUI, flush on the grid).
         self.log = LogView(max_lines=2000, auto_scroll=True, wrap=True, padding_px=BAR_PAD_PX)
+        #: Called with each error / warning line the log takes (the control
+        #: panel marks its Activity page).
+        self.log_alert_hooks: list = []
         self.status = StatusBar(self)
         # One Menu model drives the OS-native menu bar on macOS (an NSMenu) and an
         # in-window strip in the terminal — the Panel resolves which, so we never branch.
@@ -2403,36 +2428,8 @@ class XeFMApp:
             # widened; the log below keeps the default margin.
             grab_first=1.0,
         )
-        self.panel.set_layout(
-            VSplit(
-                # The MenuBar self-sizes via "content": a 1-row strip in the terminal,
-                # zero height on macOS (it installs the native bar instead), so
-                # no row branch. Without "content" the item would flex and eat
-                # half the window. It carries no divider after it — when it
-                # collapses to 0 height (macOS), a divider here would float at the
-                # very top — so the subtle divider lives on the nested split below,
-                # only between the content and the status bar.
-                Item(self.menu_bar, size="content", hints={"surface": "header"}),
-                # Zero high without a session: no row branch here either.
-                Item(self.window_tabs, size="content"),
-                Item(
-                    VSplit(
-                        # ``reveal_mode: transparent`` drops the content surface fill
-                        # entirely whenever a wallpaper (the cube) is present — so the
-                        # file / log panes show it at full strength at any ``opacity``,
-                        # even 1 — while the chrome bars (header / footer / status)
-                        # keep their opacity-dissolved fill (``opacity`` tunes those).
-                        Item(self.content_splitter, weight=1,
-                             hints={"surface": "content", "reveal_mode": "transparent"}),
-                        # "content" (not size=1): the status bar measures itself a
-                        # touch taller to pad its hints up from the window's bottom.
-                        Item(self.status, size="content", hints={"surface": "status"}),
-                        divider="subtle",
-                    ),
-                    weight=1,
-                ),
-            ),
-        )
+        self._chrome_elsewhere = False
+        self._apply_main_layout()
         # (the theme + picker list were resolved above, before the menu / widgets)
         self.log_info(_tr.message("log.init.xefm", path=self.pm.left_pane['path']))
         # Scans run on without XeFM (#571): say what finished while it was
@@ -3283,6 +3280,8 @@ class XeFMApp:
             self.log.append(line, self._LOG_STYLES.get(source, self._STDOUT_STYLE))
             event_log.write("message", source=self._EVENT_SOURCES.get(source, "stdout"),
                             text=line)
+            if source in (LOG_ERROR_SOURCE, "STDERR"):
+                self._log_alert(line)
             appended = True
         return appended
 
@@ -4425,6 +4424,8 @@ class XeFMApp:
                 "command_palette": (self.show_command_palette, False),
                 "quick_view": (self.quick_view, True),
                 "jobs": (self.show_jobs, False),
+                "control_panel_prev_page": (lambda: self._turn_control_panel(-1), False),
+                "control_panel_next_page": (lambda: self._turn_control_panel(1), False),
                 "find_similar": (self.find_similar, False),
                 "menu": (self.menu_bar.open_menu, None),
                 "redraw": (lambda: None, True),
@@ -4652,6 +4653,13 @@ class XeFMApp:
     # One method per action that is more than a call to an existing one. They
     # stay small on purpose: the table above is meant to be read as the list of
     # what the file list can do, which only works while the entries are names.
+
+    def _turn_control_panel(self, step: int) -> None:
+        """Turn the control panel's page (L2 / R2 on a gamepad); nothing when
+        it is not open."""
+        panel = getattr(self, "_control_panel", None)
+        if panel is not None:
+            panel.turn(step)
 
     def _act_cursor_up(self) -> None:
         pane = self.active_pane()
@@ -6422,8 +6430,10 @@ class XeFMApp:
         the status bar."""
         from xefm.screen_strip import chrome_bands
         return chrome_bands(self.panel.backend,
-                            menu_in_window=self.menu_bar.takes_activation_key,
-                            strip=len(self._screens.tabs()) > 1)
+                            menu_in_window=(self.menu_bar.takes_activation_key
+                                            and not getattr(self, "_chrome_elsewhere", False)),
+                            strip=(len(self._screens.tabs()) > 1
+                                   and not getattr(self, "_chrome_elsewhere", False)))
 
     def _content_band(self, sh: float) -> tuple[float, float]:
         """``(top, bottom)`` of what a session's screen shows between the
@@ -6847,7 +6857,16 @@ class XeFMApp:
         allow, always, deny = _tr.button("agent_perm.allow"), _tr.button("agent_perm.always_allow"), _tr.button("agent_perm.deny")
         buttons = [allow, always, deny] if perm.suggestions else [allow, deny]
 
+        approvals = getattr(self, "pending_approvals", None)
+        if approvals is None:  # a stand-in app (tests)
+            approvals = self.pending_approvals = []
+        pending = {"view": view, "box": None, "buttons": buttons,
+                   "text": what if isinstance(what, str) else str(what),
+                   "tool": perm.tool}
+
         def answered(label: str) -> None:
+            if pending in approvals:
+                approvals.remove(pending)
             if _i18n.is_button(label, "agent_perm.allow"):
                 view.answer(perm, C.allow(perm))
             elif _i18n.is_button(label, "agent_perm.always_allow"):
@@ -6857,10 +6876,13 @@ class XeFMApp:
             self.panel.render()
 
         def open_dialog() -> None:
-            show_message_box(self.panel, "\n\n".join(lines), title=_tr.title("dlg.agent_chat_ask.title"),
-                             icon="question", buttons=buttons, default=None,
-                             cancel=len(buttons) - 1, markdown=True,
-                             on_result=answered)
+            pending["box"] = show_message_box(
+                self.panel, "\n\n".join(lines), title=_tr.title("dlg.agent_chat_ask.title"),
+                icon="question", buttons=buttons, default=None,
+                cancel=len(buttons) - 1, markdown=True,
+                on_result=answered)
+        # A second place may answer it too: the control panel's Approval page.
+        approvals.append(pending)
         self._on_screen_of(view, open_dialog)
         self.panel.render()
 
@@ -8016,9 +8038,51 @@ class XeFMApp:
         for session in self.__dict__.get("_sessions", ()):
             self._share_menu_bar(session.view)  # the rebuilt bar
 
+    def _keyboard_in_hand(self) -> bool:
+        """Whether keys come from a physical keyboard: always on a desktop and
+        in a terminal; on a touch device only while one is attached. A keymap
+        is a choice about such keys - touch and the gamepad work the same
+        under every preset."""
+        caps = getattr(self.backend, "capabilities", None)
+        if caps is None or not caps.supports("touch"):
+            return True
+        probe = getattr(self.backend, "hardware_keyboard", None)
+        return bool(probe is not None and probe())
+
+    def _maybe_ask_keymap_preset(self, at_launch: bool = False) -> bool:
+        """Ask for a keymap once none is chosen and a physical keyboard is in
+        hand: at launch, or on a touch device when the first keyboard is
+        attached. Without one, :data:`keymap_presets.FALLBACK` stands in and
+        nothing is asked. True when the dialog opened.
+
+        A keyboard attached later finds the user in the middle of something -
+        a viewer, a dialog, a rename, a terminal. The question waits for the
+        bare file list rather than landing on top of that: a key meant for
+        the other dialog would answer this one."""
+        self._keymap_pending = False
+        if self._keymap_preset is not None or self.__dict__.get("_keymap_asked"):
+            return False
+        if not self._keyboard_in_hand():
+            return False
+        if not at_launch and not self._on_bare_file_list():
+            self._keymap_pending = True    # on_event looks again
+            return False
+        self._keymap_asked = True
+        self._ask_keymap_preset()
+        return True
+
+    def _on_bare_file_list(self) -> bool:
+        """Nothing over the file list: no dialog, menu, viewer or session
+        screen, and no typing into a field or an incremental search."""
+        if self.panel.has_layers or self.__dict__.get("_isearch_active"):
+            return False
+        leaf = self.panel.focused_leaf()
+        return not getattr(leaf, "wants_text_input", False)
+
     def _ask_keymap_preset(self) -> None:
         """Which keymap, asked at the first launch with none chosen — a new
-        install and one from before presets alike (#597). None is the
+        install and one from before presets alike (#597) — or, on a touch
+        device, when the first physical keyboard is attached. None is the
         default, so there is no Cancel and Esc does nothing; one must be
         chosen. Quit before choosing, and the next launch asks again."""
         self._keymap_dialog(first_launch=True)
@@ -8862,13 +8926,24 @@ class XeFMApp:
                     # opened its first half (#508).
                     os.startfile(str(batch[0]))
                 else:
-                    subprocess.run(["xdg-open", str(batch[0])], check=True)
+                    self._xdg_open(str(batch[0]))
             except Exception as exc:
                 self.log_info(_tr.message("log.open_with_system.failed_to_open", files_label=self._files_label(batch), exc=exc))
             else:
                 opened.extend(batch)
         if opened:
             self.log_info(_tr.message("log.open_with_system.opened_with_the_default_app", files_label=self._files_label(opened)))
+
+    def _xdg_open(self, path: str) -> None:
+        """Open ``path`` in its default app on a system other than macOS and
+        Windows: ``xdg-open`` where there is one (a Linux desktop); without it
+        (Android, a server) the backend's ``open_url``, which an app platform
+        answers (Android hands it to another app) and a terminal backend
+        turns into a copy of the path."""
+        if shutil.which("xdg-open"):
+            subprocess.run(["xdg-open", path], check=True)
+        elif not self.panel.open_url(path):
+            raise OSError("xdg-open not found; the path was copied to the clipboard")
 
     #: State key of the app last chosen in Open With, per file type.
     _OPEN_WITH_STATE = "open_with.last"
@@ -15461,6 +15536,141 @@ class XeFMApp:
         gate = self._BACKEND_GATED.get(name)
         return gate is None or gate(self)
 
+    def _on_back(self) -> None:
+        """The platform's Back button (Android): close what is on top - a
+        dialog, a menu, a viewer, the incremental search - as Escape would.
+        On the file list or a session's screen (a terminal, an agent chat)
+        there is nothing to close, so it is the system's Back: the window
+        hides and XeFM keeps running, as an Android app does at its root."""
+        from puikit import Event
+        from xefm.screen_strip import top_surface
+        if self.panel.has_layers:
+            top = top_surface(self.panel)
+            transient = getattr(top, "palette_context", None) not in (_ctx.TERMINAL, _ctx.AGENT_CHAT)
+        else:
+            leaf = self.panel.focused_leaf()
+            transient = bool(getattr(leaf, "wants_text_input", False))
+        if transient:
+            self.on_event(Event(EventType.KEY, key="escape"))
+        else:
+            self.backend.hide_main_window()
+
+    def _apply_main_layout(self) -> None:
+        """Lay the main window out: the menu bar, the tab strip, the panes
+        over the log, the status bar. While a control panel holds the chrome
+        (:meth:`move_chrome_to_control_panel`), the menu bar and the log are
+        left out: the log is on the panel's Activity page and the commands are
+        its buttons and the palette."""
+        self.panel.set_layout(
+            VSplit(
+                # The MenuBar self-sizes via "content": a 1-row strip in the terminal,
+                # zero height on macOS (it installs the native bar instead), so
+                # no row branch. Without "content" the item would flex and eat
+                # half the window. It carries no divider after it — when it
+                # collapses to 0 height (macOS), a divider here would float at the
+                # very top — so the subtle divider lives on the nested split below,
+                # only between the content and the status bar.
+                *([Item(self.menu_bar, size="content", hints={"surface": "header"})]
+                  if not self._chrome_elsewhere else []),
+                # Zero high without a session: no row branch here either. With
+                # a control panel the session tabs are on it instead.
+                *([Item(self.window_tabs, size="content")]
+                  if not self._chrome_elsewhere else []),
+                Item(
+                    VSplit(
+                        # ``reveal_mode: transparent`` drops the content surface fill
+                        # entirely whenever a wallpaper (the cube) is present — so the
+                        # file / log panes show it at full strength at any ``opacity``,
+                        # even 1 — while the chrome bars (header / footer / status)
+                        # keep their opacity-dissolved fill (``opacity`` tunes those).
+                        Item(self.pane_splitter if self._chrome_elsewhere else self.content_splitter, weight=1,
+                             hints={"surface": "content", "reveal_mode": "transparent"}),
+                        # "content" (not size=1): the status bar measures itself a
+                        # touch taller to pad its hints up from the window's bottom.
+                        Item(self.status, size="content", hints={"surface": "status"}),
+                        divider="subtle",
+                    ),
+                    weight=1,
+                ),
+            ),
+        )
+
+    def move_chrome_to_control_panel(self, on: bool = True) -> None:
+        """A control panel (XeFM Pocket's bottom screen) takes the menu bar's
+        and the log's place; the status bar keeps only what is happening, not
+        keyboard hints. ``on=False`` puts them back."""
+        if self._chrome_elsewhere == on:
+            return
+        self._chrome_elsewhere = on
+        self.status.invalidate()
+        self._apply_main_layout()
+        self.panel.render()
+
+    #: Whether a control panel holds the menu bar's and the log's place.
+    _chrome_elsewhere = False
+    log_alert_hooks: list = []   # replaced per instance in __init__
+
+    #: Seconds an error or warning stays on the status line while the log is
+    #: on the control panel.
+    _ALERT_SECONDS = 5.0
+
+    def _log_alert(self, line: str) -> None:
+        """An error or warning reached the log. While the log is not on the
+        main window, the status line shows it for a while and the control
+        panel marks its Activity page."""
+        if not self._chrome_elsewhere:
+            return
+        self._alert_text = line.strip()
+        self._alert_until = time.monotonic() + self._ALERT_SECONDS
+        for hook in list(self.log_alert_hooks):
+            hook(line)
+        self.panel.call_later(self._ALERT_SECONDS + 0.1, self.panel.render)
+
+    def open_ssh_session(self, host: str):
+        """``ssh host`` in a terminal session of its own (a host from
+        ``~/.ssh/config``, picked on the control panel's Hosts page)."""
+        if not self._terminal_ready():
+            return None
+        _command, env = self._shell_launch()
+        return self._start_session(["ssh", host], cwd=None, env=env, name=host,
+                                   named=True, shell=False)
+
+    def _on_task_event(self, event: str, task) -> None:
+        """A job started on a thread or ended. While one runs the platform is
+        told work is under way (Android keeps the app alive out of sight);
+        one that ends while the window is hidden is announced with a
+        notification."""
+        backend = self.backend
+        if event == "started":
+            begin = getattr(backend, "begin_background_work", None)  # PuiKit 1.37+
+            if begin is not None:
+                self._work_tokens[task.id] = begin(task.title.rstrip("… "))
+            return
+        if task.id not in self._work_tokens:
+            return
+        backend.end_background_work(self._work_tokens.pop(task.id))
+        if backend.is_main_window_visible():
+            return
+        from xefm.task import TaskStatus
+        outcome = {TaskStatus.FAILED: _ids.label("notify.task.failed"),
+                   TaskStatus.CANCELLED: _ids.label("notify.task.cancelled")}.get(
+                       task.status, _ids.label("notify.task.done"))
+        backend.post_notification(task.title.rstrip("… "), _tr.label(outcome))
+
+    def _where_text(self) -> str:
+        """Where you are, for the status line while a control panel holds the
+        chrome: the screen on now and its folder."""
+        session = self.status._session_on_screen()
+        if session is not None:
+            return session.full_label
+        path = self.active_pane()["path"]
+        return f"{_tr.label('screens.files_tab')} · {path}"
+
+    def _alert_on_status(self) -> str | None:
+        if getattr(self, "_alert_text", None) and time.monotonic() < self._alert_until:
+            return self._alert_text
+        return None
+
     def _palette_surface(self):
         """The viewer or terminal on top, when it can tell the palette what it
         does (``palette_context`` / ``palette_actions`` / ``run_action``) - not
@@ -16049,7 +16259,7 @@ class XeFMApp:
             elif system == "Windows":
                 os.startfile(path)
             else:
-                subprocess.run(["xdg-open", path], check=True)
+                self._xdg_open(path)
         except Exception as exc:
             self.log_info(_tr.message("log.open_dir_in_os.failed_to_open", path=path, exc=exc))
         else:
@@ -16240,11 +16450,19 @@ class XeFMApp:
         return False
 
     def on_event(self, event) -> None:
+        # A keymap question waiting for the file list: look again once this
+        # event is handled - it may be the one that closed what was on top.
+        if self.__dict__.get("_keymap_pending"):
+            self._keymap_pending = False
+            self.panel.call_later(0, self._maybe_ask_keymap_preset)
         # Flush any filesystem reloads that landed since the last frame, so user
         # input and idle ticks both surface them; render if a pane changed.
         if self._pump_monitoring():
             self.panel.render()
         if event.type is EventType.RESIZE:
+            # A screen or a physical keyboard came or went; the keyboard may be
+            # the first one, which asks for a keymap.
+            self._maybe_ask_keymap_preset()
             self.panel.render()
             return
         if event.type is EventType.MOUSE_MOVE:
@@ -16268,6 +16486,10 @@ class XeFMApp:
                 and self.keys.is_action_for_event(event, "quit_app", context=_ctx.FILER)):
             self.key_sequence.cancel()
             self._on_quit_request()
+            return
+        # The platform's Back (Android): close what is on top, else leave.
+        if event.type is EventType.KEY and event.key == "back" and not event.modifiers:
+            self._on_back()
             return
         # The command palette opens over a viewer or the terminal too (#900),
         # by the key bound to it in that surface's context - offering the
@@ -16348,6 +16570,14 @@ class XeFMApp:
 
     def run(self) -> None:
         self.panel.render()
+        # The control panel (CONTROL_PANEL): a second window of touch controls,
+        # opened against the drawn main window so it can follow its repaints.
+        from xefm import control_panel
+        self._control_panel = None
+        if control_panel.wanted(self.config, self.backend.capabilities):
+            panel = control_panel.ControlPanel(self)
+            if panel.open():
+                self._control_panel = panel
         # 'startup' fires against a fully live app — panes listed, panel drawn —
         # which is the whole reason the event exists: a config's module body runs
         # long before any of that is true.
@@ -16355,9 +16585,7 @@ class XeFMApp:
         # After the first full render, so the dialog opens over a live UI.
         # Here rather than __init__: tests construct the app without run().
         # The first launch's keymap question comes before any tip of the day.
-        if self._keymap_preset is None:
-            self._ask_keymap_preset()
-        else:
+        if not self._maybe_ask_keymap_preset(at_launch=True):
             self._maybe_show_startup_tip()
         self._layout_refresh_tick(first=True)
         try:
@@ -16396,7 +16624,15 @@ class XeFMApp:
 # "curses", the escape hatch now that "tui" resolves to the VT backend
 # everywhere (mapping it to "tui" here would silently take that hatch away).
 _BACKENDS = {"tui": "tui", "gui": "gui", "macos": "gui",
-             "web": "web", "webbrowser": "web", "browser": "web"}
+             "web": "web", "webbrowser": "web", "browser": "web",
+             "android": "android"}
+
+#: The backends that draw XeFM in a window of their own (a native window, a
+#: browser tab, an Android app) rather than in the terminal it was started
+#: from: they take the pixel fonts and the title, and never ask about a nested
+#: launch. "android" is created by name once the app's launcher has given
+#: PuiKit its bridge (puikit.backends.android_backend.set_bridge).
+_WINDOWED_BACKENDS = ("gui", "web", "android")
 
 
 def _curses_backend_notice(backend_name: str, platform: str) -> str | None:
@@ -16610,7 +16846,7 @@ def main() -> None:
     # monospaced; MONO_FONT_NAME=None falls back to PuiKit's bundled Noto Sans
     # Mono. Both the native GUI and the browser backend read it; the TUI has one
     # terminal font and no base_font parameter, so this is skipped there.
-    if backend_name in ("gui", "web"):
+    if backend_name in _WINDOWED_BACKENDS:
         cfg = get_config()
         # Name the window / tab (and, on native GUI, the macOS app menu, e.g.
         # "Quit XeFM"); without this the backend falls back to its default "PuiKit".
@@ -16623,7 +16859,7 @@ def main() -> None:
         # UI font if the bundled files are unavailable; size comes from base_font
         # (both share FONT_SIZE).
         backend_kwargs["ui_font"] = Font(family=cfg.UI_FONT_NAME)
-    if backend_name not in ("gui", "web") and not _confirm_nested_launch():
+    if backend_name not in _WINDOWED_BACKENDS and not _confirm_nested_launch():
         return
     backend = create_backend(backend_name, **backend_kwargs)
     with backend:

@@ -15,4 +15,5 @@ prune doc
 prune build
 prune macos_app
 prune windows_app
+prune android_app
 global-exclude __pycache__ *.py[cod] .DS_Store

@@ -1,0 +1,686 @@
+package dev.xefm.pocket
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.ImageDecoder
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.Rect
+import android.graphics.RectF
+import android.graphics.Typeface
+import android.graphics.fonts.Font
+import android.graphics.fonts.FontFamily
+import android.os.SystemClock
+import android.util.Log
+import android.view.InputDevice
+import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.View
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.lang.ref.WeakReference
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+
+/**
+ * Replays PuiKit display-list ops (the web backend's op vocabulary, in dp) on a
+ * Canvas, and reports input back as the normalized JSON messages client.js
+ * sends. Knows nothing about widgets, base units or layout.
+ */
+class PocketView(context: Context, private val windowName: String) : View(context) {
+
+    /** Sends one input message to the Python backend (set by the activity). */
+    var deliver: ((String) -> Unit)? = null
+
+    /** Called on the first frame drawn (startup measurement). */
+    var onFirstFrame: (() -> Unit)? = null
+
+    private val density = resources.displayMetrics.density
+
+    @Volatile private var frame: JSONObject? = null
+    @Volatile private var fontDir: String? = null
+    private var clipDepth = 0
+
+    private val fill = Paint().apply { style = Paint.Style.FILL; isAntiAlias = true }
+    private val stroke = Paint().apply { style = Paint.Style.STROKE; isAntiAlias = true }
+    private val text = Paint().apply {
+        isAntiAlias = true
+        isSubpixelText = true
+        // Unhinted, fractional advances: the canvas is scaled by the density,
+        // so hinted (whole-pixel at the dp size) advances would be rounded
+        // before scaling and drift from the widths Python measured.
+        isLinearText = true
+        // The Python side measures with kerning and ligatures off (plain sum of
+        // hmtx advances); draw the same way so widths match to the pixel.
+        fontFeatureSettings = "'kern' 0, 'liga' 0, 'clig' 0, 'calt' 0"
+    }
+    private val path = Path()
+    private val rectF = RectF()
+    private val bounds = Rect()
+
+    private val colorCache = HashMap<String, Int>()
+    private val typefaceCache = HashMap<String, Typeface>()
+    private val fontCache = HashMap<String, Pair<Typeface, Float>>()  // css -> (face, px)
+    private val fontItalic = HashMap<String, Boolean>()
+
+    init {
+        isFocusable = true
+        isFocusableInTouchMode = true
+        synchronized(views) { views.add(WeakReference(this)) }
+    }
+
+    // --- messages from Python (any thread) ---------------------------------
+
+    /** Runs once the backend has said hello (the activity reports the screens). */
+    var onHello: (() -> Unit)? = null
+
+    fun onPythonMessage(msg: JSONObject) {
+        when (msg.optString("type")) {
+            "hello" -> {
+                fontDir = msg.getString("font_dir")
+                // The screens first: open() waits for the resize, so they are known by then.
+                post { onHello?.invoke(); sendResize() }
+            }
+            "frame" -> {
+                frame = msg
+                postInvalidateOnAnimation()
+            }
+            "asset" -> loadAsset(msg.getString("id"), msg.getString("path"), msg.optBoolean("temp"))
+        }
+    }
+
+    private fun sendResize() {
+        if (width <= 0 || height <= 0) return
+        send(JSONObject().put("type", "resize")
+            .put("w", width / density.toDouble()).put("h", height / density.toDouble()))
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        if (fontDir != null) sendResize()
+    }
+
+    private fun send(obj: JSONObject) {
+        deliver?.invoke(obj.toString())
+    }
+
+    // --- drawing -----------------------------------------------------------
+
+    private var firstDrawn = false
+
+    override fun onDraw(canvas: Canvas) {
+        val f = frame ?: run { canvas.drawColor(Color.BLACK); return }
+        val t0 = SystemClock.uptimeMillis()
+        canvas.drawColor(Color.BLACK)
+        canvas.save()
+        canvas.scale(density, density)
+        clipDepth = 0
+        val ops = f.getJSONArray("ops")
+        for (i in 0 until ops.length()) paint(canvas, ops.getJSONArray(i))
+        while (clipDepth > 0) { canvas.restore(); clipDepth-- }
+        canvas.restore()
+        val now = SystemClock.uptimeMillis()
+        if (f.has("key_t")) {
+            val keyT = f.getDouble("key_t").toLong()
+            Log.i(TAG, "[$windowName] key-to-draw ${now - keyT} ms (draw ${now - t0} ms, ser ${f.optDouble("ser_ms")} ms, ${ops.length()} ops)")
+            f.remove("key_t")
+        }
+        if (!firstDrawn) {
+            firstDrawn = true
+            onFirstFrame?.invoke()
+        }
+    }
+
+    private fun color(css: Any?): Int? {
+        if (css == null || css == JSONObject.NULL) return null
+        val s = css as String
+        return colorCache.getOrPut(s) {
+            // rgba(r,g,b,a)
+            val parts = s.substring(s.indexOf('(') + 1, s.indexOf(')')).split(',')
+            val a = if (parts.size > 3) (parts[3].trim().toFloat() * 255f).toInt() else 255
+            Color.argb(a, parts[0].trim().toInt(), parts[1].trim().toInt(), parts[2].trim().toInt())
+        }
+    }
+
+    private fun d(a: JSONArray, i: Int) = a.getDouble(i).toFloat()
+
+    private fun paint(c: Canvas, op: JSONArray) {
+        when (op.getString(0)) {
+            "fill" -> {
+                fill.color = color(op.get(5)) ?: return
+                c.drawRect(d(op, 1), d(op, 2), d(op, 1) + d(op, 3), d(op, 2) + d(op, 4), fill)
+            }
+            "box" -> {
+                val x = d(op, 1); val y = d(op, 2); val w = d(op, 3); val h = d(op, 4)
+                color(op.opt(6))?.let { fill.color = it; c.drawRect(x, y, x + w, y + h, fill) }
+                color(op.opt(5))?.let {
+                    val lw = d(op, 7)
+                    stroke.color = it; stroke.strokeWidth = lw
+                    c.drawRect(x + lw / 2, y + lw / 2, x + w - lw / 2, y + h - lw / 2, stroke)
+                }
+            }
+            "rrect" -> {
+                val x = d(op, 1); val y = d(op, 2); val w = d(op, 3); val h = d(op, 4)
+                val r = radius(op.opt(5), w, h)
+                rectF.set(x, y, x + w, y + h)
+                color(op.opt(7))?.let { fill.color = it; c.drawRoundRect(rectF, r, r, fill) }
+                color(op.opt(6))?.let {
+                    stroke.color = it; stroke.strokeWidth = d(op, 8)
+                    c.drawRoundRect(rectF, r, r, stroke)
+                }
+            }
+            "check" -> {
+                val x = d(op, 1); val y = d(op, 2); val w = d(op, 3); val h = d(op, 4)
+                strokePath(op.get(5), w) {
+                    moveTo(x + w * 0.22f, y + h * 0.52f); lineTo(x + w * 0.42f, y + h * 0.72f)
+                    lineTo(x + w * 0.78f, y + h * 0.28f)
+                }
+                c.drawPath(path, stroke)
+            }
+            "chevron" -> {
+                val x = d(op, 1); val y = d(op, 2); val w = d(op, 3); val h = d(op, 4)
+                val expanded = op.getBoolean(5)
+                strokePath(op.get(6), w) {
+                    if (expanded) {
+                        moveTo(x + w * 0.25f, y + h * 0.4f); lineTo(x + w * 0.5f, y + h * 0.65f)
+                        lineTo(x + w * 0.75f, y + h * 0.4f)
+                    } else {
+                        moveTo(x + w * 0.4f, y + h * 0.25f); lineTo(x + w * 0.65f, y + h * 0.5f)
+                        lineTo(x + w * 0.4f, y + h * 0.75f)
+                    }
+                }
+                c.drawPath(path, stroke)
+            }
+            "text" -> {
+                val x = d(op, 1); val baseline = d(op, 2); val s = op.getString(3)
+                val col = color(op.get(5)) ?: return
+                setFont(op.getString(4)); text.color = col
+                c.drawText(s, x, baseline, text)
+                if (op.optBoolean(6) || op.optBoolean(7)) {
+                    rule(c, x, x + text.measureText(s), baseline, op.optBoolean(6), col)
+                }
+            }
+            "gtext" -> {
+                val col = color(op.get(2)) ?: return
+                setFont(op.getString(1)); text.color = col
+                val baseline = d(op, 3)
+                val cells = op.getJSONArray(8)
+                for (i in 0 until cells.length()) {
+                    val cell = cells.getJSONArray(i)
+                    if (cell.length() > 2) seat(c, cell.getString(0), d(cell, 1), baseline, d(cell, 2))
+                    else c.drawText(cell.getString(0), d(cell, 1), baseline, text)
+                }
+                if (op.optBoolean(4) || op.optBoolean(5)) {
+                    val xs = d(op, 6)
+                    rule(c, xs, xs + d(op, 7), baseline, op.optBoolean(4), col)
+                }
+            }
+            "dim" -> {
+                fill.color = Color.argb(128, 0, 0, 0)
+                c.drawRect(d(op, 1), d(op, 2), d(op, 1) + d(op, 3), d(op, 2) + d(op, 4), fill)
+            }
+            "shadow" -> {
+                val x = d(op, 1); val y = d(op, 2); val w = d(op, 3); val h = d(op, 4)
+                val r = if (op.isNull(5)) 0f else d(op, 5)
+                fill.color = color(op.opt(6)) ?: Color.BLACK
+                fill.setShadowLayer(16f, 0f, 4f, Color.argb(90, 0, 0, 0))
+                rectF.set(x, y, x + w, y + h)
+                c.drawRoundRect(rectF, r, r, fill)
+                fill.clearShadowLayer()
+            }
+            "sbar" -> {
+                val x = d(op, 1); val y = d(op, 2); val w = d(op, 3); val h = d(op, 4)
+                val pos = d(op, 5); val ratio = d(op, 6)
+                fill.color = color(op.get(8)) ?: 0; c.drawRect(x, y, x + w, y + h, fill)
+                fill.color = color(op.get(7)) ?: 0
+                if (op.getString(9) == "horizontal") {
+                    val len = maxOf(6f, w * ratio); val off = (w - len) * pos
+                    rectF.set(x + off, y + h * 0.25f, x + off + len, y + h * 0.75f)
+                    c.drawRoundRect(rectF, h * 0.25f, h * 0.25f, fill)
+                } else {
+                    val len = maxOf(6f, h * ratio); val off = (h - len) * pos
+                    rectF.set(x + w * 0.25f, y + off, x + w * 0.75f, y + off + len)
+                    c.drawRoundRect(rectF, w * 0.25f, w * 0.25f, fill)
+                }
+            }
+            "clip" -> {
+                c.save(); clipDepth++
+                c.clipRect(d(op, 1), d(op, 2), d(op, 1) + d(op, 3), d(op, 2) + d(op, 4))
+            }
+            "unclip" -> if (clipDepth > 0) { c.restore(); clipDepth-- }
+            "img" -> {
+                val (bmp, scale) = images[op.getString(1)] ?: return
+                val sx = d(op, 2) * scale; val sy = d(op, 3) * scale
+                val sw = d(op, 4) * scale; val sh = d(op, 5) * scale
+                bounds.set(sx.toInt(), sy.toInt(), (sx + sw).toInt(), (sy + sh).toInt())
+                rectF.set(d(op, 6), d(op, 7), d(op, 6) + d(op, 8), d(op, 7) + d(op, 9))
+                imagePaint.alpha = (d(op, 10) * 255).toInt().coerceIn(0, 255)
+                c.drawBitmap(bmp, bounds, rectF, imagePaint)
+            }
+        }
+    }
+
+    private fun radius(r: Any?, w: Float, h: Float): Float {
+        val v = if (r == null || r == JSONObject.NULL) minOf(w, h) / 2 else (r as Number).toFloat()
+        return maxOf(0f, minOf(v, w / 2, h / 2))
+    }
+
+    private inline fun strokePath(css: Any?, w: Float, build: Path.() -> Unit) {
+        stroke.color = color(css) ?: Color.WHITE
+        stroke.strokeWidth = maxOf(1.2f, w * 0.12f)
+        stroke.strokeCap = Paint.Cap.ROUND; stroke.strokeJoin = Paint.Join.ROUND
+        path.reset(); path.build()
+    }
+
+    private fun rule(c: Canvas, x0: Float, x1: Float, baseline: Float, underline: Boolean, col: Int) {
+        stroke.color = col; stroke.strokeWidth = 1f; stroke.strokeCap = Paint.Cap.BUTT
+        val y = if (underline) baseline + 1.5f else baseline - 4f
+        c.drawLine(x0, y, x1, y, stroke)
+    }
+
+    /** Seat a solo grid glyph in its cell: nudge or squeeze ink that would cross
+     *  into the neighbour (client.js seatGridCell). */
+    private fun seat(c: Canvas, s: String, x: Float, baseline: Float, cellW: Float) {
+        text.getTextBounds(s, 0, s.length, bounds)
+        val inkL = bounds.left.toFloat(); val inkW = bounds.width().toFloat()
+        if (inkW <= 0f) { c.drawText(s, x, baseline, text); return }
+        val scale = if (inkW > cellW) cellW / inkW else 1f
+        val left = scale * inkL
+        var shift = 0f
+        if (left + scale * inkW > cellW) shift = cellW - (left + scale * inkW)
+        if (left + shift < 0) shift = -left
+        if (scale == 1f && kotlin.math.abs(shift) < 0.01f) { c.drawText(s, x, baseline, text); return }
+        c.save(); c.translate(x + shift, 0f); c.scale(scale, 1f); c.translate(-x, 0f)
+        c.drawText(s, x, baseline, text); c.restore()
+    }
+
+    // --- fonts -------------------------------------------------------------
+
+    /** Apply a CSS font string from the backend: `[italic ]<weight> <px>px <families>`. */
+    private fun setFont(css: String) {
+        val (face, px) = fontCache.getOrPut(css) {
+            var rest = css
+            val italic = rest.startsWith("italic ")
+            if (italic) rest = rest.removePrefix("italic ")
+            val sp1 = rest.indexOf(' ')
+            val weight = rest.substring(0, sp1).toInt()
+            rest = rest.substring(sp1 + 1)
+            val sp2 = rest.indexOf("px ")
+            val px = rest.substring(0, sp2).toFloat()
+            val families = rest.substring(sp2 + 3)
+            val mono = families.contains("PuiMono")
+            val cjk = families.contains("CJK")
+            fontItalic[css] = italic
+            Pair(typeface(mono, weight >= 600, cjk), px)
+        }
+        text.typeface = face
+        text.textSize = px
+        text.textSkewX = if (fontItalic[css] == true) -0.2f else 0f
+    }
+
+    /** The bundled Noto face, with the bundled CJK face as its first fallback:
+     *  the same chain the Python side measures with (and client.css declares). */
+    private fun typeface(mono: Boolean, bold: Boolean, cjk: Boolean): Typeface {
+        val key = "$mono/$bold/$cjk"
+        return typefaceCache.getOrPut(key) {
+            val dir = fontDir ?: return@getOrPut Typeface.MONOSPACE
+            val base = if (mono) "NotoSansMono" else "NotoSans"
+            val primary = Font.Builder(File(dir, "$base-${if (bold) "Bold" else "Regular"}.ttf"))
+                .setWeight(if (bold) 700 else 400).build()
+            val builder = Typeface.CustomFallbackBuilder(FontFamily.Builder(primary).build())
+            if (cjk) {
+                val cjkFile = File(dir, if (mono) "NotoSansMonoCJKjp-Regular.otf" else "NotoSansCJKjp-Regular.otf")
+                if (cjkFile.exists()) {
+                    builder.addCustomFallback(FontFamily.Builder(Font.Builder(cjkFile).build()).build())
+                }
+            }
+            builder.setSystemFallback(if (mono) "monospace" else "sans-serif").build()
+        }
+    }
+
+    // --- input -------------------------------------------------------------
+
+    // --- the platform's on-screen keyboard (PuiKit set_soft_keyboard) -------
+    //
+    // Off by default: XeFM types with its own keyboard on the control panel.
+    // Asked for (kana-kanji conversion, say), the view becomes a text editor
+    // to the IME, and what it composes goes to Python as the web backend's
+    // ime_preedit / ime_commit messages.
+
+    private var imeWanted = false
+
+    fun setSoftKeyboard(visible: Boolean) {
+        val imm = context.getSystemService(android.view.inputmethod.InputMethodManager::class.java)
+        imeWanted = visible
+        imm.restartInput(this)
+        if (visible) { requestFocus(); imm.showSoftInput(this, 0) }
+        else imm.hideSoftInputFromWindow(windowToken, 0)
+    }
+
+    override fun onCheckIsTextEditor() = imeWanted
+
+    override fun onCreateInputConnection(outAttrs: android.view.inputmethod.EditorInfo):
+            android.view.inputmethod.InputConnection? {
+        if (!imeWanted) return null
+        outAttrs.inputType = android.text.InputType.TYPE_CLASS_TEXT
+        outAttrs.imeOptions = android.view.inputmethod.EditorInfo.IME_FLAG_NO_FULLSCREEN or
+            android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI
+        return object : android.view.inputmethod.BaseInputConnection(this, false) {
+            // Only a composition actually under way is ended: an empty preedit
+            // sent otherwise would replace the field's selection.
+            private var composing = false
+            override fun setComposingText(text: CharSequence, newCursorPosition: Int): Boolean {
+                if (text.isEmpty() && !composing) return true
+                composing = text.isNotEmpty()
+                send(JSONObject().put("type", "ime_preedit").put("text", text.toString())
+                    .put("caret", text.length))
+                return true
+            }
+            override fun commitText(text: CharSequence, newCursorPosition: Int): Boolean {
+                composing = false
+                if (text.isNotEmpty()) send(JSONObject().put("type", "ime_commit").put("text", text.toString()))
+                return true
+            }
+            override fun finishComposingText(): Boolean {
+                if (composing) {
+                    composing = false
+                    send(JSONObject().put("type", "ime_preedit").put("text", "").put("caret", 0))
+                }
+                return true
+            }
+            override fun deleteSurroundingText(before: Int, after: Int): Boolean {
+                repeat(before) { sendKey("Backspace") }
+                repeat(after) { sendKey("Delete") }
+                return true
+            }
+        }
+    }
+
+    private fun sendKey(name: String) {
+        send(JSONObject().put("type", "key").put("key", name).put("mods", JSONObject()))
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        gamepadButton(keyCode, event)?.let { button ->
+            // The button by its Android name only: where it sits and what it
+            // means are the backend's tables (puikit.gamepad). A held modifier
+            // repeats nothing; a held D-pad repeats like an arrow key.
+            if (event.repeatCount == 0 || button.startsWith("dpad_")) {
+                send(JSONObject().put("type", "gamepad").put("button", button)
+                    .put("mods", mods(event)).put("t", event.eventTime))
+            }
+            return true
+        }
+        val key = keyName(keyCode, event) ?: return super.onKeyDown(keyCode, event)
+        send(JSONObject().put("type", "key").put("key", key).put("mods", mods(event))
+            .put("t", event.eventTime))
+        return true
+    }
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        gamepadButton(keyCode, event)?.let { button ->
+            // Releases matter for L1 / R1, which are held as modifiers.
+            send(JSONObject().put("type", "gamepad").put("button", button).put("up", true)
+                .put("mods", mods(event)))
+            return true
+        }
+        return super.onKeyUp(keyCode, event)
+    }
+
+    private fun mods(e: KeyEvent) = JSONObject()
+        .put("shift", e.isShiftPressed).put("ctrl", e.isCtrlPressed)
+        .put("alt", e.isAltPressed).put("meta", e.isMetaPressed)
+
+    /** A gamepad's button by its Android name - KEYCODE_BUTTON_<NAME> as
+     *  "<name>", and the D-pad as "dpad_<dir>" when it comes from a pad (a
+     *  keyboard's arrows stay arrow keys) - or null for anything else. */
+    private fun gamepadButton(keyCode: Int, e: KeyEvent): String? {
+        if (KeyEvent.isGamepadButton(keyCode)) {
+            val name = KeyEvent.keyCodeToString(keyCode)   // "KEYCODE_BUTTON_A"
+            return if (name.startsWith("KEYCODE_BUTTON_")) name.removePrefix("KEYCODE_BUTTON_").lowercase() else null
+        }
+        val fromPad = e.isFromSource(InputDevice.SOURCE_GAMEPAD) ||
+            e.isFromSource(InputDevice.SOURCE_JOYSTICK) ||
+            (e.isFromSource(InputDevice.SOURCE_DPAD) && !e.isFromSource(InputDevice.SOURCE_KEYBOARD))
+        if (!fromPad) return null
+        return when (keyCode) {
+            KeyEvent.KEYCODE_DPAD_UP -> "dpad_up"
+            KeyEvent.KEYCODE_DPAD_DOWN -> "dpad_down"
+            KeyEvent.KEYCODE_DPAD_LEFT -> "dpad_left"
+            KeyEvent.KEYCODE_DPAD_RIGHT -> "dpad_right"
+            else -> null
+        }
+    }
+
+    /** Android key -> the browser `KeyboardEvent.key` name the backend already
+     *  translates. Gamepad buttons are handled before this (gamepadButton). */
+    private fun keyName(keyCode: Int, e: KeyEvent): String? = when (keyCode) {
+        KeyEvent.KEYCODE_DPAD_UP -> "ArrowUp"
+        KeyEvent.KEYCODE_DPAD_DOWN -> "ArrowDown"
+        KeyEvent.KEYCODE_DPAD_LEFT -> "ArrowLeft"
+        KeyEvent.KEYCODE_DPAD_RIGHT -> "ArrowRight"
+        KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> "Enter"
+        KeyEvent.KEYCODE_TAB -> "Tab"
+        KeyEvent.KEYCODE_ESCAPE -> "Escape"
+        KeyEvent.KEYCODE_DEL -> "Backspace"
+        KeyEvent.KEYCODE_FORWARD_DEL -> "Delete"
+        KeyEvent.KEYCODE_MOVE_HOME -> "Home"
+        KeyEvent.KEYCODE_MOVE_END -> "End"
+        KeyEvent.KEYCODE_PAGE_UP -> "PageUp"
+        KeyEvent.KEYCODE_PAGE_DOWN -> "PageDown"
+        KeyEvent.KEYCODE_INSERT -> "Insert"
+        in KeyEvent.KEYCODE_F1..KeyEvent.KEYCODE_F12 -> "F${keyCode - KeyEvent.KEYCODE_F1 + 1}"
+        else -> {
+            // Ctrl/Alt chords: report the base letter, as a browser does.
+            val meta = e.metaState and (KeyEvent.META_CTRL_MASK or KeyEvent.META_ALT_MASK).inv()
+            val ch = e.getUnicodeChar(meta)
+            if (ch > 0 && !Character.isISOControl(ch)) String(Character.toChars(ch)) else null
+        }
+    }
+
+    // --- touch -------------------------------------------------------------
+    //
+    // Touch becomes the mouse PuiKit already understands, decided per gesture
+    // once the finger has moved past the touch slop:
+    //   tap        -> left press + release where it landed (two quick taps are
+    //                 the app's double click)
+    //   long press -> right press + release (a context menu)
+    //   vertical   -> wheel scrolling that follows the finger, then a fling
+    //   horizontal -> a left drag (a swipe a widget can read: page turning)
+    //
+    // The press is sent once the finger has rested for the tap timeout, as
+    // Android's own views show their pressed state, so a widget can light up
+    // under the finger; a scroll that starts sooner sends no press at all. If
+    // the touch turns into a scroll or a long press after the press was sent,
+    // a "cancel" ends it without a click. A tap quicker than the timeout sends
+    // its press at once and holds the release back a moment, so the pressed
+    // state is still seen.
+
+    private enum class Gesture { PENDING, SCROLL, DRAG, LONG, DONE }
+
+    private val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop.toFloat()
+    private val tapTimeout = android.view.ViewConfiguration.getTapTimeout().toLong()
+    private val pressedHoldMs = 90L
+    private var gesture = Gesture.DONE
+    private var downX = 0f
+    private var downY = 0f
+    private var lastY = 0f
+    private var pressSent = false
+    private var velocity: android.view.VelocityTracker? = null
+    private val prePress = Runnable {
+        if (gesture == Gesture.PENDING && !pressSent) {
+            pressSent = true
+            mouse("down", downX, downY)
+        }
+    }
+    private var pendingRelease: Runnable? = null
+    private fun flushRelease() {
+        pendingRelease?.let { removeCallbacks(it); it.run() }
+        pendingRelease = null
+    }
+    private fun cancelPress() {
+        if (pressSent) {
+            pressSent = false
+            send(JSONObject().put("type", "mouse").put("kind", "cancel").put("mods", JSONObject()))
+        }
+    }
+    private val longPress = Runnable {
+        if (gesture == Gesture.PENDING) {
+            gesture = Gesture.LONG
+            performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+            cancelPress()
+            mouse("down", downX, downY, "right")
+            mouse("up", downX, downY, "right")
+        }
+    }
+
+    private fun mouse(kind: String, x: Float, y: Float, button: String = "left") {
+        send(JSONObject().put("type", "mouse").put("kind", kind)
+            .put("x", x / density.toDouble()).put("y", y / density.toDouble())
+            .put("button", button).put("mods", JSONObject()))
+    }
+
+    /** Wheel delta in dp, the browser's sign: positive scrolls the content up
+     *  (reveals what is below), as dragging the finger up does. */
+    private fun wheel(x: Float, y: Float, dyPx: Float) {
+        send(JSONObject().put("type", "mouse").put("kind", "scroll")
+            .put("x", x / density.toDouble()).put("y", y / density.toDouble())
+            .put("dx", 0.0).put("dy", dyPx / density.toDouble()).put("mods", JSONObject()))
+    }
+
+    private var flingY = 0f
+    private var flingX = 0f
+    private val fling = object : Runnable {
+        private var last = 0L
+        var v = 0f   // px/s, wheel sign
+        fun start(vy: Float) { v = vy; last = SystemClock.uptimeMillis(); postOnAnimation(this) }
+        fun stop() { v = 0f; removeCallbacks(this) }
+        override fun run() {
+            val now = SystemClock.uptimeMillis()
+            val dt = (now - last).coerceAtLeast(1) / 1000f
+            last = now
+            wheel(flingX, flingY, v * dt)
+            v *= Math.pow(0.04, dt.toDouble()).toFloat()   // ~96% of the speed lost per second
+            if (kotlin.math.abs(v) > 60f) postOnAnimation(this)
+        }
+    }
+
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                if (isFocusable) requestFocus()
+                fling.stop()
+                flushRelease()
+                gesture = Gesture.PENDING
+                pressSent = false
+                downX = e.x; downY = e.y; lastY = e.y
+                velocity?.recycle()
+                velocity = android.view.VelocityTracker.obtain().also { it.addMovement(e) }
+                postDelayed(prePress, tapTimeout)
+                postDelayed(longPress, android.view.ViewConfiguration.getLongPressTimeout().toLong())
+            }
+            MotionEvent.ACTION_MOVE -> {
+                velocity?.addMovement(e)
+                val dx = e.x - downX
+                val dy = e.y - downY
+                if (gesture == Gesture.PENDING && (kotlin.math.abs(dx) > slop || kotlin.math.abs(dy) > slop)) {
+                    removeCallbacks(longPress)
+                    removeCallbacks(prePress)
+                    if (kotlin.math.abs(dy) >= kotlin.math.abs(dx)) {
+                        gesture = Gesture.SCROLL
+                        cancelPress()
+                    } else {
+                        gesture = Gesture.DRAG
+                        if (!pressSent) { pressSent = true; mouse("down", downX, downY) }
+                    }
+                }
+                when (gesture) {
+                    Gesture.SCROLL -> { wheel(e.x, e.y, lastY - e.y); lastY = e.y }
+                    Gesture.DRAG -> mouse("move", e.x, e.y)
+                    else -> {}
+                }
+            }
+            MotionEvent.ACTION_UP -> {
+                removeCallbacks(longPress)
+                removeCallbacks(prePress)
+                velocity?.addMovement(e)
+                when (gesture) {
+                    Gesture.PENDING -> {
+                        if (pressSent) {
+                            mouse("up", e.x, e.y)
+                        } else {
+                            mouse("down", e.x, e.y)
+                            val x = e.x; val y = e.y
+                            pendingRelease = Runnable { pendingRelease = null; mouse("up", x, y) }
+                                .also { postDelayed(it, pressedHoldMs) }
+                        }
+                    }
+                    Gesture.DRAG -> mouse("up", e.x, e.y)
+                    Gesture.SCROLL -> velocity?.let {
+                        it.computeCurrentVelocity(1000)
+                        val vy = -it.yVelocity
+                        if (kotlin.math.abs(vy) > 300f) { flingX = e.x; flingY = e.y; fling.start(vy) }
+                    }
+                    else -> {}
+                }
+                pressSent = false
+                gesture = Gesture.DONE
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                removeCallbacks(longPress)
+                removeCallbacks(prePress)
+                cancelPress()
+                gesture = Gesture.DONE
+            }
+        }
+        return true
+    }
+
+    private val imagePaint = Paint().apply { isFilterBitmap = true; isAntiAlias = true }
+
+    companion object {
+        const val TAG = "PocketView"
+        /** Longest side an image is kept at; larger ones are decoded smaller. */
+        private const val MAX_IMAGE_SIDE = 2048
+
+        /** Decoded images by asset id, with the scale from source pixels to the
+         *  bitmap's (the ops address source pixels). Shared by every view. */
+        private val images = ConcurrentHashMap<String, Pair<Bitmap, Float>>()
+        private val decoding = ConcurrentHashMap.newKeySet<String>()
+        private val decoder = Executors.newSingleThreadExecutor { r -> Thread(r, "image-decode") }
+        private val views = mutableListOf<WeakReference<PocketView>>()
+
+        private fun loadAsset(id: String, path: String, temp: Boolean) {
+            if (images.containsKey(id) || !decoding.add(id)) return
+            decoder.execute {
+                try {
+                    var scale = 1f
+                    val src = ImageDecoder.createSource(File(path))
+                    val bmp = ImageDecoder.decodeBitmap(src) { dec, info, _ ->
+                        val w = info.size.width; val h = info.size.height
+                        val longest = maxOf(w, h)
+                        if (longest > MAX_IMAGE_SIDE) {
+                            scale = MAX_IMAGE_SIDE.toFloat() / longest
+                            dec.setTargetSize((w * scale).toInt().coerceAtLeast(1), (h * scale).toInt().coerceAtLeast(1))
+                        }
+                        dec.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                    }
+                    images[id] = Pair(bmp, scale)
+                    Log.i(TAG, "image $id: ${bmp.width}x${bmp.height} (scale $scale)")
+                } catch (e: Exception) {
+                    Log.w(TAG, "cannot decode $path: $e")
+                } finally {
+                    decoding.remove(id)
+                    if (temp) File(path).delete()
+                }
+                synchronized(views) {
+                    views.removeAll { it.get() == null }
+                    views.forEach { it.get()?.postInvalidateOnAnimation() }
+                }
+            }
+        }
+    }
+}

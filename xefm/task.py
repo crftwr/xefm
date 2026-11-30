@@ -343,6 +343,9 @@ class TaskManager:
         self._queue: list[_Waiting] = []
         #: The one background job allowed to run.
         self._slot: Optional[_Job] = None
+        #: Told of each task that starts on a thread (``started``) and of each
+        #: that ends (``finished``): ``listener(event, task)``.
+        self.listeners: list[Callable[[str, Task], None]] = []
 
     def active_tasks(self) -> list[Task]:
         return [t for t in self.tasks
@@ -468,6 +471,7 @@ class TaskManager:
 
         self._jobs[task.id] = job
         threading.Thread(target=worker, name=f"xefm-task-{task.id}", daemon=True).start()
+        self._tell("started", task)
         return job
 
     def _tick(self, job: _Job) -> bool:
@@ -651,6 +655,14 @@ class TaskManager:
             task.status = TaskStatus.DONE
         if task in self.tasks:
             self.tasks.remove(task)
+        self._tell("finished", task)
+
+    def _tell(self, event: str, task: Task) -> None:
+        for listener in list(self.listeners):
+            try:
+                listener(event, task)
+            except Exception as exc:  # a listener must not break the queue
+                logger.error(f"Task listener failed on {event}: {exc}")
 
 
 def _empty_result() -> dict:

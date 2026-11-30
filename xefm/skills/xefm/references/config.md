@@ -405,7 +405,8 @@ extension (see `SKILL.md`).
 Confirmations (`CONFIRM_*`), `DELETE_TO_TRASH`, `SHOW_HIDDEN_FILES`, sort
 defaults, fonts (`UI_FONT_NAME`, `MONO_FONT_NAME`, `FONT_SIZE`, desktop app
 only), Migemo search, caches, file monitoring, Ctrl+C/Ctrl+V in the
-desktop terminal on Windows (`TERMINAL_CTRL_CLIPBOARD`): each is one attribute, named
+desktop terminal on Windows (`TERMINAL_CTRL_CLIPBOARD`), the touch control
+panel window (`CONTROL_PANEL`): each is one attribute, named
 and explained in `references/config-template.md`. Look it up there; do not
 invent a name — an attribute XeFM does not know is silently ignored.
 

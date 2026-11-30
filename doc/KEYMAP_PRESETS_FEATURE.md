@@ -3,7 +3,8 @@
 English \| [日本語](KEYMAP_PRESETS_FEATURE.ja.md)
 
 XeFM has four complete keymaps, called **presets**. None is the default:
-the first time XeFM starts, it asks which one you want.
+the first time XeFM starts, it asks which one you want. On a phone or a
+tablet it asks when you first attach a physical keyboard instead.
 
 | Preset | Bare letters | Commands are on |
 |--------|--------------|-----------------|
@@ -24,6 +25,13 @@ When no preset has been chosen yet, XeFM starts with a **Keymap** dialog
 with one button per preset. That includes the first start after updating from
 a version without presets. The dialog has no Cancel, and `Esc` does not close
 it: choose one to go on. You can switch later from Tools → Advanced → Keymap….
+
+On a phone or a tablet ([XeFM Pocket](XEFM_POCKET_FEATURE.md)) a keymap only
+matters for a physical keyboard: touch and the gamepad work the same under
+every preset. So XeFM does not ask at launch there. It asks the first time a
+physical keyboard is attached, or at launch when one is already attached.
+If you are in the middle of something then (a viewer, a dialog, a rename, a
+terminal), the question waits until you are back on the file list.
 
 If you are updating and want the keys you have been using, choose **AFX
 style**. Your `config.py` may hold a full copy of the old keymap. See
@@ -442,6 +450,33 @@ closes it in every frontend.
 | `agent_chat.switch_screen` | Go back to the file manager | `` Ctrl-` `` |
 | `agent_chat.screens` | List every screen, to go to, close or rename one | — |
 | `agent_chat.new` | Start another session: a shell or an AI agent | macOS app: `Cmd-T`<br>Windows app: `Ctrl-Shift-T` |
+
+## A gamepad
+
+On a device with a gamepad, its buttons work the same under every preset.
+The four face buttons are named by where they sit (SOUTH, EAST, WEST, NORTH)
+rather than by letter, because which letter is where differs between pads.
+L1 held changes what the next button does, like a modifier key; pressed and
+released on its own, it is a button of its own.
+
+| Button | Does |
+|---|---|
+| SOUTH (A on most pads) | Enter - opens, confirms a dialog |
+| EAST (B on most pads) | Escape - cancels, closes a dialog |
+| D-pad | The arrow keys |
+| L1 + D-pad up / down | Page Up / Page Down |
+| NORTH | `toggle_select_down` |
+| WEST | `context_menu` |
+| START | `command_palette` |
+| SELECT | `switch_screen` - between the panes and the last session, also from inside a terminal |
+| L1 + SELECT | `menu` |
+| L1 alone (pressed and released) / R1 alone | `prev_screen` / `next_screen` - the window's tabs |
+| L1 + EAST | `go_parent` |
+| L1 + D-pad left / right | `go_back` / `go_forward` |
+| L2 / R2 | the [control panel](CONTROL_PANEL_FEATURE.md)'s previous / next page |
+
+In `KEY_BINDINGS` they are written like keyboard keys: `'NORTH'`,
+`'L1-DPAD_LEFT'`.
 
 ## Your own key bindings come on top
 

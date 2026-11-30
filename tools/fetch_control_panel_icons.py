@@ -1,0 +1,60 @@
+"""Fetch the control panel's icons: Google's Material Icons (Apache-2.0), the
+"round" style, 48 dp at 2x (96 px), black on transparent - XeFM tints them to
+the theme. Writes xefm/assets/control_panel/<name>.png and the license.
+
+    python tools/fetch_control_panel_icons.py
+
+Run it again after adding a name to ICONS; the files are committed.
+"""
+
+import os
+import sys
+import urllib.error
+import urllib.request
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+DEST = os.path.join(ROOT, "xefm", "assets", "control_panel")
+BASE = "https://raw.githubusercontent.com/google/material-design-icons/master"
+CATEGORIES = ("action", "alert", "av", "communication", "content", "device", "editor",
+              "file", "hardware", "home", "image", "maps", "navigation", "notification",
+              "places", "search", "social", "toggle")
+
+#: The icons the control panel draws (xefm/control_panel.py ICONS).
+ICONS = (
+    "arrow_upward", "arrow_downward", "folder_open", "check_box", "drive_folder_upload",
+    "swap_horiz", "arrow_back", "arrow_forward", "content_copy", "drive_file_move",
+    "drive_file_rename_outline", "delete", "create_new_folder", "visibility", "edit",
+    "terminal", "hourglass_empty", "apps", "expand_less", "expand_more", "dns", "key",
+    "send",
+)
+
+
+def fetch(name: str) -> bytes:
+    for category in CATEGORIES:
+        url = (f"{BASE}/png/{category}/{name}/materialiconsround/48dp/2x/"
+               f"round_{name}_black_48dp.png")
+        try:
+            with urllib.request.urlopen(url, timeout=30) as r:
+                return r.read()
+        except urllib.error.HTTPError as e:
+            if e.code != 404:
+                raise
+    raise SystemExit(f"{name}: not found in any category")
+
+
+def main() -> None:
+    os.makedirs(DEST, exist_ok=True)
+    for name in ICONS:
+        data = fetch(name)
+        with open(os.path.join(DEST, f"{name}.png"), "wb") as f:
+            f.write(data)
+        print(f"{name}.png  {len(data)} bytes")
+    with urllib.request.urlopen(f"{BASE}/LICENSE", timeout=30) as r:
+        license_text = r.read()
+    with open(os.path.join(DEST, "LICENSE.txt"), "wb") as f:
+        f.write(b"Material Icons by Google, from github.com/google/material-design-icons\n"
+                b"(the round style). Licensed under the Apache License 2.0:\n\n" + license_text)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

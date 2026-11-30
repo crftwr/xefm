@@ -1,0 +1,91 @@
+# Control Panel
+
+English \| [日本語](CONTROL_PANEL_FEATURE.ja.md)
+
+The control panel is a second window of touch controls for the file manager.
+The two panes keep their screen, and the control panel holds what a finger
+needs: where each pane is, the common operations as buttons, a keyboard, and
+the background jobs and the log.
+
+It is made for touch devices, above all handhelds with two screens, where the
+panes stay on the top screen and the control panel takes the bottom one. On a
+single touch screen it sits under the panes. On the desktop it is a window of
+its own, which you can turn on to try it.
+
+## When it opens
+
+`CONTROL_PANEL` in the [configuration](CONFIGURATION_FEATURE.md) decides:
+
+```python
+class Config:
+    CONTROL_PANEL = 'auto'   # the default
+```
+
+- **`'auto'`** — it opens where the screen takes touch and XeFM can open a
+  second window. On the desktop and in a terminal it stays closed.
+- **`True`** — it always opens, where a second window can be opened at all
+  (the desktop app on macOS and Windows).
+- **`False`** — it never opens.
+
+The setting is read at start.
+
+## Buttons
+
+Each button shows an icon over its name (beside it on a short button, as on
+the folded row). A screen that cannot draw pictures shows the name alone.
+
+## The window's tabs
+
+Along the top: the file manager and each session (a shell, a program, an AI
+agent), the one on screen highlighted. Tap one to show it on the main screen;
+**+** starts a shell. On a gamepad, L1 and R1 pressed on their own step through
+them.
+
+## Pages
+
+Under the tabs, the pages for what is on screen. Swipe left or right to turn
+the page, or tap a page's name. The dots along the bottom show which page is
+showing. Each screen keeps the page you left it on.
+
+The file manager:
+
+**Navigate** — the two panes side by side, as they stand above: the folder each
+one shows (the active pane's in the accent color), the item under its cursor,
+and how many items are selected. Tap the other pane's column to make it the
+active one. Below them: **Up**, **Down**, **Open**, **Parent**, **Select**
+(toggle the item and move down), **Switch Pane**, **Back** and **Forward**
+(the folder history), and the copy bar, **Copy →** or **← Copy**, pointing the
+way a copy goes.
+
+**Operate** — **Copy** and **Move** (to the other pane), **Rename**, **Delete**,
+**New Folder**, **View**, **Edit**, **Terminal** and **Jobs**.
+
+**Activity** — the [background jobs](BACKGROUND_JOBS_FEATURE.md) that are
+running (tap one to open the jobs list), and under them the log. A dot after
+the page's name means an error or a warning arrived since you last looked. When
+a job starts, this page comes forward by itself.
+
+**Keyboard** — XeFM's own keyboard, typing into whatever has focus in the main
+window: a rename, a search, the terminal. It comes up by itself when something
+there starts taking typed text, and goes back to the page you were on when it
+stops; over a text field it shows what the field holds. **Shift**, **Ctrl**,
+**Alt** and **Sym** apply to the next key only: **Sym** turns the letter keys
+into the punctuation a shell needs (`|`, `~`, `{`, `}`, `[`, `]`, ...). **あ**
+brings up the system's own keyboard, for kana-kanji conversion and other input
+methods; tap it again to put it away.
+
+A terminal: **Keyboard** first, then **Compose** - build a command on the
+keyboard and **Send** it whole (↑ and ↓ bring back the ones sent before) -
+**Hosts** - the hosts in `~/.ssh/config` (a tap opens `ssh` to one in a new
+session), tmux's common commands, and **SSH Key**, which shows your public key
+(making one first if there is none) and puts it on the clipboard - and
+**Activity**.
+
+An AI agent: **Approval** - what the agent asks to do, with its answers as
+buttons (the same as the dialog's); it comes forward when a question arrives -
+then **Keyboard** and **Activity**.
+
+Each button runs the same action as its key: **Copy** is `copy_files`, **Delete**
+is `delete_files`, and so on, so a button acts on the selection when there is
+one, asks what the key asks, and follows your configuration. The keys for each
+action are listed in [Keymap Presets](KEYMAP_PRESETS_FEATURE.md).

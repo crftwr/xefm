@@ -1,0 +1,138 @@
+# Control Panel — Implementation
+
+User-facing: [CONTROL_PANEL_FEATURE.md](../CONTROL_PANEL_FEATURE.md). Context:
+XeFM Pocket, [ANDROID_APP_SYSTEM.md](ANDROID_APP_SYSTEM.md) §3 (crftwr/xefm#1059).
+
+## Shape
+
+`xefm/control_panel.py`, one module:
+
+- `wanted(config, capabilities)` — `CONTROL_PANEL`: `'auto'` is
+  `supports("touch") and supports("multi_window")`, a capability test rather
+  than a platform one (CLAUDE.md, "Generalize rather than solve one case");
+  `True` / `False` force it.
+- `ControlPanel` — opens the window with the ordinary
+  `backend.create_window(WINDOW_WIDTH, WINDOW_HEIGHT)` and binds a `Panel` to
+  it (`Panel(backend, window=...)`, the main panel's theme). Nothing in XeFM
+  knows where the window lands: on Android the backend puts it on the
+  secondary display or docks it under the main screen; on the desktop it is an
+  OS window. No Android-specific call is made.
+- `_ControlPanelView` — one widget that draws the whole window: page tabs, the
+  page, page dots. It keeps the hit rectangles of its last draw and resolves a
+  tap against them; a horizontal drag of `SWIPE_UNITS` or more turns the page.
+
+`XeFMApp.run` opens it after the first render, so the window can follow a live
+main panel. Failure to open (a backend without `multi_window`, a platform
+refusal) is a logged warning and no panel.
+
+## Icons
+
+Buttons carry Material Icons (round, Apache-2.0) from
+`xefm/assets/control_panel/`, fetched by `tools/fetch_control_panel_icons.py`
+and committed: 96 px PNGs, black on transparent. `ICONS` maps an action (or one
+of the panel's own kinds) to a name; `tinted_icon()` paints the alpha mask in
+the button's text color with Pillow and caches the RasterImage per color. A
+backend without the `images` capability, or no Pillow, leaves the label alone.
+Base units are about twice as tall as wide, so an icon's `w` hint is its height
+times `base_h / base_w`, or `fit="contain"` shrinks it to half.
+
+## Pages per screen
+
+`PAGE_SETS` gives the pages for what the main window shows - `files`,
+`terminal`, `agent` (`ControlPanel.screen_kind()` from `app._screens.current`)
+- and the view keeps the page index per screen id, so each screen comes back
+on its page. `TYPING_PAGES` (Keyboard, Compose) are never switched away from by
+the panel itself. `_auto_page` brings Activity forward when the background job
+count rises and Approval when a new entry for the agent on screen appears in
+`app.pending_approvals` - once each, so the user can leave. The keyboard comes
+up on the *start* of text input (`_was_wanting`), so a terminal, which always
+takes text, does not pin it.
+
+Approval answers through the same dialog: `_agent_chat_ask` records
+`{"view", "box", "buttons", "text", "tool"}` and the page calls
+`MessageBox.press(label)` (PuiKit), which closes the dialog and runs its
+`on_result`. Hosts reads `~/.ssh/config` (`SSHConfigParser`) and opens
+`XeFMApp.open_ssh_session(host)`; tmux buttons send Ctrl-B and a key; SSH Key
+runs `ssh-keygen` when there is no key. The keyboard's IME key calls
+`backend.set_soft_keyboard()` (PuiKit, guarded).
+
+A screen or a physical keyboard coming or going is a RESIZE from PuiKit:
+`render()` reopens the window when `single_touch_screen()` changed, and hides
+it on one screen while `backend.hardware_keyboard()` is true.
+
+## Pages are a table
+
+`PAGES` lists each page's id, its tab label ID and its button rows; a button is
+`(label ID, action name)`. A tap runs the action through `XeFMApp._menu` —
+`dispatch` + render — so a button behaves exactly like the key bound to the
+same action: user overrides, selection handling, confirmations, the quick-view
+guard. Adding a button is adding a row entry and its `[button]` text.
+
+The label IDs are written literally inside `ids.button(...)` / `ids.label(...)`
+so `test_i18n`'s source scan finds them (an f-string ID is invisible to it).
+
+## One screen: folding
+
+`single_touch_screen(backend)` is the test: the backend takes touch and
+`screen_frames()` (an existing PuiKit API; Android reports its displays)
+lists one screen. Then the window is created `COMPACT_HEIGHT` tall - one row
+of `COMPACT_BUTTONS` and More - docked under the panes, and
+`ControlPanel.set_expanded()` grows it to `WINDOW_HEIGHT` and back with the
+existing `WindowHandle.resize_to_px()`. Typing opens it up (`_follow_text_input`
+remembers it did, and folds back after); a page key opens it up rather than
+turning a page nobody sees. Two screens or the desktop (no touch) never fold.
+
+Where the policy lives: in XeFM, not in a PuiKit layout preset. PuiKit only
+answers the two questions (how many screens, resize this window); what folds,
+how tall, and when are the app's. A preset can come later if a second app
+needs the same.
+
+## What the main window gives up
+
+While the panel is open, `XeFMApp.move_chrome_to_control_panel()` rebuilds the
+main layout (`_apply_main_layout`) without the menu bar and the log, and the
+status bar drops its keyboard hints. The log view moves to the Activity page
+(placed by `ControlPanel._place_log` only while that page shows). An error or a
+warning (`LOG_ERROR_SOURCE` / `STDERR` in `_drain_captured_output`) calls
+`_log_alert`: five seconds on the status line, and `log_alert_hooks` mark the
+Activity tab.
+
+## Touch: pressed feedback
+
+A finger hides what it presses, so the target has to show it is held. The view
+remembers the target under the finger on MOUSE_DOWN and draws it pressed (its
+fill moved a quarter of the way toward the text color: lighter on a dark theme,
+darker on a light one). The feedback leaves with the finger - sliding off the
+target, or far enough sideways to be a swipe, clears it - and the action runs on
+the Panel's MOUSE_CLICK, only when the finger came up still on the target. The
+keyboard page types on the press and lights the key until the release.
+
+This needs the press to arrive while the finger is down. The Android app sends
+it once the finger has rested for the tap timeout (a scroll that starts sooner
+sends none); a quick tap sends its press at once and its release a moment later.
+A press that then turns into a scroll or a long press ends with a `cancel` mouse
+message: a release off the window, flagged `hints["cancel"]`, so no click
+follows and the view does not read the clamped point as a swipe (PuiKit
+cc9378a).
+
+## Keeping in step with the main window
+
+The main window repaints from some three hundred places. Rather than touch
+them, `ControlPanel.open` wraps the main panel's `render` on the instance:
+every main repaint is followed by the control panel's. The panel's own events
+(`window.on_event`) dispatch to its `Panel` and repaint it.
+
+A main-window repaint triggered from the control panel's handler must draw into
+the main window. That needs PuiKit's fix that makes `Panel.render` always enter
+`_window_scope` (PuiKit branch `android-backend`, commit 917ed94); before it, on
+macOS and Windows the main frame was drawn into the control panel window.
+The PuiKit floor in `requirements.txt` moves to the release carrying it before
+this ships.
+
+## Not yet
+
+- Gamepad page turning (L2/R2) and the rest of the concept's mapping belong to a
+  keymap preset for the device, not to this module.
+- Session tabs, the terminal keyboard page, the AI approval page.
+- Automatic page switching (to Activity when a transfer starts).
+- Hiding the panel while a physical keyboard is attached (single screen).

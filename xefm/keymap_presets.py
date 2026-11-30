@@ -213,6 +213,8 @@ def table(name: Optional[str]) -> dict:
         # cursor item when nothing is marked); AFX's {'keys', 'selection'}
         # entries keep theirs.
         result[action] = copy.deepcopy(keys) if isinstance(keys, dict) else list(keys)
+    # The gamepad's keys belong to every preset alike (keymaps/gamepad.py).
+    _gamepad_everywhere(result)
     return result
 
 
@@ -341,6 +343,21 @@ def _release_claimed_keys(result: dict, own: dict) -> None:
         kept = [k for k in keys if not claimed(k)]
         if len(kept) != len(keys):
             result[action] = dict(value, keys=kept) if isinstance(value, dict) else kept
+
+
+def _gamepad_everywhere(result: dict) -> None:
+    """Add the gamepad's keys (:mod:`xefm.keymaps.gamepad`) to whatever the
+    preset binds: a preset never names a gamepad key, and the pad works the
+    same under every preset. config.py's KEY_BINDINGS still has the last word."""
+    for action, keys in keymaps.gamepad.bindings().items():
+        value = result.get(action)
+        if isinstance(value, dict):
+            current = value.get("keys", [])
+            value["keys"] = [*current, *(k for k in keys if k not in current)]
+        elif isinstance(value, list):
+            result[action] = [*value, *(k for k in keys if k not in value)]
+        elif value is None and _known(action):
+            result[action] = list(keys)
 
 
 def apply(config, name: Optional[str]) -> None:
