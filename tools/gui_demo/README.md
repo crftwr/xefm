@@ -27,7 +27,8 @@ the generated home, recordings) go to `temp/gui-demo/`, which git ignores.
 | `reset_agent.sh` | AI agent video: before each take, with the theme and the token file |
 | `agent_drive.py` | AI agent video: runs a take that waits on the agent (hook events) and approves XeFM's dialogs |
 | `agent_common.py` | AI agent video: menu coordinates and shared steps |
-| `scenes_agent_*.py` | AI agent video: the six takes |
+| `scenes_agent_*.py` | AI agent video: the takes (`scenes_agent_ja_*.py`: the Japanese ones) |
+| `record_skills.sh` | Skills video: records its four takes (gui, ja, or tui in Ghostty) |
 | `vm_xefm_state.sh` | AI agent video: `xefmctl state` from outside the agent's session (runs in the VM) |
 | `make_agent_video.py` | AI agent video: edits the takes into one video (sped-up work, captions, cards) |
 
@@ -147,3 +148,43 @@ Traps:
 - The Home key does not reach XeFM over VNC: select all through the Select
   menu. To reach the file manager, filter the Screens switcher for "file"
   (the agent may have switched screens itself).
+
+## The skills video (GUI, Japanese, TUI)
+
+Four takes on XeFM 1.18: summarize the selection, a one-off search saved as
+an `.xft`, the agent writing a skill and running it, customizing XeFM. One
+script records all four, in three variants:
+
+```bash
+tools/gui_demo/record_skills.sh gui TOKEN_FILE        # desktop app, English
+tools/gui_demo/record_skills.sh ja TOKEN_FILE         # desktop app, Japanese
+tools/gui_demo/record_skills.sh tui TOKEN_FILE 3 4    # TUI, only takes 3 and 4
+CARDS=skills-tui $VENV/bin/python tools/gui_demo/make_agent_video.py \
+    temp/gui-demo/edit-skills-tui temp/gui-demo/takes-skills-tui/*/
+```
+
+(`CARDS=skills` for `gui`, `CARDS=skills VIDEO_LANG=ja` for `ja`.)
+
+**The TUI runs in Ghostty**, not Terminal.app: Terminal.app shows no images
+(the tiled picture in take 3) and draws the cursor row as `[ ]` instead of
+an underline. `MODE=tui reset_agent.sh` writes `~/.config/ghostty/config`
+(137x34 at font size 12, no notifications or update button) and starts
+Ghostty on `~/xefm-tui.command`, which runs the app bundle's Python with
+`--backend tui`. The token goes through a 0600 file the command reads and
+deletes. `DEMO_UI=tui` switches `agent_common.py` to the TUI's menu
+coordinates.
+
+More traps, from the skills video:
+
+- The VZ VNC server maps Alt_L to Command and Meta_L to Option; Super_L does
+  nothing. Japanese prompts are pasted (`pbcopy` over ssh, then Cmd-V).
+- In 1.18 the screens are tabs: Ctrl-\` switches straight back, and the
+  Files tab is clicked to reach the file manager.
+- Dialogs and permission prompts the agent raises have no default button:
+  Tab, Tab, Enter. `agent_drive.py` allows permission prompts this way.
+- Claude Code's MCP tools may pass the `xefmctl` command as one string
+  without the `xefmctl` word; `command_of()` normalizes it.
+- A dialog the agent raises while a viewer is open stays behind the viewer
+  (#1060); `approve` closes the viewer first.
+- In the TUI, Ghostty's CJK fallback font draws some Japanese punctuation
+  oddly in take 4's log line.

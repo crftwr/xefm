@@ -34,6 +34,10 @@ class Daemon:
                     self.c.request(True)
 
     def record(self, path, fps=FPS):
+        # A recording whose client died (a take killed mid-way) is still
+        # running: stop it, or two writers feed the new file and every frame
+        # comes twice (the take plays at half speed).
+        self.stop()
         self.ffmpeg = subprocess.Popen(
             ["ffmpeg", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr0",
              "-s", f"{self.c.w}x{self.c.h}", "-r", str(fps), "-i", "-",
