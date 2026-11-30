@@ -889,8 +889,18 @@ class FileMonitorManager:
             self._worker_running = False
         self._job_queue.put(None)
 
-        for observer in observers_to_stop:
-            observer.stop()
+        # Side by side: each stop is bounded (STOP_TIMEOUT, file_monitor_observer)
+        # but a stuck one takes all of it (#1056), and in turn the two panes'
+        # watchers made quitting wait twice as long, on the UI thread.
+        if len(observers_to_stop) == 1:
+            observers_to_stop[0].stop()
+        elif observers_to_stop:
+            stoppers = [threading.Thread(target=observer.stop, name="xefm-monitor-stop",
+                                         daemon=True) for observer in observers_to_stop]
+            for stopper in stoppers:
+                stopper.start()
+            for stopper in stoppers:
+                stopper.join()
 
         self.logger.debug("All monitoring stopped")
     

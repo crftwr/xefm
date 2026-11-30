@@ -156,6 +156,21 @@ class TestFileMonitorManagerLifecycle(unittest.TestCase):
         self.assertIsNone(self.manager.monitoring_state['left']['path'])
         self.assertIsNone(self.manager.monitoring_state['right']['path'])
     
+    def test_the_panes_watchers_stop_side_by_side(self):
+        """Quitting waits for the slowest watcher, not for both in turn: a
+        stuck watchdog stop takes its whole STOP_TIMEOUT (#1056)."""
+        class SlowToStop:
+            def stop(self):
+                time.sleep(1.0)
+        with self.manager.state_lock:
+            self.manager.monitoring_state['left']['observer'] = SlowToStop()
+            self.manager.monitoring_state['right']['observer'] = SlowToStop()
+        started = time.monotonic()
+        self.manager.stop_monitoring()
+        self.assertLess(time.monotonic() - started, 1.8)
+        self.assertIsNone(self.manager.monitoring_state['left']['observer'])
+        self.assertIsNone(self.manager.monitoring_state['right']['observer'])
+
     def test_nothing_is_posted_after_stop_monitoring(self):
         """A coalesce timer that fired while stop_monitoring() held the lock, or
         an event from an observer still winding down, posts nothing (#1020)."""

@@ -136,6 +136,18 @@ to a file when it is done. Our packages and the tree go on `PYTHONPATH`
 rather than `sys.path` alone, so a pytest-xdist worker finds them too.
 `-p no:cacheprovider`, because the cache would land on the share.
 
+On Windows the launcher points Python's `sys.stdout` and `sys.stderr` at the
+log, not the process's standard handles, so an xdist worker's own stderr is
+that unwatched console. faulthandler's dump a second before pytest-timeout
+kills a test went there, and a killed worker showed in the log only as
+`node down: Not properly terminated` (#1056). So in a Windows guest
+`test/conftest.py` points each worker's faulthandler (pytest's copy of
+stderr, not fd 2, which the tests' child processes inherit) at a file, and
+when a worker goes down the controller prints the file into
+the log, between `faulthandler of gwN, which went down` and
+`end of gwN's faulthandler`. `XEFM_TEST_WORKER_DUMPS=1` does the same on any
+machine.
+
 The log and the JUnit XML are copied to `temp/vm-test-<guest>-<time>/`, and
 `make test-vm` exits with pytest's code.
 

@@ -211,6 +211,13 @@ if getattr(self, "file_monitor", None) is not None:
     self.file_monitor.stop_monitoring()
 ```
 
+`FileMonitorObserver.stop()` runs watchdog's `Observer.stop()` on a daemon
+thread and gives it `STOP_TIMEOUT` (5 s): on Windows that stop has been seen
+never to return (#1056), and the observer is then left to finish in the
+background - every watchdog thread is a daemon, so the process still exits.
+`stop_monitoring()` stops the two panes' observers side by side, so a quit
+waits at most one `STOP_TIMEOUT`, not one per pane; it runs on the UI thread.
+
 
 ## Threading Model
 
