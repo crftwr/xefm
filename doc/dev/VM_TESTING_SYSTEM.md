@@ -51,17 +51,19 @@ The same policy as Keyhac's:
   them alone, which is the host's part of `release-test`.
 - The built DMG, zip and MSIX are not launched by `release-test`: they are
   built after the tag.
-- `release-test` runs the guests and the musl probe side by side
-  (`tools/release_test.py`): they share only pip's download cache on the
-  share, which pip writes atomically. The run takes as long as the slowest
-  guest, `qa-win` at about ten minutes, where one after another took about
-  half an hour. Each job's output goes to
-  `temp/release-test-<time>/<name>.log`; the screen gets one line as each
-  starts and ends, and the tail of every failed job's log at the bottom. A
-  failure lets the others finish. The two VMs take 8 GB each, and the
-  container guests share Docker's allotment; on a host that cannot hold them
-  together, `RELEASE_TEST_JOBS=1 make release-test` runs them in turn. Docker
-  is checked before anything starts.
+- `release-test` (`tools/release_test.py`) runs the Tart guest, the
+  container guests and the musl probe side by side - they share only pip's
+  download cache on the share, which pip writes atomically - and then the
+  VMware guest (`qa-win`; any guest with a `vmx` in guests.toml) **alone**.
+  VMware takes 16 GB of the host's 32; beside the others its xdist workers
+  died now and then ("node down: Not properly terminated", a different test
+  each time): about one side-by-side run in two from 2026-11-19 to 11-30,
+  none in seven alone. Tart and Docker together are fine. Each job's output
+  goes to `temp/release-test-<time>/<name>.log`; the screen gets one line as
+  each starts and ends, and the tail of every failed job's log at the bottom.
+  A failure lets the others finish. `RELEASE_TEST_JOBS=1 make release-test`
+  runs every job in turn. Docker is checked before anything starts. The same
+  holds for runs by hand: do not start `qa-win` while another guest runs.
 
 ---
 
