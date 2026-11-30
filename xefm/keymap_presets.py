@@ -225,8 +225,8 @@ def _palette_everywhere(result: dict) -> None:
     viewer and XeFM's terminal, whatever else the preset binds it to (a
     plain Ctrl-T or ':' stays the shell's inside the terminal). config.py's
     KEY_BINDINGS still has the last word."""
-    from xefm.backend_detector import is_desktop_mode
-    if not is_desktop_mode():
+    from xefm.backend_detector import in_terminal
+    if in_terminal():
         return
     chord = "Command-Shift-P" if sys.platform == "darwin" else "Ctrl-Shift-P"
     keys = result.get("command_palette")

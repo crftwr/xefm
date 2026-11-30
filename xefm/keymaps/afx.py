@@ -18,7 +18,7 @@ by action; it ships nearly empty.
 import sys
 
 from xefm.keymaps import common
-from xefm.backend_detector import is_desktop_mode
+from xefm.backend_detector import in_terminal
 
 
 def own_bindings() -> dict:
@@ -102,7 +102,7 @@ def own_bindings() -> dict:
         'programs': ['X'],                     # Show external programs menu
         'subshell': ['Shift-X'],               # Enter subshell (command line) mode
     }
-    if is_desktop_mode() and sys.platform == 'darwin':
+    if not in_terminal() and sys.platform == 'darwin':
         # The common table's Command-C / X / V come first on macOS; the
         # letters ride along.
         keys['clipboard_copy'] = ['Command-C', 'Ctrl-C', 'Y']

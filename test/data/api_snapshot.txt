@@ -251,7 +251,10 @@ preview	property	xefm.user_api.TerminalSession.running	ro
 preview	property	xefm.user_api.TerminalSession.screen	ro
 preview	property	xefm.user_api.TerminalSession.started_at	ro
 preview	property	xefm.user_api.TerminalSession.state	ro
+preview	function	xefm.user_api.default_text_diff	[]
+preview	function	xefm.user_api.default_text_editor	[]
 preview	function	xefm.user_api.extension	[["module", "pk", null]]
+preview	function	xefm.user_api.in_terminal	[]
 stable	function	xefm.user_api.is_desktop_mode	[]
 preview	function	xefm.user_api.md_code_block	[["text", "pk", null], ["lang", "pk", "''"]]
 preview	function	xefm.user_api.md_escape	[["text", "pk", null]]

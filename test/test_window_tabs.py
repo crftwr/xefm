@@ -750,7 +750,7 @@ def test_the_new_actions_have_their_keys():
 
 def test_ctrl_tab_walks_the_windows_tabs_in_the_desktop_app(monkeypatch):
     import xefm.keymaps.common as common
-    monkeypatch.setattr(common, "is_desktop_mode", lambda: True)
+    monkeypatch.setattr(common, "in_terminal", lambda: False)
     for platform in ("darwin", "win32"):
         monkeypatch.setattr(common.sys, "platform", platform)
         table = common.bindings()
@@ -760,7 +760,7 @@ def test_ctrl_tab_walks_the_windows_tabs_in_the_desktop_app(monkeypatch):
         mac = platform == "darwin"
         assert ("Command-Shift-RIGHT_BRACKET" in table["next_screen"]) == mac
         assert ("Command-Shift-LEFT_BRACKET" in table["prev_screen"]) == mac
-    monkeypatch.setattr(common, "is_desktop_mode", lambda: False)
+    monkeypatch.setattr(common, "in_terminal", lambda: True)
     table = common.bindings()  # a terminal never sends Ctrl-Tab
     assert table["next_screen"] == []
 

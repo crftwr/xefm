@@ -75,7 +75,7 @@ def test_terminal_in_config_is_reported_as_unused():
 # --- running it -----------------------------------------------------------------------
 
 def _run(app, terminal, *, desktop):
-    with patch("xefm.app.is_desktop_mode", return_value=desktop), \
+    with patch("xefm.app.in_terminal", return_value=not desktop), \
             patch.object(app, "_terminal_unavailable", return_value=None), \
             patch.object(app, "_run_in_terminal", return_value=0) as handed, \
             patch.object(app, "_start_session") as session, \
@@ -104,7 +104,7 @@ def test_a_background_command_may_outlive_xefm(app_with):
     """An editor left open survives XeFM's exit: its own session, SIGPIPE
     left ignored (no death when the log pane's pipe breaks)."""
     app, _ = app_with()
-    with patch("xefm.app.is_desktop_mode", return_value=True), \
+    with patch("xefm.app.in_terminal", return_value=False), \
             patch("xefm.app.subprocess.Popen") as popen:
         assert app._run_configured(["code"], ["/f"], terminal=None, subject="f")
     kwargs = popen.call_args.kwargs
@@ -115,7 +115,7 @@ def test_a_background_command_may_outlive_xefm(app_with):
 
 def test_a_missing_command_is_not_started(app_with):
     app, _ = app_with()
-    with patch("xefm.app.is_desktop_mode", return_value=True):
+    with patch("xefm.app.in_terminal", return_value=False):
         assert not app._run_configured(["/no/such/xefm-tool"], [], terminal=False,
                                        subject="f")
 
@@ -128,7 +128,7 @@ def test_the_exit_is_the_program_s_not_its_pipes(app_with):
     script = ("import subprocess, sys; "
               "subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(30)'])")
     started = time.monotonic()
-    with patch("xefm.app.is_desktop_mode", return_value=True):
+    with patch("xefm.app.in_terminal", return_value=False):
         app._run_configured([sys.executable, "-c", script], [], terminal=False,
                             subject="launcher", on_exit=got.append)
     deadline = time.monotonic() + 8

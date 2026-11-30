@@ -24,5 +24,5 @@ def check(o):
 
 
 def reference(text):
-    return text.replace("    TEXT_EDITOR = 'code' if is_desktop_mode() else 'vim'",
-                        "    TEXT_EDITOR = ['code', '--new-window'] if is_desktop_mode() else 'vim'", 1)
+    return text.replace("    TEXT_EDITOR = default_text_editor()",
+                        "    TEXT_EDITOR = 'vim' if in_terminal() else ['code', '--new-window']", 1)

@@ -621,13 +621,31 @@ def test_a_log_line_is_translated_on_screen_and_english_in_the_event_log(languag
     assert i18n.english(summary) == "Copy: 2 done"
 
 
-def test_long_form_text_falls_back_to_english_where_untranslated(language):
-    """Tips and action help pages are partial kinds (#882): Japanese has
-    them, a language that has not translated them yet shows the English."""
+def test_long_form_text_is_translated(language):
+    """Every catalog carries the tips and action help pages (#882)."""
     from xefm import tips
     language("ja")
     assert tips.render_tip(0).startswith("### XeFM へようこそ")
     assert "ファイル一覧では" in i18n.core.details("quit")
     language("de")
-    assert tips.render_tip(0).startswith("### Welcome to XeFM")
-    assert i18n.core.details("quit").startswith("In the file list")
+    assert tips.render_tip(0).startswith("### Willkommen bei XeFM")
+    assert i18n.core.details("quit").startswith("Fragt in der Dateiliste")
+
+
+def test_long_form_text_falls_back_to_english_where_untranslated(tmp_path, language):
+    """Tips and action help pages are partial kinds (#882): a catalog that
+    has not translated one yet shows the English."""
+    _write(tmp_path, "en.toml", """\
+        [tip]
+        "tip.a.title" = "Welcome"
+        [details]
+        quit = "In the file list, asks first."
+        """)
+    _write(tmp_path, "de.toml", """\
+        [tip]
+        "tip.a.title" = "Willkommen"
+        """)
+    tr = i18n.Translator(tmp_path)
+    language("de")
+    assert tr.tip("tip.a.title") == "Willkommen"
+    assert tr.details("quit") == "In the file list, asks first."

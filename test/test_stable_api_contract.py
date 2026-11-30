@@ -158,14 +158,14 @@ def test_run_program_in_the_background_returns_none_at_once(app_with):
 
 def test_run_program_on_the_terminal_returns_the_exit_code(app_with):
     app, _ = app_with()
-    with patch("xefm.app.is_desktop_mode", return_value=False), \
+    with patch("xefm.app.in_terminal", return_value=True), \
             patch.object(app, "_run_in_terminal", return_value=3):
         assert run(app, lambda ctx: ctx.run_program(["vim"], terminal=True)) == 3
 
 
 def test_run_program_on_the_desktop_opens_a_terminal_and_returns_none(app_with):
     app, _ = app_with()
-    with patch("xefm.app.is_desktop_mode", return_value=True), \
+    with patch("xefm.app.in_terminal", return_value=False), \
             patch.object(app, "_terminal_unavailable", return_value=None), \
             patch.object(app, "_start_session") as opened:
         assert run(app, lambda ctx: ctx.run_program(["vim"], terminal=True)) is None

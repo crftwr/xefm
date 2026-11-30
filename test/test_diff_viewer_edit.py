@@ -53,7 +53,7 @@ def _viewer(files, monkeypatch, tool, run=None, on_edited=None):
     """A DiffViewer on ``files`` with the config, subprocess, and panel faked."""
     monkeypatch.setattr(dv, "get_config", lambda: _Config(tool))
     # is_desktop_mode caches process-global detection; pin terminal mode.
-    monkeypatch.setattr(dv, "is_desktop_mode", lambda: False)
+    monkeypatch.setattr(dv, "in_terminal", lambda: True)
     calls = []
     monkeypatch.setattr(dv.subprocess, "run",
                         run if run is not None else lambda argv: calls.append(argv))
@@ -128,7 +128,7 @@ def test_desktop_mode_detaches_the_tool(files, monkeypatch):
     edited = []
     viewer, calls = _viewer(files, monkeypatch, ["difftool", "--wait"],
                             on_edited=lambda: edited.append(True))
-    monkeypatch.setattr(dv, "is_desktop_mode", lambda: True)
+    monkeypatch.setattr(dv, "in_terminal", lambda: False)
     spawned = []
     monkeypatch.setattr(dv.subprocess, "Popen", lambda argv: spawned.append(argv))
     viewer._edit_in_tool()

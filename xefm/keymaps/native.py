@@ -6,7 +6,7 @@ the preset's label and its type-ahead flag are in :mod:`xefm.keymap_presets`.
 
 import sys
 
-from xefm.backend_detector import is_desktop_mode
+from xefm.backend_detector import in_terminal
 
 
 def own_bindings() -> dict:
@@ -77,7 +77,7 @@ def own_bindings() -> dict:
         "file_diff.search_next": ["F3"],
         "file_diff.search_prev": ["Shift-F3"],
     }
-    if not is_desktop_mode():
+    if in_terminal():
         return keys
     if sys.platform == "darwin":
         # Finder. A Command chord goes first, since a menu shows keys[0].

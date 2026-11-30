@@ -258,13 +258,15 @@ instead of starting a second one.
   pinned Go and the NDK's clang (`GOOS=android`, cgo), shipped as
   `libmicro.so` and linked onto `PATH` as `micro` like the OpenSSH programs.
   micro fits a touch device: no modes, Ctrl-S / Ctrl-Q, taps as clicks, its
-  own terminfo. The config template's default on Android is
-  `TEXT_EDITOR = {'command': 'micro', 'terminal': True}`, so Edit opens a
-  terminal session - the same path as vim on the desktop, no branch in
-  `app.py`. A built-in editor would replace it later.
-- **Platform checks.** XeFM names Android in three places only: the config
-  template's `TEXT_EDITOR` default, the file monitor's inotify check
-  (`file_monitor_observer`), and the shared-storage trash volume (`trash`).
+  own terminfo. The config template's `TEXT_EDITOR = default_text_editor()`
+  finds it like any installed program (no VS Code there, so the first
+  terminal editor found), and Edit opens it in a terminal session - the
+  same path as vim on the desktop, with no platform check
+  (`doc/dev/RUNTIME_AXES_SYSTEM.md`). A built-in editor would replace it
+  later.
+- **Platform checks.** XeFM names Android in two places only: the file
+  monitor's inotify check (`file_monitor_observer`) and the shared-storage
+  trash volume (`trash`).
   Everything else asks for the capability or the program: `os.getxattr`
   (tags), `/proc/self/fd` (file users), `xdg-open` before falling back to
   the backend's `open_url` (Open), `/bin/sh` before `/system/bin/sh`

@@ -1,8 +1,10 @@
-# XeFM — デスクトップでもターミナルでも使える 2 画面ファイルマネージャー
+# XeFM — AI エージェントを内蔵した、デスクトップでもターミナルでも使える 2 画面ファイルマネージャー
 
 [English](README.md) \| 日本語
 
-XeFM（*Xenolith File Manager* の略）は、キーボード操作中心の 2 画面ファイルマネージャーです。**Windows と macOS** ではネイティブのデスクトップアプリとして、**Windows、macOS、Linux** ではターミナルで動作します。SSH サーバー、S3 バケット、アーカイブも普通のフォルダーと同じように開けます。また、ほぼすべての動作を Python で自由に変えられます。[既製の拡張機能](https://github.com/crftwr/xefm/wiki/Extensions)をインストールすることも、自分で書くことも、[XeFM スキル](doc/AGENT_SKILL_FEATURE.ja.md)を使って AI コーディングエージェントに書かせることもできます。
+XeFM（*Xenolith File Manager* の略）は、キーボード操作中心の 2 画面ファイルマネージャーです。**Windows と macOS** ではネイティブのデスクトップアプリとして、**Windows、macOS、Linux** ではターミナルで動作します。SSH サーバー、S3 バケット、アーカイブも普通のフォルダーと同じように開けます。また、ほぼすべての動作を Python で自由に変えられます。[既製の拡張機能](https://github.com/crftwr/xefm/wiki/Extensions)をインストールすることも、自分で書くことも、AI コーディングエージェントに書かせることもできます。
+
+**AI コーディングエージェントが、ペインのすぐ隣で働きます。** Claude Code、Codex、GitHub Copilot CLI、Antigravity CLI を XeFM の中で開くと、エージェントは選択したファイルを読み、XeFM が開ける場所ならどこでも検索し、見つけたものを XeFM で見せます。ファイルへの変更は、どれもあなたの OK を待ちます。よく頼む作業はスキルにして、選択項目に対してキー 1 つで実行できます。[AI エージェントを内蔵](#ai-エージェントを内蔵)を参照してください。
 
 <p>
   <a href="https://apps.microsoft.com/detail/9PK2X44W810V">
@@ -35,8 +37,27 @@ https://github.com/user-attachments/assets/f121401d-990b-445d-aa79-526d34e4a44e
   </tr>
 </table>
 
+## AI エージェントを内蔵
+
+<a href="https://youtu.be/0jgQiIAbLO8">
+  <img src="doc/images/ai-agent-video.jpg" alt="XeFM の中で働く Claude Code：選択したファイルの要約、コマンド実行前の確認、スキルの作成。YouTube で動画を再生" />
+</a>
+
+*YouTube で見る：エージェントが選択したファイルを要約・翻訳し、表を含む Markdown ファイルの仮想フォルダーを作り、写真を並べるスキルを書いて、キーに割り当てます。*
+
+- **ペインの隣のエージェント** - **Tools → Go to AI Agent** で、Claude Code、Codex、GitHub Copilot CLI、Antigravity CLI を専用のタブで開きます。チャット画面はデスクトップアプリでもターミナルでも同じです。「これらのファイル」と言えば、選択項目を読みます。SSH サーバー、S3 バケット、アーカイブも手元のディスクと同じように検索し、見つけたものを XeFM のファイル一覧、ビューアー、差分で開きます。
+- **主導権はあなたに** - エージェントが頼むコピー、移動、ゴミ箱への移動は、どれも対象の項目を並べた XeFM 自身の確認を表示し、あなたが許可したときだけ実行されます。完全な削除は拒否され、エージェントのシェルでは `rm` や `mv` が使えません。リモートサーバー、クラウドのバケット、アーカイブを初めて読むときも、XeFM が先に尋ねます。これらの制限は、エージェントが何を判断しても変わりません。エージェントが無視できる指示ではありません。
+- **スキルをキー 1 つのアクションに** - エージェントにスキルを書かせると（「これらの写真を年／月のフォルダーに分けて」）、`~/.xefm/skills/` に入ります。スキルはそれぞれ `skill:<name>` というアクションになり、**Tools → Ask AI Agent…**、コマンドパレット、自分で割り当てたキーから、選択項目に対して実行できます。よく頼む依頼は `AGENT_PROMPTS` に登録することもできます。
+- **XeFM を操作できる** - どのセッションにも `xefmctl` と `xefm` スキルが渡されるので、エージェントは XeFM の仕組みを知っています。ペインを読んで動かし、検索やアクションを実行し、結果をあなたに見せます。すべて上の制限の範囲内です。
+- **XeFM をカスタマイズするエージェント** - 同じスキルで、エージェントは `config.py` と拡張機能の API も知っています。キーバインド、テーマ、まったく新しい機能を頼めば、設定を編集するか、`xefm ext check` が確認する拡張パッケージを書きます。自分で起動したエージェントでも使えます。
+
+[AI エージェントのセッション](doc/AI_AGENT_SESSIONS_FEATURE.ja.md)、[xefmctl](doc/XEFMCTL_FEATURE.ja.md)、[AI エージェント向け XeFM スキル](doc/AGENT_SKILL_FEATURE.ja.md)を参照してください。各エージェントのプログラムは、それぞれ別にインストールしてサインインします。XeFM がそのアカウントやモデルを見ることはありません。
+
 ## 主な機能
 
+- **AI エージェントのセッション** - Claude Code、Codex、GitHub Copilot CLI、Antigravity CLI をファイルマネージャーの隣で開けます。エージェントはペインと選択項目を読み、XeFM が開ける場所ならどこでも検索し、ファイルをコピー・移動・ゴミ箱へ移す前にあなたに確認します（[詳細](doc/AI_AGENT_SESSIONS_FEATURE.ja.md)）
+- **AI スキル** - 自分のエージェントスキルを、メニュー、コマンドパレット、キーから選択項目に対して実行。スキルはエージェントに書かせることもできます（[詳細](doc/AI_AGENT_SESSIONS_FEATURE.ja.md#自分のスキルxefmskills)）
+- **xefmctl** - XeFM が起動したシェルから、あるいはエージェントから XeFM に問い合わせ、操作できます。ペインの状態を読んで動かし、XeFM が開ける場所ならどこでも検索し、ビューアーや差分を開きます（[詳細](doc/XEFMCTL_FEATURE.ja.md)）
 - **クロスプラットフォーム** - **Windows と macOS** ではネイティブのデスクトップアプリ、**Windows、macOS、Linux** ではターミナル（TUI）アプリとして動作
 - **2 画面表示** - 左右のペインを別々に移動でき、ペインをまたいだ操作が可能
 - **19 の表示言語** - メニュー、ダイアログ、ヒント、メッセージを OS の言語で表示（[一覧](#表示言語)）
@@ -51,8 +72,6 @@ https://github.com/user-attachments/assets/f121401d-990b-445d-aa79-526d34e4a44e
 - **比較と同期** - テキストファイルを左右に並べ、変更箇所を文字単位で示す差分表示。ディレクトリの再帰的な比較と、1 回の操作で済む同期（更新またはミラー）。同期では、書き込む前に実行内容をすべて確認できます（[差分](doc/DIFF_VIEWER_FEATURE.ja.md)、[同期](doc/DIRECTORY_SYNC_FEATURE.ja.md)）
 - **類似ファイルの検索** - 重複ファイルに加え、サイズ変更、再エンコード、メタデータの書き換えをしただけで中身は同じ画像、動画、音声を検出（[詳細](doc/FIND_SIMILAR_FILES_FEATURE.ja.md)）
 - **内蔵ターミナル** - デスクトップアプリでは、サブシェルやターミナルで動くプログラム（`vim`、`less`、REPL）が XeFM のウィンドウの中で、ペインの裏でも動き続けるセッションとして動きます。**Screens…** でセッションとファイルマネージャーを切り替えます（[詳細](doc/TERMINAL_FEATURE.ja.md)）
-- **AI エージェントのセッション** - Claude Code、Codex、GitHub Copilot CLI、Antigravity CLI をファイルマネージャーの隣で開けます。エージェントはペインと選択項目を読み、XeFM が開ける場所ならどこでも検索し、ファイルをコピー・移動・ゴミ箱へ移す前にあなたに確認します（[詳細](doc/AI_AGENT_SESSIONS_FEATURE.ja.md)）
-- **xefmctl** - XeFM が起動したシェルから XeFM に問い合わせ、操作できます。ペインの状態を読んで動かし、XeFM が開ける場所ならどこでも検索し、ビューアーや差分を開きます（[詳細](doc/XEFMCTL_FEATURE.ja.md)）
 - **テーマと視覚効果** - 15 種類の内蔵テーマ。デスクトップモードではペインの背後でゆっくり動く 3D の絵（[動画](https://www.youtube.com/watch?v=ZTpk-sUsPIk)）、GPU による背景アニメーション、CRT／蛍光体風の画面効果、テキストが浮かび上がるアニメーションも使えます
 - **4 つのキーマッププリセット** - AFX style（1 つの文字キーで 1 つのコマンド）、Orthodox（ファンクションキー）、OS native（Finder やエクスプローラーのキー）、Vim style から、初回起動時に選択（[詳細](doc/KEYMAP_PRESETS_FEATURE.ja.md)）
 - **カスタマイズ性** - キーバインド、設定項目、外部プログラムの起動をすべて自由に変更可能。コマンドパレットからは、すべてのアクションを名前で探せます
@@ -138,6 +157,8 @@ make run         # launch XeFM through it, no activation needed
 
 ### ユーザー向けドキュメント
 - **[ユーザーガイド](doc/XEFM_USER_GUIDE.ja.md)** - すべての機能、設定、使い方を網羅したガイド
+- **[AI エージェントのセッション](doc/AI_AGENT_SESSIONS_FEATURE.ja.md)** - ファイルマネージャーの隣の AI コーディングエージェント、自分のスキル、XeFM が課す制限
+- **[AI エージェント向け XeFM スキル](doc/AGENT_SKILL_FEATURE.ja.md)** - 設定の編集や拡張機能の作成を AI コーディングエージェントに任せる方法
 - **[設定](doc/CONFIGURATION_FEATURE.ja.md)** - 設定のリファレンスとカスタマイズガイド
 - **[デスクトップモード](doc/DESKTOP_MODE_GUIDE.ja.md)** - Windows／macOS ネイティブのデスクトップアプリの導入とオプション
 - **[キーマッププリセット](doc/KEYMAP_PRESETS_FEATURE.ja.md)** - 4 つのキーマップと、それぞれのすべてのキーの一覧
@@ -154,9 +175,8 @@ make run         # launch XeFM through it, no activation needed
 - **[フォルダータブ](doc/FOLDER_TABS_FEATURE.ja.md)**、**[クイックビュー](doc/QUICK_VIEW_FEATURE.ja.md)**、**[コマンドパレット](doc/COMMAND_PALETTE_FEATURE.ja.md)** - 1 つのペインで開く複数の場所、反対側のペインでのライブプレビュー、名前で実行できるすべてのアクション
 - **[OS のインデックス検索](doc/OS_INDEX_SEARCH_FEATURE.ja.md)**、**[ファイルリスト](doc/FILE_LIST_IMPORT_FEATURE.ja.md)** - Spotlight／Windows Search の結果や、任意のツールが出力したパスの一覧をペインとして表示
 - **[類似ファイルの検索](doc/FIND_SIMILAR_FILES_FEATURE.ja.md)** - 同一ファイルと、似た画像、動画、音声
-- **[ターミナル](doc/TERMINAL_FEATURE.ja.md)**、**[AI エージェントのセッション](doc/AI_AGENT_SESSIONS_FEATURE.ja.md)**、**[xefmctl](doc/XEFMCTL_FEATURE.ja.md)** - ターミナルセッションと画面、ファイルマネージャーの隣の AI エージェント、シェルからの XeFM 操作
+- **[ターミナル](doc/TERMINAL_FEATURE.ja.md)**、**[xefmctl](doc/XEFMCTL_FEATURE.ja.md)** - ターミナルセッションと画面、シェルからの XeFM 操作
 - **[拡張パッケージ](doc/EXTENSIONS_FEATURE.ja.md)** - 拡張機能のインストール、アップグレード、作成
-- **[AI エージェント向け XeFM スキル](doc/AGENT_SKILL_FEATURE.ja.md)** - 設定の編集や拡張機能の作成を AI コーディングエージェントに任せる方法
 
 機能ガイドの一覧は[ユーザーガイド](doc/XEFM_USER_GUIDE.ja.md#機能ドキュメント)の末尾にあります。
 レシピやコミュニティの拡張機能は **[XeFM wiki](https://github.com/crftwr/xefm/wiki)** にまとめられています。
@@ -223,10 +243,6 @@ xefmctl view README.md          # open a file in XeFM's viewer
 ```
 
 `xefmctl help` ですべてのコマンドを一覧できます。[xefmctl](doc/XEFMCTL_FEATURE.ja.md)を参照してください。
-
-## AI エージェントのセッション
-
-**Tools → Go to AI Agent** で、ファイルマネージャーの隣に AI コーディングエージェントを開きます。Claude Code、Codex、GitHub Copilot CLI、Antigravity CLI は最初から設定済みで、それぞれのプログラムがインストールされていれば選べます。エージェントは自分が XeFM の中で動いていることを知っていて、ペインと選択項目を読み、XeFM が開ける場所ならどこでも検索し、見つけたものを XeFM で見せます。エージェントが頼むコピー、移動、ゴミ箱への移動は、どれもあなたの OK を待ち、完全な削除はできません。**Tools → Ask AI Agent…** は、入力した依頼か `AGENT_PROMPTS` に保存した依頼でエージェントを始めます。会話は XeFM の中の専用のチャット画面で行います。デスクトップアプリでもターミナルでも同じで、エージェントに許可が要るときはそこで尋ねます。設定 1 つで、エージェント自身の画面をターミナルセッションで使うこともできます。[AI エージェントのセッション](doc/AI_AGENT_SESSIONS_FEATURE.ja.md)を参照してください。
 
 ## コマンドラインオプション
 

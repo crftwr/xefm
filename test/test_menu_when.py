@@ -128,7 +128,7 @@ def app(monkeypatch):
     from xefm import backend_detector
     from xefm.state_manager import XeFMStateManager
     for mod in (xefm_app, backend_detector):
-        monkeypatch.setattr(mod, "is_desktop_mode", lambda: True, raising=False)
+        monkeypatch.setattr(mod, "in_terminal", lambda: False, raising=False)
     left, right, state = tempfile.mkdtemp(), tempfile.mkdtemp(), tempfile.mkdtemp()
     open(os.path.join(left, "a.txt"), "w").close()
     backend = create_backend("memory")
@@ -151,6 +151,7 @@ def app(monkeypatch):
 def test_a_sessions_screen_offers_only_what_serves_every_screen(app, monkeypatch):
     from xefm import updates
     monkeypatch.setattr(updates, "offers_update_check", lambda: True)
+    monkeypatch.setattr(app, "_fonts_adjustable", lambda: True)  # a GUI backend
     bar = app._build_menu()
     on_files = {p for p, item in _paths(bar) if item.is_enabled()}
     assert "File > Copy to Other Pane" in on_files and "Tools > New Shell Here" in on_files

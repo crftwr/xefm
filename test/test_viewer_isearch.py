@@ -471,7 +471,7 @@ from xefm.config import config_manager
 @pytest.fixture(params=[keymap_presets.ORTHODOX, keymap_presets.NATIVE])
 def preset(request, monkeypatch):
     # The terminal's table: OS native's desktop keys are its Command chords.
-    monkeypatch.setattr("xefm.backend_detector.is_desktop_mode", lambda: False)
+    monkeypatch.setattr("xefm.backend_detector.in_terminal", lambda: True)
     saved = (config_manager.config, config_manager._key_bindings)
     config = _config.Config()
     keymap_presets.apply(config, request.param)

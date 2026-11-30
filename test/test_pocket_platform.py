@@ -72,16 +72,12 @@ def test_without_xdg_open_files_open_through_the_backend(app, monkeypatch, tmp_p
     assert opened == [f]
 
 
-def test_the_android_default_editor_is_the_bundled_micro(monkeypatch):
-    """Android ships no text editor; the app bundles micro and the config's
-    default runs it in a terminal session."""
-    import importlib
-    import sys
-    from xefm import _config
-    monkeypatch.setattr(sys, "platform", "android")
-    try:
-        reloaded = importlib.reload(_config)
-        assert reloaded.Config.TEXT_EDITOR == {"command": "micro", "terminal": True}
-    finally:
-        monkeypatch.undo()
-        importlib.reload(_config)
+def test_the_bundled_micro_is_the_default_editor_where_vs_code_is_not(monkeypatch):
+    """Android ships no text editor and no VS Code; XeFM Pocket bundles micro,
+    which default_text_editor() finds like any installed program - no
+    platform check."""
+    import shutil
+    from xefm import external_programs
+    monkeypatch.setattr(external_programs, "in_terminal", lambda: False)
+    monkeypatch.setattr(shutil, "which", lambda name, *a, **k: "/data/bin/micro" if name == "micro" else None)
+    assert external_programs.default_text_editor() == {"command": "micro", "terminal": True}

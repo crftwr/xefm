@@ -53,6 +53,7 @@ from pathlib import Path as _FsPath
 from typing import Any
 
 from xefm import remote_commands as T
+from xefm.i18n import core as _tr, ids as _ids
 from xefm.log_manager import getLogger
 
 logger = getLogger("Remote")
@@ -84,11 +85,20 @@ AGENT_DENIED_ACTIONS = frozenset({"delete_permanently", "quit", "quit_app"})
 #: Actions an agent's session may invoke only once the user agrees, and what
 #: each would do: they run programs, and have no confirmation of their own.
 AGENT_ASKED_ACTIONS = {
-    "open_with_os": "open the item under the cursor with another program",
-    "open_items_with_os": "open the selected items with other programs",
-    "sync_python_packages": "install the Python packages ~/.xefm/requirements.txt lists",
-    "reload_config": "reload ~/.xefm/config.py, which runs what is in it",
+    "open_with_os": _ids.message("xefmctl.ask.action.open_with_os"),
+    "open_items_with_os": _ids.message("xefmctl.ask.action.open_items_with_os"),
+    "sync_python_packages": _ids.message("xefmctl.ask.action.sync_python_packages"),
+    "reload_config": _ids.message("xefmctl.ask.action.reload_config"),
 }
+
+#: IDs the questions below pick at run time, named literally so the catalog
+#: checks see them.
+_ASK_IDS = (
+    _ids.message("xefmctl.ask.session_command"), _ids.message("xefmctl.ask.session_command_in"),
+    _ids.message("xefmctl.ask.session_shell"), _ids.message("xefmctl.ask.session_shell_in"),
+    _ids.message("xefmctl.ask.fetch"), _ids.message("xefmctl.ask.fetch_replace"),
+    _ids.label("xefmctl.asker.agent"), _ids.label("xefmctl.asker.shell"),
+)
 
 #: The longest command line or path a question to the user shows. A longer
 #: one is refused: the user would be agreeing to what they cannot see.
@@ -362,7 +372,7 @@ def _asker(app, req) -> str:
     for s in getattr(app, "_sessions", []) or []:
         if str(s.id) == sid:
             return s.name
-    return "The AI agent" if _is_agent(req) else "A shell"
+    return _tr.label("xefmctl.asker.agent" if _is_agent(req) else "xefmctl.asker.shell")
 
 
 @contextlib.contextmanager
@@ -493,8 +503,8 @@ def sandbox_of(app, req) -> str:
 
 
 def _desktop() -> bool:
-    from xefm.user_api import is_desktop_mode
-    return bool(is_desktop_mode())
+    from xefm.backend_detector import in_terminal
+    return not in_terminal()
 
 
 def _c_pane_path(app, req):
@@ -970,9 +980,9 @@ def _local_read_allowed(app, req, paths, then, *, below: bool = True) -> Any:
                            f"agree to reading there, and XeFM is suspended until this shell "
                            f"exits (terminal mode): it cannot ask", SUSPENDED)
         return _ask_first(
-            app, req, f"{_asker(app, req)} wants to read {_shown_to_user(real)}.\n\n"
-            f"Allow it to read the files in {_shown_to_user(folder)}, and below, for the rest "
-            f"of its session?", "Allow reading?", agreed,
+            app, req, _tr.message("xefmctl.ask.read_folder", asker=_asker(app, req),
+                                  path=_shown_to_user(real), folder=_shown_to_user(folder)),
+            _tr.title("xefmctl.ask.reading"), agreed,
             declined=f"the user did not allow reading in {folder}")
     return then()
 
@@ -1042,9 +1052,9 @@ def _remote_read_allowed(app, req, paths, then, *, below: bool = True) -> Any:
         allowed.add(sid)
         return then()
     return _ask_first(
-        app, req, f"{_asker(app, req)} wants to read from {_shown_to_user(far[0])}.\n\n"
-        f"Allow it to read places outside this computer's disk (servers, cloud "
-        f"storage, archives) for the rest of its session?", "Allow reading?", agreed,
+        app, req, _tr.message("xefmctl.ask.read_remote", asker=_asker(app, req),
+                              place=_shown_to_user(far[0])),
+        _tr.title("xefmctl.ask.reading"), agreed,
         declined="the user did not allow reading outside the local disk")
 
 
@@ -1087,11 +1097,12 @@ def _c_fetch(app, req):
     def fetch():
         if not local:  # a folder of its own in the temporary folder
             return then()
-        there = (" The file there is replaced." if os.path.lexists(local) else "")
-        return _ask_first(
-            app, req, f"{_asker(app, req)} wants to copy {_shown_to_user(src)} to "
-            f"{_shown_to_user(local)}.{there}", "Allow fetch?", then,
-            declined="the user did not allow writing that file")
+        question = _tr.message("xefmctl.ask.fetch_replace" if os.path.lexists(local)
+                               else "xefmctl.ask.fetch",
+                               asker=_asker(app, req), src=_shown_to_user(src),
+                               dest=_shown_to_user(local))
+        return _ask_first(app, req, question, _tr.title("xefmctl.ask.fetch"), then,
+                          declined="the user did not allow writing that file")
     return _remote_read_allowed(app, req, [src], fetch)
 
 
@@ -1183,7 +1194,7 @@ def _c_show_markdown(app, req):
 
 
 def _write(app, req, verb: str, run, *, results: bool = False,
-           ask_agent: str = "") -> Any:
+           ask_agent: tuple = ()) -> Any:
     """A file operation, through the operation's own path: ``run(on_done)``
     starts it, with its confirmation, conflict dialog and progress. For an
     agent's session its confirmation is shown whatever ``CONFIRM_*`` says
@@ -1249,9 +1260,9 @@ def _write(app, req, verb: str, run, *, results: bool = False,
             except Exception as exc:
                 logger.error(f"xefmctl {verb} failed: {exc}")
                 finished(None, TaskOutcome("failed", error=exc))
-        app._user_ctx.confirm(_fit(app, f"{_asker(app, req)} wants to "
-                                        f"{_shown_to_user(ask_agent)}."),
-                              title=f"Allow {verb}?", on_result=answered)
+        msg_id, values = ask_agent
+        app._user_ctx.confirm(_fit(app, _tr.message(msg_id, asker=_asker(app, req), **values)),
+                              title=_tr.title("xefmctl.ask.verb", verb=verb), on_result=answered)
 
     _, came_from[0] = _ui(app, req, begin)
     if wait:
@@ -1329,7 +1340,8 @@ def _c_tag_add(app, req):
     items = _tag_items(app, req)
     names = _tag_names(req)
     color = req["opts"].get("color")
-    what = f"add the tag(s) {', '.join(names)} to {len(items)} item(s)"
+    what = (_ids.message("xefmctl.ask.tag_add"),
+            {"tags": _shown_to_user(", ".join(names)), "count": len(items)})
     try:
         return _write(app, req, "tag", lambda on_done: app._user_ctx.add_tags(
             items, names, color=color, on_done=on_done), results=True, ask_agent=what)
@@ -1340,7 +1352,8 @@ def _c_tag_add(app, req):
 def _c_tag_remove(app, req):
     items = _tag_items(app, req)
     names = _tag_names(req)
-    what = f"remove the tag(s) {', '.join(names)} from {len(items)} item(s)"
+    what = (_ids.message("xefmctl.ask.tag_remove"),
+            {"tags": _shown_to_user(", ".join(names)), "count": len(items)})
     try:
         return _write(app, req, "untag", lambda on_done: app._user_ctx.remove_tags(
             items, names, on_done=on_done), results=True, ask_agent=what)
@@ -1436,7 +1449,7 @@ def _c_confirm(app, req):
         prompt = req["args"]["prompt"]
         if _is_agent(req):
             prompt = _fit(app, prompt)
-        app._user_ctx.confirm(prompt, title=req["opts"].get("title") or "Confirm",
+        app._user_ctx.confirm(prompt, title=req["opts"].get("title") or _tr.title("xefmctl.confirm"),
                               on_result=lambda yes: answer(ok(
                                   [{"answer": "yes" if yes else "no"}],
                                   status=0 if yes else FAILED)))
@@ -1609,8 +1622,8 @@ def _c_keys(app, req):
     wanted, problem = keys_cli._matcher(names)
     if problem:
         raise _Refused(problem, USAGE)
-    from xefm.user_api import is_desktop_mode
-    backend = "gui" if is_desktop_mode() else "tui"
+    from xefm.backend_detector import in_terminal
+    backend = "tui" if in_terminal() else "gui"
     # What this XeFM loaded and uses: nothing is loaded again (that would
     # register the user's actions a second time).
     report = keys_cli.check_config(app.config, config_manager)
@@ -1679,16 +1692,18 @@ def _c_invoke(app, req):
         app.panel.render()
         return ok()
     what = AGENT_ASKED_ACTIONS.get(name)
+    values = {}
     if getattr(action, "source", "builtin") != "builtin":
         # Code of the user's or an extension's: what it does is not known.
-        what = f"run the action {_shown_to_user(name)} ({_shown_to_user(action.description)})"
+        what = _ids.message("xefmctl.ask.action.other")
+        values = {"name": _shown_to_user(name), "description": _shown_to_user(action.description)}
     if what is None:
         return then()
     items = _opened_items(app, name) if agent else []
     listed = "".join(f"\n- {_shown_to_user(p)}" for p in items)
-    return _ask_first(app, req, f"{_asker(app, req)} wants to "
-                      f"{what}.{chr(10) if listed else ''}{listed}",
-                      f"Allow {name}?", then, declined=f"the user did not allow {name}")
+    return _ask_first(app, req, _tr.message(what, asker=_asker(app, req), **values) + listed,
+                      _tr.title("xefmctl.ask.action", name=name), then,
+                      declined=f"the user did not allow {name}")
 
 
 #: The most items a question lists; more are refused.
@@ -1753,11 +1768,12 @@ def _c_session_start(app, req):
         return ok([{"id": str(session.id), "name": session.name}])
     if not _is_agent(req):
         return then()
-    what = f"run this in a new terminal session:\n\n{_shown_to_user(_line(command))}" \
-        if command else "start a shell in a new terminal session."
-    where = f"\n\nin {_shown_to_user(opts['cwd'])}" if opts.get("cwd") else ""
-    return _ask_first(app, req, f"{_asker(app, req)} wants to {what}{where}",
-                      "Allow terminal session?", then,
+    where = "_in" if opts.get("cwd") else ""
+    question = _tr.message(("xefmctl.ask.session_command" if command else "xefmctl.ask.session_shell") + where,
+                           asker=_asker(app, req),
+                           command=_shown_to_user(_line(command)) if command else "",
+                           cwd=_shown_to_user(opts["cwd"]) if opts.get("cwd") else "")
+    return _ask_first(app, req, question, _tr.title("xefmctl.ask.session"), then,
                       declined="the user did not allow the terminal session")
 
 
@@ -1797,8 +1813,9 @@ def _c_session_close(app, req):
                 app._close_session(session)
             answer(ok(status=0 if yes else FAILED,
                       note=None if yes else "the user kept the session"))
-        app._user_ctx.confirm(_fit(app, f"{_asker(app, req)} wants to end the terminal "
-                                        f"session {_shown_to_user(session.name)}."), title="End session?", on_result=result)
+        app._user_ctx.confirm(_fit(app, _tr.message("xefmctl.ask.end_session", asker=_asker(app, req),
+                                                    name=_shown_to_user(session.name))),
+                              title=_tr.title("xefmctl.ask.end_session"), on_result=result)
     return _ask(app, req, open_dialog)
 
 

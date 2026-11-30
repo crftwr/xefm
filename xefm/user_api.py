@@ -122,13 +122,27 @@ from xefm import lexer_registry as _lexers
 from xefm import name_key
 from xefm import path_schemes as _path_schemes
 from xefm import sort_keys as _sort_keys
+from xefm.backend_detector import in_terminal as _in_terminal
 from xefm.backend_detector import is_desktop_mode
+from xefm.external_programs import default_text_diff as _default_text_diff
+from xefm.external_programs import default_text_editor as _default_text_editor
 from xefm.external_programs import xefm_python, xefm_tool
 from xefm.log_manager import getLogger
 from xefm.path import Path, PathImpl
 from xefm.path_base import UriPathImpl
 from xefm.preview import DEPRECATED_APIS as _DEPRECATED_APIS
 from xefm.preview import PREVIEW_APIS as _PREVIEW_APIS, preview
+
+
+#: Whether XeFM draws inside a terminal (:func:`xefm.backend_detector.in_terminal`):
+#: the one way of running XeFM tells apart. Readable from config.py.
+in_terminal = preview(_in_terminal)
+_PREVIEW_APIS.add("xefm.user_api.in_terminal")
+#: ``TEXT_EDITOR`` / ``TEXT_DIFF``'s defaults, by what is installed.
+default_text_editor = preview(_default_text_editor)
+_PREVIEW_APIS.add("xefm.user_api.default_text_editor")
+default_text_diff = preview(_default_text_diff)
+_PREVIEW_APIS.add("xefm.user_api.default_text_diff")
 
 
 #: A piece of formatted text and its look — what a ``LAYOUTS`` format may
@@ -172,6 +186,8 @@ __all__ = [
     # written before they lived here, from xefm.external_programs and
     # xefm.backend_detector — those three names only
     "xefm_tool", "xefm_python", "is_desktop_mode",
+    # how XeFM runs, and the defaults that follow from it
+    "in_terminal", "default_text_editor", "default_text_diff",
 ]
 
 
@@ -1664,7 +1680,7 @@ class ActionContext:
         """Whether XeFM is drawing in a terminal — the terminal app — so that
         :meth:`terminal_backend_suspended` has a terminal to hand over. False in
         the desktop app."""
-        return not is_desktop_mode()
+        return _in_terminal()
 
     @preview
     @contextlib.contextmanager
@@ -1795,7 +1811,7 @@ class ActionContext:
                 run_guarded(f"'{argv[0]}' completion", on_done, ActionContext(app), code)
                 app.panel.render()
 
-        if is_desktop_mode():
+        if not _in_terminal():
             if not app._terminal_ready():
                 raise RuntimeError("start_terminal_session: XeFM's terminal is "
                                    "unavailable here (see the log)")
@@ -1851,10 +1867,11 @@ class ActionContext:
         a running background copy has paused at its next file. How such tasks
         are scheduled is XeFM's to decide, and may change.
         """
+        from xefm.i18n import core as _tr
         from xefm.task import Task
         app = self._app
         task = Task(str(title), config=app.config, kind="user",
-                    busy_label="Working...", exclusive=not read_only)
+                    busy_label=_tr.label("task.busy.working"), exclusive=not read_only)
         job = TaskJob(task)
 
         def run(_task) -> dict:

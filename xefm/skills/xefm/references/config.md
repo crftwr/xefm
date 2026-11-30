@@ -10,11 +10,10 @@ XeFM executes. It must define `class Config:`, and every setting is an
 UPPER_CASE attribute of that class:
 
 ```python
-from xefm.external_programs import xefm_tool, xefm_python
-from xefm.backend_detector import is_desktop_mode
+from xefm.user_api import in_terminal, xefm_python, xefm_tool
 
 class Config:
-    TEXT_EDITOR = 'code' if is_desktop_mode() else 'vim'
+    TEXT_EDITOR = 'vim' if in_terminal() else 'code'
     KEY_BINDINGS = {
         'reload_config': ['F12'],
     }
@@ -56,12 +55,20 @@ class Config:
   (`# 'reload_config': ['F12'],`), uncommenting that line is the smallest
   edit. Put a new entry in a list or dict after its last real entry, before
   any commented-out examples.
-- **`is_desktop_mode()`** (true in the desktop app, false in the terminal) is
-  imported at the top of the file: `from xefm.backend_detector import
-  is_desktop_mode`. A file without that line needs it added before a
-  conditional can use it.
-- **Keep the user's conditionals.** `TEXT_EDITOR = 'code' if is_desktop_mode()
-  else 'vim'` says the desktop app and the terminal want different editors.
+- **`in_terminal()`** (true when XeFM runs in a terminal, false in its own
+  window: the desktop app, a browser, Android) is imported at the top of the
+  file from `xefm.user_api`. A file without it needs the import added before
+  a conditional can use it. A file from an older XeFM uses
+  **`is_desktop_mode()`** instead - the same question the other way round
+  (`is_desktop_mode() == not in_terminal()`); keep what the file uses.
+- **`TEXT_EDITOR = default_text_editor()`** (and `TEXT_DIFF =
+  default_text_diff()`) in the template choose by what is installed: vim in a
+  terminal, VS Code in XeFM's own window, else a terminal editor found
+  there. When the user wants different editors in the two, write the
+  conditional: `TEXT_EDITOR = 'vim' if in_terminal() else ['code',
+  '--new-window']`.
+- **Keep the user's conditionals.** `TEXT_EDITOR = 'vim' if in_terminal()
+  else 'code'` says the terminal and the window want different editors.
   When the user asks for a different editor, change the branch they mean, or
   ask which one.
 - **Copy the file first** for anything beyond a one-line change

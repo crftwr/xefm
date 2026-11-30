@@ -188,7 +188,8 @@ modules, and from each only the names in its `__all__`:
   `TaskJob`, `TaskOutcome`, `ItemResult`, `ActionInfo`, `SchemeInfo`, `TagInfo`,
   `AttributeInfo`, `Screen`,
   `TerminalSession`, `md_code_block`,
-  `md_escape`, `Cell`, `xefm_tool`, `xefm_python`, `is_desktop_mode`
+  `md_escape`, `Cell`, `xefm_tool`, `xefm_python`, `is_desktop_mode`,
+  `in_terminal`, `default_text_editor`, `default_text_diff`
 - `xefm.path_base.__all__` — `ReadOnlyPathImpl`, `UriPathImpl`,
   `UriStatResult`
 
