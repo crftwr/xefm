@@ -71,8 +71,6 @@ def test_the_app_hands_the_backend_the_same_modifiers(tmp_path):
     from xefm.state_manager import XeFMStateManager
     root = os.path.realpath(str(tmp_path))
     backend = create_backend("memory")
-    if not hasattr(backend, "set_gamepad"):
-        pytest.skip("needs a PuiKit with Backend.set_gamepad")
     backend.open()
     try:
         app = xefm_app.XeFMApp(backend, root, root, left_provided=True, right_provided=True,

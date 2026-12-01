@@ -8052,13 +8052,10 @@ class XeFMApp:
         keymap_presets.apply(self.config, self._keymap_preset)
         self.keys = KeyBindings(self.config.KEY_BINDINGS)
         # The backend reads the pad with the same modifiers (GAMEPAD_MODIFIERS)
-        # and face-button layout (GAMEPAD_LAYOUT); a PuiKit before 1.38 has no
-        # set_gamepad and keeps L1 / R1 and A at the bottom.
-        set_gamepad = getattr(self.backend, "set_gamepad", None)
-        if set_gamepad is not None:
-            set_gamepad(modifiers=tuple(m.lower() for m in
-                                        _gamepad_keys.modifiers(self.config, warn=False)),
-                        layout=_gamepad_keys.LAYOUTS[_gamepad_keys.layout(self.config)])
+        # and face-button layout (GAMEPAD_LAYOUT).
+        self.backend.set_gamepad(
+            modifiers=tuple(m.lower() for m in _gamepad_keys.modifiers(self.config, warn=False)),
+            layout=_gamepad_keys.LAYOUTS[_gamepad_keys.layout(self.config)])
         config_manager._key_bindings = None
 
     def _rebuild_keymap(self) -> None:
@@ -15592,9 +15589,7 @@ class XeFMApp:
         if transient:
             self.on_event(Event(EventType.KEY, key="escape"))
         else:
-            # PuiKit 1.39's main_window; before it, the Backend's own call.
-            main = getattr(self.backend, "main_window", None)
-            (main.hide if main is not None else self.backend.hide_main_window)()
+            self.backend.main_window.hide()
 
     def _apply_main_layout(self) -> None:
         """Lay the main window out: the menu bar, the tab strip, the panes
@@ -15690,8 +15685,7 @@ class XeFMApp:
         if task.id not in self._work_tokens:
             return
         backend.end_background_work(self._work_tokens.pop(task.id))
-        main = getattr(backend, "main_window", None)   # PuiKit 1.39
-        if (main.is_visible() if main is not None else backend.is_main_window_visible()):
+        if backend.main_window.is_visible():
             return
         from xefm.task import TaskStatus
         outcome = {TaskStatus.FAILED: _ids.label("notify.task.failed"),
@@ -16087,8 +16081,6 @@ class XeFMApp:
         """
         ok = _tr.button("dlg.show_about.button.ok")
         notices = self._third_party_notices()
-        if notices is not None and not self._message_box_takes_on_link():
-            notices = None  # a PuiKit before 1.38 would send the link to the browser
         box = None
 
         def on_link(url: str) -> bool:
@@ -16105,11 +16097,6 @@ class XeFMApp:
                                title=_tr.title("dlg.show_about.title"), icon="info",
                                buttons=(ok,), markdown=True, **extra)
         self.panel.render()
-
-    @staticmethod
-    def _message_box_takes_on_link() -> bool:
-        import inspect
-        return "on_link" in inspect.signature(show_message_box).parameters
 
     # --- Help: links out and Check for Updates (xefm/updates.py) -----------
 

@@ -248,8 +248,7 @@ not take the keys away from the panes.
 `update_platform_options`, then folded or not) when the screens in use change
 (`control_panel.touch_screens`, touch devices only) - the same two in the
 other order after a move - or when the user chose one screen or two
-(`ControlPanel.reopen`). With a PuiKit that cannot update a window it is
-opened again instead. One move is asked for at a time: before that, the
+(`ControlPanel.reopen`). One move is asked for at a time: before that, the
 renders before it ran each reopened the window (five times on a move).
 
 **Out of sight, both screens are Android's.** `onStop` hides the

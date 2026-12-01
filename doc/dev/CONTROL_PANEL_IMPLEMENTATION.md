@@ -57,8 +57,7 @@ runs `ssh-keygen` when there is no key. The keyboard's IME key calls
 `backend.set_soft_keyboard()` (PuiKit, guarded).
 
 A screen or a physical keyboard coming or going is a RESIZE from PuiKit:
-`render()` moves the window (`_relocate`: its platform options updated, or
-opened again on a PuiKit that cannot) when `single_touch_screen()` changed or, on a
+`render()` moves the window (`_relocate`: its platform options updated) when `single_touch_screen()` changed or, on a
 touch device, when `touch_screens()` - the screens in use, main first - did
 (the panes moved to the other screen, ANDROID_APP_SYSTEM.md section 3) or
 the user chose one screen or two (`reopen()`, from `xefm/screen_layout.py`,

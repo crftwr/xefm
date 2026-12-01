@@ -359,15 +359,11 @@ class ControlPanel:
     def _relocate(self) -> None:
         """A screen came or went, the panes moved, or one screen or two was
         chosen: move the window there (its platform options updated, the same
-        handle) and fold or unfold it to match. A PuiKit that cannot move a
-        window has it opened again instead."""
+        handle) and fold or unfold it to match."""
         self._reopen_pending = False
         if self.window is None:
             return
-        update = getattr(self.window, "update_platform_options", None)
-        if update is None:
-            self._reopen()
-            return
+        update = self.window.update_platform_options
         backend = self.app.backend
         self._chosen_single = screen_layout.single(self.app)
         single = single_touch_screen(backend) or self._chosen_single
