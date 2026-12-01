@@ -265,6 +265,26 @@ lambda, which Kotlin bound to `onResize` (its implicit `it` fits
 
 ---
 
+### Foldables: the tabletop posture
+
+`MainActivity` listens to Jetpack WindowManager (`WindowInfoTracker` through
+the `window-java` callback adapter, registered in `onStart`, removed in
+`onStop`; the app's only AndroidX use, so `android.useAndroidX` is on and the
+notices list AndroidX and kotlinx.coroutines). A `FoldingFeature` that is
+`HALF_OPENED` and `HORIZONTAL` is the tabletop posture: the display is reported
+as two screens - the half above the fold, then the half below - so XeFM gives
+the control panel a screen of its own (unfolded, `single_touch_screen` false),
+and a docked window is laid out to fill the half below the fold whatever height
+it asked for (`dockedHeight`); the panes keep the upright half. On any other
+posture the screens are one again, and docked windows go back to the height
+they asked for. A vertical fold half open (book posture) stays one screen: the
+two panes already split at the fold.
+
+Checked on a Pixel 9 Pro Fold AVD (API 36): `cmd device_state state 1` with the
+screen turned to landscape put the panes above and the whole panel below the
+fold; `state 2` brought back one screen with the folded panel row; `state 0`
+moved the app to the outer display without a new activity.
+
 ### Shader backgrounds and post effects
 
 A theme's animated background (PuiKit `Shader`, capability `background_shader`)

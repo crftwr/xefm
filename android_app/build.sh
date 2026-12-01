@@ -63,6 +63,7 @@ NOTICES_EXTRAS=(
     --extra "Python 3.13 interpreter and standard library, via Chaquopy (Python Software Foundation License Agreement)=$ANDROID_DEV_ROOT/python313/lib/python3.13/LICENSE.txt"
     --extra "Chaquopy runtime (MIT License)=$LICENSES/chaquopy-LICENSE.txt"
     --extra "Kotlin standard library (Apache License 2.0)=$LICENSES/kotlin-LICENSE.txt"
+    --extra "AndroidX Window, Core, Annotation, Collection, Lifecycle and kotlinx.coroutines (Apache License 2.0)=$LICENSES/androidx-LICENSE.txt"
     --extra "OpenSSL, in Python's ssl and hashlib (Apache License 2.0)=$LICENSES/openssl-LICENSE.txt"
     --extra "libffi, in Python's ctypes (MIT License)=$LICENSES/libffi-LICENSE.txt"
     --extra "liblzma (XZ Utils), in Python's lzma (0BSD)=$LICENSES/xz-COPYING.txt"

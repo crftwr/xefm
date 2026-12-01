@@ -30,6 +30,14 @@ buttons on both screens, so the screen you press one on is the one you mean:
 XeFM remembers the choice. When XeFM goes to the background, both screens go
 back to Android, and come back when you return to it.
 
+## Foldables
+
+On a phone that folds like a book (Galaxy Z Fold, Pixel Fold), XeFM Pocket
+follows the hinge. Open flat or closed, the screen is one screen. Half open and
+set down on a table with the fold across the screen - the phone on its side, the
+lower half flat - it is two: the panes on the upright half and the whole control
+panel on the flat half, as on a dual-screen handheld.
+
 ## One screen
 
 On a phone or a tablet the control panel sits under the panes, folded to one
