@@ -1,0 +1,326 @@
+package dev.xefm.pocket
+
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.opengl.GLES30
+import android.opengl.GLUtils
+import android.util.Log
+import org.json.JSONArray
+import org.json.JSONObject
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.concurrent.Executors
+
+/**
+ * A PuiKit background scene with passes and textures (the "graph" message):
+ * PuiKit's Metal/Direct3D model on OpenGL ES 3 - the targets allocated, the
+ * textures decoded, the once passes baked, then every frame the frame passes
+ * run in order, the last one to the screen. Lives on the GL thread; built from
+ * one message, dropped when another comes.
+ *
+ * Inputs bind by slot: a program's sampler uniform named `puikit_s<N>_...` is
+ * unit N (PuiKit's GLSL_PASS_PRELUDE). Targets are linear, clamp-to-edge, no
+ * mips; textures carry their own wrap and mip modes.
+ */
+class ShaderGraph(private val msg: JSONObject) {
+    companion object {
+        const val TAG = "ShaderGraph"
+        private const val VERT = "#version 300 es\nin vec2 p;\nvoid main(){ gl_Position = vec4(p,0.0,1.0); }"
+        private val decoder = Executors.newSingleThreadExecutor { r -> Thread(r, "bg-textures") }
+    }
+
+    private class Program(val id: Int, val loc: IntArray)
+
+    private class Target(val scale: Float, val size: IntArray?, val half: Boolean) {
+        var tex = 0
+        var fbo = 0
+        var w = 0; var h = 0; var d = 1
+        val is3d get() = size != null && size.size == 3
+    }
+
+    private class Step(val program: Int, val output: Int, val inputs: List<Pair<Boolean, Int>>,
+                       val params: FloatArray)
+
+    private val programs = ArrayList<Program>()
+    private val targets = ArrayList<Target>()
+    private val once = ArrayList<Step>()
+    private val frame = ArrayList<Step>()
+    private val textures: IntArray
+    private val textureSizes: Array<IntArray>
+    @Volatile private var decoded: Array<Bitmap?>? = null
+    private var texturesReady = false
+    private var baked = false
+    private var failed = false
+    private var halfFloat = true
+    private var drawW = 0; private var drawH = 0
+    val backdrop: FloatArray = rgba(msg.optJSONArray("backdrop"))
+
+    init {
+        val n = msg.optJSONArray("textures")?.length() ?: 0
+        textures = IntArray(n)
+        textureSizes = Array(n) { intArrayOf(1, 1) }
+        if (n > 0) {
+            val specs = msg.getJSONArray("textures")
+            decoder.execute {
+                // Decoded off the GL thread: a 4096 x 2048 photograph takes a while.
+                val out = arrayOfNulls<Bitmap>(n)
+                val opts = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888; inScaled = false }
+                for (i in 0 until n) {
+                    out[i] = BitmapFactory.decodeFile(specs.getJSONObject(i).getString("path"), opts)
+                    if (out[i] == null) Log.w(TAG, "texture not decoded: ${specs.getJSONObject(i).getString("path")}")
+                }
+                decoded = out
+            }
+        }
+    }
+
+    private fun rgba(a: JSONArray?) = FloatArray(4) { i -> a?.optDouble(i, 1.0)?.toFloat() ?: 1f }
+
+    /** Compile everything; false when the scene cannot run (logged). Needs the GL context. */
+    fun build(): Boolean {
+        val ext = GLES30.glGetString(GLES30.GL_EXTENSIONS) ?: ""
+        halfFloat = "GL_EXT_color_buffer_half_float" in ext || "GL_EXT_color_buffer_float" in ext
+        if (!halfFloat) Log.w(TAG, "no float render targets: the scene renders in 8 bits")
+        val sources = msg.getJSONArray("programs")
+        for (i in 0 until sources.length()) {
+            val p = link(sources.getString(i)) ?: run { failed = true; return false }
+            programs += p
+        }
+        val ts = msg.getJSONArray("targets")
+        for (i in 0 until ts.length()) {
+            val t = ts.getJSONObject(i)
+            val size = t.optJSONArray("size")?.let { a -> IntArray(a.length()) { a.getInt(it) } }
+            targets += Target(t.optDouble("scale", 1.0).toFloat(), size, t.optString("format") != "rgba8")
+        }
+        fun steps(a: JSONArray, into: ArrayList<Step>) {
+            for (i in 0 until a.length()) {
+                val s = a.getJSONObject(i)
+                val ins = s.getJSONArray("inputs")
+                val refs = (0 until ins.length()).map { j ->
+                    val r = ins.getJSONArray(j); (r.getString(0) == "texture") to r.getInt(1)
+                }
+                val pa = s.getJSONArray("params")
+                into += Step(s.getInt("program"), if (s.isNull("output")) -1 else s.getInt("output"),
+                             refs, FloatArray(4) { pa.optDouble(it, 0.0).toFloat() })
+            }
+        }
+        steps(msg.getJSONArray("once"), once)
+        steps(msg.getJSONArray("frame"), frame)
+        return true
+    }
+
+    private fun compile(type: Int, src: String): Int {
+        val s = GLES30.glCreateShader(type)
+        GLES30.glShaderSource(s, src)
+        GLES30.glCompileShader(s)
+        val ok = IntArray(1)
+        GLES30.glGetShaderiv(s, GLES30.GL_COMPILE_STATUS, ok, 0)
+        if (ok[0] == 0) {
+            Log.w(TAG, "pass did not compile: ${GLES30.glGetShaderInfoLog(s)}")
+            GLES30.glDeleteShader(s)
+            return 0
+        }
+        return s
+    }
+
+    private val uniformNames = arrayOf("resolution", "time", "opacity", "ink", "backdrop", "seed",
+        "seed_prev", "seed_mix", "pixel_scale", "pass_params", "pass_target", "pass_inputs")
+
+    private fun link(fragment: String): Program? {
+        val vs = compile(GLES30.GL_VERTEX_SHADER, VERT)
+        val fs = compile(GLES30.GL_FRAGMENT_SHADER, fragment)
+        if (vs == 0 || fs == 0) return null
+        val p = GLES30.glCreateProgram()
+        GLES30.glAttachShader(p, vs)
+        GLES30.glAttachShader(p, fs)
+        GLES30.glBindAttribLocation(p, 0, "p")
+        GLES30.glLinkProgram(p)
+        GLES30.glDeleteShader(vs)
+        GLES30.glDeleteShader(fs)
+        val ok = IntArray(1)
+        GLES30.glGetProgramiv(p, GLES30.GL_LINK_STATUS, ok, 0)
+        if (ok[0] == 0) {
+            Log.w(TAG, "pass did not link: ${GLES30.glGetProgramInfoLog(p)}")
+            GLES30.glDeleteProgram(p)
+            return null
+        }
+        val loc = IntArray(uniformNames.size) { GLES30.glGetUniformLocation(p, uniformNames[it]) }
+        // Samplers named puikit_s<N>_... take unit N.
+        GLES30.glUseProgram(p)
+        val count = IntArray(1)
+        GLES30.glGetProgramiv(p, GLES30.GL_ACTIVE_UNIFORMS, count, 0)
+        val size = IntArray(1); val type = IntArray(1)
+        for (i in 0 until count[0]) {
+            val name = GLES30.glGetActiveUniform(p, i, size, 0, type, 0)
+            val m = Regex("^puikit_s(\\d)_").find(name) ?: continue
+            GLES30.glUniform1i(GLES30.glGetUniformLocation(p, name), m.groupValues[1].toInt())
+        }
+        return Program(p, loc)
+    }
+
+    /** Textures decoded on the worker go to the GPU here, on the GL thread. */
+    private fun uploadTextures(): Boolean {
+        if (texturesReady) return true
+        val bitmaps = decoded ?: return textures.isEmpty().also { texturesReady = it }
+        val specs = msg.getJSONArray("textures")
+        GLES30.glGenTextures(textures.size, textures, 0)
+        for (i in textures.indices) {
+            val spec = specs.getJSONObject(i)
+            val bmp = bitmaps[i] ?: run { failed = true; return false }
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, textures[i])
+            val srgb = spec.optBoolean("srgb")
+            // RGBA bytes, top row first: the same mapping from v to rows as Metal and D3D.
+            val buf = ByteBuffer.allocateDirect(bmp.byteCount).order(ByteOrder.nativeOrder())
+            bmp.copyPixelsToBuffer(buf)
+            buf.position(0)
+            GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 1)
+            GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0,
+                if (srgb) GLES30.GL_SRGB8_ALPHA8 else GLES30.GL_RGBA8,
+                bmp.width, bmp.height, 0, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, buf)
+            textureSizes[i] = intArrayOf(bmp.width, bmp.height)
+            val mips = spec.optBoolean("mipmaps", true)
+            if (mips) GLES30.glGenerateMipmap(GLES30.GL_TEXTURE_2D)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER,
+                if (mips) GLES30.GL_LINEAR_MIPMAP_LINEAR else GLES30.GL_LINEAR)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
+            fun wrap(w: String) = if (w == "clamp") GLES30.GL_CLAMP_TO_EDGE else GLES30.GL_REPEAT
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, wrap(spec.optString("wrap_u", "repeat")))
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, wrap(spec.optString("wrap_v", "clamp")))
+            bmp.recycle()
+        }
+        decoded = null
+        texturesReady = true
+        return true
+    }
+
+    /** (Re)allocate the targets for a drawable of w x h. */
+    private fun allocate(w: Int, h: Int) {
+        if (w == drawW && h == drawH) return
+        drawW = w; drawH = h
+        for (t in targets) {
+            val nw: Int; val nh: Int; val nd: Int
+            if (t.size != null) { nw = t.size[0]; nh = t.size[1]; nd = if (t.is3d) t.size[2] else 1 }
+            else { nw = maxOf(1, (w * t.scale).toInt()); nh = maxOf(1, (h * t.scale).toInt()); nd = 1 }
+            if (t.tex != 0 && t.w == nw && t.h == nh && t.d == nd) continue
+            if (t.tex != 0) GLES30.glDeleteTextures(1, intArrayOf(t.tex), 0)
+            if (t.fbo != 0) GLES30.glDeleteFramebuffers(1, intArrayOf(t.fbo), 0)
+            t.w = nw; t.h = nh; t.d = nd
+            val ids = IntArray(1)
+            GLES30.glGenTextures(1, ids, 0); t.tex = ids[0]
+            GLES30.glGenFramebuffers(1, ids, 0); t.fbo = ids[0]
+            val half = t.half && halfFloat
+            val internal = if (half) GLES30.GL_RGBA16F else GLES30.GL_RGBA8
+            val type = if (half) GLES30.GL_HALF_FLOAT else GLES30.GL_UNSIGNED_BYTE
+            val kind = if (t.is3d) GLES30.GL_TEXTURE_3D else GLES30.GL_TEXTURE_2D
+            GLES30.glBindTexture(kind, t.tex)
+            if (t.is3d) GLES30.glTexImage3D(kind, 0, internal, nw, nh, nd, 0, GLES30.GL_RGBA, type, null)
+            else GLES30.glTexImage2D(kind, 0, internal, nw, nh, 0, GLES30.GL_RGBA, type, null)
+            GLES30.glTexParameteri(kind, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
+            GLES30.glTexParameteri(kind, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
+            GLES30.glTexParameteri(kind, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
+            GLES30.glTexParameteri(kind, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
+            if (t.is3d) GLES30.glTexParameteri(kind, GLES30.GL_TEXTURE_WRAP_R, GLES30.GL_CLAMP_TO_EDGE)
+            if (!t.is3d) {
+                GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, t.fbo)
+                GLES30.glFramebufferTexture2D(GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0,
+                                              GLES30.GL_TEXTURE_2D, t.tex, 0)
+            }
+        }
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+    }
+
+    /** What every pass gets. */
+    class Uniforms(val time: Float, val opacity: Float, val ink: FloatArray, val seed: Float,
+                   val seedPrev: Float, val seedMix: Float, val pixelScale: Float)
+
+    /**
+     * Draw one frame into the current surface (w x h). The backdrop until the
+     * textures are up and the bake is done; nothing at all if the scene failed.
+     */
+    fun draw(w: Int, h: Int, u: Uniforms, vbo: Int, screen: Int = 0) {
+        this.screen = screen
+        if (failed || !uploadTextures()) { clear(); return }
+        allocate(w, h)
+        if (!baked) {
+            for (s in once) {
+                val t = targets[s.output]
+                for (z in 0 until t.d) run(s, w, h, u, vbo, z)
+            }
+            baked = true
+        }
+        for (s in frame) run(s, w, h, u, vbo, 0)
+    }
+
+    /** Where the last pass draws: the window, or the post effect's input. */
+    private var screen = 0
+
+    private fun clear() {
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, screen)
+        GLES30.glClearColor(0f, 0f, 0f, 0f)
+        GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+    }
+
+    private fun run(s: Step, w: Int, h: Int, u: Uniforms, vbo: Int, slice: Int) {
+        val p = programs[s.program]
+        val out = if (s.output >= 0) targets[s.output] else null
+        val ow = out?.w ?: w; val oh = out?.h ?: h; val od = out?.d ?: 1
+        if (out == null) {
+            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, screen)
+        } else {
+            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, out.fbo)
+            if (out.is3d) GLES30.glFramebufferTextureLayer(GLES30.GL_FRAMEBUFFER,
+                GLES30.GL_COLOR_ATTACHMENT0, out.tex, 0, slice)
+        }
+        GLES30.glViewport(0, 0, ow, oh)
+        GLES30.glUseProgram(p.id)
+        val l = p.loc
+        if (l[0] >= 0) GLES30.glUniform2f(l[0], w.toFloat(), h.toFloat())
+        if (l[1] >= 0) GLES30.glUniform1f(l[1], u.time)
+        if (l[2] >= 0) GLES30.glUniform1f(l[2], u.opacity)
+        if (l[3] >= 0) GLES30.glUniform4fv(l[3], 1, u.ink, 0)
+        if (l[4] >= 0) GLES30.glUniform4fv(l[4], 1, backdrop, 0)
+        if (l[5] >= 0) GLES30.glUniform1f(l[5], u.seed)
+        if (l[6] >= 0) GLES30.glUniform1f(l[6], u.seedPrev)
+        if (l[7] >= 0) GLES30.glUniform1f(l[7], u.seedMix)
+        if (l[8] >= 0) GLES30.glUniform1f(l[8], u.pixelScale)
+        if (l[9] >= 0) GLES30.glUniform4fv(l[9], 1, s.params, 0)
+        if (l[10] >= 0) GLES30.glUniform4f(l[10], ow.toFloat(), oh.toFloat(), od.toFloat(), slice.toFloat())
+        val sizes = FloatArray(32)
+        for ((i, ref) in s.inputs.withIndex()) {
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE0 + i)
+            if (ref.first) {
+                GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, textures[ref.second])
+                sizes[i * 4] = textureSizes[ref.second][0].toFloat()
+                sizes[i * 4 + 1] = textureSizes[ref.second][1].toFloat()
+                sizes[i * 4 + 2] = 1f
+            } else {
+                val t = targets[ref.second]
+                GLES30.glBindTexture(if (t.is3d) GLES30.GL_TEXTURE_3D else GLES30.GL_TEXTURE_2D, t.tex)
+                sizes[i * 4] = t.w.toFloat(); sizes[i * 4 + 1] = t.h.toFloat(); sizes[i * 4 + 2] = t.d.toFloat()
+            }
+        }
+        if (l[11] >= 0) GLES30.glUniform4fv(l[11], 8, sizes, 0)
+        GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, vbo)
+        GLES30.glEnableVertexAttribArray(0)
+        GLES30.glVertexAttribPointer(0, 2, GLES30.GL_FLOAT, false, 0, 0)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
+        // Unbind the inputs, so the next pass may render into one of them.
+        for (i in s.inputs.indices) {
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE0 + i)
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, 0)
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_3D, 0)
+        }
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+    }
+
+    /** Free what this scene holds on the GPU. */
+    fun release() {
+        for (p in programs) GLES30.glDeleteProgram(p.id)
+        for (t in targets) {
+            if (t.tex != 0) GLES30.glDeleteTextures(1, intArrayOf(t.tex), 0)
+            if (t.fbo != 0) GLES30.glDeleteFramebuffers(1, intArrayOf(t.fbo), 0)
+        }
+        if (texturesReady && textures.isNotEmpty()) GLES30.glDeleteTextures(textures.size, textures, 0)
+        decoded?.forEach { it?.recycle() }
+    }
+}

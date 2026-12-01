@@ -265,6 +265,56 @@ lambda, which Kotlin bound to `onResize` (its implicit `it` fits
 
 ---
 
+### Shader backgrounds and post effects
+
+A theme's animated background (PuiKit `Shader`, capability `background_shader`)
+and post effect (`post_effects`) run in `BackgroundView.kt`: a `GLSurfaceView`
+(OpenGL ES 3) under the main window's `PocketView`, the size of the main window
+(it and the view share a `FrameLayout`; docked windows are outside it).
+
+- **Single-pass scenes** (Sci-Fi, Cyber, Shinagawa, the others in
+  `background_shaders`): the GLSL ES 3.00 program PuiKit sends - the web
+  backend's, `GLSL_PRELUDE` + `source_glsl` - with the web client's vertex
+  shader and uniforms.
+- **Picture scenes** (Earth, Blocks, Crystal, Pelagic: textures and passes):
+  PuiKit sends the resolved graph (`kind: "graph"`) and `ShaderGraph.kt` runs it
+  as Metal and Direct3D do - textures decoded off the GL thread (sRGB, mips,
+  wrap modes), half-float targets where the GPU renders to them (8-bit
+  otherwise, logged), the 3D target Crystal bakes written slice by slice,
+  then the frame passes, the last into the surface (or the effect's input).
+  The GLSL is PuiKit's translation of each scene's HLSL (`glsl_from_hlsl`, done
+  on the device and cached); one HLSL line in Crystal was spelled
+  componentwise for it. `seed` / `seed_prev` / `seed_mix` follow PuiKit's
+  `SceneSeed` (fresh on set, a new one blended in over 6 s when the app is used
+  again after parking).
+- **Post effects**: the web client's CRT pass. The `PocketView` draws each frame
+  into a bitmap (`capture`, three in turn) and shows nothing (it still takes the
+  input); the background renders into an offscreen texture and the pass
+  composites the two onto the surface, which is full size under an effect
+  while the background alone renders small. `drop_shadow` is no composite: the
+  `PocketView`'s text paint gets the macOS shadow (`textShadow`), so the
+  picture themes, whose effect is only that, composite nothing.
+- **Transparency**: with a background the `PocketView` clears to transparent
+  (PuiKit's `has_wallpaper` drops the reveal panes' fills, as on the web).
+- **Rest**: the desktop backends' rules - 15 s without input (any key, button or
+  touch on any of the app's windows: `PocketView.onUserInput`), then a "freeze"
+  scene coasts to a stop over 40 s and a "fade" scene dissolves (opacity x
+  presence) at full speed; input ramps back over 15 s; reduced motion freezes;
+  the effect's roll and flicker stop too. Parked, the Choreographer loop stops
+  and only a UI change draws; `onStop` pauses the surface.
+- **Cost**: the background renders at most 1.5 px/dp unless the scene names a
+  `pixel_density`, and at most 60 fps unless it names a `frame_rate`.
+- **Testing**: `--ef bg_time T --ef bg_seed S` holds the scene at one frame,
+  to compare with a Metal render of the same time and seed
+  (`MetalBackground.render_to_texture`).
+
+Checked on the API 36 emulator: every built-in background compiles and moves;
+Earth, Blocks, Crystal and Pelagic at a held time and seed match the Metal
+render of the same frame; Sci-Fi and Cyber show their glow over the UI, and the
+cursor moves under it; Segment LCD and the picture themes draw the text shadow;
+a scene and an effect both park after ~55 s idle (CPU 0%) and wake on a key;
+switching themes at runtime turns the capture on and off.
+
 ## 4. Input
 
 - **Gamepad: position first, then meaning.** Which letter sits where is not

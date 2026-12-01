@@ -319,7 +319,8 @@ static inline float rockTex(float3 p, VOL_PARAMS) {
 static inline float cryField(float3 p, int oct, VOL_PARAMS) {
     if (oct < 6) {
         float3 uvw = (p - RB_MIN) / RB_SIZE;
-        if (all(uvw > 0.0) && all(uvw < 1.0)) {
+        // Componentwise, not all(uvw > 0.0): GLSL ES has no scalar-vector compare
+        if (min(uvw.x, min(uvw.y, uvw.z)) > 0.0 && max(uvw.x, max(uvw.y, uvw.z)) < 1.0) {
             float v = VOL_SAMPLE(uvw).g;
             if (v > 0.04) return v - 0.02;
         }
@@ -905,7 +906,8 @@ float rockTex(float3 p, VOL_PARAMS) {
 float cryField(float3 p, int oct, VOL_PARAMS) {
     if (oct < 6) {
         float3 uvw = (p - RB_MIN) / RB_SIZE;
-        if (all(uvw > 0.0) && all(uvw < 1.0)) {
+        // Componentwise, not all(uvw > 0.0): GLSL ES has no scalar-vector compare
+        if (min(uvw.x, min(uvw.y, uvw.z)) > 0.0 && max(uvw.x, max(uvw.y, uvw.z)) < 1.0) {
             float v = VOL_SAMPLE(uvw).g;
             if (v > 0.04) return v - 0.02;
         }

@@ -142,6 +142,8 @@ UI ツールキット自身の `cube`（回転するワイヤーフレーム）�
 
 アニメーションには macOS または Windows の**デスクトップモード**が必要です。ターミナルには描画するピクセルがないので、`animation` キーは無視され、テーマの単色の背景になります。使える GPU シェーダーのない、まれなデスクトップ環境でも同じです。`earth`、`blocks`、`crystal`、`pelagic` は厳密な意味でのデスクトップモードが必要で、ブラウザー（Web）モードでは単色の背景になります。
 
+Android の [XeFM Pocket](XEFM_POCKET_FEATURE.ja.md) では、`earth`、`blocks`、`crystal`、`pelagic` も含めてすべての場面が動き、画面効果も描かれます。場面は画面より低い解像度で描き、使っていないときはデスクトップと同じように消えるか止まります。
+
 ### 有効にする
 
 アニメーションはテーマごとに選びます。内蔵のテーマでは、**Sci-Fi** に starfield、**Cyber** に hologram、**Shinagawa** に wave、**Earth** に earth、**Blocks** に blocks、**Crystal** に crystal、**Pelagic** に pelagic が付いています。**表示 → テーマ**（View → Theme）から選んでください。

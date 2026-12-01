@@ -237,6 +237,11 @@ with no usable GPU shader support. `earth`, `blocks`, `crystal` and `pelagic` al
 need desktop mode in the strict sense: the browser (web) mode shows the plain
 background for them.
 
+[XeFM Pocket](XEFM_POCKET_FEATURE.md) on Android runs every scene, `earth`,
+`blocks`, `crystal` and `pelagic` included, and the screen effects too. It draws
+the scenes at a lower resolution than the screen, and fades or stops them when
+you're not using it, as the desktop does.
+
 ### Turning one on
 
 Animations are chosen per theme. Among the built-in themes, **Sci-Fi** ships with

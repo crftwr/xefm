@@ -109,6 +109,13 @@ on the device - its folder, or a `.zip` of one - but not a `github:` or
 Your `config.py` runs as on the desktop. XeFM Pocket itself is updated as an
 app, so it has no **Check for Updates** either.
 
+## Themes
+
+Every theme looks as it does on the desktop: its colors, its animated
+background behind the panes (Earth, Blocks, Crystal and Pelagic included), and
+its screen effects - the glow of Sci-Fi and Cyber, the text shadow of the
+picture themes ([Background animations](COLOR_SCHEMES_FEATURE.md#background-animations)).
+
 ## About and licenses
 
 Run `about` from the command palette for XeFM's version; its **Third-party

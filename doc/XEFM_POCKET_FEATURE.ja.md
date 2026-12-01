@@ -55,6 +55,10 @@ XeFM は最初の起動時に **すべてのファイルへのアクセス** を
 
 XeFM Pocket はコードをダウンロードしません。**拡張機能をインストール**（Install Extension）は、端末上にあるパッケージ（そのフォルダか、それを固めた `.zip`）からはインストールできますが、`github:` や `https://` のソースからはできません。**拡張機能の更新を確認**（Check for Extension Updates）と **Python パッケージを同期**（Sync Python Packages）はありません（[Python パッケージ](PYTHON_PACKAGES_FEATURE.ja.md)）。`config.py` はデスクトップと同じように動きます。XeFM Pocket 自体はアプリとして更新されるので、**アップデートを確認**（Check for Updates）もありません。
 
+## テーマ
+
+どのテーマもデスクトップと同じ見た目になります。色、ペインの背後で動く背景アニメーション（Earth、Blocks、Crystal、Pelagic も含む）、画面効果（Sci-Fi や Cyber の光のにじみ、絵のテーマの文字の影）が描かれます（[背景アニメーション](COLOR_SCHEMES_FEATURE.ja.md#背景アニメーション)）。
+
 ## バージョンとライセンス
 
 コマンドパレットから `about` を実行すると、XeFM のバージョンが表示されます。その **Third-party notices** のリンクから、アプリに同梱しているすべてのもののライセンスを開けます（[About ダイアログ](HELP_DIALOG_FEATURE.ja.md#about-ダイアログ)）。
