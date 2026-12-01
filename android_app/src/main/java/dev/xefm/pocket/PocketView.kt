@@ -38,7 +38,9 @@ class PocketView(context: Context, private val windowName: String) : View(contex
     /** Called on the first frame drawn (startup measurement). */
     var onFirstFrame: (() -> Unit)? = null
 
-    private val density = resources.displayMetrics.density
+    /** Read on every use: the activity can move to another screen (another
+     *  density) without being made again. */
+    private val density get() = resources.displayMetrics.density
 
     @Volatile private var frame: JSONObject? = null
     @Volatile private var fontDir: String? = null
@@ -101,6 +103,14 @@ class PocketView(context: Context, private val windowName: String) : View(contex
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         if (fontDir != null) sendResize()
+    }
+
+    /** Moved to a screen of another density: the same pixels are another
+     *  size in dp. */
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration?) {
+        super.onConfigurationChanged(newConfig)
+        if (fontDir != null) sendResize()
+        invalidate()
     }
 
     private fun send(obj: JSONObject) {
