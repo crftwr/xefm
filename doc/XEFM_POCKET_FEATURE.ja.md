@@ -51,6 +51,10 @@ XeFM は最初の起動時に **すべてのファイルへのアクセス** を
 
 `ssh://host/path` のペインとターミナルの `ssh` は、デスクトップと同じように使えます。アプリに同梱の OpenSSH と、アプリ専用の `~/.ssh` にある鍵とホストを使います。操作パネルの **ホスト**（Hosts）のページにはホストの一覧が表示され、**SSH 鍵**（SSH Key）でサーバーに追加する公開鍵を表示できます（なければ作成します）。同じホストへの接続はペインとターミナルで 1 本を共有するので、閲覧中のサーバーのシェルをすぐに開けます。
 
+## 拡張機能と更新
+
+XeFM Pocket はコードをダウンロードしません。**拡張機能をインストール**（Install Extension）は、端末上にあるパッケージ（そのフォルダか、それを固めた `.zip`）からはインストールできますが、`github:` や `https://` のソースからはできません。**拡張機能の更新を確認**（Check for Extension Updates）と **Python パッケージを同期**（Sync Python Packages）はありません（[Python パッケージ](PYTHON_PACKAGES_FEATURE.ja.md)）。`config.py` はデスクトップと同じように動きます。XeFM Pocket 自体はアプリとして更新されるので、**アップデートを確認**（Check for Updates）もありません。
+
 ## バージョンとライセンス
 
 コマンドパレットから `about` を実行すると、XeFM のバージョンが表示されます。その **Third-party notices** のリンクから、アプリに同梱しているすべてのもののライセンスを開けます（[About ダイアログ](HELP_DIALOG_FEATURE.ja.md#about-ダイアログ)）。

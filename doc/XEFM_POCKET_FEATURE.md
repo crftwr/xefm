@@ -100,6 +100,15 @@ public key (**SSH Key**, made for you if there is none) to add to a server.
 One connection per host is shared by the pane and the terminal, so a shell on a
 server you are browsing opens at once.
 
+## Extensions and updates
+
+XeFM Pocket downloads no code. **Install Extension** takes a package already
+on the device - its folder, or a `.zip` of one - but not a `github:` or
+`https://` source; there is no **Check for Extension Updates** and no
+**Sync Python Packages** ([Python packages](PYTHON_PACKAGES_FEATURE.md)).
+Your `config.py` runs as on the desktop. XeFM Pocket itself is updated as an
+app, so it has no **Check for Updates** either.
+
 ## About and licenses
 
 Run `about` from the command palette for XeFM's version; its **Third-party

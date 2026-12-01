@@ -2637,6 +2637,13 @@ class XeFMApp:
         ``asker`` is named in it. A package refused for ``done`` is reported to
         it rather than in a message box."""
         from xefm import extensions as _ext
+        if source.startswith(("github:", "https://")) and not updates.fetches_code():
+            message = _tr.message("log.fetch_extension.xefm_pocket_installs_extensions_only_fro",
+                                  source=source)
+            self.log_info(message)
+            if done is not None:
+                done({"status": "refused", "message": message})
+            return
         if self._ext_fetch_busy:
             self.log_info(_tr.message("log.fetch_extension.install_extension_is_already_fetching_a"))
             if done is not None:
@@ -2774,6 +2781,9 @@ class XeFMApp:
         XeFM never looks on its own (#676). What it finds is offered in a
         dialog; Upgrade installs through the same check an install runs."""
         from xefm import extensions as _ext
+        if not updates.fetches_code():
+            self.log_info(_tr.message("log.check_extension_updates.xefm_pocket_does_not_look_for_extension_"))
+            return
         if self._ext_updates_busy:
             self.log_info(_tr.message("log.check_extension_updates.check_for_extension_updates_is_already_r"))
             return
@@ -2906,6 +2916,9 @@ class XeFMApp:
         can take minutes. Its output streams into the log as it comes; the
         outcome is reported, and the config reloaded, by the pump."""
         from xefm import python_packages
+        if not updates.fetches_code():
+            self.log_info(_tr.message("log.sync_python_packages.xefm_pocket_cannot_install_python_packag"))
+            return
         if self._python_packages_syncing:
             self.log_info(_tr.message("log.sync_python_packages.sync_python_packages_is_already_running"))
             return
@@ -5406,6 +5419,7 @@ class XeFMApp:
         # Shortcut hints are derived from the live keymap (§2.3) so menu labels
         # track user rebindings instead of drifting from hardcoded strings.
         sc = self._menu_shortcut
+        fetches_code = updates.fetches_code()
         from xefm import screen_layout
         sort_menu = self._sort_menu()
 
@@ -5601,16 +5615,21 @@ class XeFMApp:
                 SEPARATOR,
                 MenuItem(_tr.menu("tools.advanced.extensions"), on_select=self.show_extensions,
                          shortcut=sc("extensions")),
-                MenuItem(_tr.menu("tools.advanced.check_for_extension_updates"),
-                         on_select=self.check_extension_updates,
-                         when=lambda: not self._ext_updates_busy,
-                         shortcut=sc("check_extension_updates")),
+                # XeFM Pocket fetches no code (updates.fetches_code): no
+                # online upgrade, no pip; a package on the device installs.
+                *([MenuItem(_tr.menu("tools.advanced.check_for_extension_updates"),
+                            on_select=self.check_extension_updates,
+                            when=lambda: not self._ext_updates_busy,
+                            shortcut=sc("check_extension_updates"))]
+                  if fetches_code else []),
                 MenuItem(_tr.menu("tools.advanced.install_extension"), on_select=self.install_extension,
                          when=("files", lambda: not self._ext_fetch_busy),
                          shortcut=sc("install_extension")),
-                MenuItem(_tr.menu("tools.advanced.sync_python_packages"), on_select=self.sync_python_packages,
-                         when=lambda: not self._python_packages_syncing,
-                         shortcut=sc("sync_python_packages")),
+                *([MenuItem(_tr.menu("tools.advanced.sync_python_packages"),
+                            on_select=self.sync_python_packages,
+                            when=lambda: not self._python_packages_syncing,
+                            shortcut=sc("sync_python_packages"))]
+                  if fetches_code else []),
             )),
             title=_tr.menu("tools"),
         )
@@ -16125,7 +16144,10 @@ class XeFMApp:
         """Ask PyPI for a newer XeFM, on a worker thread, and say what to do
         about it. Only when the user asks: XeFM never looks on its own."""
         if not updates.offers_update_check():
-            self.log_info(_tr.message("log.check_for_updates.the_microsoft_store_keeps_this_xefm_up_t"))
+            if updates.install_kind() == "android":
+                self.log_info(_tr.message("log.check_for_updates.xefm_pocket_is_updated_as_an_app_not_by_"))
+            else:
+                self.log_info(_tr.message("log.check_for_updates.the_microsoft_store_keeps_this_xefm_up_t"))
             return
         if self._update_check_busy:
             self.log_info(_tr.message("log.check_for_updates.check_for_updates_is_already_running"))
