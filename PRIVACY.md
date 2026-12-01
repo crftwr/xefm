@@ -1,9 +1,11 @@
 # XeFM Privacy Policy
 
-**Last updated: November 25, 2026**
+**Last updated: December 1, 2026**
 
-XeFM is a dual-pane file manager that runs entirely on your own computer. It has no
-user accounts, no advertising, and no analytics or telemetry of any kind.
+XeFM is a dual-pane file manager that runs entirely on your own computer - or, as
+XeFM Pocket, on your own Android device. It has no user accounts, no advertising, and
+no analytics or telemetry of any kind. This policy covers both; what differs on
+Android is in [XeFM Pocket (Android)](#xefm-pocket-android).
 
 **The developer of XeFM does not collect, receive, store, or transmit any of your
 personal information.**
@@ -78,6 +80,38 @@ XeFM can launch other applications — an editor, a viewer, a terminal — accor
 the file associations and programs you configure. When it does, it passes the relevant
 file paths to that program. Anything that program then does with your data is covered
 by its own privacy policy, not this one.
+
+## XeFM Pocket (Android)
+
+XeFM Pocket is the same XeFM, and everything above applies to it, with these
+differences.
+
+**Where it keeps its data.** Its settings, session state and SSH files are kept in the
+app's own private storage on your device, which no other app can read: what is
+`~/.xefm` above, and its own `~/.ssh` (the SSH keys you create in the app and the
+hosts you add). Uninstalling the app, or clearing its storage in Android's settings,
+deletes them. Your files in shared storage are not touched by either.
+
+**Permissions it asks for, and what for.**
+
+| Permission | Why |
+|------------|-----|
+| All files access | To browse and manage the files and folders you choose anywhere in shared storage, as a file manager does. It is used only for what you do in the app. If you refuse it, XeFM Pocket works within its own storage. |
+| Notifications | To tell you when a copy or another job you started finishes while the app is out of sight. |
+| Foreground service (data sync) | To keep a copy or a transfer you started running when you switch away; its notification says what is running. |
+| Network access | Only for the connections listed below that you ask for. |
+| Reorder tasks | To keep the keyboard and gamepad on the file panes after a window opens on the other screen of a dual-screen device. |
+
+**Network connections.** XeFM Pocket connects to the internet only for an SSH or SFTP
+connection to a host you named, using the OpenSSH that comes with the app. It does
+not check for updates (the app store updates it), does not download extensions or
+Python packages, and has no Amazon S3 support. The Help menu's links open your
+browser, as above. A terminal session runs the commands you type, and what they do
+on the network is up to them.
+
+**Other apps and the clipboard.** When you open or share a file with another app,
+Android passes that app access to that one file. When you copy text, it goes to
+Android's clipboard, where other apps can read it as with any copy on your device.
 
 ## Sharing and selling of data
 
