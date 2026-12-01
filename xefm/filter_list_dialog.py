@@ -759,6 +759,16 @@ class FilterListDialog(FocusContainer, Widget):
         return True  # modal: swallow everything else
 
 
+def _filter_list_size(sw: float, sh: float) -> "tuple[float, float]":
+    """A picker's size in a window of ``sw`` x ``sh`` base units. Its height
+    follows the window, not the item count: a short list still opens at a
+    comfortable, consistent size (empty rows show below) rather than a stubby
+    box that snaps to however many items it happens to hold."""
+    w = min(sw, max(36.0, min(sw * 0.6, 72.0)))
+    h = min(sh, max(8.0, sh * 0.6))
+    return w, h
+
+
 def show_filter_list(
     panel: Any,
     items: Sequence[Any],
@@ -846,20 +856,24 @@ def show_filter_list(
         placeholder=placeholder, field_label=field_label,
     )
     sw, sh = panel.backend.size_units
-    w = max(36.0, min(sw * 0.6, 72.0))
-    # Height follows the window, not the item count: a short list still opens at a
-    # comfortable, consistent size (empty rows show below) rather than a stubby box
-    # that snaps to however many items it happens to hold.
-    h = max(8.0, sh * 0.6)
+    w, h = _filter_list_size(sw, sh)
     hints: dict[str, Any] = {"shadow": True, "w": w, "h": h}
+    reflow = None
     if region is not None:
         # Anchor over the pane, but a bit wider than it for comfort (still
         # centered on the pane's center, so it leans over its target pane).
         w, x = pane_anchored_box(w, sw, region)
         hints["w"] = w
         hints["x"] = x
+    else:
+        # Centered, it follows the window: one that shrinks while the dialog
+        # is open - XeFM Pocket's control panel growing a keyboard under the
+        # palette - leaves it the same share of what is left, whole and in view.
+        def reflow(sw: float, sh: float) -> Rect:
+            fw, fh = _filter_list_size(sw, sh)
+            return Rect((sw - fw) / 2, (sh - fh) / 2, fw, fh)
     dialog._panel = panel
-    panel.push_layer(dialog, z=z, hints=hints)
+    panel.push_layer(dialog, z=z, hints=hints, reflow=reflow)
     animate_open(panel, dialog)
     dialog._start_load_more()
     return dialog
