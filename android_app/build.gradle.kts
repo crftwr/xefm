@@ -1,10 +1,22 @@
 // Build with build.sh, which stages what this file reads from build/ first:
 //   build/stage/jniLibs/<abi>/  the native programs and libraries (stage_native.sh)
 //   build/stage/python/         the xefm and puikit packages
+import java.util.Properties
+
 plugins {
     id("com.android.application") version "8.13.2"
     id("org.jetbrains.kotlin.android") version "2.4.21"
     id("com.chaquo.python") version "17.2.0"
+}
+
+// The release signing key: a properties file kept out of the repository
+// (storeFile, storePassword, keyAlias, keyPassword), android_app/keystore.properties
+// or the file POCKET_KEYSTORE_PROPERTIES names. Without one, a release build
+// comes out unsigned. storeFile is relative to the properties file.
+val keystoreProperties: File = System.getenv("POCKET_KEYSTORE_PROPERTIES")?.let { file(it) }
+    ?: file("keystore.properties")
+val releaseKey: Properties? = keystoreProperties.takeIf { it.isFile }?.let { f ->
+    Properties().apply { f.inputStream().use { load(it) } }
 }
 
 android {
@@ -14,9 +26,26 @@ android {
         applicationId = "dev.xefm.pocket"
         minSdk = 29  // Typeface.CustomFallbackBuilder
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1"
+        // gradle.properties; Google Play takes each upload only with a
+        // versionCode higher than the last.
+        versionCode = (findProperty("pocketVersionCode") as String).toInt()
+        versionName = findProperty("pocketVersionName") as String
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+    }
+    signingConfigs {
+        if (releaseKey != null) {
+            create("release") {
+                storeFile = keystoreProperties.parentFile.resolve(releaseKey.getProperty("storeFile"))
+                storePassword = releaseKey.getProperty("storePassword")
+                keyAlias = releaseKey.getProperty("keyAlias")
+                keyPassword = releaseKey.getProperty("keyPassword")
+            }
+        }
+    }
+    buildTypes {
+        getByName("release") {
+            if (releaseKey != null) signingConfig = signingConfigs.getByName("release")
+        }
     }
     sourceSets {
         getByName("main") {

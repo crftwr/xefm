@@ -15,6 +15,8 @@ where the ``xefm`` package sits, never asked of the user:
 - ``formula`` / ``pipx`` / ``uv`` / ``pip`` - an installed distribution; the
   new version is one command.
 - ``source`` - a checkout (the package's parent holds ``pyproject.toml``).
+- ``android`` - XeFM Pocket, an Android app: updated as an app, and it fetches
+  no code (:func:`fetches_code`).
 
 **Check for Updates** reads PyPI's JSON for ``xefm`` - every channel publishes
 the same version there first - on a worker thread, and only when the user asks:
@@ -77,6 +79,8 @@ def install_kind(package_dir: str | None = None, platform: str | None = None,
         package_dir = os.path.realpath(os.path.dirname(os.path.abspath(__file__)))
     if platform is None:
         platform = sys.platform
+    if platform == "android":
+        return "android"
     path = package_dir.replace("\\", "/")
     if "/WindowsApps/" in path:
         return "msix"
@@ -102,8 +106,18 @@ def install_kind(package_dir: str | None = None, platform: str | None = None,
 
 
 def offers_update_check(kind: str | None = None) -> bool:
-    """Whether Help offers Check for Updates: not where the Store updates XeFM."""
-    return (kind or install_kind()) != "msix"
+    """Whether Help offers Check for Updates: not where a store updates XeFM
+    (the Microsoft Store; XeFM Pocket, updated as an Android app)."""
+    return (kind or install_kind()) not in ("msix", "android")
+
+
+def fetches_code(kind: str | None = None) -> bool:
+    """Whether XeFM may download code to run: extension packages from GitHub
+    or a URL, their upgrades, Python packages. Not XeFM Pocket: Google Play
+    forbids an app to download executable code
+    (doc/dev/ANDROID_PLAY_RELEASE_SYSTEM.md section 6). A package the user put
+    on the device - a folder or a .zip - still installs, and config.py runs."""
+    return (kind or install_kind()) != "android"
 
 
 # --- versions ---------------------------------------------------------------

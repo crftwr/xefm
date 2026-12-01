@@ -84,5 +84,28 @@ def test_the_app_hands_the_backend_the_same_modifiers(tmp_path):
         app._apply_keymap_preset()
         assert backend.gamepad.modifiers == ("l2", "r2")
         assert app.keys.get_keys_for_action("go_back")[0][-1] == "L2-DPAD_LEFT"
+        assert backend.gamepad.position("a") == "south"
+        app.config.GAMEPAD_LAYOUT = "a-right"
+        app._apply_keymap_preset()
+        assert backend.gamepad.position("a") == "east"
+        assert backend.gamepad.position("b") == "south"
+        assert backend.gamepad.modifiers == ("l2", "r2")
     finally:
         backend.close()
+
+
+def test_layout_is_a_bottom_unless_set():
+    assert gamepad.layout(SimpleNamespace()) == "a-bottom"
+    assert gamepad.layout(SimpleNamespace(GAMEPAD_LAYOUT="A-Right")) == "a-right"
+
+
+def test_a_wrong_layout_warns_and_keeps_a_bottom(caplog):
+    with caplog.at_level("WARNING"):
+        assert gamepad.layout(SimpleNamespace(GAMEPAD_LAYOUT="nintendo")) == "a-bottom"
+    assert "GAMEPAD_LAYOUT" in caplog.text
+
+
+def test_each_layout_places_every_face_button_once():
+    for table in gamepad.LAYOUTS.values():
+        assert sorted(table) == ["a", "b", "x", "y"]
+        assert sorted(table.values()) == ["east", "north", "south", "west"]

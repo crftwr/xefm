@@ -2637,6 +2637,13 @@ class XeFMApp:
         ``asker`` is named in it. A package refused for ``done`` is reported to
         it rather than in a message box."""
         from xefm import extensions as _ext
+        if source.startswith(("github:", "https://")) and not updates.fetches_code():
+            message = _tr.message("log.fetch_extension.xefm_pocket_installs_extensions_only_fro",
+                                  source=source)
+            self.log_info(message)
+            if done is not None:
+                done({"status": "refused", "message": message})
+            return
         if self._ext_fetch_busy:
             self.log_info(_tr.message("log.fetch_extension.install_extension_is_already_fetching_a"))
             if done is not None:
@@ -2774,6 +2781,9 @@ class XeFMApp:
         XeFM never looks on its own (#676). What it finds is offered in a
         dialog; Upgrade installs through the same check an install runs."""
         from xefm import extensions as _ext
+        if not updates.fetches_code():
+            self.log_info(_tr.message("log.check_extension_updates.xefm_pocket_does_not_look_for_extension_"))
+            return
         if self._ext_updates_busy:
             self.log_info(_tr.message("log.check_extension_updates.check_for_extension_updates_is_already_r"))
             return
@@ -2906,6 +2916,9 @@ class XeFMApp:
         can take minutes. Its output streams into the log as it comes; the
         outcome is reported, and the config reloaded, by the pump."""
         from xefm import python_packages
+        if not updates.fetches_code():
+            self.log_info(_tr.message("log.sync_python_packages.xefm_pocket_cannot_install_python_packag"))
+            return
         if self._python_packages_syncing:
             self.log_info(_tr.message("log.sync_python_packages.sync_python_packages_is_already_running"))
             return
@@ -4567,6 +4580,7 @@ class XeFMApp:
                 "report_issue": (self.report_issue, False),
                 "check_for_updates": (self.check_for_updates, False),
                 "about": (self.show_about, False),
+                "choose_screens": (self.choose_screens, False),
                 # --- file operations ---
                 "create_directory": (self.create_directory, False),
                 "create_file": (self.create_file, False),
@@ -5405,6 +5419,8 @@ class XeFMApp:
         # Shortcut hints are derived from the live keymap (§2.3) so menu labels
         # track user rebindings instead of drifting from hardcoded strings.
         sc = self._menu_shortcut
+        fetches_code = updates.fetches_code()
+        from xefm import screen_layout
         sort_menu = self._sort_menu()
 
         tabs_open = lambda: len(self.pm.tabs[self.pm.active_pane]) > 1  # noqa: E731
@@ -5599,16 +5615,21 @@ class XeFMApp:
                 SEPARATOR,
                 MenuItem(_tr.menu("tools.advanced.extensions"), on_select=self.show_extensions,
                          shortcut=sc("extensions")),
-                MenuItem(_tr.menu("tools.advanced.check_for_extension_updates"),
-                         on_select=self.check_extension_updates,
-                         when=lambda: not self._ext_updates_busy,
-                         shortcut=sc("check_extension_updates")),
+                # XeFM Pocket fetches no code (updates.fetches_code): no
+                # online upgrade, no pip; a package on the device installs.
+                *([MenuItem(_tr.menu("tools.advanced.check_for_extension_updates"),
+                            on_select=self.check_extension_updates,
+                            when=lambda: not self._ext_updates_busy,
+                            shortcut=sc("check_extension_updates"))]
+                  if fetches_code else []),
                 MenuItem(_tr.menu("tools.advanced.install_extension"), on_select=self.install_extension,
                          when=("files", lambda: not self._ext_fetch_busy),
                          shortcut=sc("install_extension")),
-                MenuItem(_tr.menu("tools.advanced.sync_python_packages"), on_select=self.sync_python_packages,
-                         when=lambda: not self._python_packages_syncing,
-                         shortcut=sc("sync_python_packages")),
+                *([MenuItem(_tr.menu("tools.advanced.sync_python_packages"),
+                            on_select=self.sync_python_packages,
+                            when=lambda: not self._python_packages_syncing,
+                            shortcut=sc("sync_python_packages"))]
+                  if fetches_code else []),
             )),
             title=_tr.menu("tools"),
         )
@@ -5668,6 +5689,11 @@ class XeFMApp:
             SEPARATOR,
             MenuItem(_tr.menu("view.theme"), submenu=self._theme_menu(sc), when="always"),
             *self._font_size_menu(sc),
+            # A dual-screen device's: which screen holds the files, and
+            # whether the other is XeFM's or another app's.
+            *([MenuItem(_tr.menu("view.screens"), on_select=lambda: self._menu("choose_screens"),
+                        shortcut=sc("choose_screens"), when="always")]
+              if screen_layout.available(self.backend) else []),
             SEPARATOR,
             MenuItem(_tr.menu("view.quick_view"), on_select=lambda: self._menu("quick_view"),
                      checked=lambda: self._quick_view is not None,
@@ -8025,12 +8051,14 @@ class XeFMApp:
         self._keymap_preset = keymap_presets.resolve(self.config, chosen)
         keymap_presets.apply(self.config, self._keymap_preset)
         self.keys = KeyBindings(self.config.KEY_BINDINGS)
-        # The backend reads the pad with the same modifiers (GAMEPAD_MODIFIERS);
-        # a PuiKit before 1.38 has no set_gamepad and keeps L1 / R1.
+        # The backend reads the pad with the same modifiers (GAMEPAD_MODIFIERS)
+        # and face-button layout (GAMEPAD_LAYOUT); a PuiKit before 1.38 has no
+        # set_gamepad and keeps L1 / R1 and A at the bottom.
         set_gamepad = getattr(self.backend, "set_gamepad", None)
         if set_gamepad is not None:
             set_gamepad(modifiers=tuple(m.lower() for m in
-                                        _gamepad_keys.modifiers(self.config, warn=False)))
+                                        _gamepad_keys.modifiers(self.config, warn=False)),
+                        layout=_gamepad_keys.LAYOUTS[_gamepad_keys.layout(self.config)])
         config_manager._key_bindings = None
 
     def _rebuild_keymap(self) -> None:
@@ -15326,6 +15354,7 @@ class XeFMApp:
             ("increase_font_size", _ids.action("help.increase_font_size")),
             ("decrease_font_size", _ids.action("help.decrease_font_size")),
             ("reset_font_size", _ids.action("help.reset_font_size")),
+            ("choose_screens", _ids.action("help.choose_screens")),
             ("sort", _ids.action("help.sort")),
             ("quick_sort_name", _ids.action("help.quick_sort_name")),
             ("quick_sort_size", _ids.action("help.quick_sort_size")),
@@ -15563,7 +15592,9 @@ class XeFMApp:
         if transient:
             self.on_event(Event(EventType.KEY, key="escape"))
         else:
-            self.backend.hide_main_window()
+            # PuiKit 1.39's main_window; before it, the Backend's own call.
+            main = getattr(self.backend, "main_window", None)
+            (main.hide if main is not None else self.backend.hide_main_window)()
 
     def _apply_main_layout(self) -> None:
         """Lay the main window out: the menu bar, the tab strip, the panes
@@ -15659,7 +15690,8 @@ class XeFMApp:
         if task.id not in self._work_tokens:
             return
         backend.end_background_work(self._work_tokens.pop(task.id))
-        if backend.is_main_window_visible():
+        main = getattr(backend, "main_window", None)   # PuiKit 1.39
+        if (main.is_visible() if main is not None else backend.is_main_window_visible()):
             return
         from xefm.task import TaskStatus
         outcome = {TaskStatus.FAILED: _ids.label("notify.task.failed"),
@@ -16022,6 +16054,25 @@ class XeFMApp:
             raw = machine if machine is not None else platform.machine()
         return XeFMApp._ARCH_NAMES.get(raw.lower(), raw)
 
+    def choose_screens(self) -> None:
+        """On a device with two screens: which one holds the files, and
+        whether the other holds the control panel or is left to other apps
+        (xefm/screen_layout.py). The chooser shows on both screens."""
+        from xefm import screen_layout
+        if not screen_layout.choose(self, self._apply_screens):
+            self.log_info(_tr.message("log.choose_screens.only_one_screen"))
+
+    def _apply_screens(self, main: str, dual: bool) -> None:
+        """A choice from the chooser: kept, then the panes moved (the control
+        panel follows the screens' report) or, on the same screen, the panel
+        opened again docked or on the other screen."""
+        from xefm import screen_layout
+        screen_layout.save(self, main, dual)
+        if not screen_layout.place_main(self):
+            panel = getattr(self, "_control_panel", None)
+            if panel is not None:
+                panel.reopen()
+
     def show_about(self) -> None:
         """The About box.
 
@@ -16093,7 +16144,10 @@ class XeFMApp:
         """Ask PyPI for a newer XeFM, on a worker thread, and say what to do
         about it. Only when the user asks: XeFM never looks on its own."""
         if not updates.offers_update_check():
-            self.log_info(_tr.message("log.check_for_updates.the_microsoft_store_keeps_this_xefm_up_t"))
+            if updates.install_kind() == "android":
+                self.log_info(_tr.message("log.check_for_updates.xefm_pocket_is_updated_as_an_app_not_by_"))
+            else:
+                self.log_info(_tr.message("log.check_for_updates.the_microsoft_store_keeps_this_xefm_up_t"))
             return
         if self._update_check_busy:
             self.log_info(_tr.message("log.check_for_updates.check_for_updates_is_already_running"))
@@ -16630,7 +16684,10 @@ class XeFMApp:
         self.panel.render()
         # The control panel (CONTROL_PANEL): a second window of touch controls,
         # opened against the drawn main window so it can follow its repaints.
-        from xefm import control_panel
+        from xefm import control_panel, screen_layout
+        # Two screens: the panes to the one chosen (or the larger) first, so
+        # the control panel opens on the other.
+        screen_layout.place_main(self)
         self._control_panel = None
         if control_panel.wanted(self.config, self.backend.capabilities):
             panel = control_panel.ControlPanel(self)

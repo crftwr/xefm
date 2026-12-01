@@ -676,6 +676,7 @@ _FILER_ACTIONS = [
     _a("report_issue", FILER),
     _a("check_for_updates", FILER),
     _a("about", FILER),
+    _a("choose_screens", FILER),
 ]
 
 _TEXT_VIEWER_ACTIONS = [

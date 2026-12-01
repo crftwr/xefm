@@ -67,6 +67,9 @@ Thumbs.db
 android_app/.gradle/
 android_app/.kotlin/
 android_app/local.properties
+android_app/keystore.properties
+*.jks
+*.keystore
 !android_app/resources/wheels/
 
 # Windows app bundle build artifacts

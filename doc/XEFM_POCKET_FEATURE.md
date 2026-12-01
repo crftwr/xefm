@@ -12,10 +12,23 @@ It is in development: there is no published app yet.
 
 ## Two screens
 
-The top screen shows what you are working on - the two panes, a terminal, an
+One screen shows what you are working on - the two panes, a terminal, an
 agent's conversation - with a thin status line: the screen and its folder. The
-bottom screen is the control panel: the window's tabs (the file manager and
-each session), and under them the pages for what is on top, swiped or tapped.
+other is the control panel: the window's tabs (the file manager and each
+session), and under them the pages for what is on the main screen, swiped or
+tapped. At first the panes take the larger screen.
+
+**View > Screens…** (`choose_screens`) changes that. It puts the same
+buttons on both screens, so the screen you press one on is the one you mean:
+
+- **Files Here** - the panes move to this screen and the control panel to
+  the other.
+- **Only This Screen** - XeFM keeps to this screen, the control panel under
+  the panes as on a phone, and the other screen is Android's again, for any
+  other app.
+
+XeFM remembers the choice. When XeFM goes to the background, both screens go
+back to Android, and come back when you return to it.
 
 ## One screen
 
@@ -86,6 +99,15 @@ with the OpenSSH that comes with the app and your keys and hosts in its own
 public key (**SSH Key**, made for you if there is none) to add to a server.
 One connection per host is shared by the pane and the terminal, so a shell on a
 server you are browsing opens at once.
+
+## Extensions and updates
+
+XeFM Pocket downloads no code. **Install Extension** takes a package already
+on the device - its folder, or a `.zip` of one - but not a `github:` or
+`https://` source; there is no **Check for Extension Updates** and no
+**Sync Python Packages** ([Python packages](PYTHON_PACKAGES_FEATURE.md)).
+Your `config.py` runs as on the desktop. XeFM Pocket itself is updated as an
+app, so it has no **Check for Updates** either.
 
 ## About and licenses
 
