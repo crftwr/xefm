@@ -84,3 +84,9 @@ with the OpenSSH that comes with the app and your keys and hosts in its own
 public key (**SSH Key**, made for you if there is none) to add to a server.
 One connection per host is shared by the pane and the terminal, so a shell on a
 server you are browsing opens at once.
+
+## About and licenses
+
+Run `about` from the command palette for XeFM's version; its **Third-party
+notices** link opens the licenses of everything the app bundles
+([About dialog](HELP_DIALOG_FEATURE.md#about-dialog)).

@@ -6,7 +6,8 @@
 #   build/stage/python/   xefm (this tree) and puikit (PUIKIT_SRC, default: the
 #                    puikit the active Python imports - the editable
 #                    ../puikit checkout of `make install-puikit`), plus
-#                    PuiKit's demo_catalog when its examples/ are there
+#                    PuiKit's demo_catalog when its examples/ are there,
+#                    and xefm/THIRD_PARTY_NOTICES.txt (the About box's link)
 # Needs install_toolchain.sh, build_libghostty.sh and build_openssh.sh first.
 set -euo pipefail
 
@@ -42,5 +43,40 @@ CATALOG="$(dirname "$PUIKIT_SRC")/examples/demo_catalog"
 echo "python: xefm, puikit ($PUIKIT_SRC)$([ -d "$CATALOG" ] && echo ', demo_catalog')"
 
 cd "$HERE"
+# The notices reproduce every bundled component's license: the Python packages
+# Chaquopy's pip installs (their .dist-info, so pip runs first) and everything
+# else by its license file (THIRD_PARTY_NOTICES.md lists what the app bundles).
+# Inside the xefm package, the one place on the device Chaquopy extracts
+# files to (extractPackages) - XeFMApp._third_party_notices looks there.
+CAP="$(tr '[:lower:]' '[:upper:]' <<<"${VARIANT:0:1}")${VARIANT:1}"
+./gradlew "install${CAP}PythonRequirements" --console=plain -q
+PUIKIT_ROOT="$(dirname "$PUIKIT_SRC")"
+LICENSES="$ROOT/tools/licenses/android"
+NOTICES_EXTRAS=(
+    --extra "XeFM (MIT License)=$ROOT/LICENSE"
+    --extra "PuiKit (MIT License)=$PUIKIT_ROOT/LICENSE"
+    --extra "Python 3.13 interpreter and standard library, via Chaquopy (Python Software Foundation License Agreement)=$ANDROID_DEV_ROOT/python313/lib/python3.13/LICENSE.txt"
+    --extra "Chaquopy runtime (MIT License)=$LICENSES/chaquopy-LICENSE.txt"
+    --extra "Kotlin standard library (Apache License 2.0)=$LICENSES/kotlin-LICENSE.txt"
+    --extra "OpenSSL, in Python's ssl and hashlib (Apache License 2.0)=$LICENSES/openssl-LICENSE.txt"
+    --extra "libffi, in Python's ctypes (MIT License)=$LICENSES/libffi-LICENSE.txt"
+    --extra "liblzma (XZ Utils), in Python's lzma (0BSD)=$LICENSES/xz-COPYING.txt"
+    --extra "libbzip2, in Python's bz2 (bzip2 License)=$LICENSES/bzip2-LICENSE.txt"
+    --extra "SQLite, in Python's sqlite3 (public domain)=$LICENSES/sqlite-NOTICE.txt"
+    --extra "OpenSSH 10.6p2: ssh, sftp, ssh-keygen (BSD-style licenses)=$ANDROID_DEV_ROOT/openssh/pristine/openssh-10.6p2/LICENCE"
+    --extra "micro 2.0.15, the text editor (MIT License)=$ANDROID_DEV_ROOT/micro/src/micro-2.0.15/LICENSE"
+    --extra "micro's Go libraries, linked into it (their licenses)=$ANDROID_DEV_ROOT/micro/src/micro-2.0.15/LICENSE-THIRD-PARTY"
+    --extra "Go runtime and standard library, linked into micro (BSD 3-Clause License)=$ANDROID_DEV_ROOT/go/LICENSE"
+    --extra "Material Icons, the control panel's icons (Apache License 2.0)=$ROOT/xefm/assets/control_panel/LICENSE.txt"
+    --extra "Noto Sans and Noto Sans Mono, PuiKit's fonts (SIL Open Font License 1.1)=$PUIKIT_SRC/fonts/OFL.txt"
+    --extra "Noto Sans CJK, PuiKit's fonts (SIL Open Font License 1.1)=$PUIKIT_SRC/fonts/OFL-CJK.txt"
+)
+while IFS= read -r line; do
+    NOTICES_EXTRAS+=(--extra "$line")
+done < <(python3 "$ROOT/tools/fetch_libghostty.py" --print-notices)
+SCANS=()
+for d in "$BUILD/python/pip/$VARIANT"/*/; do SCANS+=(--scan "$d"); done
+python3 "$ROOT/tools/generate_third_party_notices.py" --title "XeFM Pocket" \
+    "${SCANS[@]}" "${NOTICES_EXTRAS[@]}" --output "$PY/xefm/THIRD_PARTY_NOTICES.txt"
 ./gradlew "$TASK" --console=plain -q
 ls "$BUILD/outputs/apk/$VARIANT/"*.apk

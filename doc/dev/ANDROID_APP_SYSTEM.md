@@ -416,12 +416,14 @@ itself, the name is typed on it, and Enter returns the panel to its page.
    list (`android_app/THIRD_PARTY_NOTICES.md`).
 8. Real devices (Thor / Pocket Duo): startup, key-to-photon, the gamepad's
    real layout, the screens' real configuration.
-9. Before a release: translations (catalogs and `.ja.md`), the PuiKit floor
-   (a release with everything above), where the app project lives, an in-app
-   licenses page, signing, Google Play review (all-files access; extensions).
+9. Before a release: ~~translations~~, ~~the PuiKit floor~~ (1.37.0),
+   ~~where the app project lives~~ (`android_app/`, beside `macos_app/` and
+   `windows_app/`), ~~an in-app licenses page~~ (About's **Third-party
+   notices**: `build.sh` generates `xefm/THIRD_PARTY_NOTICES.txt` with
+   `tools/generate_third_party_notices.py` from Chaquopy's pip output and
+   `tools/licenses/android/`; HELP_MENU_IMPLEMENTATION.md), signing, an app
+   icon, Google Play review (all-files access; extensions).
 
 ## Open questions
 
 - Binary op format vs JSON, after measuring JSON on a device.
-- Where the app project lives: this repository (`android_app/`, beside
-  `macos_app/` and `windows_app/`) or a repository of its own.

@@ -473,6 +473,7 @@
 "filer.release_notes" = "この XeFM のバージョンのリリースノートを開く"
 "filer.report_issue" = "この XeFM の情報を記入済みのバグ報告を開く"
 "filer.check_for_updates" = "XeFM の新しいバージョンを確認"
+"filer.about" = "XeFM のバージョンと動作中の Python を表示"
 
 "text_viewer.toggle_wrap" = "行の折り返しを切り替え"
 "text_viewer.toggle_view_mode" = "整形表示と生テキスト表示を切り替え"
@@ -697,6 +698,7 @@
 "help.release_notes" = "このバージョンのリリースノートを開く（ヘルプメニュー）"
 "help.report_issue" = "この XeFM の情報を記入済みのバグ報告を開く（ヘルプメニュー）"
 "help.check_for_updates" = "XeFM の新しいバージョンを確認（ヘルプメニュー）"
+"help.about" = "XeFM のバージョンと動作中の Python（ヘルプメニュー）"
 "help.help" = "このヘルプを表示"
 "help.quit" = "XeFM を終了"
 "filer.control_panel_prev_page" = "操作パネルの前のページを表示"

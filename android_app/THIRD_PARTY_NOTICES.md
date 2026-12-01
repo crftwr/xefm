@@ -6,15 +6,24 @@ with its license and where its license text comes from, so a release can carry
 the notices. None is GPL (CLAUDE.md, "New dependencies").
 
 Check this list against the APK before a release: a new dependency, or a
-version that changed its license, has to be added here.
+version that changed its license, has to be added here - and to `build.sh`'s
+`NOTICES_EXTRAS` unless it is a Python package (those are read from Chaquopy's
+pip output). `build.sh` turns them into `xefm/THIRD_PARTY_NOTICES.txt`, the
+full license texts, which the About box links to; license texts kept here for
+the runtime are in `tools/licenses/android/`.
 
 | Component | Version | License | License text |
 |---|---|---|---|
 | XeFM | this repository | MIT | `LICENSE` |
 | PuiKit | the release XeFM requires | MIT | PuiKit's `LICENSE` |
 | CPython (via Chaquopy) | 3.13 | PSF-2.0 | the Python distribution's `LICENSE` |
-| Chaquopy runtime | 17.2 | MIT | chaquo.com/chaquopy/license |
-| Kotlin standard library | 2.4 | Apache-2.0 | kotlinlang.org |
+| Chaquopy runtime | 17.2 | MIT | `tools/licenses/android/chaquopy-LICENSE.txt` |
+| Kotlin standard library | 2.4 | Apache-2.0 | `tools/licenses/android/kotlin-LICENSE.txt` |
+| OpenSSL (`libssl`, `libcrypto`), in Chaquopy's Python | 3.x | Apache-2.0 | `tools/licenses/android/openssl-LICENSE.txt` |
+| libffi, in Python's `_ctypes` | Chaquopy's | MIT | `tools/licenses/android/libffi-LICENSE.txt` |
+| liblzma (XZ Utils), in Python's `_lzma` | Chaquopy's | 0BSD | `tools/licenses/android/xz-COPYING.txt` |
+| libbzip2, in Python's `_bz2` | Chaquopy's | bzip2 License | `tools/licenses/android/bzip2-LICENSE.txt` |
+| SQLite, in Python's `sqlite3` | Chaquopy's | public domain | `tools/licenses/android/sqlite-NOTICE.txt` |
 | libghostty-vt | 1.0.1 (`build_libghostty.sh`) | MIT | `tools/licenses/libghostty/` (with simdutf, Highway, Wuffs, which it includes statically) |
 | OpenSSH: `ssh`, `ssh-keygen`, `sftp` | 10.6p2 (`build_openssh.sh`, `openssh-android.patch`) | BSD-style (several authors) | the source's `LICENCE` |
 | micro (the text editor) | 2.0.15 (`build_micro.sh`) | MIT | the source's `LICENSE` |
