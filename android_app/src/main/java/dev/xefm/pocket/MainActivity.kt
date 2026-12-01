@@ -246,7 +246,16 @@ class MainActivity : Activity() {
 
     fun backgroundWork(active: Boolean, text: String) {
         val service = Intent(this, WorkService::class.java).putExtra("text", text)
-        if (active) startForegroundService(service) else stopService(service)
+        if (!active) { stopService(service); return }
+        try {
+            startForegroundService(service)
+        } catch (e: IllegalStateException) {
+            // ForegroundServiceStartNotAllowedException: started from the
+            // background, or Android 15's dataSync budget is used up. The job
+            // still runs; only the keep-alive is missing until the app is
+            // brought back.
+            android.util.Log.w("WorkService", "no foreground service: ${e.message}")
+        }
     }
 
     /** The second screen, or null: none, or `--ez single true` (testing the

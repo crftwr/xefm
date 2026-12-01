@@ -1,6 +1,10 @@
 #!/bin/bash
-# Build the XeFM Pocket APK: bash android_app/build.sh [debug|release]
-#   -> android_app/build/outputs/apk/<variant>/
+# Build XeFM Pocket: bash android_app/build.sh [debug|release|bundle]
+#   debug, release -> android_app/build/outputs/apk/<variant>/ (an APK)
+#   bundle         -> android_app/build/outputs/bundle/release/ (the AAB
+#                     Google Play takes)
+# release and bundle are signed with the key keystore.properties names
+# (build.gradle.kts, README.md); without one they come out unsigned.
 # Stages into android_app/build/ what the Gradle build reads, then runs it:
 #   build/stage/jniLibs/  libghostty-vt and the OpenSSH programs (stage_native.sh)
 #   build/stage/python/   xefm (this tree) and puikit (PUIKIT_SRC, default: the
@@ -19,7 +23,8 @@ VARIANT="${1:-debug}"
 case "$VARIANT" in
     debug) TASK=assembleDebug ;;
     release) TASK=assembleRelease ;;
-    *) echo "usage: build.sh [debug|release]" >&2; exit 2 ;;
+    bundle) VARIANT=release; TASK=bundleRelease ;;
+    *) echo "usage: build.sh [debug|release|bundle]" >&2; exit 2 ;;
 esac
 
 BUILD="$HERE/build"
@@ -79,4 +84,8 @@ for d in "$BUILD/python/pip/$VARIANT"/*/; do SCANS+=(--scan "$d"); done
 python3 "$ROOT/tools/generate_third_party_notices.py" --title "XeFM Pocket" \
     "${SCANS[@]}" "${NOTICES_EXTRAS[@]}" --output "$PY/xefm/THIRD_PARTY_NOTICES.txt"
 ./gradlew "$TASK" --console=plain -q
-ls "$BUILD/outputs/apk/$VARIANT/"*.apk
+if [ "$TASK" = bundleRelease ]; then
+    ls "$BUILD/outputs/bundle/release/"*.aab
+else
+    ls "$BUILD/outputs/apk/$VARIANT/"*.apk
+fi

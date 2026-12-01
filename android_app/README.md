@@ -61,7 +61,7 @@ checkout of `make install-puikit`).
 | `screenshot.sh <name> [dir]` | Captures both displays; `adb screencap` cannot reach the secondary one |
 | `build_libghostty.sh [abi ...]` | Builds libghostty-vt (the terminal's VT core) for Android with Zig and the NDK, both installed under `$ANDROID_DEV_ROOT`; output `ghostty/jniLibs/<abi>/libghostty-vt.so` for `stage_native.sh` |
 | `stage_native.sh <jniLibs dir> [abi ...]` | Copies the built libghostty-vt, OpenSSH programs and micro into `<jniLibs dir>/<abi>/` (`build.sh` passes `build/stage/jniLibs`) |
-| `build.sh [debug\|release]` | Stages the native parts and the Python packages into `build/stage/`, then runs Gradle; the APK lands in `build/outputs/apk/<variant>/` |
+| `build.sh [debug\|release\|bundle]` | Stages the native parts and the Python packages into `build/stage/`, then runs Gradle; an APK lands in `build/outputs/apk/<variant>/`, `bundle`'s AAB (for Google Play) in `build/outputs/bundle/release/` |
 | `run_app.sh [mode] [wait_s]` | Installs the debug APK on the running emulator or device, starts it (`mode` defaults to `xefm`; extra `am start` options in `AM_EXTRA`) and prints its log |
 | `build_openssh.sh [abi ...]` | Builds OpenSSH 10.6p2 for Android (arm64-v8a, x86_64) (no OpenSSL, `openssh-android.patch` for bionic): `ssh`, `ssh-keygen`, `sftp` for the app, and a test server; output `openssh/bin/` |
 | `build_micro.sh [abi ...]` | Builds the micro text editor 2.0.15 (MIT) for Android with a pinned Go 1.27.4 fetched into `$ANDROID_DEV_ROOT/go` and the NDK's clang; output `micro/bin/<abi>/micro`, shipped as `libmicro.so` and linked onto PATH as `micro` |
@@ -73,5 +73,34 @@ environment: `POCKET_API` (35), `POCKET_BUILD_TOOLS`, `POCKET_GRADLE`,
 
 The emulator opens a window on the desktop and keeps the CPU and GPU busy while
 it runs; stop it with `adb emu kill` when you are done.
+
+## Release builds and signing
+
+`build.sh release` (an APK) and `build.sh bundle` (the AAB Google Play takes)
+are signed with the key named in a properties file kept out of the
+repository - `android_app/keystore.properties`, or the file
+`POCKET_KEYSTORE_PROPERTIES` points at:
+
+```properties
+storeFile=xefm-pocket-upload.jks    # relative to this file
+storePassword=...
+keyAlias=upload
+keyPassword=...
+```
+
+Without one they come out unsigned (`XeFMPocket-release-unsigned.apk`).
+`keystore.properties`, `*.jks` and `*.keystore` are in `.gitignore`. For Google
+Play this is the *upload* key: Play App Signing holds the key the app is
+finally signed with, so a lost upload key can be reset through Play Console.
+Make one with the JDK's `keytool` (after `source android_app/env.sh`):
+
+```bash
+keytool -genkeypair -keystore xefm-pocket-upload.jks -alias upload \
+    -keyalg RSA -keysize 4096 -validity 10000
+```
+
+The version is `pocketVersionCode` / `pocketVersionName` in
+`gradle.properties`; Play takes an upload only with a higher versionCode than
+the last.
 
 What the app bundles and under which licenses: [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).

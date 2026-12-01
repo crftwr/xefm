@@ -513,8 +513,10 @@ itself, the name is typed on it, and Enter returns the panel to its page.
    `windows_app/`), ~~an in-app licenses page~~ (About's **Third-party
    notices**: `build.sh` generates `xefm/THIRD_PARTY_NOTICES.txt` with
    `tools/generate_third_party_notices.py` from Chaquopy's pip output and
-   `tools/licenses/android/`; HELP_MENU_IMPLEMENTATION.md), signing,
-   ~~an app icon~~, Google Play review (all-files access; extensions).
+   `tools/licenses/android/`; HELP_MENU_IMPLEMENTATION.md), signing (the
+   build side is done: `build.sh bundle`, `keystore.properties`; the key is
+   to make), ~~an app icon~~, Google Play review (all-files access;
+   extensions) - see [ANDROID_PLAY_RELEASE_SYSTEM.md](ANDROID_PLAY_RELEASE_SYSTEM.md).
    The launcher icon is the desktop one (`tools/make_icons.py` writes
    `res/mipmap-*/ic_launcher.png`); an adaptive icon would fill a masking
    launcher's shape instead of sitting small inside it.

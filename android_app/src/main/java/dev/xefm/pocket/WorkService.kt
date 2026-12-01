@@ -50,4 +50,13 @@ class WorkService : Service() {
         else startForeground(ID, n)
         return START_NOT_STICKY
     }
+
+    /** Android 15+: a dataSync service gets 6 hours in the background per
+     *  24 hours, then this; not stopping within seconds is an exception in
+     *  the app. The work goes on as long as Android keeps the process;
+     *  bringing the app to the front resets the budget. */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        android.util.Log.w("WorkService", "background time used up; foreground service stopped")
+        stopSelf()
+    }
 }
