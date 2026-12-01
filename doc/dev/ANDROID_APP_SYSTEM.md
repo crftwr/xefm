@@ -20,10 +20,27 @@ Everything lives under one directory, `$ANDROID_DEV_ROOT` (default
 | Script | Does |
 |---|---|
 | `source android_app/env.sh` | Sets `JAVA_HOME`, `ANDROID_HOME`, `ANDROID_USER_HOME`, `ANDROID_AVD_HOME`, `GRADLE_USER_HOME`, `POCKET_BUILD_PYTHON` and `PATH` to point inside `$ANDROID_DEV_ROOT` |
-| `bash android_app/install_toolchain.sh` | Installs JDK 17 (Temurin tarball), the command-line tools, SDK platform + build-tools + emulator + arm64 system image (API 35), Gradle, and a python-build-standalone 3.13. Accepts the SDK licenses. Safe to re-run |
+| `bash android_app/install_toolchain.sh` | Installs JDK 17 (Temurin tarball), the command-line tools, SDK platform + build-tools + emulator + arm64 system image (API 36), Gradle, and a python-build-standalone 3.13. Accepts the SDK licenses. Safe to re-run |
 | `bash android_app/make_avd.sh` | Creates the `pocket-dual` AVD: 1920x1080 top display, 1240x1080 secondary display (AYN Thor-ish) |
 | `bash android_app/run_emulator.sh` | Boots it and waits for `sys.boot_completed` |
 | `bash android_app/screenshot.sh <name>` | Captures both displays to `temp/android_shots/` |
+
+The app targets API 36 (Android 16), which Google Play requires of new apps
+and updates since 2026-08-31; `POCKET_API` picks another level for the
+toolchain and the AVD. Moving from 35 changed nothing the app does: it already
+drew edge to edge (`setDecorFitsSystemWindows(false)`, the bars hidden), so
+Android 16's end of the edge-to-edge opt-out leaves it as it was; Back already
+went through `OnBackInvokedDispatcher`, so predictive back (on by default for
+36) still reaches `sendBack`; the manifest asks for no orientation or
+resizability that large screens would now ignore. Checked on an API 36 AVD
+(2026-11-30): start, both screens, keys and the gamepad, control-panel taps,
+Back, a shell session and `ssh -V`. Every native library in the APK has
+16 KB-aligned segments (Play's page-size rule for targetSdk 35+); of the pip
+packages' modules only `chaquopy-freetype`'s `libfreetype.so` is 4 KB-aligned,
+and nothing loads it (Pillow's `ImageFont`, unused by XeFM and PuiKit). Right
+after an emulator boots, the second display's launcher holds the focus, so
+`adb shell input` keys go there until the app is launched or the top screen
+is touched.
 
 No Android Studio, no `sudo`, no Homebrew, no shell profile edits; removing the
 environment is deleting that directory. About 8 GB once a build has filled the
