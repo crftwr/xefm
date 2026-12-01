@@ -134,7 +134,44 @@ class PocketView(context: Context, private val windowName: String) : View(contex
 
     private var firstDrawn = false
 
+    /** A post effect runs over this window: each frame is drawn into a bitmap
+     *  handed to [capture] (the GL side composites it), and the view itself
+     *  shows nothing - it still takes the touches and keys. */
+    var capture: ((Bitmap) -> Unit)? = null
+        set(value) { field = value; invalidate() }
+    private val captureBitmaps = arrayOfNulls<Bitmap>(3)
+
+    /** PostEffect.drop_shadow: a soft shadow under the text only (not the
+     *  fills), down and to the right, as the macOS backend draws it. 0 for none. */
+    var textShadow = 0f
+        set(value) {
+            field = value
+            if (value > 0f) {
+                val depth = 0.6f + value * 1.4f          // dp; the canvas is scaled by the density
+                val alpha = (255 * minOf(0.6f, 0.2f + value * 0.45f)).toInt()
+                text.setShadowLayer(maxOf(0.1f, value * 1.6f), depth * 0.5f, depth, Color.argb(alpha, 0, 0, 0))
+            } else text.clearShadowLayer()
+            invalidate()
+        }
+    private var captureNext = 0
+
     override fun onDraw(canvas: Canvas) {
+        val sink = capture
+        if (sink == null || width <= 0 || height <= 0) { drawFrame(canvas); return }
+        // Three in turn: the GL thread may still be uploading the last one.
+        var bmp = captureBitmaps[captureNext]
+        if (bmp == null || bmp.width != width || bmp.height != height) {
+            bmp?.recycle()
+            bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            captureBitmaps[captureNext] = bmp
+        }
+        captureNext = (captureNext + 1) % captureBitmaps.size
+        drawFrame(Canvas(bmp!!))
+        sink(bmp)
+        canvas.drawColor(Color.TRANSPARENT, android.graphics.PorterDuff.Mode.CLEAR)
+    }
+
+    private fun drawFrame(canvas: Canvas) {
         val f = frame ?: run { clearBackground(canvas); return }
         val t0 = SystemClock.uptimeMillis()
         clearBackground(canvas)

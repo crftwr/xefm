@@ -46,6 +46,8 @@ class Bridge(private val activity: MainActivity, private val view: PocketView,
             "place_main" -> activity.runOnUiThread { activity.placeMain(msg.getString("screen")) }
             // Backend.set_background(Shader): the scene behind the main window.
             "background" -> activity.runOnUiThread { activity.setBackground(msg) }
+            // Backend.set_post_effect: the effect over the main window.
+            "posteffect" -> activity.runOnUiThread { activity.setPostEffect(msg) }
             "background_work" -> activity.runOnUiThread {
                 activity.backgroundWork(msg.optBoolean("active"), msg.optString("text"))
             }
@@ -81,16 +83,20 @@ class MainActivity : Activity() {
         top = PocketView(this, "top")
         // The main window fills what docked windows leave (see openWindow).
         root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        root.addView(top, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
-        // A shader background, when the theme has one, runs on a surface under
-        // the panes (BackgroundView); hidden until then.
+        // A theme's shader background and post effect run on a surface under the
+        // panes (BackgroundView), the size of the main window; hidden until then.
         background = BackgroundView(this).apply { visibility = android.view.View.GONE }
-        val stack = android.widget.FrameLayout(this)
+        val panes = android.widget.FrameLayout(this)
         val fill = android.widget.FrameLayout.LayoutParams.MATCH_PARENT
-        stack.addView(background, android.widget.FrameLayout.LayoutParams(fill, fill))
-        stack.addView(root, android.widget.FrameLayout.LayoutParams(fill, fill))
-        setContentView(stack)
+        panes.addView(background, android.widget.FrameLayout.LayoutParams(fill, fill))
+        panes.addView(top, android.widget.FrameLayout.LayoutParams(fill, fill))
+        root.addView(panes, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        setContentView(root)
         top.onUserInput = { background.noteInput() }
+        background.onCaptureWanted = { on -> top.capture = if (on) background::uiFrame else null }
+        if (intent.hasExtra("bg_time"))
+            background.holdAt(intent.getFloatExtra("bg_time", 0f).toDouble(),
+                              intent.getFloatExtra("bg_seed", 0f).toDouble())
         immersive()
         top.requestFocus()
         top.onFirstFrame = {
@@ -206,10 +212,16 @@ class MainActivity : Activity() {
 
     /** The "background" message: a scene to run behind the panes, or none. */
     fun setBackground(msg: JSONObject) {
-        val on = msg.optString("kind") == "shader"
-        background.visibility = if (on) android.view.View.VISIBLE else android.view.View.GONE
+        val on = msg.optString("kind") in setOf("shader", "graph")
         top.transparentBackground = on
         background.setShader(msg)
+        background.visibility = if (background.showing) android.view.View.VISIBLE else android.view.View.GONE
+    }
+
+    /** The "posteffect" message: an effect over the panes, or none. */
+    fun setPostEffect(msg: JSONObject) {
+        top.textShadow = background.setEffect(msg)
+        background.visibility = if (background.showing) android.view.View.VISIBLE else android.view.View.GONE
     }
 
     // --- the platform's services (PuiKit's open_url, clipboard, notifications) ---

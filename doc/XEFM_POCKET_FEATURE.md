@@ -111,10 +111,10 @@ app, so it has no **Check for Updates** either.
 
 ## Themes
 
-Every theme's colors apply, and the animated backgrounds of Sci-Fi, Cyber and
-Shinagawa move behind the panes. Earth, Blocks, Crystal and Pelagic show their
-colors over a plain background, and the retro themes' screen effects (glow,
-scanlines) are not drawn ([Background animations](COLOR_SCHEMES_FEATURE.md#background-animations)).
+Every theme looks as it does on the desktop: its colors, its animated
+background behind the panes (Earth, Blocks, Crystal and Pelagic included), and
+its screen effects - the glow of Sci-Fi and Cyber, the text shadow of the
+picture themes ([Background animations](COLOR_SCHEMES_FEATURE.md#background-animations)).
 
 ## About and licenses
 

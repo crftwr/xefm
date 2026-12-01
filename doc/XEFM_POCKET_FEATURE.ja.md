@@ -57,7 +57,7 @@ XeFM Pocket はコードをダウンロードしません。**拡張機能をイ
 
 ## テーマ
 
-どのテーマの色も使えます。Sci-Fi、Cyber、Shinagawa の背景アニメーションは、ペインの背後で動きます。Earth、Blocks、Crystal、Pelagic は単色の背景に色だけが付き、レトロなテーマの画面効果（光のにじみ、走査線）は描かれません（[背景アニメーション](COLOR_SCHEMES_FEATURE.ja.md#背景アニメーション)）。
+どのテーマもデスクトップと同じ見た目になります。色、ペインの背後で動く背景アニメーション（Earth、Blocks、Crystal、Pelagic も含む）、画面効果（Sci-Fi や Cyber の光のにじみ、絵のテーマの文字の影）が描かれます（[背景アニメーション](COLOR_SCHEMES_FEATURE.ja.md#背景アニメーション)）。
 
 ## バージョンとライセンス
 
