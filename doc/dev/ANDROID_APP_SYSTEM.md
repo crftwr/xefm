@@ -183,10 +183,11 @@ places windows, the app decides where.
   Android backend's `_SCREEN_POSITIONS` table, keyed by Build.MANUFACTURER and
   Build.MODEL - the device counterpart of telling a terminal emulator by its
   TERM_PROGRAM. Empty until a model is checked on the device itself.
-- `update_platform_options(platform_options=...)`: a window's platform
-  options after it is open, in the shape `create_window` takes them - on the
-  backend for the main window (the backend is the main window), on a
-  `WindowHandle` for a secondary one. Android: the main window takes
+- `WindowHandle.update_platform_options(...)`: a window's platform options
+  after it is open, in the shape `create_window` takes them. The main window
+  has a handle too, `Backend.main_window` (PuiKit deprecates the Backend's
+  own `show_main_window` / `hide_main_window` / `is_main_window_visible` /
+  `is_main_window_active` for it, to go in 2.0). Android: the main window takes
   `{"screen": id}` (the activity moves); a secondary window takes
   `{"display": ...}` and PuiKit opens its surface again where it now goes and
   closes the old one, keeping the handle, its Panel and `on_event`; the next
@@ -299,7 +300,7 @@ as PuiKit's `back` key (`BrowserBack` in the bridge's key names). XeFM closes
 what is on top with it, as Escape would - a dialog, a menu, a viewer, the
 incremental search. On the file list and on a session's screen (a terminal, an
 agent chat) there is nothing to close, so Back is left to the system: XeFM
-calls `hide_main_window()`, which on Android sends the task to the back, and
+calls `main_window.hide()`, which on Android sends the task to the back, and
 keeps running (decided 2026-11-29; to revisit after real use). The app's
 activity is `singleTask`, so the launcher brings back the running instance
 instead of starting a second one.

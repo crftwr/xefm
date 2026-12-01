@@ -29,7 +29,7 @@ def _backend(*screens):
     moved = []
     return types.SimpleNamespace(
         device_screens=lambda: list(screens),
-        update_platform_options=lambda platform_options=None: moved.append(platform_options),
+        main_window=types.SimpleNamespace(update_platform_options=moved.append),
         moved=moved)
 
 

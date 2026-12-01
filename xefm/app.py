@@ -15571,7 +15571,9 @@ class XeFMApp:
         if transient:
             self.on_event(Event(EventType.KEY, key="escape"))
         else:
-            self.backend.hide_main_window()
+            # PuiKit 1.39's main_window; before it, the Backend's own call.
+            main = getattr(self.backend, "main_window", None)
+            (main.hide if main is not None else self.backend.hide_main_window)()
 
     def _apply_main_layout(self) -> None:
         """Lay the main window out: the menu bar, the tab strip, the panes
@@ -15667,7 +15669,8 @@ class XeFMApp:
         if task.id not in self._work_tokens:
             return
         backend.end_background_work(self._work_tokens.pop(task.id))
-        if backend.is_main_window_visible():
+        main = getattr(backend, "main_window", None)   # PuiKit 1.39
+        if (main.is_visible() if main is not None else backend.is_main_window_visible()):
             return
         from xefm.task import TaskStatus
         outcome = {TaskStatus.FAILED: _ids.label("notify.task.failed"),
