@@ -200,12 +200,15 @@ class MainActivity : Activity() {
         view.onUserInput = { background.noteInput() }
         if (!spec.optBoolean("focusable", true)) { view.isFocusable = false; view.isFocusableInTouchMode = false }
         view.deliver = { msg -> pyInput.execute { main.callAttr("deliver", windowId, msg) } }
-        val heightPx = kotlin.math.ceil(spec.optDouble("h", 200.0) * resources.displayMetrics.density).toInt()
+        val asked = kotlin.math.ceil(spec.optDouble("h", 200.0) * resources.displayMetrics.density).toInt()
+        docked[view] = asked
+        val heightPx = dockedHeight(asked)
         root.addView(view, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, heightPx))
         Log.i(TAG, "window $windowId docked on the main screen, $heightPx px tall")
-        return Bridge(this, view, { root.removeView(view) }) { hDp ->
+        return Bridge(this, view, { root.removeView(view); docked.remove(view) }) { hDp ->
+            docked[view] = kotlin.math.ceil(hDp * resources.displayMetrics.density).toInt().coerceAtLeast(1)
             val lp = view.layoutParams
-            lp.height = kotlin.math.ceil(hDp * resources.displayMetrics.density).toInt().coerceAtLeast(1)
+            lp.height = dockedHeight(docked.getValue(view))
             view.layoutParams = lp
         }
     }
@@ -365,9 +368,56 @@ class MainActivity : Activity() {
     }
 
     /** Backend.screen_frames(): each screen's size in dp, the main one first. */
+    // --- a foldable half open on a table (Jetpack WindowManager) ---------------
+    //
+    // Half open with the fold across the screen (the "tabletop" posture), one
+    // display is two: the half standing up and the half lying flat - a
+    // dual-screen handheld. The screens are reported so (XeFM then gives the
+    // control panel a screen of its own, unfolded) and a docked window fills the
+    // flat half below the fold; the panes keep the upright half. Fully open or
+    // closed, the display is one screen again.
+
+    /** The fold's bounds in the window while in the tabletop posture, else null. */
+    private var tabletop: android.graphics.Rect? = null
+    /** Docked windows and the height (px) each asked for. */
+    private val docked = LinkedHashMap<PocketView, Int>()
+    private var foldTracker: androidx.window.java.layout.WindowInfoTrackerCallbackAdapter? = null
+    private val foldListener = androidx.core.util.Consumer<androidx.window.layout.WindowLayoutInfo> { info ->
+        val fold = info.displayFeatures.filterIsInstance<androidx.window.layout.FoldingFeature>().firstOrNull {
+            it.state == androidx.window.layout.FoldingFeature.State.HALF_OPENED &&
+                it.orientation == androidx.window.layout.FoldingFeature.Orientation.HORIZONTAL
+        }
+        val bounds = fold?.bounds?.let { android.graphics.Rect(it) }
+        if (bounds != tabletop) {
+            tabletop = bounds
+            Log.i(TAG, if (bounds != null) "tabletop: fold at $bounds" else "not tabletop")
+            for ((view, asked) in docked) {
+                val lp = view.layoutParams
+                lp.height = dockedHeight(asked)
+                view.layoutParams = lp
+            }
+            reportScreens()
+        }
+    }
+
+    /** A docked window's height: the flat half in the tabletop posture. */
+    private fun dockedHeight(asked: Int): Int =
+        tabletop?.let { maxOf(1, window.decorView.height - it.bottom) } ?: asked
+
     private fun reportScreens() {
         val screens = org.json.JSONArray()
         val d = resources.displayMetrics
+        val fold = tabletop
+        val height = window.decorView.height.takeIf { it > 0 } ?: d.heightPixels
+        if (fold != null) {
+            // The upright half, then the flat half: two screens of one display.
+            screens.put(org.json.JSONArray().put(d.widthPixels / d.density.toDouble()).put(fold.top / d.density.toDouble()))
+            screens.put(org.json.JSONArray().put(d.widthPixels / d.density.toDouble())
+                .put((height - fold.bottom) / d.density.toDouble()))
+            top.deliver?.invoke(JSONObject().put("type", "displays").put("screens", screens)
+                .put("device", this.screens.describe(hereId())).toString())
+            return
+        }
         screens.put(org.json.JSONArray().put(d.widthPixels / d.density.toDouble()).put(d.heightPixels / d.density.toDouble()))
         secondaryDisplay()?.let { disp ->
             val m = android.util.DisplayMetrics()
@@ -415,6 +465,10 @@ class MainActivity : Activity() {
         super.onStart()
         top.deliver?.invoke("""{"type":"visibility","visible":true}""")
         background.onResume()
+        foldTracker = androidx.window.java.layout.WindowInfoTrackerCallbackAdapter(
+            androidx.window.layout.WindowInfoTracker.getOrCreate(this)).also {
+            it.addWindowLayoutInfoListener(this, mainExecutor, foldListener)
+        }
         presentations.forEach { it.show() }
         if (SurfaceActivity.bringAllToFront(this)) takeFocusBack()
     }
@@ -422,6 +476,8 @@ class MainActivity : Activity() {
     override fun onStop() {
         top.deliver?.invoke("""{"type":"visibility","visible":false}""")
         background.onPause()
+        foldTracker?.removeWindowLayoutInfoListener(foldListener)
+        foldTracker = null
         presentations.forEach { it.hide() }
         SurfaceActivity.sendAllToBack()
         super.onStop()

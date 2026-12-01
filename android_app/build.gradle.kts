@@ -65,6 +65,14 @@ android {
 
 kotlin { jvmToolchain(17) }
 
+dependencies {
+    // A foldable's hinge and posture (WindowInfoTracker); the -java artifact
+    // gives the callback API, so no coroutines.
+    implementation("androidx.window:window:1.3.0")
+    implementation("androidx.window:window-java:1.3.0")
+    implementation("androidx.core:core:1.8.0")   // the listener's Consumer
+}
+
 chaquopy {
     defaultConfig {
         version = "3.13"

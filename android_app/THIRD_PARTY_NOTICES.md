@@ -19,6 +19,7 @@ the runtime are in `tools/licenses/android/`.
 | CPython (via Chaquopy) | 3.13 | PSF-2.0 | the Python distribution's `LICENSE` |
 | Chaquopy runtime | 17.2 | MIT | `tools/licenses/android/chaquopy-LICENSE.txt` |
 | Kotlin standard library | 2.4 | Apache-2.0 | `tools/licenses/android/kotlin-LICENSE.txt` |
+| AndroidX Window (with Core, Annotation, Collection, Lifecycle) and kotlinx.coroutines | window 1.3.0, coroutines 1.7.3 | Apache-2.0 | `tools/licenses/android/androidx-LICENSE.txt` |
 | OpenSSL (`libssl`, `libcrypto`), in Chaquopy's Python | 3.x | Apache-2.0 | `tools/licenses/android/openssl-LICENSE.txt` |
 | libffi, in Python's `_ctypes` | Chaquopy's | MIT | `tools/licenses/android/libffi-LICENSE.txt` |
 | liblzma (XZ Utils), in Python's `_lzma` | Chaquopy's | 0BSD | `tools/licenses/android/xz-COPYING.txt` |
