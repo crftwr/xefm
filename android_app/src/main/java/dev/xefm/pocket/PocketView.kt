@@ -415,6 +415,7 @@ class PocketView(context: Context, private val windowName: String) : View(contex
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         gamepadButton(keyCode, event)?.let { button ->
+            if (button in triggerHeld) triggerKeys.add(button)
             // The button by its Android name only: where it sits and what it
             // means are the backend's tables (puikit.gamepad). A held modifier
             // repeats nothing; a held D-pad repeats like an arrow key.
@@ -432,12 +433,53 @@ class PocketView(context: Context, private val windowName: String) : View(contex
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
         gamepadButton(keyCode, event)?.let { button ->
+            if (button in triggerHeld) triggerKeys.add(button)
             // Releases matter for L1 / R1, which are held as modifiers.
             send(JSONObject().put("type", "gamepad").put("button", button).put("up", true)
                 .put("mods", mods(event)))
             return true
         }
         return super.onKeyUp(keyCode, event)
+    }
+
+    // --- analog triggers ------------------------------------------------------
+    //
+    // Many pads send KEYCODE_BUTTON_L2 / R2 for their triggers; some report
+    // only an axis (AXIS_LTRIGGER / AXIS_RTRIGGER, or AXIS_BRAKE / AXIS_GAS).
+    // Such a trigger becomes the same "l2" / "r2" press and release here, so
+    // it can be a gamepad modifier (GAMEPAD_MODIFIERS) like any button. Two
+    // thresholds keep a trigger resting near one of them from chattering. A
+    // trigger that has sent a key event once is left to its key events, so a
+    // pad that sends both is not pressed twice.
+
+    private val triggerPress = 0.5f
+    private val triggerRelease = 0.3f
+    private val triggerHeld = mutableMapOf("l2" to false, "r2" to false)
+    private val triggerKeys = mutableSetOf<String>()
+
+    private fun triggerValue(e: MotionEvent, axis: Int, fallback: Int): Float =
+        maxOf(e.getAxisValue(axis), e.getAxisValue(fallback))
+
+    private fun trigger(button: String, value: Float, e: MotionEvent) {
+        if (button in triggerKeys) return
+        val held = triggerHeld.getValue(button)
+        val now = if (held) value > triggerRelease else value >= triggerPress
+        if (now == held) return
+        triggerHeld[button] = now
+        val msg = JSONObject().put("type", "gamepad").put("button", button)
+            .put("mods", JSONObject()).put("t", e.eventTime)
+        if (!now) msg.put("up", true)
+        send(msg)
+    }
+
+    override fun onGenericMotionEvent(e: MotionEvent): Boolean {
+        if (e.isFromSource(InputDevice.SOURCE_JOYSTICK) && e.actionMasked == MotionEvent.ACTION_MOVE) {
+            trigger("l2", triggerValue(e, MotionEvent.AXIS_LTRIGGER, MotionEvent.AXIS_BRAKE), e)
+            trigger("r2", triggerValue(e, MotionEvent.AXIS_RTRIGGER, MotionEvent.AXIS_GAS), e)
+        }
+        // Not consumed: Android turns an unhandled hat (and stick) motion into
+        // the D-pad key events gamepadButton reads.
+        return super.onGenericMotionEvent(e)
     }
 
     private fun mods(e: KeyEvent) = JSONObject()

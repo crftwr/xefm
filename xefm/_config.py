@@ -1160,6 +1160,13 @@ class Config:
     # (['L2', 'R2'] puts the control panel's pages on L1 / R1).
     GAMEPAD_MODIFIERS = ['L1', 'R1']
 
+    # Where a gamepad's lettered face buttons sit, for a pad that reports its
+    # buttons by letter. 'a-bottom': A at the bottom, B right, X left, Y top.
+    # 'a-right': A right, B bottom, X top, Y left. Either way the bottom
+    # button confirms and the right one cancels; this only tells XeFM which
+    # letter each of them is.
+    GAMEPAD_LAYOUT = 'a-bottom'
+
     # Ctrl+C and Ctrl+V in the desktop app's terminal on Windows.
     # True: as in Windows Terminal, Ctrl+C copies the selected text (with
     # nothing selected it interrupts, as always) and Ctrl+V pastes.

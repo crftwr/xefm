@@ -491,6 +491,18 @@ and the second R1's, and the buttons they replace take the parts they left.
 With `['L2', 'R2']`, L2 + D-pad left is `go_back`, L2 tapped is
 `prev_screen`, and L1 / R1 turn the control panel's pages.
 
+The bindings go by position, so the bottom button confirms and the right one
+cancels whatever letters they carry. A pad that reports its buttons by letter
+with A on the right needs telling, or its A would arrive as the bottom button:
+
+```python
+GAMEPAD_LAYOUT = 'a-right'   # A right, B bottom, X top, Y left
+```
+
+The default, `'a-bottom'`, is A at the bottom, B right, X left and Y top.
+L2 and R2 work as buttons and as modifiers on pads whose triggers report only
+how far they are pulled: past halfway they are pressed.
+
 ## Your own key bindings come on top
 
 `KEY_BINDINGS` in `config.py` holds **your changes** to the preset. Every

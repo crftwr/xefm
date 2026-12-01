@@ -256,25 +256,33 @@ lambda, which Kotlin bound to `onResize` (its implicit `it` fits
   handhelds let the user swap them), so PuiKit's `puikit.gamepad` resolves a
   button in two table steps. The View sends only the Android name
   (`{"type": "gamepad", "button": "a"}`).
-  1. *Layout*: button -> physical position (`face_south`, `face_east`,
-     `face_west`, `face_north`, `l1`..`r2`, `start`, `select`, `thumb_l/r`).
-     `ANDROID_LAYOUTS["xbox"]` (Android's own assumption) is the default;
-     `"nintendo"` swaps A/B and X/Y.
-  2. *Meanings*: position -> key. South is confirm (`enter`) and east cancel
-     (`escape`), so every PuiKit widget and XeFM dialog answers them with no
-     binding; any other position arrives as `gamepad_<position>` for XeFM's
-     keymap (Y as `gamepad_face_north`, L2 as `gamepad_l2`).
+  1. *Layout*: face-button letter -> physical position (`south`, `east`,
+     `west`, `north`; the rest are named for where they are). PuiKit's
+     `DEFAULT_LAYOUT` (A at the bottom, Android's own assumption) unless
+     XeFM's `GAMEPAD_LAYOUT` is `'a-right'` (`keymaps/gamepad.py`'s
+     `LAYOUTS`).
+  2. *Keys*: position, with the gamepad modifiers held -> keyboard key.
+     South is confirm (`enter`) and east cancel (`escape`), so every PuiKit
+     widget and XeFM dialog answers them with no binding; any other
+     combination arrives under its own name for XeFM's keymap
+     (`L1-DPAD_LEFT`, `NORTH`).
   The backend holds a `GamepadMap`; `Backend.set_gamepad(modifiers=,
-  layout=)` puts another there. Which buttons are the gamepad modifiers is
-  XeFM's `GAMEPAD_MODIFIERS` (any of L1, R1, L2, R2 and the stick clicks):
-  `_apply_keymap_preset` hands it to the backend, and `keymaps/gamepad.py`'s
-  table, written for L1 / R1, has the buttons trade roles to match - the
-  first chosen takes L1's, the second R1's, a displaced button the role left
-  free; PuiKit's paging (`default_keys`) goes with the first. The face-button
-  layout is not a setting yet. The D-pad arrives as the arrow keys. On the
-  emulator, A opens a directory and B closes the Help dialog. A pad whose
-  triggers report only an axis (`AXIS_LTRIGGER`), not `KEYCODE_BUTTON_L2`,
-  sends no L2 yet: the View reads key events only.
+  layout=)` puts another there, and `_apply_keymap_preset` calls it with
+  `GAMEPAD_MODIFIERS` (any of L1, R1, L2, R2 and the stick clicks) and
+  `GAMEPAD_LAYOUT`. `keymaps/gamepad.py`'s table, written for L1 / R1, has
+  the buttons trade roles to match the modifiers - the first chosen takes
+  L1's, the second R1's, a displaced button the role left free; PuiKit's
+  paging (`default_keys`) goes with the first. The D-pad arrives as the
+  arrow keys; a pad that reports it only as a hat axis is turned into D-pad
+  key events by Android itself, because the View leaves joystick motion
+  unconsumed. A trigger that reports only an axis (`AXIS_LTRIGGER` /
+  `AXIS_RTRIGGER`, or `AXIS_BRAKE` / `AXIS_GAS`) is pressed past 0.5 and
+  released under 0.3 (`PocketView.onGenericMotionEvent`), sent as the same
+  `l2` / `r2` button; a trigger that has sent `KEYCODE_BUTTON_L2` once is
+  left to its key events, so a pad that sends both is not pressed twice.
+  The emulator cannot send trigger axes (`adb shell input` has no joystick
+  axis), so that path waits for a real device. On the emulator, A opens a
+  directory and B closes the Help dialog.
 - **Touch.** The View turns each gesture into the mouse PuiKit understands,
   decided once the finger passes the touch slop: a tap is a left press and
   release (two quick taps are the app's double click), a long press a right

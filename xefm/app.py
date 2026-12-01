@@ -8032,12 +8032,14 @@ class XeFMApp:
         self._keymap_preset = keymap_presets.resolve(self.config, chosen)
         keymap_presets.apply(self.config, self._keymap_preset)
         self.keys = KeyBindings(self.config.KEY_BINDINGS)
-        # The backend reads the pad with the same modifiers (GAMEPAD_MODIFIERS);
-        # a PuiKit before 1.38 has no set_gamepad and keeps L1 / R1.
+        # The backend reads the pad with the same modifiers (GAMEPAD_MODIFIERS)
+        # and face-button layout (GAMEPAD_LAYOUT); a PuiKit before 1.38 has no
+        # set_gamepad and keeps L1 / R1 and A at the bottom.
         set_gamepad = getattr(self.backend, "set_gamepad", None)
         if set_gamepad is not None:
             set_gamepad(modifiers=tuple(m.lower() for m in
-                                        _gamepad_keys.modifiers(self.config, warn=False)))
+                                        _gamepad_keys.modifiers(self.config, warn=False)),
+                        layout=_gamepad_keys.LAYOUTS[_gamepad_keys.layout(self.config)])
         config_manager._key_bindings = None
 
     def _rebuild_keymap(self) -> None:
