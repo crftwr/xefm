@@ -14,7 +14,7 @@ builds and signing"). The app itself: [ANDROID_APP_SYSTEM.md](ANDROID_APP_SYSTEM
 |---|---|
 | Signed AAB | Ready: `build.sh bundle`, key from `keystore.properties` (~81 MB, both ABIs) |
 | Upload key | **To make** (the user; README has the `keytool` line) |
-| targetSdk | **35; Play needs 36** for new apps since 2026-08-31 (Open questions) |
+| targetSdk | 36 (#1082), what Play requires since 2026-08-31; native libraries 16 KB-aligned |
 | Version | `pocketVersionCode` / `pocketVersionName` in `gradle.properties` (1 / 0.1) |
 | App icon | Desktop icon in `res/mipmap-*`; Play wants a 512x512 PNG too (`tools/make_icons.py` can render it) |
 | All files access declaration | Draft below (§2) |
@@ -173,10 +173,3 @@ not.
 
 - Where the privacy policy is hosted.
 - Personal or organization developer account (decides the closed test).
-- **`targetSdk` must be 36.** Since 2026-08-31 Play takes new apps and
-  updates only when they target Android 16 (API 36); the app targets 35.
-  Raising it needs SDK platform 36 in `install_toolchain.sh` (`POCKET_API`)
-  and a check of Android 16's target-36 behavior on an API 36 emulator image:
-  edge-to-edge can no longer be opted out of (the fullscreen theme, insets on
-  the panes and the control panel), and on large screens orientation and
-  resizability requests are ignored.
