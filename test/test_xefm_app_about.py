@@ -12,6 +12,8 @@ import platform
 import sys
 import unittest
 
+import pytest
+
 _HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(_HERE, ".."))
 
@@ -44,6 +46,48 @@ class AboutText(unittest.TestCase):
         line = xefm_app.XeFMApp._python_text()
         self.assertIn("\n" + line + "\n\n", text)
         self.assertTrue(line.startswith("Python " + platform.python_version()))
+
+
+class ThirdPartyNotices(unittest.TestCase):
+    """An app build's notices file, found beside or above the package (#1059)."""
+
+    def setUp(self):
+        import tempfile
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = self._tmp.name
+        self.addCleanup(self._tmp.cleanup)
+
+    def _write(self, *parts):
+        path = os.path.join(self.root, *parts)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("notices")
+        return path
+
+    def test_inside_the_package_android(self):
+        path = self._write("xefm", "THIRD_PARTY_NOTICES.txt")
+        self.assertEqual(xefm_app.XeFMApp._third_party_notices(
+            os.path.join(self.root, "xefm")), path)
+
+    def test_beside_the_package_macos(self):
+        path = self._write("THIRD_PARTY_NOTICES.txt")
+        self.assertEqual(xefm_app.XeFMApp._third_party_notices(
+            os.path.join(self.root, "xefm")), path)
+
+    def test_above_it_in_the_windows_bundle(self):
+        path = self._write("THIRD_PARTY_NOTICES.txt")
+        self.assertEqual(xefm_app.XeFMApp._third_party_notices(
+            os.path.join(self.root, "app", "xefm")), path)
+
+    def test_a_checkout_has_none(self):
+        self.assertIsNone(xefm_app.XeFMApp._third_party_notices(
+            os.path.join(self.root, "app", "xefm")))
+
+    def test_the_about_text_links_them_only_when_asked(self):
+        link = xefm_app.XeFMApp._NOTICES_LINK
+        self.assertNotIn(link, xefm_app.XeFMApp._about_text())
+        self.assertTrue(xefm_app.XeFMApp._about_text(True).endswith(
+            f"\n\n[Third-party notices]({link})"))
 
 
 class PythonText(unittest.TestCase):
@@ -90,3 +134,44 @@ class PythonArch(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@pytest.fixture
+def about_app(tmp_path):
+    from puikit.backends import create_backend
+    from xefm.state_manager import XeFMStateManager
+    root = os.path.realpath(str(tmp_path))
+    backend = create_backend("memory")
+    backend.open()
+    a = xefm_app.XeFMApp(backend, root, root, left_provided=True, right_provided=True,
+                         state_manager=XeFMStateManager(db_path=os.path.join(root, "state.db")))
+    a.file_monitor.stop_monitoring()
+    a.file_monitor.enabled = False
+    a._settle_listings()
+    yield a
+    backend.close()
+
+
+@pytest.mark.skipif(not xefm_app.XeFMApp._message_box_takes_on_link(),
+                    reason="needs a PuiKit whose MessageBox takes on_link")
+def test_the_notices_link_closes_about_and_opens_the_viewer(about_app, tmp_path, monkeypatch):
+    from xefm.text_viewer import TextViewer
+    notices = tmp_path / "THIRD_PARTY_NOTICES.txt"
+    notices.write_text("libfoo - MIT\n", encoding="utf-8")
+    monkeypatch.setattr(xefm_app.XeFMApp, "_third_party_notices",
+                        staticmethod(lambda package_dir=None: str(notices)))
+    about_app.show_about()
+    box = about_app.panel._layers[-1].widget
+    assert xefm_app.XeFMApp._NOTICES_LINK in box.message
+    assert box.on_link("https://example.com") is False  # the browser's, as before
+    assert box.on_link(xefm_app.XeFMApp._NOTICES_LINK) is True
+    assert box not in [layer.widget for layer in about_app.panel._layers]
+    assert isinstance(about_app.panel._layers[-1].widget, TextViewer)
+
+
+def test_without_notices_the_about_box_has_no_link(about_app, monkeypatch):
+    monkeypatch.setattr(xefm_app.XeFMApp, "_third_party_notices",
+                        staticmethod(lambda package_dir=None: None))
+    about_app.show_about()
+    box = about_app.panel._layers[-1].widget
+    assert xefm_app.XeFMApp._NOTICES_LINK not in box.message

@@ -65,3 +65,22 @@ promises XeFM never looks on its own, and that page lists this request.
 plus `terminal=` in the TUI (`WT_SESSION`, else `TERM_PROGRAM` +
 `TERM_PROGRAM_VERSION`, else `TERM`). The Python line from About rides in the
 version field. Nothing is sent: the user reads the form before submitting it.
+
+## About and the third-party notices
+
+**About XeFM** is the `about` action too, so the command palette reaches it
+where there is no menu bar (XeFM Pocket hides it). `show_about` adds a
+**Third-party notices** link when `_third_party_notices()` finds the
+`THIRD_PARTY_NOTICES.txt` an app build ships (`tools/generate_third_party_notices.py`):
+inside the `xefm` package in the Android app (`android_app/build.sh`; Chaquopy
+extracts only the package's files), beside it in the macOS bundle
+(`Resources/`), one level further up in the Windows bundle (`app/xefm` under
+the bundle root). A pip install or a checkout has none, and no link.
+
+The link's href is XeFM's own (`xefm:third-party-notices`). PuiKit's
+`show_message_box(..., on_link=)` hands it to `show_about` before the Panel
+would send it to the browser; `show_about` closes the box with `press` and
+opens the file in the built-in text viewer, read-only and full window on every
+backend - not a terminal pager, which Android lacks (no `less`) and the TUI
+would have to suspend for. A PuiKit without `on_link` (before 1.38) gets no
+link rather than one that goes to the browser.

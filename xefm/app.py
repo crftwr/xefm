@@ -4566,6 +4566,7 @@ class XeFMApp:
                 "release_notes": (self.open_release_notes, False),
                 "report_issue": (self.report_issue, False),
                 "check_for_updates": (self.check_for_updates, False),
+                "about": (self.show_about, False),
                 # --- file operations ---
                 "create_directory": (self.create_directory, False),
                 "create_file": (self.create_file, False),
@@ -5695,7 +5696,8 @@ class XeFMApp:
             *([MenuItem(_tr.menu("help.check_for_updates"), on_select=lambda: self._menu("check_for_updates"),
                         shortcut=sc("check_for_updates"), when="always")]
               if updates.offers_update_check() else []),
-            MenuItem(_tr.menu("help.about_xefm"), on_select=self.show_about, when="always"),
+            MenuItem(_tr.menu("help.about_xefm"), on_select=lambda: self._menu("about"),
+                     shortcut=sc("about"), when="always"),
             title=_tr.menu("help"),
         )
         bar = Menu(
@@ -15354,6 +15356,7 @@ class XeFMApp:
             ("release_notes", _ids.action("help.release_notes")),
             ("report_issue", _ids.action("help.report_issue")),
             ("check_for_updates", _ids.action("help.check_for_updates")),
+            ("about", _ids.action("help.about")),
             ("help", _ids.action("help.help")),
             ("quit", _ids.action("help.quit")),
         )),
@@ -15922,7 +15925,7 @@ class XeFMApp:
         return tuple(sections)
 
     @staticmethod
-    def _about_text() -> str:
+    def _about_text(notices: bool = False) -> str:
         """The About box body: name, version, the Python it runs on, and project URL (mirrors the legacy
         About dialog's content; its cosmetic Matrix-rain background is answered
         now by the theme's arriving-text effect, not a background animation).
@@ -15930,12 +15933,39 @@ class XeFMApp:
         Written as Markdown: the trailing backslash is a hard line break keeping
         name, version and Python on their own rows, and the URL sits in its own paragraph
         so it renders as a real clickable link on every backend — the desktop
-        About showed it as inert text while the terminal auto-linked it (#307)."""
+        About showed it as inert text while the terminal auto-linked it (#307).
+        With ``notices``, a last paragraph links to the app's third-party
+        notices (:meth:`_third_party_notices`), which ``show_about`` opens."""
         from xefm.const import VERSION, GITHUB_URL
-        return (f"XeFM — a dual-pane file manager for desktop and terminal\\\n"
+        text = (f"XeFM — a dual-pane file manager for desktop and terminal\\\n"
                 f"Version {VERSION}\\\n"
                 f"{XeFMApp._python_text()}\n\n"
                 f"{GITHUB_URL}")
+        if notices:
+            text += f"\n\n[Third-party notices]({XeFMApp._NOTICES_LINK})"
+        return text
+
+    #: The About box's link to the third-party notices: an href of XeFM's own,
+    #: which ``show_about``'s ``on_link`` keeps from the browser.
+    _NOTICES_LINK = "xefm:third-party-notices"
+
+    @staticmethod
+    def _third_party_notices(package_dir: str | None = None) -> str | None:
+        """The THIRD_PARTY_NOTICES.txt an app build ships, or None (a pip
+        install or a checkout, which bundle nothing). Every build puts it near
+        the ``xefm`` package: inside it in the Android app (Chaquopy extracts
+        only the package's own files), beside it in the macOS bundle
+        (Resources/), one level further up in the Windows bundle (``app/xefm``
+        under the bundle root). ``package_dir`` stands in for the package's
+        directory in tests."""
+        if package_dir is None:
+            package_dir = os.path.dirname(os.path.abspath(__file__))
+        parent = os.path.dirname(package_dir)
+        for folder in (package_dir, parent, os.path.dirname(parent)):
+            path = os.path.join(folder, "THIRD_PARTY_NOTICES.txt")
+            if os.path.isfile(path):
+                return path
+        return None
 
     @staticmethod
     def _python_text(version: str | None = None, free_threaded: bool | None = None,
@@ -16004,10 +16034,31 @@ class XeFMApp:
         ``markdown=True`` so the project URL is a real link — clickable on the
         desktop backends, not just auto-detected by the terminal (#307).
         """
-        show_message_box(self.panel, self._about_text(),
-                         title=_tr.title("dlg.show_about.title"), icon="info", buttons=(_tr.button("dlg.show_about.button.ok"),),
-                         markdown=True)
+        ok = _tr.button("dlg.show_about.button.ok")
+        notices = self._third_party_notices()
+        if notices is not None and not self._message_box_takes_on_link():
+            notices = None  # a PuiKit before 1.38 would send the link to the browser
+        box = None
+
+        def on_link(url: str) -> bool:
+            if url != self._NOTICES_LINK:
+                return False
+            box.press(ok)
+            # Read-only: the built-in viewer, full window, on every backend.
+            show_text_viewer(self.panel, Path(notices))
+            self.panel.render()
+            return True
+
+        extra = {"on_link": on_link} if notices is not None else {}
+        box = show_message_box(self.panel, self._about_text(notices is not None),
+                               title=_tr.title("dlg.show_about.title"), icon="info",
+                               buttons=(ok,), markdown=True, **extra)
         self.panel.render()
+
+    @staticmethod
+    def _message_box_takes_on_link() -> bool:
+        import inspect
+        return "on_link" in inspect.signature(show_message_box).parameters
 
     # --- Help: links out and Check for Updates (xefm/updates.py) -----------
 

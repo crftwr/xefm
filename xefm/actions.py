@@ -675,6 +675,7 @@ _FILER_ACTIONS = [
     _a("release_notes", FILER),
     _a("report_issue", FILER),
     _a("check_for_updates", FILER),
+    _a("about", FILER),
 ]
 
 _TEXT_VIEWER_ACTIONS = [

@@ -98,7 +98,12 @@ KEY_BINDINGS = {
 
 Separate from the help dialog, the **About** dialog shows XeFM's name, version
 number, the Python it runs on, and GitHub repository URL as a clickable link.
-Open it from the menu bar, under **Help → About XeFM**, on every platform.
+Open it from the menu bar, under **Help → About XeFM**, on every platform, or
+by running `about` from the command palette (XeFM Pocket has no menu bar).
+
+In the macOS app, the Windows app and XeFM Pocket, a **Third-party notices**
+link under the URL opens the licenses of everything the app bundles in the
+text viewer. A pip or Homebrew install bundles nothing, so it has no such link.
 
 The Python line gives the version, the CPU architecture the Python was built
 for (`x64`, `arm64` or `x86`; an x64 Python running emulated on an ARM machine

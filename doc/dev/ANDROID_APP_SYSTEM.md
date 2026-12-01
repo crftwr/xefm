@@ -422,9 +422,13 @@ itself, the name is typed on it, and Enter returns the panel to its page.
    list (`android_app/THIRD_PARTY_NOTICES.md`).
 8. Real devices (Thor / Pocket Duo): startup, key-to-photon, the gamepad's
    real layout, the screens' real configuration.
-9. Before a release: translations (catalogs and `.ja.md`), the PuiKit floor
-   (a release with everything above), where the app project lives, an in-app
-   licenses page, signing, Google Play review (all-files access; extensions).
+9. Before a release: ~~translations~~, ~~the PuiKit floor~~ (1.37.0),
+   ~~where the app project lives~~ (`android_app/`, beside `macos_app/` and
+   `windows_app/`), ~~an in-app licenses page~~ (About's **Third-party
+   notices**: `build.sh` generates `xefm/THIRD_PARTY_NOTICES.txt` with
+   `tools/generate_third_party_notices.py` from Chaquopy's pip output and
+   `tools/licenses/android/`; HELP_MENU_IMPLEMENTATION.md), signing,
+   ~~an app icon~~, Google Play review (all-files access; extensions).
    The launcher icon is the desktop one (`tools/make_icons.py` writes
    `res/mipmap-*/ic_launcher.png`); an adaptive icon would fill a masking
    launcher's shape instead of sitting small inside it.
@@ -432,5 +436,9 @@ itself, the name is typed on it, and Enter returns the panel to its page.
 ## Open questions
 
 - Binary op format vs JSON, after measuring JSON on a device.
-- Where the app project lives: this repository (`android_app/`, beside
-  `macos_app/` and `windows_app/`) or a repository of its own.
+- AI agents: set aside (2026-11-30). Codex's static musl build runs on
+  Android from `adb shell`, but an app with targetSdk >= 29 cannot execute a
+  file it wrote (SELinux denies `app_data_file` execute, `linker64` included),
+  so an agent CLI must ship in the APK: Codex alone is ~127 MB compressed per
+  ABI and updates weekly. Running the agent on an SSH host instead needs the
+  user to open SSH on their Mac, too high a bar for now.

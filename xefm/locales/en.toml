@@ -476,6 +476,7 @@
 "filer.release_notes" = "Open the release notes of this XeFM version"
 "filer.report_issue" = "Open a bug report with this XeFM's details filled in"
 "filer.check_for_updates" = "Look for a newer version of XeFM"
+"filer.about" = "Show XeFM's version and the Python it runs on"
 
 "text_viewer.toggle_wrap" = "Toggle line wrapping"
 "text_viewer.toggle_view_mode" = "Toggle the rendered / raw view"
@@ -700,6 +701,7 @@
 "help.release_notes" = "Open this version's release notes (Help menu)"
 "help.report_issue" = "Open a bug report with this XeFM's details filled in (Help menu)"
 "help.check_for_updates" = "Look for a newer XeFM (Help menu)"
+"help.about" = "XeFM's version and the Python it runs on (Help menu)"
 "help.help" = "Show this help"
 "help.quit" = "Quit XeFM"
 
