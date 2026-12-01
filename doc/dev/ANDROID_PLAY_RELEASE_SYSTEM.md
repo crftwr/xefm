@@ -21,7 +21,7 @@ builds and signing"). The app itself: [ANDROID_APP_SYSTEM.md](ANDROID_APP_SYSTEM
 | Foreground service declaration | Draft below (§3); the app now handles Android 15's dataSync timeout |
 | Data safety form | Draft answers below (§4) |
 | Privacy policy | Draft below (§5); needs a public URL |
-| Downloaded code (extensions) | **To decide** (§6) |
+| Downloaded code (extensions) | Decided 2026-11-30: XeFM Pocket fetches no code (§6, #1081) |
 | Store listing, content rating, target audience | To fill in Play Console (§7) |
 | Closed test | A new personal developer account must run one before production (§7) |
 
@@ -84,8 +84,8 @@ place the user names:
 | Traffic | To | Answer |
 |---|---|---|
 | SFTP / SSH sessions | Servers the user configures | Not collected by the developer: user-directed transfer to the user's own server |
-| Extension install / update check | GitHub (the repository the user names) | Same, if extensions stay (§6) |
-| XeFM update check | PyPI | Should be off in the Play build: Play updates the app (§6) |
+| Extension install / update check | - | Not in XeFM Pocket (§6) |
+| XeFM update check | - | Not in XeFM Pocket (§6) |
 | Opening a file in another app | That app, through Android's share/open intent | User-initiated; not collected |
 
 Draft answers: *Does your app collect or share any of the required user data
@@ -114,7 +114,7 @@ permission. A page on the docs site or the repository would do. Draft:
 >
 > Contact: (the project's issue tracker or e-mail).
 
-## 6. Downloaded code: extensions, Python packages, update check — to decide
+## 6. Downloaded code: extensions, Python packages, update check
 
 Play's Device and Network Abuse policy forbids an app to download executable
 code from anywhere but Google Play; code run in an interpreter that gives only
@@ -139,8 +139,17 @@ Options:
 3. **Distribute outside Play only** (GitHub releases APK, F-Droid-style).
    No restriction, but no Play reach.
 
-Recommended: 1 for Play, with the unrestricted APK still offered on GitHub
-releases for those who want extensions installed from the network.
+**Decided (2026-11-30): 1, for every XeFM Pocket build** (#1081) - whether
+Python extensions are exempt has no answer yet, so the app does not lean on
+it. `updates.install_kind()` is `"android"` on Android and
+`updates.fetches_code()` false there: Install Extension refuses `github:`
+and `https://` sources (also through `xefmctl ext install`) before anything
+is downloaded, and Check for Extension Updates, Sync Python Packages and
+Check for Updates log why and do nothing; their menu items are left out. A
+package on the device (a folder or a `.zip`) still installs, and `config.py`
+runs. Revisit if Play's policy, or a reviewer, says Python extensions are
+fine - then a GitHub-release APK could fetch again while the Play build does
+not.
 
 ## 7. Play Console checklist
 
@@ -162,7 +171,6 @@ releases for those who want extensions installed from the network.
 
 ## Open questions
 
-- §6: which option for downloaded code.
 - Where the privacy policy is hosted.
 - Personal or organization developer account (decides the closed test).
 - **`targetSdk` must be 36.** Since 2026-08-31 Play takes new apps and
