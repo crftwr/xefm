@@ -50,6 +50,32 @@ def modifiers(config, warn: bool = True) -> tuple:
     return names
 
 
+#: GAMEPAD_LAYOUT: where the pad's lettered face buttons sit, as PuiKit's
+#: layout table (letter -> position). The bindings name positions, so the
+#: bottom button confirms and the right one cancels whatever letters they
+#: carry; this tells XeFM which letter that is when the pad reports letters.
+LAYOUTS = {
+    "a-bottom": {"a": "south", "b": "east", "x": "west", "y": "north"},
+    "a-right": {"a": "east", "b": "south", "x": "north", "y": "west"},
+}
+DEFAULT_LAYOUT = "a-bottom"
+
+
+def layout(config, warn: bool = True) -> str:
+    """``GAMEPAD_LAYOUT``, one of :data:`LAYOUTS`' names; ``'a-bottom'`` when
+    it is missing or wrong (with a warning, unless ``warn`` is False)."""
+    raw = getattr(config, "GAMEPAD_LAYOUT", None)
+    if raw is None:
+        return DEFAULT_LAYOUT
+    name = str(raw).lower()
+    if name not in LAYOUTS:
+        if warn:
+            logger.warning(f"GAMEPAD_LAYOUT: {raw!r} - must be one of "
+                           f"{', '.join(repr(n) for n in LAYOUTS)}; 'a-bottom' is used")
+        return DEFAULT_LAYOUT
+    return name
+
+
 def _roles(chosen: tuple) -> dict:
     """Button -> the button it stands in for: each chosen modifier takes the
     role of the default one in its place (the first L1's, the second R1's),
