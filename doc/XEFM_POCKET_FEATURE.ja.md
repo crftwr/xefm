@@ -16,7 +16,7 @@ XeFM Pocket は Android で動く XeFM です。AYN Thor や Retroid Pocket Duo 
 
 ## ゲームパッド
 
-ボタンはどのキーマッププリセットでも同じように働きます。決定、キャンセル、十字キーは、Enter、Escape、矢印キーとして働きます。そのほかのボタンと、修飾キーとして使う L1 / R1 は、[キーマッププリセット](KEYMAP_PRESETS_FEATURE.ja.md#ゲームパッド)に一覧があります。フェイスボタンは位置（south、east、west、north）で呼ぶので、A が右にあるパッドでも同じように使えます。
+ボタンはどのキーマッププリセットでも同じように働きます。決定、キャンセル、十字キーは、Enter、Escape、矢印キーとして働きます。そのほかのボタンと、修飾キーとして使う L1 / R1 は、[キーマッププリセット](KEYMAP_PRESETS_FEATURE.ja.md#ゲームパッド)に一覧があります。修飾キーをほかのボタン（たとえばトリガー）にする方法（`GAMEPAD_MODIFIERS`）も、そのページにあります。フェイスボタンは位置（south、east、west、north）で呼ぶので、A が右にあるパッドでも同じように使えます。
 
 ## タッチ
 

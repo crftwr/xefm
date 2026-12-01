@@ -197,10 +197,11 @@ def _typing_contexts() -> set:
         {a.name for a in registry.actions(COMMON)}
 
 
-def table(name: Optional[str]) -> dict:
+def table(name: Optional[str], gamepad_modifiers: tuple = None) -> dict:
     """Preset ``name``'s whole keymap, before ``config.py`` is laid over it:
     the common table with the preset's ``bindings`` laid over it, in the
-    common table's order."""
+    common table's order, and the gamepad's keys for ``gamepad_modifiers``
+    (``GAMEPAD_MODIFIERS``; L1 and R1 when None)."""
     preset = get(name)
     result = keymaps.common.bindings()
     bindings = preset.bindings() if callable(preset.bindings) else preset.bindings
@@ -214,7 +215,7 @@ def table(name: Optional[str]) -> dict:
         # entries keep theirs.
         result[action] = copy.deepcopy(keys) if isinstance(keys, dict) else list(keys)
     # The gamepad's keys belong to every preset alike (keymaps/gamepad.py).
-    _gamepad_everywhere(result)
+    _gamepad_everywhere(result, gamepad_modifiers or keymaps.gamepad.DEFAULT_MODIFIERS)
     return result
 
 
@@ -276,7 +277,7 @@ def overrides(config) -> dict:
 def replaced(config, name: Optional[str]) -> list:
     """The actions whose keys ``config.py``'s ``KEY_BINDINGS`` changes from
     preset ``name``'s — an empty list when it changes none."""
-    preset_table = table(name)
+    preset_table = table(name, keymaps.gamepad.modifiers(config, warn=False))
     result = []
     for action, value in overrides(config).items():
         current = _current_name(action) if isinstance(action, str) else action
@@ -345,11 +346,11 @@ def _release_claimed_keys(result: dict, own: dict) -> None:
             result[action] = dict(value, keys=kept) if isinstance(value, dict) else kept
 
 
-def _gamepad_everywhere(result: dict) -> None:
+def _gamepad_everywhere(result: dict, modifiers: tuple) -> None:
     """Add the gamepad's keys (:mod:`xefm.keymaps.gamepad`) to whatever the
     preset binds: a preset never names a gamepad key, and the pad works the
     same under every preset. config.py's KEY_BINDINGS still has the last word."""
-    for action, keys in keymaps.gamepad.bindings().items():
+    for action, keys in keymaps.gamepad.bindings(modifiers).items():
         value = result.get(action)
         if isinstance(value, dict):
             current = value.get("keys", [])
@@ -365,7 +366,7 @@ def apply(config, name: Optional[str]) -> None:
     ``config.py``'s entries laid over it, and set ``config._KEY_TYPE_AHEAD``.
     None applies :data:`FALLBACK`."""
     own = overrides(config)
-    result = table(name)
+    result = table(name, keymaps.gamepad.modifiers(config))
     # Laid over the preset here, not in it: a preset stays the keys a terminal
     # can send, and this one is the desktop's (config.py's entry still wins).
     _palette_everywhere(result)

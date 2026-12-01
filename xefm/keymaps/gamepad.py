@@ -11,11 +11,75 @@ laid over it: a preset never names a gamepad key, and a pad should work the
 same whichever preset the keyboard uses. ``config.py``'s ``KEY_BINDINGS``
 still has the last word. Tentative: the mapping is to be settled on a real
 device.
+
+Which buttons are the modifiers is ``GAMEPAD_MODIFIERS`` (L1 and R1 unless it
+says otherwise). The table below is written for L1 and R1; with others the
+buttons trade roles (:func:`bindings`), so ``['L2', 'R2']`` makes L2 the
+modifier ``go_back`` is held with and the tap for ``prev_screen``, and L1 the
+control panel's page button that L2 was.
 """
 
+from xefm.log_manager import getLogger
 
-def bindings() -> dict:
-    """Action name -> gamepad keys to add."""
+logger = getLogger("Keymap")
+
+#: The modifiers the table below is written for, in role order.
+DEFAULT_MODIFIERS = ("L1", "R1")
+
+#: What GAMEPAD_MODIFIERS may name (PuiKit's ``gamepad.MODIFIER_CHOICES``):
+#: never a face button, the D-pad, START or SELECT.
+CHOICES = ("L1", "R1", "L2", "R2", "THUMB_L", "THUMB_R")
+
+
+def modifiers(config, warn: bool = True) -> tuple:
+    """``GAMEPAD_MODIFIERS``, as upper-case button names; L1 and R1 when it is
+    missing or wrong (with a warning, unless ``warn`` is False)."""
+    raw = getattr(config, "GAMEPAD_MODIFIERS", None)
+    if raw is None:
+        return DEFAULT_MODIFIERS
+    names = (raw,) if isinstance(raw, str) else raw
+    try:
+        names = tuple(str(name).upper() for name in names)
+    except TypeError:
+        names = None
+    if names is None or any(n not in CHOICES for n in names) or len(set(names)) != len(names):
+        if warn:
+            logger.warning(f"GAMEPAD_MODIFIERS: {raw!r} - each must be one of "
+                           f"{', '.join(CHOICES)}, none twice; L1 and R1 are used")
+        return DEFAULT_MODIFIERS
+    return names
+
+
+def _roles(chosen: tuple) -> dict:
+    """Button -> the button it stands in for: each chosen modifier takes the
+    role of the default one in its place (the first L1's, the second R1's),
+    and a button it displaced takes the role it left free."""
+    roles = dict(zip(DEFAULT_MODIFIERS, chosen))
+    displaced = [b for b in chosen[:len(DEFAULT_MODIFIERS)] if b not in DEFAULT_MODIFIERS]
+    free = [r for r in DEFAULT_MODIFIERS if r not in chosen[:len(DEFAULT_MODIFIERS)]]
+    roles.update(zip(displaced, free))
+    return roles
+
+
+def bindings(chosen: tuple = DEFAULT_MODIFIERS) -> dict:
+    """Action name -> gamepad keys to add, with ``chosen`` as the modifiers
+    (``GAMEPAD_MODIFIERS``). A combination held with a role that has no
+    modifier any more (fewer than two chosen) is left out."""
+    roles = _roles(tuple(chosen))
+    result = {}
+    for action, keys in _table().items():
+        renamed = []
+        for key in keys:
+            parts = [roles.get(part, part) for part in key.split("-")]
+            if all(part in chosen for part in parts[:-1]):
+                renamed.append("-".join(parts))
+        if renamed:
+            result[action] = renamed
+    return result
+
+
+def _table() -> dict:
+    """The gamepad's keys with L1 and R1 as the modifiers."""
     return {
         'toggle_select_down': ['NORTH'],           # Y on most pads: mark and move on
         'context_menu': ['WEST'],                  # X on most pads

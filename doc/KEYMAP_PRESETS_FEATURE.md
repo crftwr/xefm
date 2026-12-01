@@ -478,6 +478,19 @@ released on its own, it is a button of its own.
 In `KEY_BINDINGS` they are written like keyboard keys: `'NORTH'`,
 `'L1-DPAD_LEFT'`.
 
+The table is for L1 and R1 as the modifiers. To hold others - say, the
+triggers - set `GAMEPAD_MODIFIERS` in `config.py`:
+
+```python
+GAMEPAD_MODIFIERS = ['L2', 'R2']
+```
+
+Any of `L1`, `R1`, `L2`, `R2`, `THUMB_L` and `THUMB_R` (a stick pressed in)
+can be one. The buttons trade parts: the first takes L1's row in the table
+and the second R1's, and the buttons they replace take the parts they left.
+With `['L2', 'R2']`, L2 + D-pad left is `go_back`, L2 tapped is
+`prev_screen`, and L1 / R1 turn the control panel's pages.
+
 ## Your own key bindings come on top
 
 `KEY_BINDINGS` in `config.py` holds **your changes** to the preset. Every
