@@ -7,7 +7,7 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 source "$HERE/env.sh"
 
-API="${POCKET_API:-35}"
+API="${POCKET_API:-36}"
 NAME="${POCKET_AVD:-pocket-dual}"
 # A base profile without a camera cutout (phone profiles such as pixel_7 draw
 # a punch hole the handhelds do not have); its size is overridden below.

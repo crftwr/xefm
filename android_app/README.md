@@ -68,7 +68,7 @@ checkout of `make install-puikit`).
 | `run_test_sshd.sh [package]` | Starts that server in the emulator (adb's shell user, `127.0.0.1:2222`), gives the app a key and the host alias `pocket-test`: `ssh://pocket-test/data/local/tmp` in a pane, `ssh pocket-test` in the terminal |
 
 Versions are pinned at the top of each script and can be overridden from the
-environment: `POCKET_API` (35), `POCKET_BUILD_TOOLS`, `POCKET_GRADLE`,
+environment: `POCKET_API` (36), `POCKET_BUILD_TOOLS`, `POCKET_GRADLE`,
 `POCKET_PBS_TAG` / `POCKET_PBS_PY` (python-build-standalone), `POCKET_AVD`.
 
 The emulator opens a window on the desktop and keeps the CPU and GPU busy while

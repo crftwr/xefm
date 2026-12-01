@@ -21,11 +21,11 @@ val releaseKey: Properties? = keystoreProperties.takeIf { it.isFile }?.let { f -
 
 android {
     namespace = "dev.xefm.pocket"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig {
         applicationId = "dev.xefm.pocket"
         minSdk = 29  // Typeface.CustomFallbackBuilder
-        targetSdk = 35
+        targetSdk = 36
         // gradle.properties; Google Play takes each upload only with a
         // versionCode higher than the last.
         versionCode = (findProperty("pocketVersionCode") as String).toInt()

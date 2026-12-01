@@ -8,8 +8,8 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 source "$HERE/env.sh"
 
-API="${POCKET_API:-35}"
-BUILD_TOOLS="${POCKET_BUILD_TOOLS:-35.0.0}"
+API="${POCKET_API:-36}"
+BUILD_TOOLS="${POCKET_BUILD_TOOLS:-36.0.0}"
 CMDLINE_TOOLS_ZIP="commandlinetools-mac-15641748_latest.zip"
 JDK_URL="https://api.adoptium.net/v3/binary/latest/17/ga/mac/aarch64/jdk/hotspot/normal/eclipse"
 
