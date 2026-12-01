@@ -11,7 +11,7 @@ import org.json.JSONObject
 /**
  * The device's screens as the app reports them, and where the panes were last
  * put. Which screen should hold them is XeFM's to decide (it asks through
- * PuiKit's update_main_window); this only names the screens - "default" for
+ * PuiKit's Backend.update_platform_options); this only names the screens - "default" for
  * display 0, "other" for the next (display ids past 0 can change between
  * starts) - and remembers the last placement, so a start goes straight there
  * instead of moving after the first frame.

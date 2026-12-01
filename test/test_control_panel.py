@@ -458,3 +458,23 @@ def test_choose_screens_says_so_where_there_is_nothing_to_choose(app, monkeypatc
     monkeypatch.setattr(app, "log_info", logged.append)
     app.choose_screens()
     assert logged == ["There is only one screen: nothing to choose"]
+
+
+def test_choosing_one_screen_moves_the_same_window_and_folds_it(app, monkeypatch):
+    from xefm import screen_layout
+    frames = [(768, 432), (472, 411)]
+    _touch(app, monkeypatch, lambda: frames)
+    panel = _opened(app)
+    window = panel.window
+    assert not panel.single
+    moves, sizes = [], []
+    monkeypatch.setattr(window, "update_platform_options", moves.append, raising=False)
+    monkeypatch.setattr(window, "resize_to_px", lambda w, h: sizes.append(h), raising=False)
+    monkeypatch.setattr(screen_layout, "single", lambda app: True)
+    panel.reopen()
+    assert panel.window is window                       # moved, not opened again
+    assert moves == [{"android": {"display": "main"}}]
+    assert panel.single and panel.compact and sizes
+    monkeypatch.setattr(screen_layout, "single", lambda app: False)
+    panel.reopen()
+    assert moves[-1] == {"android": {"display": None}} and not panel.single

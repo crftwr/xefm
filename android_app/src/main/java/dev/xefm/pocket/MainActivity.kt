@@ -42,7 +42,7 @@ class Bridge(private val activity: MainActivity, private val view: PocketView,
             "clipboard" -> activity.runOnUiThread { activity.setClipboard(msg.optString("text")) }
             "notify" -> activity.runOnUiThread { activity.notify(msg.optString("title"), msg.optString("text")) }
             "soft_keyboard" -> activity.runOnUiThread { view.setSoftKeyboard(msg.optBoolean("visible")) }
-            // Backend.update_main_window({"android": {"screen": id}}).
+            // Backend.update_platform_options({"android": {"screen": id}}).
             "place_main" -> activity.runOnUiThread { activity.placeMain(msg.getString("screen")) }
             "background_work" -> activity.runOnUiThread {
                 activity.backgroundWork(msg.optBoolean("active"), msg.optString("text"))
@@ -291,7 +291,7 @@ class MainActivity : Activity() {
         screens.lastMain()?.let { moveTo(it) }
     }
 
-    /** update_main_window: the panes to that screen, remembered for the next start. */
+    /** Backend.update_platform_options: the panes to that screen, remembered for the next start. */
     fun placeMain(id: String) {
         val target = screens.byId(id) ?: run { Log.w(TAG, "no screen $id"); return }
         screens.rememberMain(id)

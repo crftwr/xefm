@@ -352,9 +352,40 @@ class ControlPanel:
         return True
 
     def reopen(self) -> None:
-        """Open the window again where it now belongs: after the user chose
-        one screen or two (xefm/screen_layout.py)."""
-        self._reopen()
+        """Put the window where it now belongs: after the user chose one
+        screen or two (xefm/screen_layout.py)."""
+        self._relocate()
+
+    def _relocate(self) -> None:
+        """A screen came or went, the panes moved, or one screen or two was
+        chosen: move the window there (its platform options updated, the same
+        handle) and fold or unfold it to match. A PuiKit that cannot move a
+        window has it opened again instead."""
+        self._reopen_pending = False
+        if self.window is None:
+            return
+        update = getattr(self.window, "update_platform_options", None)
+        if update is None:
+            self._reopen()
+            return
+        backend = self.app.backend
+        self._chosen_single = screen_layout.single(self.app)
+        single = single_touch_screen(backend) or self._chosen_single
+        try:
+            update(screen_layout.panel_options(self.app) or {"android": {"display": None}})
+        except Exception as e:  # noqa: BLE001 - a platform refusal: open it afresh
+            logger.warning(f"Control panel not moved ({e}); opening it again")
+            self._reopen()
+            return
+        self.single = single
+        self.expanded = not single
+        self.hidden = False
+        self._screens_seen = touch_screens(backend)
+        if single:
+            self._resize(COMPACT_HEIGHT)
+        self._fit()
+        logger.info("Control panel moved: %s", "one screen" if single else "a screen of its own")
+        self.render()
 
     def _reopen(self) -> None:
         """A screen came or went, or the panes moved to the other one: open
@@ -393,7 +424,7 @@ class ControlPanel:
                 or touch_screens(backend) != self._screens_seen):
             if not self._reopen_pending:
                 self._reopen_pending = True
-                self.app.panel.call_later(0, self._reopen)
+                self.app.panel.call_later(0, self._relocate)
             return
         self._follow_hardware_keyboard()
         self._follow_screen()

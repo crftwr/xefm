@@ -4,9 +4,10 @@ whether the other one holds the control panel or is left to other apps.
 The platform only places windows; the policy is here. PuiKit's
 ``Backend.device_screens()`` lists every screen - an id, its size, its
 physical size, and where it sits when the backend knows the model - and
-``update_main_window(platform_options={"android": {"screen": id}})`` moves the
-panes. The control panel goes to the other screen, or docks under the panes
-("single"), by the ``display`` option it is opened with (``panel_options``).
+the main window's ``update_platform_options(platform_options={"android":
+{"screen": id}})`` moves the panes. The control panel goes to the other
+screen, or docks under the panes ("single"), by its ``display`` option
+(``panel_options``): given when it opens, updated when the choice changes.
 
 What the user chose is kept in the state database; until then the panes take
 the physically larger screen and both screens are used. ``choose`` shows the
@@ -82,7 +83,7 @@ def place_main(app: Any) -> bool:
     screens = device_screens(app.backend)
     if main is None or not screens or screens[0].id == main:
         return False
-    app.backend.update_main_window(platform_options={"android": {"screen": main}})
+    app.backend.update_platform_options(platform_options={"android": {"screen": main}})
     logger.info(f"Panes moved to the {main} screen")
     return True
 

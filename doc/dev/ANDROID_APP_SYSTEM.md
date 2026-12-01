@@ -183,17 +183,21 @@ places windows, the app decides where.
   Android backend's `_SCREEN_POSITIONS` table, keyed by Build.MANUFACTURER and
   Build.MODEL - the device counterpart of telling a terminal emulator by its
   TERM_PROGRAM. Empty until a model is checked on the device itself.
-- `Backend.update_main_window(platform_options={"android": {"screen": id}})`:
-  the main window's platform options after it is open, in the shape
-  `create_window` takes them for a secondary window. A secondary window gets
-  its place from `create_window`'s `display` option and is opened again to
-  move.
+- `update_platform_options(platform_options=...)`: a window's platform
+  options after it is open, in the shape `create_window` takes them - on the
+  backend for the main window (the backend is the main window), on a
+  `WindowHandle` for a secondary one. Android: the main window takes
+  `{"screen": id}` (the activity moves); a secondary window takes
+  `{"display": ...}` and PuiKit opens its surface again where it now goes and
+  closes the old one, keeping the handle, its Panel and `on_event`; the next
+  render sends everything again and a RESIZE follows.
 
 **XeFM** (the policy, `xefm/screen_layout.py`): the choice is kept in the
 state database (`{"main": id, "dual": bool}`); unchosen, the panes take the
 physically larger screen and both screens are used. `place_main` runs before
 the control panel opens, and the panel is opened with
-`{"android": {"display": "main"}}` (docked) when one screen was chosen.
+`{"android": {"display": "main"}}` (docked) when one screen was chosen; a
+later choice updates the panel's option instead of opening it again.
 **View > Screens…** (`choose_screens`, shown when `device_screens()` lists two)
 shows the same message box on the panes' screen and, in a window opened for
 it with `display: "secondary"`, on the other screen - over the control panel
@@ -222,12 +226,13 @@ display there, where nothing takes keys, so `onShown` has `MainActivity`
 `moveTaskToFront` itself (`REORDER_TASKS`); after that a tap on the panel does
 not take the keys away from the panes.
 
-**XeFM's control panel follows.** It reopens when the screens in use change
+**XeFM's control panel follows.** It moves (`ControlPanel._relocate`:
+`update_platform_options`, then folded or not) when the screens in use change
 (`control_panel.touch_screens`, touch devices only) - the same two in the
-other order after a move - or when the user chose one screen or two on the
-same screen (`ControlPanel.reopen`). A reopen asked for while one is pending
-is not asked again: before that, the renders before it ran each reopened the
-window (five times on a move).
+other order after a move - or when the user chose one screen or two
+(`ControlPanel.reopen`). With a PuiKit that cannot update a window it is
+opened again instead. One move is asked for at a time: before that, the
+renders before it ran each reopened the window (five times on a move).
 
 **Out of sight, both screens are Android's.** `onStop` hides the
 Presentation and sends `SurfaceActivity` tasks back; `onStart` brings them
