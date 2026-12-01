@@ -25,7 +25,14 @@
 # PuiKit is XeFM's UI/rendering framework (the TUI/GUI backend layer), published
 # on PyPI as of 1.0. For co-development against a local checkout, ``make venv``
 # additionally installs it editable from ../puikit, which overrides this pin.
-# 1.39.0 is the floor for Backend.main_window and WindowHandle.update_platform_options
+# 1.41.0 is the floor for what the themes and dialogs look like off the desktop:
+# the picture scenes (Earth, Blocks, Crystal, Pelagic) and the CRT effect on
+# XeFM Pocket (1.40.0, puikit#257) and in the browser with the text drop shadow
+# (puikit#258), and an open dialog placed again when the window shrinks under
+# it - XeFM Pocket's control panel turning to its keyboard page (puikit#259).
+# Soft: on 1.39.0 those scenes draw their plain backdrop there and a dialog keeps
+# the size it opened at; XeFM calls nothing new.
+# 1.39.0 was the floor before for Backend.main_window and WindowHandle.update_platform_options
 # (puikit#256): XeFM hides its window and asks whether it is visible through
 # main_window, since the Backend's own calls are deprecated, and XeFM Pocket
 # moves its windows between screens with update_platform_options and
@@ -380,7 +387,7 @@
 # itself from under a covering confirm box -- issue #333), and
 # ``MenuBar.open_menu`` / ``open_menu_mnemonic`` (keyboard menu activation --
 # issue #304).
-puikit>=1.39.0
+puikit>=1.41.0
 pygments
 boto3
 watchdog
