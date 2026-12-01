@@ -4,25 +4,20 @@ import android.content.Context
 import android.hardware.display.DisplayManager
 import android.os.Build
 import android.util.DisplayMetrics
-import android.util.Log
 import android.view.Display
 import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Where XeFM Pocket's windows go on a device with two screens: which one holds
- * the panes (the activity), and whether the other holds the control panel or
- * is left to Android for other apps ("single": the panel docks under the
- * panes). Android says nothing about which screen is on top, so the choice is
- * kept as "the default display" or "the other one":
- *
- * 1. what the user chose (Backend.choose_screens -> the chooser), kept here;
- * 2. else this model's entry in assets/screen_layouts.json;
- * 3. else the panes on the physically larger screen, both screens used.
+ * The device's screens as the app reports them, and where the panes were last
+ * put. Which screen should hold them is XeFM's to decide (it asks through
+ * PuiKit's update_main_window); this only names the screens - "default" for
+ * display 0, "other" for the next (display ids past 0 can change between
+ * starts) - and remembers the last placement, so a start goes straight there
+ * instead of moving after the first frame.
  */
-class ScreenLayout(private val context: Context) {
+class ScreenLayout(context: Context) {
     companion object {
-        const val TAG = "ScreenLayout"
         const val DEFAULT = "default"
         const val OTHER = "other"
     }
@@ -30,73 +25,42 @@ class ScreenLayout(private val context: Context) {
     private val prefs = context.getSharedPreferences("screens", Context.MODE_PRIVATE)
     private val dm = context.getSystemService(DisplayManager::class.java)
 
-    /** This model's entry in the device table, or null (see the asset). */
-    val known: JSONObject? by lazy { lookup() }
-
     /** The screens the app may use: on, and not some app's private surface. */
     fun displays(): List<Display> = dm.displays.filter {
         it.state != Display.STATE_OFF && (it.flags and Display.FLAG_PRIVATE) == 0
-    }
+    }.sortedBy { it.displayId }
 
-    private fun defaultDisplay(): Display? = dm.getDisplay(Display.DEFAULT_DISPLAY)
-
-    /** The other screen than `id`, or null on a one-screen device. */
     fun otherThan(id: Int): Display? = displays().firstOrNull { it.displayId != id }
 
-    fun role(d: Display): String = if (d.displayId == Display.DEFAULT_DISPLAY) DEFAULT else OTHER
+    /** The app's id for a screen: "default", "other", "other2", ... */
+    fun idOf(d: Display): String {
+        if (d.displayId == Display.DEFAULT_DISPLAY) return DEFAULT
+        val n = displays().filter { it.displayId != Display.DEFAULT_DISPLAY }.indexOfFirst { it.displayId == d.displayId }
+        return if (n <= 0) OTHER else "$OTHER${n + 1}"
+    }
 
-    /** Both screens used (the panel on the other one), or one. */
-    fun dual(): Boolean =
-        (prefs.getString("mode", null) ?: known?.optString("mode", "dual") ?: "dual") != "single"
+    fun byId(id: String): Display? = displays().firstOrNull { idOf(it) == id }
 
-    /** The display id that should hold the panes. */
-    fun mainId(): Int {
-        val other = otherThan(Display.DEFAULT_DISPLAY) ?: return Display.DEFAULT_DISPLAY
-        val pick = prefs.getString("main", null) ?: knownMain() ?: run {
-            val def = defaultDisplay() ?: return Display.DEFAULT_DISPLAY
-            if (area(other) > area(def)) OTHER else DEFAULT
+    /** Where the panes were last put (place_main), or null. */
+    fun lastMain(): Display? = prefs.getString("main", null)?.let { byId(it) }
+
+    fun rememberMain(id: String) = prefs.edit().putString("main", id).apply()
+
+    /** The "device" part of the displays message: PuiKit's device_screens. */
+    fun describe(mainId: Int): JSONObject {
+        val screens = JSONArray()
+        for (d in displays()) {
+            val m = DisplayMetrics()
+            @Suppress("DEPRECATION") d.getRealMetrics(m)
+            screens.put(JSONObject()
+                .put("id", idOf(d))
+                .put("w", m.widthPixels / m.density.toDouble())
+                .put("h", m.heightPixels / m.density.toDouble())
+                .put("inches", JSONArray().put(m.widthPixels / m.xdpi.toDouble())
+                    .put(m.heightPixels / m.ydpi.toDouble()))
+                .put("main", d.displayId == mainId))
         }
-        return if (pick == OTHER) other.displayId else Display.DEFAULT_DISPLAY
-    }
-
-    fun save(main: Display, dual: Boolean) {
-        prefs.edit().putString("main", role(main)).putString("mode", if (dual) "dual" else "single").apply()
-        Log.i(TAG, "screens: panes on ${role(main)} (${main.name}), ${if (dual) "both screens" else "one screen"}")
-    }
-
-    /** "top" / "bottom" for a screen of a model in the table, else null. */
-    fun position(d: Display): String? =
-        known?.optJSONObject("positions")?.optString(role(d), "")?.ifEmpty { null }
-
-    /** The table's choice for the panes, as DEFAULT / OTHER. */
-    private fun knownMain(): String? {
-        val where = known?.optString("panes", "")?.ifEmpty { null } ?: return null
-        val positions = known?.optJSONObject("positions") ?: return null
-        return listOf(DEFAULT, OTHER).firstOrNull { positions.optString(it) == where }
-    }
-
-    /** A screen's area in square inches (dp would favor a dense small one). */
-    private fun area(d: Display): Double {
-        val m = DisplayMetrics()
-        @Suppress("DEPRECATION") d.getRealMetrics(m)
-        return (m.widthPixels / m.xdpi.toDouble()) * (m.heightPixels / m.ydpi.toDouble())
-    }
-
-    private fun lookup(): JSONObject? = try {
-        val text = context.assets.open("screen_layouts.json").bufferedReader().use { it.readText() }
-        val entries = JSONObject(text).getJSONArray("devices")
-        (0 until entries.length()).map { entries.getJSONObject(it) }.firstOrNull {
-            it.optString("manufacturer").equals(Build.MANUFACTURER, ignoreCase = true) &&
-                matches(it.opt("model"), Build.MODEL)
-        }?.also { Log.i(TAG, "screen table: ${Build.MANUFACTURER} ${Build.MODEL}") }
-    } catch (e: Exception) {
-        Log.w(TAG, "screen table not read: ${e.message}")
-        null
-    }
-
-    private fun matches(model: Any?, actual: String): Boolean = when (model) {
-        is String -> model.equals(actual, ignoreCase = true)
-        is JSONArray -> (0 until model.length()).any { model.optString(it).equals(actual, ignoreCase = true) }
-        else -> false
+        return JSONObject().put("manufacturer", Build.MANUFACTURER).put("model", Build.MODEL)
+            .put("screens", screens)
     }
 }

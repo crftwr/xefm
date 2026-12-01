@@ -458,8 +458,3 @@ def test_choose_screens_says_so_where_there_is_nothing_to_choose(app, monkeypatc
     monkeypatch.setattr(app, "log_info", logged.append)
     app.choose_screens()
     assert logged == ["There is only one screen: nothing to choose"]
-    asked = []
-    monkeypatch.setattr(app.backend, "choose_screens", lambda: asked.append(True) or True,
-                        raising=False)
-    app.choose_screens()
-    assert asked == [True] and len(logged) == 1

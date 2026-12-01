@@ -169,31 +169,42 @@ resize. Further platform needs follow the same rule: an optional keyword on the
 existing call, not a new call. Hiding the panel while a physical keyboard is
 attached is the app's choice (it just does not open the window, or closes it).
 
-### Which screen holds the panes, and one screen or two (`choose_screens`)
+### Which screen holds the panes, and one screen or two
 
 Android tells an app nothing about which screen is on top, and devices differ
-(the default display is the top screen on some, the bottom on others). So the
-layout is kept as roles, not positions (`ScreenLayout.kt`): the display that
-holds the panes - "default" (id 0) or "other" - and whether the other screen
-holds the control panel ("dual") or is left to Android ("single": the panel
-docks under the panes as on a phone). The first that answers wins:
+(the default display is the top screen on some, the bottom on others). The
+work is split the way window placement is everywhere else: the platform
+places windows, the app decides where.
 
-1. the user's choice, in SharedPreferences `screens`;
-2. this model's entry in `assets/screen_layouts.json` (manufacturer, model,
-   which role is top / bottom, where the panes start) - the mechanism only,
-   empty until a model is checked on the device itself;
-3. the panes on the physically larger screen (square inches, not dp), dual.
+**PuiKit** (the mechanism):
+- `Backend.device_screens()` -> `DeviceScreen`s, used or not: an `id`
+  (Android: `"default"` for display 0, `"other"`), its size in dp, its
+  physical size in inches, `main`, and `position` ("top" / "bottom") from the
+  Android backend's `_SCREEN_POSITIONS` table, keyed by Build.MANUFACTURER and
+  Build.MODEL - the device counterpart of telling a terminal emulator by its
+  TERM_PROGRAM. Empty until a model is checked on the device itself.
+- `Backend.update_main_window(platform_options={"android": {"screen": id}})`:
+  the main window's platform options after it is open, in the shape
+  `create_window` takes them for a secondary window. A secondary window gets
+  its place from `create_window`'s `display` option and is opened again to
+  move.
 
-**The chooser.** PuiKit's `Backend.choose_screens()` (capability
-`screen_chooser`; False with one screen) sends `choose_screens` to the
-bridge, and `MainActivity.chooseScreens` puts the same buttons on every
-screen - *Files here, controls on the other screen* / *Only this screen* /
-*Cancel* - so the screen a button is pressed on is the answer and no position
-needs to be known (the table, when it has the model, only names the screens).
-XeFM's `choose_screens` action (**View > Screens…**, only where the backend
-has the capability) calls it. This is a new PuiKit call rather than a keyword
-on an existing one: the request starts in the app (a menu item), and the
-chooser is the platform's.
+**XeFM** (the policy, `xefm/screen_layout.py`): the choice is kept in the
+state database (`{"main": id, "dual": bool}`); unchosen, the panes take the
+physically larger screen and both screens are used. `place_main` runs before
+the control panel opens, and the panel is opened with
+`{"android": {"display": "main"}}` (docked) when one screen was chosen.
+**View > Screens…** (`choose_screens`, shown when `device_screens()` lists two)
+shows the same message box on the panes' screen and, in a window opened for
+it with `display: "secondary"`, on the other screen - over the control panel
+or over whatever another app shows there. A button answers for the screen it
+is pressed on (*Files Here* / *Only This Screen* / *Cancel*), so nothing
+needs to know which is on top; the table only names them in the message.
+
+**Kotlin** (the platform side, `ScreenLayout.kt`) names the screens, reports
+them in the `displays` message (`device`: manufacturer, model, screens), moves
+the activity on `place_main`, and remembers the last placement so the next
+start goes straight there instead of moving after the first frame.
 
 **Moving the panes is no new activity.** The activity moves with
 `ActivityOptions.setLaunchDisplayId` on its own (singleTask) intent. The
@@ -203,24 +214,28 @@ activity again; `PocketView` reads the density on every use and reports a
 resize. Before this, any such change - a dark-mode switch too - made a new
 activity whose `onCreate` started a second XeFM in the same process.
 
-**The panel on the default display.** A `Presentation` cannot be shown on the
+**A window on the default display.** A `Presentation` cannot be shown on the
 default display (`InvalidDisplayException`), so while the panes are on the
-other screen the panel (and the chooser) ride in `SurfaceActivity`: its own
+other screen a secondary window there rides in `SurfaceActivity`: its own
 task, out of Recents, `FLAG_NOT_FOCUSABLE`. Coming up still moves the focused
 display there, where nothing takes keys, so `onShown` has `MainActivity`
 `moveTaskToFront` itself (`REORDER_TASKS`); after that a tap on the panel does
 not take the keys away from the panes.
 
-**XeFM follows.** `reportScreens` lists the screens in use, main first
-(`all` counts the device's screens for `choose_screens`). The control panel
-reopens when that list changes (`control_panel.touch_screens`, touch devices
-only): one screen to two, or the same two in the other order after a move.
-A reopen asked for while one is pending is not asked again - before that,
-the renders before it ran each reopened the window (five times on a move).
+**XeFM's control panel follows.** It reopens when the screens in use change
+(`control_panel.touch_screens`, touch devices only) - the same two in the
+other order after a move - or when the user chose one screen or two on the
+same screen (`ControlPanel.reopen`). A reopen asked for while one is pending
+is not asked again: before that, the renders before it ran each reopened the
+window (five times on a move).
 
 **Out of sight, both screens are Android's.** `onStop` hides the
 Presentation and sends `SurfaceActivity` tasks back; `onStart` brings them
 back and the focus to the panes.
+
+Two PuiKit fixes came with the chooser: a message box on a Panel bound to a
+secondary window was sized against the main window and centred in it
+(`message_box._room`, `Panel._layer_rect` now use the bound window's size).
 
 Fixed on the way: the Presentation's close callback was passed as a trailing
 lambda, which Kotlin bound to `onResize` (its implicit `it` fits

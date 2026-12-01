@@ -42,8 +42,8 @@ class Bridge(private val activity: MainActivity, private val view: PocketView,
             "clipboard" -> activity.runOnUiThread { activity.setClipboard(msg.optString("text")) }
             "notify" -> activity.runOnUiThread { activity.notify(msg.optString("title"), msg.optString("text")) }
             "soft_keyboard" -> activity.runOnUiThread { view.setSoftKeyboard(msg.optBoolean("visible")) }
-            // Backend.choose_screens(): the chooser on each screen.
-            "choose_screens" -> activity.runOnUiThread { activity.chooseScreens() }
+            // Backend.update_main_window({"android": {"screen": id}}).
+            "place_main" -> activity.runOnUiThread { activity.placeMain(msg.getString("screen")) }
             "background_work" -> activity.runOnUiThread {
                 activity.backgroundWork(msg.optBoolean("active"), msg.optString("text"))
             }
@@ -252,7 +252,7 @@ class MainActivity : Activity() {
     /** The second screen, or null: none, or `--ez single true` (testing the
      *  single-screen layout on a two-screen emulator). */
     private fun secondaryDisplay(): android.view.Display? {
-        if (intent.getBooleanExtra("single", false) || !screens.dual()) return null
+        if (intent.getBooleanExtra("single", false)) return null
         return screens.otherThan(hereId())
     }
 
@@ -268,102 +268,34 @@ class MainActivity : Activity() {
 
     private fun hereId(): Int = display?.displayId ?: android.view.Display.DEFAULT_DISPLAY
 
-    // --- screens: which one holds the panes (ScreenLayout) -------------------
+    // --- screens: where the panes go (XeFM decides, ScreenLayout names) ------
 
-    /** Put the activity on the screen that should hold the panes. A move is
-     *  no new activity (configChanges in the manifest): the views resize and
+    /** Put the activity on `target`. A move is no new activity
+     *  (configChanges in the manifest): the views resize and
      *  onConfigurationChanged reports the screens again. */
-    private fun placeActivity() {
-        val target = screens.mainId()
-        if (target == hereId()) return
+    private fun moveTo(target: android.view.Display) {
+        if (target.displayId == hereId()) return
         try {
-            val options = android.app.ActivityOptions.makeBasic().setLaunchDisplayId(target)
+            val options = android.app.ActivityOptions.makeBasic().setLaunchDisplayId(target.displayId)
             startActivity(Intent(this, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), options.toBundle())
-            Log.i(TAG, "moving to display $target")
+            Log.i(TAG, "moving to display ${target.displayId}")
         } catch (e: Exception) {
             // A screen that takes no activities: the panes stay where they are.
-            Log.w(TAG, "cannot move to display $target: ${e.message}")
+            Log.w(TAG, "cannot move to display ${target.displayId}: ${e.message}")
         }
     }
 
-    /** Closers of the chooser's windows, one per screen. */
-    private val choosers = mutableListOf<() -> Unit>()
-
-    private fun closeChoosers() {
-        val all = choosers.toList()
-        choosers.clear()
-        all.forEach { it() }
+    /** At start: where the panes were last put, before the first frame. */
+    private fun placeActivity() {
+        screens.lastMain()?.let { moveTo(it) }
     }
 
-    /** Backend.choose_screens(): the same few buttons on every screen, so the
-     *  screen a button is pressed on is the answer - no need to know which
-     *  is on top (the device table may still name them). */
-    fun chooseScreens() {
-        closeChoosers()
-        val all = screens.displays()
-        if (all.size < 2) return
-        for (d in all) {
-            if (d.displayId != hereId() && d.displayId == android.view.Display.DEFAULT_DISPLAY) {
-                // A Presentation cannot go to the default display.
-                choosers += SurfaceActivity.open(this, d, focusable = true) { surface ->
-                    surface.onBack = { closeChoosers() }
-                    chooserView(surface, d)
-                }
-                continue
-            }
-            val dialog: android.app.Dialog =
-                if (d.displayId == hereId()) android.app.Dialog(this, android.R.style.Theme_DeviceDefault_Dialog)
-                else Presentation(this, d, android.R.style.Theme_DeviceDefault)
-            dialog.setContentView(chooserView(dialog.context, d))
-            dialog.setOnCancelListener { closeChoosers() }
-            try {
-                dialog.show()
-                choosers += { dialog.dismiss() }
-            } catch (e: Exception) {
-                Log.w(TAG, "no chooser on display ${d.displayId}: ${e.message}")
-            }
-        }
-    }
-
-    private fun chooserView(context: Context, d: android.view.Display): android.view.View {
-        val pad = (16 * context.resources.displayMetrics.density).toInt()
-        val box = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(pad, pad, pad, pad)
-        }
-        val where = when (screens.position(d)) {
-            "top" -> getString(R.string.screens_top)
-            "bottom" -> getString(R.string.screens_bottom)
-            else -> getString(R.string.screens_this_screen)
-        }
-        box.addView(android.widget.TextView(context).apply {
-            text = "${getString(R.string.screens_title)} - $where"
-            textSize = 20f
-            setPadding(0, 0, 0, pad)
-        })
-        val dual = screens.dual()
-        val isMain = d.displayId == hereId()
-        fun button(label: Int, current: Boolean, action: (() -> Unit)?) {
-            box.addView(android.widget.Button(context).apply {
-                text = getString(label) + if (current) " " + getString(R.string.screens_current) else ""
-                isAllCaps = false
-                setOnClickListener {
-                    closeChoosers()
-                    action?.invoke()
-                }
-            })
-        }
-        button(R.string.screens_files_here, isMain && dual) { applyScreens(d, true) }
-        button(R.string.screens_only_here, isMain && !dual) { applyScreens(d, false) }
-        button(R.string.screens_cancel, false, null)
-        return box
-    }
-
-    private fun applyScreens(main: android.view.Display, dual: Boolean) {
-        screens.save(main, dual)
-        if (main.displayId != hereId()) placeActivity()   // reports once moved
-        else reportScreens()                              // panel reopens (XeFM)
+    /** update_main_window: the panes to that screen, remembered for the next start. */
+    fun placeMain(id: String) {
+        val target = screens.byId(id) ?: run { Log.w(TAG, "no screen $id"); return }
+        screens.rememberMain(id)
+        moveTo(target)
     }
 
     /** Backend.hardware_keyboard(): a physical keyboard attached (and open). */
@@ -400,7 +332,7 @@ class MainActivity : Activity() {
             screens.put(org.json.JSONArray().put(m.widthPixels / m.density.toDouble()).put(m.heightPixels / m.density.toDouble()))
         }
         top.deliver?.invoke(JSONObject().put("type", "displays").put("screens", screens)
-            .put("all", this.screens.displays().size).toString())
+            .put("device", this.screens.describe(hereId())).toString())
     }
 
     /** Shared storage by plain path needs "All files access"; without it XeFM

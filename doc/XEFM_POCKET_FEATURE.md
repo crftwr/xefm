@@ -21,9 +21,9 @@ tapped. At first the panes take the larger screen.
 **View > Screens…** (`choose_screens`) changes that. It puts the same
 buttons on both screens, so the screen you press one on is the one you mean:
 
-- **Files here, controls on the other screen** - the panes move to this
-  screen and the control panel to the other.
-- **Only this screen** - XeFM keeps to this screen, the control panel under
+- **Files Here** - the panes move to this screen and the control panel to
+  the other.
+- **Only This Screen** - XeFM keeps to this screen, the control panel under
   the panes as on a phone, and the other screen is Android's again, for any
   other app.
 

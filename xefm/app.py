@@ -5406,6 +5406,7 @@ class XeFMApp:
         # Shortcut hints are derived from the live keymap (§2.3) so menu labels
         # track user rebindings instead of drifting from hardcoded strings.
         sc = self._menu_shortcut
+        from xefm import screen_layout
         sort_menu = self._sort_menu()
 
         tabs_open = lambda: len(self.pm.tabs[self.pm.active_pane]) > 1  # noqa: E731
@@ -5673,7 +5674,7 @@ class XeFMApp:
             # whether the other is XeFM's or another app's.
             *([MenuItem(_tr.menu("view.screens"), on_select=lambda: self._menu("choose_screens"),
                         shortcut=sc("choose_screens"), when="always")]
-              if self.backend.capabilities.supports("screen_chooser") else []),
+              if screen_layout.available(self.backend) else []),
             SEPARATOR,
             MenuItem(_tr.menu("view.quick_view"), on_select=lambda: self._menu("quick_view"),
                      checked=lambda: self._quick_view is not None,
@@ -16030,13 +16031,23 @@ class XeFMApp:
         return XeFMApp._ARCH_NAMES.get(raw.lower(), raw)
 
     def choose_screens(self) -> None:
-        """On a device with two screens, the platform's chooser: which screen
-        holds the files and whether the other holds the control panel or is
-        left to other apps (PuiKit's choose_screens). The control panel
-        follows by itself (control_panel.touch_screens)."""
-        choose = getattr(self.backend, "choose_screens", None)
-        if choose is None or not choose():
+        """On a device with two screens: which one holds the files, and
+        whether the other holds the control panel or is left to other apps
+        (xefm/screen_layout.py). The chooser shows on both screens."""
+        from xefm import screen_layout
+        if not screen_layout.choose(self, self._apply_screens):
             self.log_info(_tr.message("log.choose_screens.only_one_screen"))
+
+    def _apply_screens(self, main: str, dual: bool) -> None:
+        """A choice from the chooser: kept, then the panes moved (the control
+        panel follows the screens' report) or, on the same screen, the panel
+        opened again docked or on the other screen."""
+        from xefm import screen_layout
+        screen_layout.save(self, main, dual)
+        if not screen_layout.place_main(self):
+            panel = getattr(self, "_control_panel", None)
+            if panel is not None:
+                panel.reopen()
 
     def show_about(self) -> None:
         """The About box.
@@ -16646,7 +16657,10 @@ class XeFMApp:
         self.panel.render()
         # The control panel (CONTROL_PANEL): a second window of touch controls,
         # opened against the drawn main window so it can follow its repaints.
-        from xefm import control_panel
+        from xefm import control_panel, screen_layout
+        # Two screens: the panes to the one chosen (or the larger) first, so
+        # the control panel opens on the other.
+        screen_layout.place_main(self)
         self._control_panel = None
         if control_panel.wanted(self.config, self.backend.capabilities):
             panel = control_panel.ControlPanel(self)
