@@ -420,3 +420,46 @@ def test_buttons_draw_their_icons_where_images_are_drawn(app, monkeypatch):
     assert view._icon("action", "copy_files", (255, 255, 255)) is not None
     assert view._icon("action", "no_such_action", (255, 255, 255)) is None
     assert view._icon("host", "nas", (255, 255, 255)) is not None
+
+
+# --- the panes moving to the other screen (choose_screens) ---------------------
+
+def _touch(app, monkeypatch, frames):
+    """A touch backend reporting ``frames`` (screen sizes, main first)."""
+    monkeypatch.setattr(type(app.backend), "capabilities",
+                        property(lambda self: _caps("touch", "multi_window")))
+    monkeypatch.setattr(app.backend, "screen_frames",
+                        lambda: [((0, 0, w, h), (0, 0, w, h)) for w, h in frames()], raising=False)
+
+
+def test_the_panes_moving_to_the_other_screen_reopens_the_panel_once(app, monkeypatch):
+    frames = [(768, 432), (472, 411)]
+    _touch(app, monkeypatch, lambda: frames)
+    panel = _opened(app)
+    assert panel._screens_seen == control_panel.touch_screens(app.backend)
+    later, reopened = [], []
+    monkeypatch.setattr(app.panel, "call_later", lambda delay, fn: later.append(fn))
+    monkeypatch.setattr(panel, "_reopen", lambda: reopened.append(True))
+    panel.render()
+    assert later == []                                  # nothing moved
+    frames = [(472, 411), (768, 432)]                   # same screens, the panes swapped
+    for _ in range(3):
+        panel.render()
+    assert len(later) == 1                              # asked for once, not per render
+
+
+def test_the_desktop_has_no_touch_screens_to_follow(app):
+    # The memory backend has no touch: a monitor change never moves the panel.
+    assert control_panel.touch_screens(app.backend) == ()
+
+
+def test_choose_screens_says_so_where_there_is_nothing_to_choose(app, monkeypatch):
+    logged = []
+    monkeypatch.setattr(app, "log_info", logged.append)
+    app.choose_screens()
+    assert logged == ["There is only one screen: nothing to choose"]
+    asked = []
+    monkeypatch.setattr(app.backend, "choose_screens", lambda: asked.append(True) or True,
+                        raising=False)
+    app.choose_screens()
+    assert asked == [True] and len(logged) == 1

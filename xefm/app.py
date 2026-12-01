@@ -4567,6 +4567,7 @@ class XeFMApp:
                 "report_issue": (self.report_issue, False),
                 "check_for_updates": (self.check_for_updates, False),
                 "about": (self.show_about, False),
+                "choose_screens": (self.choose_screens, False),
                 # --- file operations ---
                 "create_directory": (self.create_directory, False),
                 "create_file": (self.create_file, False),
@@ -5668,6 +5669,11 @@ class XeFMApp:
             SEPARATOR,
             MenuItem(_tr.menu("view.theme"), submenu=self._theme_menu(sc), when="always"),
             *self._font_size_menu(sc),
+            # A dual-screen device's: which screen holds the files, and
+            # whether the other is XeFM's or another app's.
+            *([MenuItem(_tr.menu("view.screens"), on_select=lambda: self._menu("choose_screens"),
+                        shortcut=sc("choose_screens"), when="always")]
+              if self.backend.capabilities.supports("screen_chooser") else []),
             SEPARATOR,
             MenuItem(_tr.menu("view.quick_view"), on_select=lambda: self._menu("quick_view"),
                      checked=lambda: self._quick_view is not None,
@@ -15326,6 +15332,7 @@ class XeFMApp:
             ("increase_font_size", _ids.action("help.increase_font_size")),
             ("decrease_font_size", _ids.action("help.decrease_font_size")),
             ("reset_font_size", _ids.action("help.reset_font_size")),
+            ("choose_screens", _ids.action("help.choose_screens")),
             ("sort", _ids.action("help.sort")),
             ("quick_sort_name", _ids.action("help.quick_sort_name")),
             ("quick_sort_size", _ids.action("help.quick_sort_size")),
@@ -16021,6 +16028,15 @@ class XeFMApp:
         else:
             raw = machine if machine is not None else platform.machine()
         return XeFMApp._ARCH_NAMES.get(raw.lower(), raw)
+
+    def choose_screens(self) -> None:
+        """On a device with two screens, the platform's chooser: which screen
+        holds the files and whether the other holds the control panel or is
+        left to other apps (PuiKit's choose_screens). The control panel
+        follows by itself (control_panel.touch_screens)."""
+        choose = getattr(self.backend, "choose_screens", None)
+        if choose is None or not choose():
+            self.log_info(_tr.message("log.choose_screens.only_one_screen"))
 
     def show_about(self) -> None:
         """The About box.

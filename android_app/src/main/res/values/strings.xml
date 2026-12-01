@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The screen chooser (MainActivity.chooseScreens), shown on each screen. -->
+    <string name="screens_title">Screens</string>
+    <string name="screens_this_screen">This screen</string>
+    <string name="screens_top">Top screen</string>
+    <string name="screens_bottom">Bottom screen</string>
+    <string name="screens_files_here">Files here, controls on the other screen</string>
+    <string name="screens_only_here">Only this screen (the other one for other apps)</string>
+    <string name="screens_current">(now)</string>
+    <string name="screens_cancel">Cancel</string>
+</resources>

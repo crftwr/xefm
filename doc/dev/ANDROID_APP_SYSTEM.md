@@ -169,6 +169,63 @@ resize. Further platform needs follow the same rule: an optional keyword on the
 existing call, not a new call. Hiding the panel while a physical keyboard is
 attached is the app's choice (it just does not open the window, or closes it).
 
+### Which screen holds the panes, and one screen or two (`choose_screens`)
+
+Android tells an app nothing about which screen is on top, and devices differ
+(the default display is the top screen on some, the bottom on others). So the
+layout is kept as roles, not positions (`ScreenLayout.kt`): the display that
+holds the panes - "default" (id 0) or "other" - and whether the other screen
+holds the control panel ("dual") or is left to Android ("single": the panel
+docks under the panes as on a phone). The first that answers wins:
+
+1. the user's choice, in SharedPreferences `screens`;
+2. this model's entry in `assets/screen_layouts.json` (manufacturer, model,
+   which role is top / bottom, where the panes start) - the mechanism only,
+   empty until a model is checked on the device itself;
+3. the panes on the physically larger screen (square inches, not dp), dual.
+
+**The chooser.** PuiKit's `Backend.choose_screens()` (capability
+`screen_chooser`; False with one screen) sends `choose_screens` to the
+bridge, and `MainActivity.chooseScreens` puts the same buttons on every
+screen - *Files here, controls on the other screen* / *Only this screen* /
+*Cancel* - so the screen a button is pressed on is the answer and no position
+needs to be known (the table, when it has the model, only names the screens).
+XeFM's `choose_screens` action (**View > Screens…**, only where the backend
+has the capability) calls it. This is a new PuiKit call rather than a keyword
+on an existing one: the request starts in the app (a menu item), and the
+chooser is the platform's.
+
+**Moving the panes is no new activity.** The activity moves with
+`ActivityOptions.setLaunchDisplayId` on its own (singleTask) intent. The
+manifest's `configChanges` covers what a move changes (size, density, screen
+layout, and uiMode, locale and the rest), so Android does not make the
+activity again; `PocketView` reads the density on every use and reports a
+resize. Before this, any such change - a dark-mode switch too - made a new
+activity whose `onCreate` started a second XeFM in the same process.
+
+**The panel on the default display.** A `Presentation` cannot be shown on the
+default display (`InvalidDisplayException`), so while the panes are on the
+other screen the panel (and the chooser) ride in `SurfaceActivity`: its own
+task, out of Recents, `FLAG_NOT_FOCUSABLE`. Coming up still moves the focused
+display there, where nothing takes keys, so `onShown` has `MainActivity`
+`moveTaskToFront` itself (`REORDER_TASKS`); after that a tap on the panel does
+not take the keys away from the panes.
+
+**XeFM follows.** `reportScreens` lists the screens in use, main first
+(`all` counts the device's screens for `choose_screens`). The control panel
+reopens when that list changes (`control_panel.touch_screens`, touch devices
+only): one screen to two, or the same two in the other order after a move.
+A reopen asked for while one is pending is not asked again - before that,
+the renders before it ran each reopened the window (five times on a move).
+
+**Out of sight, both screens are Android's.** `onStop` hides the
+Presentation and sends `SurfaceActivity` tasks back; `onStart` brings them
+back and the focus to the panes.
+
+Fixed on the way: the Presentation's close callback was passed as a trailing
+lambda, which Kotlin bound to `onResize` (its implicit `it` fits
+`(Double) -> Unit`), so closing the panel never dismissed the Presentation.
+
 ---
 
 ## 4. Input

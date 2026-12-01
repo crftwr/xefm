@@ -7,16 +7,26 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- Focus back to the panes after a window opens on the other screen
+         (MainActivity.takeFocusBack). -->
+    <uses-permission android:name="android.permission.REORDER_TASKS" />
     <application android:label="XeFM Pocket" android:icon="@mipmap/ic_launcher">
         <activity android:name=".MainActivity" android:exported="true"
             android:launchMode="singleTask"
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen"
-            android:configChanges="orientation|screenSize|keyboard|keyboardHidden|navigation">
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|navigation|uiMode|fontScale|fontWeightAdjustment|layoutDirection|locale|touchscreen|colorMode|grammaticalGender">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- A window on the default display while the panes are on the other
+             one (a Presentation cannot go there): SurfaceActivity.kt. -->
+        <activity android:name=".SurfaceActivity" android:exported="false"
+            android:taskAffinity="dev.xefm.pocket.surface"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|navigation|uiMode|fontScale|fontWeightAdjustment|layoutDirection|locale|touchscreen|colorMode|grammaticalGender" />
         <service android:name=".WorkService" android:exported="false"
             android:foregroundServiceType="dataSync" />
         <provider android:name=".PocketProvider"

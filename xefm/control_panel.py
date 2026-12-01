@@ -78,6 +78,18 @@ def single_touch_screen(backend: Any) -> bool:
     return len(screens) == 1
 
 
+def touch_screens(backend: Any) -> tuple:
+    """The screens a touch device's app uses, main first, as the backend
+    reports them: when they change - one comes or goes, or the main window
+    moves to the other screen - the panel's place changes with them. Empty
+    off touch devices (the desktop's monitors do not move the panel)."""
+    caps = getattr(backend, "capabilities", None)
+    if caps is None or not caps.supports("touch"):
+        return ()
+    frames = getattr(backend, "screen_frames", None)
+    return tuple(frames()) if frames is not None else ()
+
+
 # --- pages ---------------------------------------------------------------------
 
 #: Each page's tab label ID. The IDs are marked with ``ids`` so the catalog
@@ -277,6 +289,10 @@ class ControlPanel:
         self._jobs_seen = 0
         self._approvals_seen: set[int] = set()
         self._reopening = False
+        #: touch_screens() when the window was opened (_reopen on a change).
+        self._screens_seen: tuple = ()
+        #: A _reopen already asked for: renders before it runs ask no more.
+        self._reopen_pending = False
         #: The platform's own keyboard asked for (the keyboard's IME key).
         self.ime_on = False
         #: Whether the main window's focus took typed text at the last look:
@@ -292,6 +308,7 @@ class ControlPanel:
             # It is driven by touch and never takes the keyboard: keys - and a
             # gamepad's buttons - stay with the panes.
             self.single = single_touch_screen(backend)
+            self._screens_seen = touch_screens(backend)
             self.expanded = not self.single
             self.hidden = False
             self.window = backend.create_window(WINDOW_WIDTH,
@@ -328,8 +345,10 @@ class ControlPanel:
         return True
 
     def _reopen(self) -> None:
-        """A screen came or went: open the window again where it now belongs
-        (on a screen of its own, or docked under the panes)."""
+        """A screen came or went, or the panes moved to the other one: open
+        the window again where it now belongs (on a screen of its own, or
+        docked under the panes)."""
+        self._reopen_pending = False
         if self.window is None:
             return
         self._reopening = True
@@ -357,8 +376,11 @@ class ControlPanel:
         if self.panel is None or self.window is None or self.window.closed:
             return
         backend = self.app.backend
-        if single_touch_screen(backend) != self.single and not self._reopening:
-            self.app.panel.call_later(0, self._reopen)
+        if not self._reopening and (single_touch_screen(backend) != self.single
+                                    or touch_screens(backend) != self._screens_seen):
+            if not self._reopen_pending:
+                self._reopen_pending = True
+                self.app.panel.call_later(0, self._reopen)
             return
         self._follow_hardware_keyboard()
         self._follow_screen()

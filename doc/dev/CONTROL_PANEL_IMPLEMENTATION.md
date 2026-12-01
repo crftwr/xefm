@@ -57,8 +57,12 @@ runs `ssh-keygen` when there is no key. The keyboard's IME key calls
 `backend.set_soft_keyboard()` (PuiKit, guarded).
 
 A screen or a physical keyboard coming or going is a RESIZE from PuiKit:
-`render()` reopens the window when `single_touch_screen()` changed, and hides
-it on one screen while `backend.hardware_keyboard()` is true.
+`render()` reopens the window when `single_touch_screen()` changed or, on a
+touch device, when `touch_screens()` - the screens in use, main first - did
+(the panes moved to the other screen: `choose_screens`,
+ANDROID_APP_SYSTEM.md section 3), and hides it on one screen while
+`backend.hardware_keyboard()` is true. One reopen is asked for at a time
+(`_reopen_pending`): the renders before it runs ask no more.
 
 ## Pages are a table
 
