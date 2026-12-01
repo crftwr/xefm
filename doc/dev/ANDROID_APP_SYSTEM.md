@@ -425,6 +425,9 @@ itself, the name is typed on it, and Enter returns the panel to its page.
 9. Before a release: translations (catalogs and `.ja.md`), the PuiKit floor
    (a release with everything above), where the app project lives, an in-app
    licenses page, signing, Google Play review (all-files access; extensions).
+   The launcher icon is the desktop one (`tools/make_icons.py` writes
+   `res/mipmap-*/ic_launcher.png`); an adaptive icon would fill a masking
+   launcher's shape instead of sitting small inside it.
 
 ## Open questions
 

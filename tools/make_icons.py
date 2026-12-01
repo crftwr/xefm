@@ -16,6 +16,8 @@ Outputs (all committed, so neither platform's build needs a rasterizer):
   ``windows_app/resources/XeFM.ico``          Windows launcher icon (7 sizes, per-size art)
   ``windows_app/resources/XeFM-1024.png``     detailed master for the large MSIX tiles
   ``windows_app/resources/XeFM-small-256.png`` simplified master for the small MSIX tiles
+  ``android_app/src/main/res/mipmap-*/ic_launcher.png``  XeFM Pocket's launcher icon
+                                              (one PNG per screen density, full-bleed)
 
 Rasterization uses AppKit's native SVG support (macOS 13+), so this script only runs
 on macOS -- which is fine, since the assets it produces are checked in.
@@ -44,6 +46,11 @@ ICO_OUT = REPO_ROOT / "windows_app" / "resources" / "XeFM.ico"
 # no SVG rasterizer, but it still needs to pick detailed-vs-simplified art per tile.
 PNG_OUT = REPO_ROOT / "windows_app" / "resources" / "XeFM-1024.png"
 PNG_SMALL_OUT = REPO_ROOT / "windows_app" / "resources" / "XeFM-small-256.png"
+ANDROID_RES = REPO_ROOT / "android_app" / "src" / "main" / "res"
+
+# XeFM Pocket's launcher icon: a plain (not adaptive) icon, one PNG per density -
+# the desktop art as it is. 48 dp, so 48 px at mdpi.
+ANDROID_LAUNCHER_PX = {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}
 
 # At or below this pixel size the simplified master is used instead of the detailed one.
 SIMPLE_MAX_PX = 64
@@ -287,6 +294,9 @@ def main() -> int:
     ok &= _write(PNG_OUT, _render_png(SVG_DETAILED, MASTER_PNG_PX), args.check, _decode_png)
     ok &= _write(PNG_SMALL_OUT, _render_png(SVG_SIMPLE, MASTER_SMALL_PNG_PX), args.check,
                  _decode_png)
+    for density, px in ANDROID_LAUNCHER_PX.items():
+        ok &= _write(ANDROID_RES / f"mipmap-{density}" / "ic_launcher.png", _render(px),
+                     args.check, _decode_png)
 
     if not ok:
         print("[ERROR] Icon assets are stale; run: make icons")
