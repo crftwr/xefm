@@ -43,7 +43,10 @@ _MODIFIER_ALIASES = {
     "ALT": "alt", "OPTION": "alt", "COMMAND": "cmd", "CMD": "cmd",
     # A gamepad's shoulder buttons held as modifiers (PuiKit puikit.gamepad):
     # 'L1-DPAD_LEFT' is L1 held, then the D-pad's left.
-    "L1": "l1", "R1": "r1",
+    # Which are modifiers is GAMEPAD_MODIFIERS (keymaps/gamepad.py); any of
+    # these may be one.
+    "L1": "l1", "R1": "r1", "L2": "l2", "R2": "r2",
+    "THUMB_L": "thumb_l", "THUMB_R": "thumb_r",
 }
 
 # Named non-text keys: config token (upper) -> PuiKit key identity.

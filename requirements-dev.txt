@@ -29,4 +29,4 @@ pytest-timeout
 # gives the suite the desktop and host_only marks (#842), and its guests run
 # the suite in the VMs and the Linux container. The tui extra (pyte) drives
 # XeFM in a pty for a scenario's Live check.
-quality-loop[tui]>=0.5.0
+quality-loop[tui]>=0.5.1
