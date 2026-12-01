@@ -34,6 +34,7 @@ Outputs:
 | `windows_app/resources/XeFM.ico` | 16, 24, 32, 48, 64, 128, 256 — each rendered natively, not downscaled |
 | `windows_app/resources/XeFM-1024.png` | detailed raster master for MSIX Store tiles >64px |
 | `windows_app/resources/XeFM-small-256.png` | simplified raster master for MSIX Store tiles ≤64px |
+| `android_app/src/main/res/mipmap-*/ic_launcher.png` | XeFM Pocket's launcher icon, 48–192px (mdpi–xxxhdpi), full-bleed and not adaptive: a launcher that masks icons (Pixel) shows it small inside its own circle |
 
 Rendering is deterministic, so `--check` compares bytes and is safe to run in CI.
 
