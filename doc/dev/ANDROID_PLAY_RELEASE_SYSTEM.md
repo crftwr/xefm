@@ -20,7 +20,7 @@ builds and signing"). The app itself: [ANDROID_APP_SYSTEM.md](ANDROID_APP_SYSTEM
 | All files access declaration | Draft below (§2) |
 | Foreground service declaration | Draft below (§3); the app now handles Android 15's dataSync timeout |
 | Data safety form | Draft answers below (§4) |
-| Privacy policy | Draft below (§5); needs a public URL |
+| Privacy policy | Ready: PRIVACY.md, published at https://crftwr.github.io/xefm/PRIVACY.html (§5) |
 | Downloaded code (extensions) | Decided 2026-11-30: XeFM Pocket fetches no code (§6, #1081) |
 | Store listing, content rating, target audience | To fill in Play Console (§7) |
 | Closed test | A new personal developer account must run one before production (§7) |
@@ -95,24 +95,18 @@ transit?* Not applicable (none collected); SSH/SFTP is encrypted anyway.
 applicable. If Play's reviewer reads the SFTP transfer as collection, the
 type is "Files and docs", not shared, not required, user-initiated.
 
-## 5. Privacy policy (draft)
+## 5. Privacy policy
 
 Play needs a privacy policy URL for an app that asks for a sensitive
-permission. A page on the docs site or the repository would do. Draft:
-
-> **XeFM Pocket privacy policy**
->
-> XeFM Pocket is a file manager. It does not collect, store or share any
-> personal information with its developer or anyone else. It has no
-> analytics, advertising or tracking, and no account.
->
-> The app reads and changes files on your device because that is what you
-> use it for; it asks for access to all files for that purpose only. Files
-> leave your device only when you send them: to an SSH/SFTP server you
-> configured, or to another app you open them with. Connection settings and
-> keys you create stay on your device, in the app's private storage.
->
-> Contact: (the project's issue tracker or e-mail).
+permission. XeFM's own [PRIVACY.md](../../PRIVACY.md), written for the
+Microsoft Store and served by GitHub Pages at
+<https://crftwr.github.io/xefm/PRIVACY.html>, covers XeFM Pocket too: its
+"XeFM Pocket (Android)" section says where the app keeps its data, why it
+asks for each permission (all files access, notifications, the dataSync
+foreground service, network, reorder tasks), that it connects only for SSH /
+SFTP the user asks for (no update check, extensions, Python packages or S3:
+§6), and what other apps and the clipboard see. Keep it in step with the
+manifest's permissions and with §4's data safety answers.
 
 ## 6. Downloaded code: extensions, Python packages, update check
 
@@ -171,5 +165,4 @@ not.
 
 ## Open questions
 
-- Where the privacy policy is hosted.
 - Personal or organization developer account (decides the closed test).
