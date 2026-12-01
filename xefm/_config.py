@@ -1142,6 +1142,12 @@ class Config:
     # False: every start has the file manager alone.
     RESTORE_SESSIONS = True
 
+    # How the two file panes share the window.
+    # 'auto': side by side, or one above the other while the window is taller
+    # than it is wide (a phone held upright).
+    # 'side_by_side' / 'stacked': always so.
+    PANE_ARRANGEMENT = 'auto'
+
     # A second window of touch controls for the file manager: what each pane
     # is on, the common operations as buttons, the background jobs. On a
     # dual-screen device it takes the other screen; on a single touch screen

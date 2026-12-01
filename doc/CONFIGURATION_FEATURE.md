@@ -155,6 +155,7 @@ See [Color Schemes](COLOR_SCHEMES_FEATURE.md) for the full theme key reference
 ```python
 SHOW_HIDDEN_FILES       = False  # show hidden files (toggle at runtime with toggle_hidden)
 DEFAULT_LEFT_PANE_RATIO = 0.5    # left pane width as a ratio (0.1 - 0.9)
+PANE_ARRANGEMENT        = 'auto' # 'auto' (stacked in an upright window), 'side_by_side' or 'stacked'
 DEFAULT_LOG_HEIGHT_RATIO = 0.25  # log pane height as a ratio (0.1 - 0.5)
 DATE_FORMAT             = 'short'  # 'short' (YY-MM-DD HH:mm) or 'full' (YYYY-MM-DD HH:mm:ss)
 SEPARATE_EXTENSIONS     = True   # show extensions in their own column
@@ -168,6 +169,14 @@ across restarts and wins over the config. The `reset_log_height` action returns
 to the configured default (which also makes the height follow the config again). Layout ratios
 are read at launch, so changing them in the config takes effect on the next
 start.
+
+`PANE_ARRANGEMENT` decides how the two file panes share the window. With
+`'auto'` they sit side by side, and one above the other while the window is
+taller than it is wide - a phone held upright, where side by side would leave
+each pane a handful of columns. They follow the window as it turns. `'side_by_side'`
+and `'stacked'` keep one arrangement whatever the window's shape. Stacked, the
+left pane is the upper one and `DEFAULT_LEFT_PANE_RATIO` is its share of the
+height.
 
 `DATE_FORMAT` chooses how modification times are shown in the file panes:
 `'short'` gives `YY-MM-DD HH:mm` (compact, no seconds) and `'full'` gives

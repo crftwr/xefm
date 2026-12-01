@@ -2436,6 +2436,8 @@ class XeFMApp:
             grab_first=1.0,
         )
         self._chrome_elsewhere = False
+        self._stacked = False
+        self._arrange_panes()
         self._apply_main_layout()
         # (the theme + picker list were resolved above, before the menu / widgets)
         self.log_info(_tr.message("log.init.xefm", path=self.pm.left_pane['path']))
@@ -8416,6 +8418,8 @@ class XeFMApp:
                        self.left_view, self.right_view):
             holder.config = new_config
 
+        if self._arrange_panes():
+            self._apply_main_layout()
         self.log_info(_tr.message("log.reload_config.configuration_reloaded_key_bindings_them"))
         self.panel.render()
 
@@ -10641,6 +10645,8 @@ class XeFMApp:
         pane_splitter geometry: the left pane gets ``left_pane_ratio`` of the
         width, the right pane the remainder."""
         sw, _ = self.panel.backend.size_units
+        if self._stacked:
+            return (0.0, sw)       # panes stacked: each is the whole width
         left_w = sw * self.pm.left_pane_ratio
         if self.pm.active_pane == "left":
             return (0.0, left_w)
@@ -15637,6 +15643,39 @@ class XeFMApp:
             ),
         )
 
+    def _wants_stacked_panes(self) -> bool:
+        """Whether the panes go one above the other (PANE_ARRANGEMENT):
+        ``'stacked'``, ``'side_by_side'``, or ``'auto'`` - stacked while the
+        window is taller than it is wide, as a phone held upright, where two
+        panes side by side would leave each a handful of columns."""
+        setting = getattr(self.config, "PANE_ARRANGEMENT", "auto")
+        if setting == "stacked":
+            return True
+        if setting != "auto":
+            return False
+        sw, sh = self.backend.size_units
+        bw, bh = getattr(self.backend, "base_pixel_size", (1.0, 2.0))
+        return sh * bh > sw * bw
+
+    def _arrange_panes(self) -> bool:
+        """Put the panes side by side or one above the other, as
+        :meth:`_wants_stacked_panes` says; True when that changed (the caller
+        lays the window out again). The splitter keeps its panes and its
+        fraction - the left pane is the upper one when stacked."""
+        stacked = self._wants_stacked_panes()
+        if stacked == self._stacked:
+            return False
+        self._stacked = stacked
+        old = self.pane_splitter
+        self.pane_splitter = Splitter(
+            old.first, old.second,
+            orientation="vertical" if stacked else "horizontal",
+            fraction=old.fraction,
+            min_first=4 if stacked else 10, min_second=4 if stacked else 10,
+        )
+        self.content_splitter.first = self.pane_splitter
+        return True
+
     def move_chrome_to_control_panel(self, on: bool = True) -> None:
         """A control panel (XeFM Pocket's bottom screen) takes the menu bar's
         and the log's place; the status bar keeps only what is happening, not
@@ -16566,7 +16605,10 @@ class XeFMApp:
             self.panel.render()
         if event.type is EventType.RESIZE:
             # A screen or a physical keyboard came or went; the keyboard may be
-            # the first one, which asks for a keymap.
+            # the first one, which asks for a keymap. A window turned upright
+            # stacks the panes (PANE_ARRANGEMENT).
+            if self._arrange_panes():
+                self._apply_main_layout()
             self._maybe_ask_keymap_preset()
             self.panel.render()
             return
