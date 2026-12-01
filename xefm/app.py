@@ -1499,14 +1499,20 @@ class PaneFooter(Widget):
         disk = self.app.disk_free_total(pane)
         if disk is not None:
             free, total = disk
-            disk_text = f"{format_size(free)} free / {format_size(total)}"
-            disk_w = ctx.measure_text(disk_text)
             gap = ctx.measure_text("   ")
-            # Draw only when the summary still gets room after the readout + gap;
-            # on a very narrow pane, give the whole bar back to the summary.
-            if disk_w + gap < avail:
-                ctx.draw_text(pad_x + avail - disk_w, 0, disk_text, style)
-                reserved = disk_w + gap
+            # The counts come first: the readout is drawn only where they still
+            # fit whole beside it, dropping the total before giving up on it -
+            # on a narrow pane (a phone held upright) "2 dirs, 0 files" says
+            # more than a free space with the counts cut to "2".
+            # (With room for the ellipsis the rest of the line elides to.)
+            counts_w = ctx.measure_text(f"{dirs} dirs, {files} files{sel} …", style)
+            for disk_text in (f"{format_size(free)} free / {format_size(total)}",
+                              f"{format_size(free)} free"):
+                disk_w = ctx.measure_text(disk_text, style)
+                if counts_w + gap + disk_w <= avail:
+                    ctx.draw_text(pad_x + avail - disk_w, 0, disk_text, style)
+                    reserved = disk_w + gap
+                    break
 
         left = elide(text, max(0.0, avail - reserved), measure=ctx.measure_text)
         ctx.draw_text(pad_x, 0, left, style)
