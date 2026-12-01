@@ -28,7 +28,9 @@ out of the way.
 
 The buttons work the same under every keymap preset. Confirm, cancel and the
 D-pad are Enter, Escape and the arrows; the rest, and L1 / R1 as modifiers,
-are listed in [Keymap Presets](KEYMAP_PRESETS_FEATURE.md#a-gamepad). The face
+are listed in [Keymap Presets](KEYMAP_PRESETS_FEATURE.md#a-gamepad), which
+also tells how to hold other buttons as the modifiers (`GAMEPAD_MODIFIERS`,
+the triggers for instance). The face
 buttons are named by where they sit (south, east, west, north), so a pad with A
 on the right works the same way.
 

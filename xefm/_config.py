@@ -1152,6 +1152,14 @@ class Config:
     # False: never.
     CONTROL_PANEL = 'auto'
 
+    # A gamepad's buttons that act as modifiers: held, they change what the
+    # next button does; tapped alone, each is a button of its own. Any of
+    # 'L1', 'R1', 'L2', 'R2', 'THUMB_L', 'THUMB_R'. The gamepad's keys follow:
+    # the first takes L1's part ('L1-DPAD_LEFT' is go_back) and the second
+    # R1's, and the buttons they replace take the parts they left
+    # (['L2', 'R2'] puts the control panel's pages on L1 / R1).
+    GAMEPAD_MODIFIERS = ['L1', 'R1']
+
     # Ctrl+C and Ctrl+V in the desktop app's terminal on Windows.
     # True: as in Windows Terminal, Ctrl+C copies the selected text (with
     # nothing selected it interrupts, as always) and Ctrl+V pastes.

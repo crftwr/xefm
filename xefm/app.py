@@ -91,6 +91,7 @@ from xefm.archive import (ArchiveFormatError, archive_format_for_name,
                           release_archives_under, tar_zstd_supported)
 from xefm.backend_detector import in_terminal
 from xefm import updates
+from xefm.keymaps import gamepad as _gamepad_keys
 # Every background scene XeFM offers is a fragment shader; a theme's ``animation`` key
 # names one of these and ``_resolve_background`` turns it into a puikit ``Shader``.
 from xefm.background_shaders import SCENE_OPTIONS, SHADER_KINDS
@@ -8022,6 +8023,12 @@ class XeFMApp:
         self._keymap_preset = keymap_presets.resolve(self.config, chosen)
         keymap_presets.apply(self.config, self._keymap_preset)
         self.keys = KeyBindings(self.config.KEY_BINDINGS)
+        # The backend reads the pad with the same modifiers (GAMEPAD_MODIFIERS);
+        # a PuiKit before 1.38 has no set_gamepad and keeps L1 / R1.
+        set_gamepad = getattr(self.backend, "set_gamepad", None)
+        if set_gamepad is not None:
+            set_gamepad(modifiers=tuple(m.lower() for m in
+                                        _gamepad_keys.modifiers(self.config, warn=False)))
         config_manager._key_bindings = None
 
     def _rebuild_keymap(self) -> None:
