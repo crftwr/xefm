@@ -265,6 +265,34 @@ lambda, which Kotlin bound to `onResize` (its implicit `it` fits
 
 ---
 
+### Shader backgrounds
+
+A theme's animated background (PuiKit `Shader`, capability
+`background_shader`) runs in `BackgroundView.kt`: a `GLSurfaceView` (OpenGL ES 3)
+under the main window's `PocketView`, which then clears to transparent instead
+of black so the scene shows wherever the UI paints no fill (PuiKit's
+`has_wallpaper` drops the reveal panes' fills, as on the web). It compiles the
+GLSL ES 3.00 program PuiKit sends - the web backend's, `GLSL_PRELUDE` +
+`source_glsl` - with the web client's vertex shader and uniforms. Only the main
+window has it; the control panel keeps its black.
+
+- **Rest**: the desktop backends' rules - 15 s without input (any key, button or
+  touch on any of the app's windows: `PocketView.onUserInput`), then a "freeze"
+  scene coasts to a stop over 40 s and a "fade" scene dissolves (opacity x
+  presence) at full speed; input ramps back over 15 s; reduced motion freezes.
+  Parked, the Choreographer loop stops and nothing is drawn; `onStop` pauses the
+  surface.
+- **Cost**: rendered at most 1.5 px/dp (`holder.setFixedSize`, the hardware
+  scaler stretches it) unless the scene names a `pixel_density`, and at most
+  60 fps unless it names a `frame_rate`.
+- **Not drawn**: scenes with textures or passes (Earth, Blocks, Crystal,
+  Pelagic - no GLSL either) clear to the backdrop; post effects
+  (`post_effects` off) would need the UI drawn into a texture first.
+
+Checked on the API 36 emulator: Sci-Fi (starfield), Cyber (hologram) and
+Shinagawa (wave) compile and move; Monokai keeps the plain background; starfield
+faded and parked after ~55 s idle (CPU 0%) and came back on a key.
+
 ## 4. Input
 
 - **Gamepad: position first, then meaning.** Which letter sits where is not

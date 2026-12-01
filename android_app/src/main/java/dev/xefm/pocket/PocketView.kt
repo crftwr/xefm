@@ -38,6 +38,19 @@ class PocketView(context: Context, private val windowName: String) : View(contex
     /** Called on the first frame drawn (startup measurement). */
     var onFirstFrame: (() -> Unit)? = null
 
+    /** Any key, button or touch on this window (the shader background wakes). */
+    var onUserInput: (() -> Unit)? = null
+
+    /** A shader background runs behind this view: leave its own background
+     *  unpainted, so the scene shows wherever the UI paints no fill. */
+    var transparentBackground = false
+        set(value) { field = value; invalidate() }
+
+    private fun clearBackground(canvas: Canvas) {
+        if (transparentBackground) canvas.drawColor(Color.TRANSPARENT, android.graphics.PorterDuff.Mode.CLEAR)
+        else canvas.drawColor(Color.BLACK)
+    }
+
     /** Read on every use: the activity can move to another screen (another
      *  density) without being made again. */
     private val density get() = resources.displayMetrics.density
@@ -122,9 +135,9 @@ class PocketView(context: Context, private val windowName: String) : View(contex
     private var firstDrawn = false
 
     override fun onDraw(canvas: Canvas) {
-        val f = frame ?: run { canvas.drawColor(Color.BLACK); return }
+        val f = frame ?: run { clearBackground(canvas); return }
         val t0 = SystemClock.uptimeMillis()
-        canvas.drawColor(Color.BLACK)
+        clearBackground(canvas)
         canvas.save()
         canvas.scale(density, density)
         clipDepth = 0
@@ -414,6 +427,7 @@ class PocketView(context: Context, private val windowName: String) : View(contex
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        onUserInput?.invoke()
         gamepadButton(keyCode, event)?.let { button ->
             if (button in triggerHeld) triggerKeys.add(button)
             // The button by its Android name only: where it sits and what it
@@ -473,6 +487,7 @@ class PocketView(context: Context, private val windowName: String) : View(contex
     }
 
     override fun onGenericMotionEvent(e: MotionEvent): Boolean {
+        onUserInput?.invoke()
         if (e.isFromSource(InputDevice.SOURCE_JOYSTICK) && e.actionMasked == MotionEvent.ACTION_MOVE) {
             trigger("l2", triggerValue(e, MotionEvent.AXIS_LTRIGGER, MotionEvent.AXIS_BRAKE), e)
             trigger("r2", triggerValue(e, MotionEvent.AXIS_RTRIGGER, MotionEvent.AXIS_GAS), e)
@@ -621,6 +636,7 @@ class PocketView(context: Context, private val windowName: String) : View(contex
     }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
+        onUserInput?.invoke()
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 if (isFocusable) requestFocus()

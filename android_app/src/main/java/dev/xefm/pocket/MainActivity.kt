@@ -44,6 +44,8 @@ class Bridge(private val activity: MainActivity, private val view: PocketView,
             "soft_keyboard" -> activity.runOnUiThread { view.setSoftKeyboard(msg.optBoolean("visible")) }
             // main_window.update_platform_options({"android": {"screen": id}}).
             "place_main" -> activity.runOnUiThread { activity.placeMain(msg.getString("screen")) }
+            // Backend.set_background(Shader): the scene behind the main window.
+            "background" -> activity.runOnUiThread { activity.setBackground(msg) }
             "background_work" -> activity.runOnUiThread {
                 activity.backgroundWork(msg.optBoolean("active"), msg.optString("text"))
             }
@@ -61,6 +63,7 @@ class Bridge(private val activity: MainActivity, private val view: PocketView,
 class MainActivity : Activity() {
     private lateinit var top: PocketView
     private lateinit var root: LinearLayout
+    private lateinit var background: BackgroundView
     private var py: PyObject? = null
     private val presentations = mutableListOf<Presentation>()
     private val screens by lazy { ScreenLayout(this) }
@@ -79,7 +82,15 @@ class MainActivity : Activity() {
         // The main window fills what docked windows leave (see openWindow).
         root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(top, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
-        setContentView(root)
+        // A shader background, when the theme has one, runs on a surface under
+        // the panes (BackgroundView); hidden until then.
+        background = BackgroundView(this).apply { visibility = android.view.View.GONE }
+        val stack = android.widget.FrameLayout(this)
+        val fill = android.widget.FrameLayout.LayoutParams.MATCH_PARENT
+        stack.addView(background, android.widget.FrameLayout.LayoutParams(fill, fill))
+        stack.addView(root, android.widget.FrameLayout.LayoutParams(fill, fill))
+        setContentView(stack)
+        top.onUserInput = { background.noteInput() }
         immersive()
         top.requestFocus()
         top.onFirstFrame = {
@@ -151,6 +162,7 @@ class MainActivity : Activity() {
             // the default display, an activity of its own can.
             val focusable = spec.optBoolean("focusable", true)
             val view = PocketView(createDisplayContext(display), windowId)
+            view.onUserInput = { background.noteInput() }
             if (!focusable) { view.isFocusable = false; view.isFocusableInTouchMode = false }
             view.deliver = { msg -> pyInput.execute { main.callAttr("deliver", windowId, msg) } }
             val close = SurfaceActivity.open(this, display, focusable,
@@ -166,6 +178,7 @@ class MainActivity : Activity() {
                 presentation.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
             }
             val view = PocketView(presentation.context, windowId)
+            view.onUserInput = { background.noteInput() }
             if (!focusable) { view.isFocusable = false; view.isFocusableInTouchMode = false }
             view.deliver = { msg -> pyInput.execute { main.callAttr("deliver", windowId, msg) } }
             presentation.setContentView(view)
@@ -178,6 +191,7 @@ class MainActivity : Activity() {
         }
         // Docked along the bottom of the main screen, the requested height tall.
         val view = PocketView(this, windowId)
+        view.onUserInput = { background.noteInput() }
         if (!spec.optBoolean("focusable", true)) { view.isFocusable = false; view.isFocusableInTouchMode = false }
         view.deliver = { msg -> pyInput.execute { main.callAttr("deliver", windowId, msg) } }
         val heightPx = kotlin.math.ceil(spec.optDouble("h", 200.0) * resources.displayMetrics.density).toInt()
@@ -188,6 +202,14 @@ class MainActivity : Activity() {
             lp.height = kotlin.math.ceil(hDp * resources.displayMetrics.density).toInt().coerceAtLeast(1)
             view.layoutParams = lp
         }
+    }
+
+    /** The "background" message: a scene to run behind the panes, or none. */
+    fun setBackground(msg: JSONObject) {
+        val on = msg.optString("kind") == "shader"
+        background.visibility = if (on) android.view.View.VISIBLE else android.view.View.GONE
+        top.transparentBackground = on
+        background.setShader(msg)
     }
 
     // --- the platform's services (PuiKit's open_url, clipboard, notifications) ---
@@ -380,12 +402,14 @@ class MainActivity : Activity() {
     override fun onStart() {
         super.onStart()
         top.deliver?.invoke("""{"type":"visibility","visible":true}""")
+        background.onResume()
         presentations.forEach { it.show() }
         if (SurfaceActivity.bringAllToFront(this)) takeFocusBack()
     }
 
     override fun onStop() {
         top.deliver?.invoke("""{"type":"visibility","visible":false}""")
+        background.onPause()
         presentations.forEach { it.hide() }
         SurfaceActivity.sendAllToBack()
         super.onStop()
