@@ -152,8 +152,6 @@ def about_app(tmp_path):
     backend.close()
 
 
-@pytest.mark.skipif(not xefm_app.XeFMApp._message_box_takes_on_link(),
-                    reason="needs a PuiKit whose MessageBox takes on_link")
 def test_the_notices_link_closes_about_and_opens_the_viewer(about_app, tmp_path, monkeypatch):
     from xefm.text_viewer import TextViewer
     notices = tmp_path / "THIRD_PARTY_NOTICES.txt"
