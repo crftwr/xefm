@@ -914,22 +914,27 @@ class _ControlPanelView(Widget):
         theme = ctx.theme
         gap = 0.5
         row_h = max(1.5, (bottom - top - gap * (len(rows) - 1)) / len(rows))
+        style = Style(fg=theme.button_text, attr=TextAttribute.BOLD)
         for r, row in enumerate(rows):
             cols = len(row)
             bw = (w - gap * (cols + 1)) / cols
             y = top + r * (row_h + gap)
-            for c, (label_id, value) in enumerate(row):
+            faces = [(_tr.button(label_id) if kind == "action" or label_id.startswith("control_panel.")
+                      else label_id, self._icon(kind, value, theme.button_text))
+                     for label_id, value in row]
+            # A row whose labels do not all fit beside their icons (a phone
+            # held upright) shows icons alone - all of them, so the row reads
+            # as one kind of button rather than one label among pictures.
+            bare = any(icon is not None and not self._fits_beside(ctx, bw, row_h, label, style)
+                       for label, icon in faces)
+            for c, ((label_id, value), (label, icon)) in enumerate(zip(row, faces)):
                 x = gap + c * (bw + gap)
                 bg = theme.button_bg
                 if self._pressed == (x, y, bw, row_h):
                     bg = _pressed_face(theme, bg)
                 ctx.round_rect(x, y, bw, row_h, Style(bg=bg), radius=BUTTON_RADIUS,
                                hints={"fill": True})
-                label = _tr.button(label_id) if kind == "action" or label_id.startswith("control_panel.") \
-                    else label_id
-                style = Style(fg=theme.button_text, attr=TextAttribute.BOLD)
-                icon = self._icon(kind, value, theme.button_text)
-                self._draw_face(ctx, x, y, bw, row_h, label, style, icon)
+                self._draw_face(ctx, x, y, bw, row_h, label, style, icon, bare=bare)
                 self._hits.append((x, y, bw, row_h, (kind, value)))
 
     def _icon(self, kind: str, value: Any, color: tuple) -> Any:
@@ -941,19 +946,31 @@ class _ControlPanelView(Widget):
         name = ICONS.get(value) if kind == "action" else ICONS.get((kind, None))
         return tinted_icon(name, color) if name else None
 
+    def _icon_aspect(self) -> float:
+        """A base unit is not square (about twice as tall as it is wide): an
+        icon ``size`` units tall is ``size * aspect`` units wide."""
+        base_w, base_h = self.owner.app.backend.base_pixel_size
+        return base_h / base_w if base_w else 1.0
+
+    def _fits_beside(self, ctx, bw: float, bh: float, label: str, style: Style) -> bool:
+        """Whether ``label`` fits whole beside its icon on a ``bw`` x ``bh``
+        button (always, on a tall one: the label goes under the icon)."""
+        if bh >= 2.6:
+            return True
+        width = min(bh * 0.6, 1.3) * self._icon_aspect()
+        return ctx.measure_text(label, style) <= bw - width - 0.9
+
     def _draw_face(self, ctx, x: float, y: float, bw: float, bh: float, label: str,
-                   style: Style, icon: Any) -> None:
+                   style: Style, icon: Any, bare: bool = False) -> None:
         """A button's icon and label: the icon over the label on a tall button,
-        beside it on a short one, the label alone without an icon."""
+        beside it on a short one - or alone there, ``bare`` (its row's labels
+        do not all fit) - the label alone without an icon."""
         if icon is None:
             label = _elide_end(ctx, label, bw - 0.4, style)
             tw = ctx.measure_text(label, style)
             ctx.draw_text(x + max(0.0, (bw - tw) / 2), y + (bh - 1) / 2, label, style)
             return
-        # A base unit is not square (about twice as tall as it is wide): an
-        # icon ``size`` units tall is ``size * aspect`` units wide.
-        base_w, base_h = self.owner.app.backend.base_pixel_size
-        aspect = base_h / base_w if base_w else 1.0
+        aspect = self._icon_aspect()
         if bh >= 2.6:
             size = min(bh - 1.6, bw * 0.5 / aspect, 2.4)
             top = y + (bh - size - 1.1) / 2
@@ -965,7 +982,12 @@ class _ControlPanelView(Widget):
             return
         size = min(bh * 0.6, 1.3)
         width = size * aspect
-        label = _elide_end(ctx, label, bw - width - 0.9, style)
+        if bare:
+            # A narrow screen (a phone held upright): the icon alone says more
+            # than the label's first letter and an ellipsis.
+            ctx.draw_image(x + (bw - width) / 2, y + (bh - size) / 2, icon,
+                           hints={"w": width, "h": size, "fit": "contain", "alt": ""})
+            return
         tw = ctx.measure_text(label, style)
         left = x + max(0.2, (bw - width - 0.5 - tw) / 2)
         ctx.draw_image(left, y + (bh - size) / 2, icon,
