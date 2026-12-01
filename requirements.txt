@@ -25,7 +25,10 @@
 # PuiKit is XeFM's UI/rendering framework (the TUI/GUI backend layer), published
 # on PyPI as of 1.0. For co-development against a local checkout, ``make venv``
 # additionally installs it editable from ../puikit, which overrides this pin.
-# 1.37.0 is the floor for XeFM Pocket (puikit#253, #1059): the Android backend
+# 1.38.0 is the floor for About's Third-party notices link and GAMEPAD_MODIFIERS
+# (puikit#254, #255): MessageBox(on_link=) and Backend.set_gamepad(). Soft: on
+# 1.37.0 About shows no link and the pad keeps L1 / R1 as its modifiers.
+# 1.37.0 was the floor before for XeFM Pocket (puikit#253, #1059): the Android backend
 # itself, and what the control panel reads on every backend - hardware_keyboard(),
 # set_soft_keyboard(), begin_background_work(), MessageBox.press, the gamepad's
 # key names, a press cancelled by a scroll. Soft away from Android: XeFM looks
@@ -371,7 +374,7 @@
 # itself from under a covering confirm box -- issue #333), and
 # ``MenuBar.open_menu`` / ``open_menu_mnemonic`` (keyboard menu activation --
 # issue #304).
-puikit>=1.37.0
+puikit>=1.38.0
 pygments
 boto3
 watchdog
