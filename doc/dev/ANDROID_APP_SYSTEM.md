@@ -427,3 +427,9 @@ itself, the name is typed on it, and Enter returns the panel to its page.
 ## Open questions
 
 - Binary op format vs JSON, after measuring JSON on a device.
+- AI agents: set aside (2026-11-30). Codex's static musl build runs on
+  Android from `adb shell`, but an app with targetSdk >= 29 cannot execute a
+  file it wrote (SELinux denies `app_data_file` execute, `linker64` included),
+  so an agent CLI must ship in the APK: Codex alone is ~127 MB compressed per
+  ABI and updates weekly. Running the agent on an SSH host instead needs the
+  user to open SSH on their Mac, too high a bar for now.
