@@ -32,7 +32,7 @@ class Bridge(private val activity: MainActivity, private val view: PocketView,
         val msg = JSONObject(text)
         when (msg.optString("type")) {
             "close" -> activity.runOnUiThread(onClose)
-            // hide_main_window(): to the back, as the system's Back does at an
+            // main_window.hide(): to the back, as the system's Back does at an
             // app's root; the app keeps running.
             "hide" -> activity.runOnUiThread { activity.moveTaskToBack(true) }
             // WindowHandle.resize_to_px(): a docked window's height, in dp
@@ -42,6 +42,8 @@ class Bridge(private val activity: MainActivity, private val view: PocketView,
             "clipboard" -> activity.runOnUiThread { activity.setClipboard(msg.optString("text")) }
             "notify" -> activity.runOnUiThread { activity.notify(msg.optString("title"), msg.optString("text")) }
             "soft_keyboard" -> activity.runOnUiThread { view.setSoftKeyboard(msg.optBoolean("visible")) }
+            // main_window.update_platform_options({"android": {"screen": id}}).
+            "place_main" -> activity.runOnUiThread { activity.placeMain(msg.getString("screen")) }
             "background_work" -> activity.runOnUiThread {
                 activity.backgroundWork(msg.optBoolean("active"), msg.optString("text"))
             }
@@ -61,6 +63,9 @@ class MainActivity : Activity() {
     private lateinit var root: LinearLayout
     private var py: PyObject? = null
     private val presentations = mutableListOf<Presentation>()
+    private val screens by lazy { ScreenLayout(this) }
+    /** The display the activity was on at the last look (it can be moved). */
+    private var lastDisplayId = android.view.Display.DEFAULT_DISPLAY
 
     /** Input goes to Python on this thread, never on the main thread: the main
      *  thread must not wait for the GIL while Python renders (or while Python
@@ -106,6 +111,8 @@ class MainActivity : Activity() {
                 override fun onDisplayRemoved(id: Int) = reportScreens()
                 override fun onDisplayChanged(id: Int) {}
             }, null)
+        lastDisplayId = hereId()
+        placeActivity()
         val mode = intent.getStringExtra("mode") ?: "xefm"
         Thread({
             try {
@@ -139,6 +146,18 @@ class MainActivity : Activity() {
         val display = if (want == "main") null else secondaryDisplay()
         if (display == null && want == "secondary") return null
         val main = py!!
+        if (display != null && display.displayId == android.view.Display.DEFAULT_DISPLAY) {
+            // The panes are on the other screen; a Presentation cannot reach
+            // the default display, an activity of its own can.
+            val focusable = spec.optBoolean("focusable", true)
+            val view = PocketView(createDisplayContext(display), windowId)
+            if (!focusable) { view.isFocusable = false; view.isFocusableInTouchMode = false }
+            view.deliver = { msg -> pyInput.execute { main.callAttr("deliver", windowId, msg) } }
+            val close = SurfaceActivity.open(this, display, focusable,
+                onShown = if (focusable) null else ({ takeFocusBack() })) { view }
+            Log.i(TAG, "window $windowId on display ${display.displayId} (${display.name}), own activity")
+            return Bridge(this, view, close)
+        }
         if (display != null) {
             val presentation = Presentation(this, display)
             val focusable = spec.optBoolean("focusable", true)
@@ -153,7 +172,9 @@ class MainActivity : Activity() {
             presentation.show()
             presentations += presentation
             Log.i(TAG, "window $windowId on display ${display.displayId} (${display.name})")
-            return Bridge(this, view) { presentation.dismiss(); presentations -= presentation }
+            // onClose by name: a trailing lambda would land in onResize (its
+            // implicit `it` fits (Double) -> Unit) and never dismiss anything.
+            return Bridge(this, view, onClose = { presentation.dismiss(); presentations -= presentation })
         }
         // Docked along the bottom of the main screen, the requested height tall.
         val view = PocketView(this, windowId)
@@ -232,8 +253,49 @@ class MainActivity : Activity() {
      *  single-screen layout on a two-screen emulator). */
     private fun secondaryDisplay(): android.view.Display? {
         if (intent.getBooleanExtra("single", false)) return null
-        val dm = getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
-        return dm.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION).firstOrNull()
+        return screens.otherThan(hereId())
+    }
+
+    /** Bring the panes' task to the front again: the focused screen follows,
+     *  and keys and the gamepad reach the panes. */
+    private fun takeFocusBack() {
+        try {
+            getSystemService(android.app.ActivityManager::class.java).moveTaskToFront(taskId, 0)
+        } catch (e: SecurityException) {
+            Log.w(TAG, "focus not taken back: ${e.message}")
+        }
+    }
+
+    private fun hereId(): Int = display?.displayId ?: android.view.Display.DEFAULT_DISPLAY
+
+    // --- screens: where the panes go (XeFM decides, ScreenLayout names) ------
+
+    /** Put the activity on `target`. A move is no new activity
+     *  (configChanges in the manifest): the views resize and
+     *  onConfigurationChanged reports the screens again. */
+    private fun moveTo(target: android.view.Display) {
+        if (target.displayId == hereId()) return
+        try {
+            val options = android.app.ActivityOptions.makeBasic().setLaunchDisplayId(target.displayId)
+            startActivity(Intent(this, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), options.toBundle())
+            Log.i(TAG, "moving to display ${target.displayId}")
+        } catch (e: Exception) {
+            // A screen that takes no activities: the panes stay where they are.
+            Log.w(TAG, "cannot move to display ${target.displayId}: ${e.message}")
+        }
+    }
+
+    /** At start: where the panes were last put, before the first frame. */
+    private fun placeActivity() {
+        screens.lastMain()?.let { moveTo(it) }
+    }
+
+    /** main_window.update_platform_options: the panes to that screen, remembered for the next start. */
+    fun placeMain(id: String) {
+        val target = screens.byId(id) ?: run { Log.w(TAG, "no screen $id"); return }
+        screens.rememberMain(id)
+        moveTo(target)
     }
 
     /** Backend.hardware_keyboard(): a physical keyboard attached (and open). */
@@ -249,6 +311,14 @@ class MainActivity : Activity() {
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
         reportKeyboard(newConfig)
+        if (hereId() != lastDisplayId) {
+            // Moved to the other screen: the screens' order (and the panel's
+            // place) changed; XeFM opens the panel again where it belongs.
+            Log.i(TAG, "now on display ${hereId()}")
+            lastDisplayId = hereId()
+            immersive()
+            reportScreens()
+        }
     }
 
     /** Backend.screen_frames(): each screen's size in dp, the main one first. */
@@ -261,7 +331,8 @@ class MainActivity : Activity() {
             @Suppress("DEPRECATION") disp.getRealMetrics(m)
             screens.put(org.json.JSONArray().put(m.widthPixels / m.density.toDouble()).put(m.heightPixels / m.density.toDouble()))
         }
-        top.deliver?.invoke(JSONObject().put("type", "displays").put("screens", screens).toString())
+        top.deliver?.invoke(JSONObject().put("type", "displays").put("screens", screens)
+            .put("device", this.screens.describe(hereId())).toString())
     }
 
     /** Shared storage by plain path needs "All files access"; without it XeFM
@@ -294,13 +365,20 @@ class MainActivity : Activity() {
     @Deprecated("API < 33 path; 33+ uses OnBackInvokedDispatcher")
     override fun onBackPressed() = sendBack()
 
+    // The panes out of sight (Back, Home, another app): the control panel on
+    // the other screen goes too, leaving that screen to Android, and comes
+    // back with them.
     override fun onStart() {
         super.onStart()
         top.deliver?.invoke("""{"type":"visibility","visible":true}""")
+        presentations.forEach { it.show() }
+        if (SurfaceActivity.bringAllToFront(this)) takeFocusBack()
     }
 
     override fun onStop() {
         top.deliver?.invoke("""{"type":"visibility","visible":false}""")
+        presentations.forEach { it.hide() }
+        SurfaceActivity.sendAllToBack()
         super.onStop()
     }
 
