@@ -129,6 +129,12 @@ class PocketView(context: Context, private val windowName: String) : SurfaceView
     /** Every piece the draw thread holds, by id: a frame is a list of them
      *  (PuiKit's web_backend._frame_parts). Draw thread only. */
     private val pieces = HashMap<Int, JSONArray>()
+    /** A piece's drawing, recorded once and replayed (moved) on every frame
+     *  after: the JSON is read and the paints set up once a piece, as Windows
+     *  keeps a text's layout. Not for a piece with a clip (its state spans
+     *  pieces) or an image (it may not be decoded yet). Draw thread only;
+     *  emptied with the pieces, and when the text shadow changes. */
+    private val nodes = HashMap<Int, android.graphics.Picture?>()
 
     /** A "defs" message from Python (any thread): kept for the draw thread. */
     fun onDefsText(text: String) {
@@ -139,7 +145,7 @@ class PocketView(context: Context, private val windowName: String) : SurfaceView
         while (true) {
             val text = pendingDefs.poll() ?: return
             val msg = try { JSONObject(text) } catch (e: Exception) { Log.w(TAG, "bad defs: $e"); continue }
-            if (msg.optBoolean("reset")) pieces.clear()
+            if (msg.optBoolean("reset")) { pieces.clear(); nodes.clear() }
             val defs = msg.optJSONArray("defs") ?: continue
             for (i in 0 until defs.length()) {
                 val def = defs.getJSONArray(i)
@@ -304,6 +310,7 @@ class PocketView(context: Context, private val windowName: String) : SurfaceView
         val value = textShadow
         if (value == shadowApplied) return
         shadowApplied = value
+        nodes.clear()       // recorded with the old shadow
         if (value > 0f) {
             val depth = 0.6f + value * 1.4f          // dp; the canvas is scaled by the density
             val alpha = (255 * minOf(0.6f, 0.2f + value * 0.45f)).toInt()
@@ -356,6 +363,13 @@ class PocketView(context: Context, private val windowName: String) : SurfaceView
             else { id = (entry as Number).toInt(); dy = 0f }
             val ops = if (id < 0) temp?.get(id) else pieces[id]
             if (ops == null) { missing = true; continue }
+            val node = if (id > 0) nodeOf(id, ops) else null
+            if (node != null) {
+                if (dy != 0f) c.translate(0f, dy)
+                c.drawPicture(node)
+                if (dy != 0f) c.translate(0f, -dy)
+                continue
+            }
             for (k in 0 until ops.length()) {
                 val op = ops.getJSONArray(k)
                 if (dy == 0f) { paint(c, op); continue }
@@ -372,6 +386,22 @@ class PocketView(context: Context, private val windowName: String) : SurfaceView
             }
         }
         if (missing) send(JSONObject().put("type", "defs_missing"))
+    }
+
+    private fun nodeOf(id: Int, ops: JSONArray): android.graphics.Picture? {
+        if (nodes.containsKey(id)) return nodes[id]
+        for (k in 0 until ops.length()) {
+            when (ops.getJSONArray(k).getString(0)) {
+                "clip", "unclip", "img" -> { nodes[id] = null; return null }
+            }
+        }
+        val picture = android.graphics.Picture()
+        val rc = picture.beginRecording(maxOf(1, (width / density).toInt() + 1), maxOf(1, (height / density).toInt() + 1))
+        val depth = clipDepth
+        try { for (k in 0 until ops.length()) paint(rc, ops.getJSONArray(k)) }
+        finally { picture.endRecording(); clipDepth = depth }
+        nodes[id] = picture
+        return picture
     }
 
     private fun color(css: Any?): Int? {
