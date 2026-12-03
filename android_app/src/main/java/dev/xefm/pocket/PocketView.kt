@@ -124,6 +124,30 @@ class PocketView(context: Context, private val windowName: String) : SurfaceView
 
     init { ready = true }
 
+    /** Pieces of frames to come, as Python sent them (in order, never dropped). */
+    private val pendingDefs = java.util.concurrent.ConcurrentLinkedQueue<String>()
+    /** Every piece the draw thread holds, by id: a frame is a list of them
+     *  (PuiKit's web_backend._frame_parts). Draw thread only. */
+    private val pieces = HashMap<Int, JSONArray>()
+
+    /** A "defs" message from Python (any thread): kept for the draw thread. */
+    fun onDefsText(text: String) {
+        pendingDefs.add(text)
+    }
+
+    private fun takeDefs() {
+        while (true) {
+            val text = pendingDefs.poll() ?: return
+            val msg = try { JSONObject(text) } catch (e: Exception) { Log.w(TAG, "bad defs: $e"); continue }
+            if (msg.optBoolean("reset")) pieces.clear()
+            val defs = msg.optJSONArray("defs") ?: continue
+            for (i in 0 until defs.length()) {
+                val def = defs.getJSONArray(i)
+                pieces[def.getInt(0)] = def.getJSONArray(1)
+            }
+        }
+    }
+
     /** A frame message from Python (any thread): kept, not parsed, and drawn. */
     fun onFrameText(text: String) {
         pendingFrame.set(text)
@@ -145,6 +169,9 @@ class PocketView(context: Context, private val windowName: String) : SurfaceView
         drawQueued.set(false)
         val again = redrawWanted.getAndSet(false)
         val text = pendingFrame.getAndSet(null)
+        // The pieces Python sent before the frame just taken: it sends them
+        // ahead of the frame that first names them.
+        takeDefs()
         if (text != null) {
             val msg = try { JSONObject(text) } catch (e: Exception) { Log.w(TAG, "bad frame: $e"); null }
             // A frame that names no changed rows (PuiKit sends one only to
@@ -260,20 +287,60 @@ class PocketView(context: Context, private val windowName: String) : SurfaceView
         canvas.save()
         canvas.scale(density, density)
         clipDepth = 0
-        val ops = f.getJSONArray("ops")
-        for (i in 0 until ops.length()) paint(canvas, ops.getJSONArray(i))
+        val ops = f.optJSONArray("ops")
+        if (ops != null) for (i in 0 until ops.length()) paint(canvas, ops.getJSONArray(i))
+        else paintPieces(canvas, f)
         while (clipDepth > 0) { canvas.restore(); clipDepth-- }
         canvas.restore()
         val now = SystemClock.uptimeMillis()
         if (f.has("key_t")) {
             val keyT = f.getDouble("key_t").toLong()
-            Log.i(TAG, "[$windowName] key-to-draw ${now - keyT} ms (draw ${now - t0} ms, ser ${f.optDouble("ser_ms")} ms, ${ops.length()} ops)")
+            Log.i(TAG, "[$windowName] key-to-draw ${now - keyT} ms (draw ${now - t0} ms, ser ${f.optDouble("ser_ms")} ms, ${ops?.length() ?: f.optJSONArray("list")?.length()} ops)")
             f.remove("key_t")
         }
         if (!firstDrawn) {
             firstDrawn = true
             onFirstFrame?.let { cb -> post { cb() } }
         }
+    }
+
+    /** A frame as a list of pieces, each ``id`` or ``[id, dy]`` (drawn moved
+     *  down dy); ``tdefs`` are the frame's own. A piece not held: Python is
+     *  told, and sends them all with the next frame. */
+    private fun paintPieces(c: Canvas, f: JSONObject) {
+        val list = f.optJSONArray("list") ?: return
+        var temp: HashMap<Int, JSONArray>? = null
+        val tdefs = f.optJSONArray("tdefs")
+        if (tdefs != null && tdefs.length() > 0) {
+            val t = HashMap<Int, JSONArray>()
+            for (i in 0 until tdefs.length()) { val def = tdefs.getJSONArray(i); t[def.getInt(0)] = def.getJSONArray(1) }
+            temp = t
+        }
+        var missing = false
+        for (i in 0 until list.length()) {
+            val entry = list.get(i)
+            val id: Int
+            val dy: Float
+            if (entry is JSONArray) { id = entry.getInt(0); dy = entry.getDouble(1).toFloat() }
+            else { id = (entry as Number).toInt(); dy = 0f }
+            val ops = if (id < 0) temp?.get(id) else pieces[id]
+            if (ops == null) { missing = true; continue }
+            for (k in 0 until ops.length()) {
+                val op = ops.getJSONArray(k)
+                if (dy == 0f) { paint(c, op); continue }
+                if (op.getString(0) == "clip") {
+                    // A clip saves the canvas: moved by its rect, not the
+                    // matrix, or the move would come back with its unclip.
+                    c.save(); clipDepth++
+                    c.clipRect(d(op, 1), d(op, 2) + dy, d(op, 1) + d(op, 3), d(op, 2) + dy + d(op, 4))
+                } else {
+                    c.translate(0f, dy)
+                    paint(c, op)
+                    c.translate(0f, -dy)
+                }
+            }
+        }
+        if (missing) send(JSONObject().put("type", "defs_missing"))
     }
 
     private fun color(css: Any?): Int? {

@@ -36,6 +36,10 @@ class Bridge(private val activity: MainActivity, private val view: PocketView,
             view.onFrameText(text)
             return
         }
+        if (text.startsWith("{\"type\":\"defs\"")) {
+            view.onDefsText(text)       // the draw thread reads it, before the frame
+            return
+        }
         val msg = JSONObject(text)
         when (msg.optString("type")) {
             "close" -> activity.runOnUiThread(onClose)
