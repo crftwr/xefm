@@ -165,8 +165,37 @@ class PocketView(context: Context, private val windowName: String) : SurfaceView
         if (drawQueued.compareAndSet(false, true)) drawHandler.post { drawNow() }
     }
 
+    // One buffer a display refresh: a frame posted while one this refresh is
+    // still queued waits in the surface's queue for a refresh of its own
+    // (a terminal's update to shown went 40 -> 42 ms though drawn 7 ms
+    // sooner, xefm#1034). So the first frame after a refresh is drawn at
+    // once, and one more before the next refresh waits for it (Choreographer
+    // on this thread), drawn then as the newest - as Windows draws no frame
+    // right after one. Draw thread only.
+    private var postedThisRefresh = false
+    private var refreshArmed = false
+    private var drawAtRefresh = false
+
+    private fun armRefresh() {
+        if (refreshArmed) return
+        refreshArmed = true
+        android.view.Choreographer.getInstance().postFrameCallback {
+            refreshArmed = false
+            postedThisRefresh = false
+            if (drawAtRefresh) {
+                drawAtRefresh = false
+                drawNow()
+            }
+        }
+    }
+
     private fun drawNow() {
         drawQueued.set(false)
+        if (postedThisRefresh) {
+            drawAtRefresh = true
+            armRefresh()
+            return
+        }
         val again = redrawWanted.getAndSet(false)
         val text = pendingFrame.getAndSet(null)
         // The pieces Python sent before the frame just taken: it sends them
@@ -206,6 +235,8 @@ class PocketView(context: Context, private val windowName: String) : SurfaceView
         if (!holder.surface.isValid) return
         val canvas = try { holder.lockHardwareCanvas() } catch (e: Exception) { null } ?: return
         try { draw(canvas) } finally { holder.unlockCanvasAndPost(canvas) }
+        postedThisRefresh = true
+        armRefresh()
     }
 
     // --- messages from Python (any thread) ---------------------------------
