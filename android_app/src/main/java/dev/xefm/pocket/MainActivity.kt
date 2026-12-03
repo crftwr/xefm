@@ -29,6 +29,13 @@ class Bridge(private val activity: MainActivity, private val view: PocketView,
              private val onClose: () -> Unit = {},
              private val onResize: ((Double) -> Unit)? = null) {
     fun onMessage(text: String) {
+        // A frame goes to the view unparsed: its draw thread parses the newest
+        // and draws it, and Python goes on at once - parsing 100+ KB of JSON
+        // here held PuiKit's UI thread, which waits for this call (xefm#1034).
+        if (text.startsWith("{\"type\":\"frame\"") || text.startsWith("{\"type\": \"frame\"")) {
+            view.onFrameText(text)
+            return
+        }
         val msg = JSONObject(text)
         when (msg.optString("type")) {
             "close" -> activity.runOnUiThread(onClose)

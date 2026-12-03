@@ -17,20 +17,32 @@ import android.util.Log
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
-import android.view.View
+import android.view.SurfaceHolder
+import android.view.SurfaceView
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.lang.ref.WeakReference
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Replays PuiKit display-list ops (the web backend's op vocabulary, in dp) on a
  * Canvas, and reports input back as the normalized JSON messages client.js
  * sends. Knows nothing about widgets, base units or layout.
+ *
+ * A frame is drawn as it arrives, not at the next Choreographer frame: the
+ * view is a SurfaceView, and a thread of the app's own (pocket-draw) parses
+ * the newest frame and draws it into the surface - a frame replaced before
+ * it was drawn is not even parsed. Python hands a frame over and goes on.
+ * That thread alone touches the drawing state (paints, caches, the frame);
+ * the main thread's settings reach it through volatile fields. As a View,
+ * drawn in onDraw, a frame waited ~9 ms for the next Choreographer frame and
+ * was shown 35 ms after its key; drawn as it arrives, 20 (xefm#1034).
  */
-class PocketView(context: Context, private val windowName: String) : View(context) {
+class PocketView(context: Context, private val windowName: String) : SurfaceView(context) {
 
     /** Sends one input message to the Python backend (set by the activity). */
     var deliver: ((String) -> Unit)? = null
@@ -43,8 +55,8 @@ class PocketView(context: Context, private val windowName: String) : View(contex
 
     /** A shader background runs behind this view: leave its own background
      *  unpainted, so the scene shows wherever the UI paints no fill. */
-    var transparentBackground = false
-        set(value) { field = value; invalidate() }
+    @Volatile var transparentBackground = false
+        set(value) { field = value; redraw() }
 
     private fun clearBackground(canvas: Canvas) {
         if (transparentBackground) canvas.drawColor(Color.TRANSPARENT, android.graphics.PorterDuff.Mode.CLEAR)
@@ -85,6 +97,88 @@ class PocketView(context: Context, private val windowName: String) : View(contex
         isFocusable = true
         isFocusableInTouchMode = true
         synchronized(views) { views.add(WeakReference(this)) }
+        // Over the window, translucent: the window shows nothing of its own
+        // here, and a shader background's surface (BackgroundView) shows
+        // through where the UI paints no fill. Nothing in the window is drawn
+        // over a PocketView (a popup or the keyboard is a window of its own).
+        setZOrderOnTop(true)
+        holder.setFormat(android.graphics.PixelFormat.TRANSLUCENT)
+        holder.addCallback(object : SurfaceHolder.Callback {
+            override fun surfaceCreated(h: SurfaceHolder) = redraw()
+            override fun surfaceChanged(h: SurfaceHolder, format: Int, w: Int, hh: Int) = redraw()
+            override fun surfaceDestroyed(h: SurfaceHolder) {}
+        })
+    }
+
+    // --- the draw thread -----------------------------------------------------
+
+    /** False until constructed: SurfaceView's own constructor may ask for a
+     *  redraw before this class's fields exist. */
+    private var ready = false
+    /** The newest frame not drawn yet, as Python sent it (parsed on the draw thread). */
+    private val pendingFrame = AtomicReference<String?>(null)
+    /** A draw is queued; one queued is enough, it draws the newest. */
+    private val drawQueued = AtomicBoolean(false)
+    /** Something besides a frame wants the frame drawn again (an image came, a setting changed). */
+    private val redrawWanted = AtomicBoolean(false)
+
+    init { ready = true }
+
+    /** A frame message from Python (any thread): kept, not parsed, and drawn. */
+    fun onFrameText(text: String) {
+        pendingFrame.set(text)
+        queueDraw()
+    }
+
+    /** Draw the current frame again (any thread). */
+    fun redraw() {
+        if (!ready) return
+        redrawWanted.set(true)
+        queueDraw()
+    }
+
+    private fun queueDraw() {
+        if (drawQueued.compareAndSet(false, true)) drawHandler.post { drawNow() }
+    }
+
+    private fun drawNow() {
+        drawQueued.set(false)
+        val again = redrawWanted.getAndSet(false)
+        val text = pendingFrame.getAndSet(null)
+        if (text != null) {
+            val msg = try { JSONObject(text) } catch (e: Exception) { Log.w(TAG, "bad frame: $e"); null }
+            // A frame that names no changed rows (PuiKit sends one only to
+            // carry a key's timestamp) shows what is on screen already.
+            val dirty = msg?.optJSONArray("dirty")
+            if (msg != null && !(dirty != null && dirty.length() == 0 && frame != null)) frame = msg
+            else if (!again) return
+        }
+        applyTextShadow()
+        val sink = capture
+        if (sink != null) {
+            if (width <= 0 || height <= 0) return
+            // Three in turn: the GL thread may still be uploading the last one.
+            var bmp = captureBitmaps[captureNext]
+            if (bmp == null || bmp.width != width || bmp.height != height) {
+                bmp?.recycle()
+                bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                captureBitmaps[captureNext] = bmp
+            }
+            captureNext = (captureNext + 1) % captureBitmaps.size
+            drawFrame(Canvas(bmp!!))
+            sink(bmp)
+            if (!surfaceCleared) toSurface { it.drawColor(Color.TRANSPARENT, android.graphics.PorterDuff.Mode.CLEAR) }
+            surfaceCleared = true
+            return
+        }
+        surfaceCleared = false
+        toSurface { drawFrame(it) }
+    }
+
+    private inline fun toSurface(draw: (Canvas) -> Unit) {
+        if (!holder.surface.isValid) return
+        val canvas = try { holder.lockHardwareCanvas() } catch (e: Exception) { null } ?: return
+        try { draw(canvas) } finally { holder.unlockCanvasAndPost(canvas) }
     }
 
     // --- messages from Python (any thread) ---------------------------------
@@ -99,10 +193,7 @@ class PocketView(context: Context, private val windowName: String) : View(contex
                 // The screens first: open() waits for the resize, so they are known by then.
                 post { onHello?.invoke(); sendResize() }
             }
-            "frame" -> {
-                frame = msg
-                postInvalidateOnAnimation()
-            }
+            "frame" -> onFrameText(msg.toString())
             "asset" -> loadAsset(msg.getString("id"), msg.getString("path"), msg.optBoolean("temp"))
         }
     }
@@ -123,7 +214,7 @@ class PocketView(context: Context, private val windowName: String) : View(contex
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration?) {
         super.onConfigurationChanged(newConfig)
         if (fontDir != null) sendResize()
-        invalidate()
+        redraw()
     }
 
     private fun send(obj: JSONObject) {
@@ -135,40 +226,31 @@ class PocketView(context: Context, private val windowName: String) : View(contex
     private var firstDrawn = false
 
     /** A post effect runs over this window: each frame is drawn into a bitmap
-     *  handed to [capture] (the GL side composites it), and the view itself
-     *  shows nothing - it still takes the touches and keys. */
-    var capture: ((Bitmap) -> Unit)? = null
-        set(value) { field = value; invalidate() }
+     *  handed to [capture] (the GL side composites it), and the surface itself
+     *  shows nothing - the view still takes the touches and keys. Called on
+     *  the draw thread. */
+    @Volatile var capture: ((Bitmap) -> Unit)? = null
+        set(value) { field = value; redraw() }
     private val captureBitmaps = arrayOfNulls<Bitmap>(3)
+    private var captureNext = 0
+    private var surfaceCleared = false
 
     /** PostEffect.drop_shadow: a soft shadow under the text only (not the
-     *  fills), down and to the right, as the macOS backend draws it. 0 for none. */
-    var textShadow = 0f
-        set(value) {
-            field = value
-            if (value > 0f) {
-                val depth = 0.6f + value * 1.4f          // dp; the canvas is scaled by the density
-                val alpha = (255 * minOf(0.6f, 0.2f + value * 0.45f)).toInt()
-                text.setShadowLayer(maxOf(0.1f, value * 1.6f), depth * 0.5f, depth, Color.argb(alpha, 0, 0, 0))
-            } else text.clearShadowLayer()
-            invalidate()
-        }
-    private var captureNext = 0
+     *  fills), down and to the right, as the macOS backend draws it. 0 for none.
+     *  Set on the main thread; the draw thread puts it on its paint. */
+    @Volatile var textShadow = 0f
+        set(value) { field = value; redraw() }
+    private var shadowApplied = 0f
 
-    override fun onDraw(canvas: Canvas) {
-        val sink = capture
-        if (sink == null || width <= 0 || height <= 0) { drawFrame(canvas); return }
-        // Three in turn: the GL thread may still be uploading the last one.
-        var bmp = captureBitmaps[captureNext]
-        if (bmp == null || bmp.width != width || bmp.height != height) {
-            bmp?.recycle()
-            bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-            captureBitmaps[captureNext] = bmp
-        }
-        captureNext = (captureNext + 1) % captureBitmaps.size
-        drawFrame(Canvas(bmp!!))
-        sink(bmp)
-        canvas.drawColor(Color.TRANSPARENT, android.graphics.PorterDuff.Mode.CLEAR)
+    private fun applyTextShadow() {
+        val value = textShadow
+        if (value == shadowApplied) return
+        shadowApplied = value
+        if (value > 0f) {
+            val depth = 0.6f + value * 1.4f          // dp; the canvas is scaled by the density
+            val alpha = (255 * minOf(0.6f, 0.2f + value * 0.45f)).toInt()
+            text.setShadowLayer(maxOf(0.1f, value * 1.6f), depth * 0.5f, depth, Color.argb(alpha, 0, 0, 0))
+        } else text.clearShadowLayer()
     }
 
     private fun drawFrame(canvas: Canvas) {
@@ -190,7 +272,7 @@ class PocketView(context: Context, private val windowName: String) : View(contex
         }
         if (!firstDrawn) {
             firstDrawn = true
-            onFirstFrame?.invoke()
+            onFirstFrame?.let { cb -> post { cb() } }
         }
     }
 
@@ -758,6 +840,11 @@ class PocketView(context: Context, private val windowName: String) : View(contex
         private val decoder = Executors.newSingleThreadExecutor { r -> Thread(r, "image-decode") }
         private val views = mutableListOf<WeakReference<PocketView>>()
 
+        /** Where every window's frames are parsed and drawn, in turn. */
+        private val drawHandler by lazy {
+            android.os.Handler(android.os.HandlerThread("pocket-draw").apply { start() }.looper)
+        }
+
         private fun loadAsset(id: String, path: String, temp: Boolean) {
             if (images.containsKey(id) || !decoding.add(id)) return
             decoder.execute {
@@ -783,7 +870,7 @@ class PocketView(context: Context, private val windowName: String) : View(contex
                 }
                 synchronized(views) {
                     views.removeAll { it.get() == null }
-                    views.forEach { it.get()?.postInvalidateOnAnimation() }
+                    views.forEach { it.get()?.redraw() }
                 }
             }
         }
