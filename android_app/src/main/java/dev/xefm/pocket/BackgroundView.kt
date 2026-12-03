@@ -327,7 +327,12 @@ void main() {
             if (fxMoves) effectClock += dt
             val bgParked = !active || (rate <= 0.0 && fade == fadeTarget)
             val parked = bgParked && !fxMoves
-            if (parked || fade < 1.0 || fxMoves || now - lastDrawn >= 1000.0 / frameRate) {
+            // Due once the interval less half a tick has passed: the tick
+            // nearest it draws, whichever side it falls. "At least the
+            // interval" skipped every early tick: 40 frames a second of 60,
+            // 22-25 of a scene's 30 (puikit's _frame_gate, xefm#1034).
+            val interval = 1000.0 / frameRate
+            if (parked || fade < 1.0 || fxMoves || now - lastDrawn >= interval - 0.5 * minOf(dt * 1000.0, interval)) {
                 lastDrawn = now
                 frame.time = (if (fixedTime >= 0) fixedTime else clock).toFloat()
                 frame.presence = if (fixedTime >= 0) 1f else smooth(fade).toFloat()
