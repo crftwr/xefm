@@ -390,6 +390,25 @@ class _RowRecorder:
         return attr
 
 
+class _BlockRow:
+    """The context a row draws on inside a PuiKit block (DrawContext.draw_block):
+    the block's pen, with the row's y taken out of every drawing call (the pen
+    measures from the block's top-left, which is the row's), as _RowRecorder
+    takes it out; everything else is the pen's, which is the context's."""
+
+    def __init__(self, pen, y: float) -> None:
+        self._pen = pen
+        self._y = y
+
+    def __getattr__(self, name):
+        attr = getattr(self._pen, name)
+        if callable(attr) and (name.startswith("draw_") or name in _ROW_DRAW_CALLS):
+            def drawn(*args, **kwargs):
+                return attr(args[0], args[1] - self._y, *args[2:], **kwargs)
+            return drawn
+        return attr
+
+
 class FilePane(Widget):
     def __init__(
         self,
@@ -838,10 +857,15 @@ class FilePane(Widget):
         if frame_key != self._row_ops_key:
             self._row_ops_key = frame_key
             self._row_ops = {}
+            self._row_gen = getattr(self, "_row_gen", 0) + 1   # names the blocks' look
         row_ops = self._row_ops
         if len(row_ops) > 4 * (int(view_h) + 8):
             row_ops.clear()
 
+        # PuiKit's draw_block (1.42): None on an older PuiKit, which keeps the
+        # rows recorded here instead.
+        draw_block = getattr(ctx, "draw_block", None)
+        row_w = float(ctx.size_units[0])
         first = int(self.offset)
         frac = self.offset - first
         row = 0
@@ -857,6 +881,17 @@ class FilePane(Widget):
                                                     i in self.search_matches)
                 key = (str(entry), id(records.get(str(entry))), is_cursor, is_selected,
                        is_match, round(y - math.floor(y), 6))
+                if draw_block is not None:
+                    # PuiKit's blocks: the backend keeps the row too (one piece
+                    # on the web and Android, one pass on Windows and macOS).
+                    draw_block((self._row_gen, key), 0.0, y, (row_w, 1.0),
+                               lambda b, y=y, entry=entry, c=is_cursor, s=is_selected, m=is_match:
+                               self._draw_row(_BlockRow(b, y), y, entry, c, s, m, grid, ruled,
+                                              plan, records, store, content_left,
+                                              content_right, band_left, band_right, measure,
+                                              measure_mono))
+                    row += 1
+                    continue
                 ops = row_ops.get(key)
                 if ops is None:
                     recorder = _RowRecorder(ctx, y)
