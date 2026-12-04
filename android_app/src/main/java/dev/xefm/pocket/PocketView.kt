@@ -105,8 +105,11 @@ class PocketView(context: Context, private val windowName: String) : SurfaceView
         holder.setFormat(android.graphics.PixelFormat.TRANSLUCENT)
         holder.addCallback(object : SurfaceHolder.Callback {
             override fun surfaceCreated(h: SurfaceHolder) = redraw()
-            override fun surfaceChanged(h: SurfaceHolder, format: Int, w: Int, hh: Int) = redraw()
-            override fun surfaceDestroyed(h: SurfaceHolder) {}
+            override fun surfaceChanged(h: SurfaceHolder, format: Int, w: Int, hh: Int) {
+                fitUiLayer(w, hh)
+                redraw()
+            }
+            override fun surfaceDestroyed(h: SurfaceHolder) = dropUiLayer()
         })
     }
 
@@ -238,11 +241,51 @@ class PocketView(context: Context, private val windowName: String) : SurfaceView
     }
 
     private inline fun toSurface(draw: (Canvas) -> Unit) {
-        if (!holder.surface.isValid) return
-        val canvas = try { holder.lockHardwareCanvas() } catch (e: Exception) { null } ?: return
-        try { draw(canvas) } finally { holder.unlockCanvasAndPost(canvas) }
+        synchronized(layerLock) {
+            val surface = uiSurface ?: return
+            if (!surface.isValid) return
+            val canvas = try { surface.lockHardwareCanvas() } catch (e: Exception) { null } ?: return
+            try { draw(canvas) } finally { surface.unlockCanvasAndPost(canvas) }
+        }
         postedThisRefresh = true
         armRefresh()
+    }
+
+    // --- the window's layers ---------------------------------------------------
+    //
+    // This view's own surface shows nothing: it takes the touches, the keys and
+    // the IME, and parents the window's layers - SurfaceControls of our own, in
+    // an order we set (xefm#1034: background, UI, post effect, foreground; each
+    // its own size, as a desktop backend's layers are). The UI is drawn into
+    // the UI layer, full size.
+
+    private val layerLock = Any()
+    private var uiLayer: android.view.SurfaceControl? = null
+    private var uiSurface: android.view.Surface? = null
+
+    private fun fitUiLayer(w: Int, h: Int) {
+        if (w <= 0 || h <= 0) return
+        synchronized(layerLock) {
+            val t = android.view.SurfaceControl.Transaction()
+            val sc = uiLayer ?: android.view.SurfaceControl.Builder()
+                .setName("pocket-ui-$windowName").setParent(surfaceControl)
+                .setBufferSize(w, h).setFormat(android.graphics.PixelFormat.RGBA_8888)
+                .build().also { uiLayer = it; uiSurface = android.view.Surface(it) }
+            t.setBufferSize(sc, w, h)
+            t.setLayer(sc, UI_LAYER)
+            @Suppress("DEPRECATION")
+            t.setGeometry(sc, android.graphics.Rect(0, 0, w, h), android.graphics.Rect(0, 0, w, h), 0)
+            t.setVisibility(sc, true)
+            t.apply()
+        }
+    }
+
+    private fun dropUiLayer() {
+        synchronized(layerLock) {
+            uiSurface?.release(); uiSurface = null
+            uiLayer?.let { android.view.SurfaceControl.Transaction().reparent(it, null).apply(); it.release() }
+            uiLayer = null
+        }
     }
 
     // --- messages from Python (any thread) ---------------------------------
@@ -957,6 +1000,8 @@ class PocketView(context: Context, private val windowName: String) : SurfaceView
     private val imagePaint = Paint().apply { isFilterBitmap = true; isAntiAlias = true }
 
     companion object {
+        /** The window's layers, back to front (the UI's; the others to come). */
+        const val UI_LAYER = 1
         const val TAG = "PocketView"
         /** Longest side an image is kept at; larger ones are decoded smaller. */
         private const val MAX_IMAGE_SIDE = 2048
