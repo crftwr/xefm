@@ -326,8 +326,17 @@ static inline LensLook lens_look(constant BackgroundUniforms &u) {
 
 constant float LENS_FOCUS_SPREAD = 0.012;   // the autofocus taps' distance from the middle
 
-static inline float3 lens_tap(texture2d<float> t, sampler s, float2 uv) {
-    return t.sample(s, uv, level(0)).rgb;
+// An input's coordinates: a backend may draw only part of a drawable-sized
+// target (PassUniforms.inputs[i].w, the fraction in use; 0 or 1 = all of it),
+// so 0..1 maps onto that part, kept half a texel inside it.
+static inline float2 lens_fit(float4 info, float2 uv) {
+    float s = info.w > 0.0 ? info.w : 1.0;
+    float2 h = 0.5 / max(info.xy, float2(1.0));
+    return clamp(uv, h, 1.0 - h) * s;
+}
+
+static inline float3 lens_tap(texture2d<float> t, sampler s, float4 info, float2 uv) {
+    return t.sample(s, lens_fit(info, uv), level(0)).rgb;
 }
 
 // 13-tap downsample (Jimenez 2014). The first level (params.x) also clamps and
@@ -338,13 +347,13 @@ fragment float4 lens_down(float4 pos [[position]],
                           texture2d<float> src [[texture(0)]], sampler s [[sampler(0)]]) {
     float2 tx = 1.0 / p.inputs[0].xy;
     float2 uv = pos.xy / p.target.xy;
-    float3 r = lens_tap(src, s, uv) * 0.125
-        + (lens_tap(src, s, uv + float2(-2, 2) * tx) + lens_tap(src, s, uv + float2(2, 2) * tx)
-         + lens_tap(src, s, uv + float2(-2, -2) * tx) + lens_tap(src, s, uv + float2(2, -2) * tx)) * 0.03125
-        + (lens_tap(src, s, uv + float2(0, 2) * tx) + lens_tap(src, s, uv + float2(-2, 0) * tx)
-         + lens_tap(src, s, uv + float2(2, 0) * tx) + lens_tap(src, s, uv + float2(0, -2) * tx)) * 0.0625
-        + (lens_tap(src, s, uv + float2(-1, 1) * tx) + lens_tap(src, s, uv + float2(1, 1) * tx)
-         + lens_tap(src, s, uv + float2(-1, -1) * tx) + lens_tap(src, s, uv + float2(1, -1) * tx)) * 0.125;
+    float3 r = lens_tap(src, s, p.inputs[0], uv) * 0.125
+        + (lens_tap(src, s, p.inputs[0], uv + float2(-2, 2) * tx) + lens_tap(src, s, p.inputs[0], uv + float2(2, 2) * tx)
+         + lens_tap(src, s, p.inputs[0], uv + float2(-2, -2) * tx) + lens_tap(src, s, p.inputs[0], uv + float2(2, -2) * tx)) * 0.03125
+        + (lens_tap(src, s, p.inputs[0], uv + float2(0, 2) * tx) + lens_tap(src, s, p.inputs[0], uv + float2(-2, 0) * tx)
+         + lens_tap(src, s, p.inputs[0], uv + float2(2, 0) * tx) + lens_tap(src, s, p.inputs[0], uv + float2(0, -2) * tx)) * 0.0625
+        + (lens_tap(src, s, p.inputs[0], uv + float2(-1, 1) * tx) + lens_tap(src, s, p.inputs[0], uv + float2(1, 1) * tx)
+         + lens_tap(src, s, p.inputs[0], uv + float2(-1, -1) * tx) + lens_tap(src, s, p.inputs[0], uv + float2(1, -1) * tx)) * 0.125;
     if (p.params.x > 0.5) {
         float threshold = lens_look(u).r[11].z;
         r = min(r, float3(24.0));
@@ -366,12 +375,12 @@ fragment float4 lens_up(float4 pos [[position]],
                         sampler s [[sampler(0)]], sampler sb [[sampler(1)]]) {
     float2 tx = 1.0 / p.inputs[0].xy;
     float2 uv = pos.xy / p.target.xy;
-    float3 t = lens_tap(src, s, uv + float2(-1, -1) * tx) + lens_tap(src, s, uv + float2(1, -1) * tx)
-             + lens_tap(src, s, uv + float2(-1, 1) * tx) + lens_tap(src, s, uv + float2(1, 1) * tx)
-             + 2.0 * (lens_tap(src, s, uv + float2(0, -1) * tx) + lens_tap(src, s, uv + float2(0, 1) * tx)
-                    + lens_tap(src, s, uv + float2(-1, 0) * tx) + lens_tap(src, s, uv + float2(1, 0) * tx))
-             + 4.0 * lens_tap(src, s, uv);
-    return float4(lens_tap(base, sb, uv) + t / 16.0, 1.0);
+    float3 t = lens_tap(src, s, p.inputs[0], uv + float2(-1, -1) * tx) + lens_tap(src, s, p.inputs[0], uv + float2(1, -1) * tx)
+             + lens_tap(src, s, p.inputs[0], uv + float2(-1, 1) * tx) + lens_tap(src, s, p.inputs[0], uv + float2(1, 1) * tx)
+             + 2.0 * (lens_tap(src, s, p.inputs[0], uv + float2(0, -1) * tx) + lens_tap(src, s, p.inputs[0], uv + float2(0, 1) * tx)
+                    + lens_tap(src, s, p.inputs[0], uv + float2(-1, 0) * tx) + lens_tap(src, s, p.inputs[0], uv + float2(1, 0) * tx))
+             + 4.0 * lens_tap(src, s, p.inputs[0], uv);
+    return float4(lens_tap(base, sb, p.inputs[1], uv) + t / 16.0, 1.0);
 }
 
 // One horizontal pass of the anamorphic streak; run with growing steps (params.x).
@@ -381,10 +390,10 @@ fragment float4 lens_streak(float4 pos [[position]],
                             texture2d<float> src [[texture(0)]], sampler s [[sampler(0)]]) {
     float2 uv = pos.xy / p.target.xy;
     float2 dir = float2(p.params.x / p.target.x, 0.0);
-    float3 c = lens_tap(src, s, uv) * 0.30;
-    c += (lens_tap(src, s, uv + dir) + lens_tap(src, s, uv - dir)) * 0.22;
-    c += (lens_tap(src, s, uv + dir * 2.0) + lens_tap(src, s, uv - dir * 2.0)) * 0.09;
-    c += (lens_tap(src, s, uv + dir * 3.0) + lens_tap(src, s, uv - dir * 3.0)) * 0.025;
+    float3 c = lens_tap(src, s, p.inputs[0], uv) * 0.30;
+    c += (lens_tap(src, s, p.inputs[0], uv + dir) + lens_tap(src, s, p.inputs[0], uv - dir)) * 0.22;
+    c += (lens_tap(src, s, p.inputs[0], uv + dir * 2.0) + lens_tap(src, s, p.inputs[0], uv - dir * 2.0)) * 0.09;
+    c += (lens_tap(src, s, p.inputs[0], uv + dir * 3.0) + lens_tap(src, s, p.inputs[0], uv - dir * 3.0)) * 0.025;
     return float4(c, 1.0);
 }
 
@@ -420,20 +429,20 @@ static inline float3 lens_dof_decode(float3 m) {
     return y / (1.0 - y);
 }
 
-static inline float3 lens_depth_of_field(texture2d<float> scene, sampler lin, float2 uv,
-                                         float2 px, float2 res, float dof, float range) {
+static inline float3 lens_depth_of_field(texture2d<float> scene, sampler lin, float4 info,
+                                         float2 uv, float2 px, float2 res, float dof, float range) {
     float asp = res.x / res.y;
     float inv = 0.0, wsum = 0.0;
     for (int i = 0; i < 5; i++) {
         float a = float(i) * 1.5708;
         float2 o = i == 0 ? float2(0.0) : float2(cos(a) / asp, sin(a)) * LENS_FOCUS_SPREAD;
         float w = i == 0 ? 2.0 : 1.0;
-        inv += w * scene.sample(lin, float2(0.5) + o, level(0)).a;
+        inv += w * scene.sample(lin, lens_fit(info, float2(0.5) + o), level(0)).a;
         wsum += w;
     }
     float focus = wsum / max(inv, 1e-4);
     float maxr = dof * res.y;
-    float4 c0 = scene.sample(lin, uv, level(0));
+    float4 c0 = scene.sample(lin, lens_fit(info, uv), level(0));
     float r0 = clamp(abs(1.0 - focus * c0.a) * range, 0.0, 1.0) * maxr;
     // The taps are averaged in a squashed, gamma-encoded space -- (x / (1 + x))
     // ^ (1/2.2) -- and the mean expanded again. This gather runs on HDR, and a
@@ -449,7 +458,7 @@ static inline float3 lens_depth_of_field(texture2d<float> scene, sampler lin, fl
         float fi = float(i);
         float rr = sqrt(fi / 40.0) * r0;
         float a = fi * 2.39996 + rot;
-        float4 s = scene.sample(lin, uv + float2(cos(a), sin(a)) * rr / res, level(0));
+        float4 s = scene.sample(lin, lens_fit(info, uv + float2(cos(a), sin(a)) * rr / res), level(0));
         float rs = clamp(abs(1.0 - focus * s.a) * range, 0.0, 1.0) * maxr;
         float w = clamp(rs - rr + 1.0, 0.0, 1.0);
         acc += lens_dof_encode(s.rgb) * w;
@@ -481,20 +490,20 @@ fragment float4 lens_composite(float4 pos [[position]],
 
     float3 col;
     if (le.x > 0.0) {
-        col = lens_depth_of_field(scene, lin, uvG, pos.xy, u.resolution, le.x, le.y)
+        col = lens_depth_of_field(scene, lin, p.inputs[0], uvG, pos.xy, u.resolution, le.x, le.y)
             * lens_in_frame(uvG);
     } else {
-        col = float3(lens_tap(scene, lin, uvR).r * lens_in_frame(uvR),
-                     lens_tap(scene, lin, uvG).g * lens_in_frame(uvG),
-                     lens_tap(scene, lin, uvB).b * lens_in_frame(uvB));
+        col = float3(lens_tap(scene, lin, p.inputs[0], uvR).r * lens_in_frame(uvR),
+                     lens_tap(scene, lin, p.inputs[0], uvG).g * lens_in_frame(uvG),
+                     lens_tap(scene, lin, p.inputs[0], uvB).b * lens_in_frame(uvB));
     }
-    float3 bl = float3(lens_tap(bloom, lin, uvR).r * lens_in_frame(uvR),
-                       lens_tap(bloom, lin, uvG).g * lens_in_frame(uvG),
-                       lens_tap(bloom, lin, uvB).b * lens_in_frame(uvB));
+    float3 bl = float3(lens_tap(bloom, lin, p.inputs[1], uvR).r * lens_in_frame(uvR),
+                       lens_tap(bloom, lin, p.inputs[1], uvG).g * lens_in_frame(uvG),
+                       lens_tap(bloom, lin, p.inputs[1], uvB).b * lens_in_frame(uvB));
     col += bl * la.z * 0.07;
     col += bl * float3(1.0, 0.22, 0.06) * ld.x * 0.06;
     float streak_w = la.w > 0.003 ? la.w : 0.0;
-    col += lens_tap(streak, lin, uvG) * lens_in_frame(uvG) * L.r[7].rgb * streak_w * 0.6;
+    col += lens_tap(streak, lin, p.inputs[2], uvG) * lens_in_frame(uvG) * L.r[7].rgb * streak_w * 0.6;
 
     // Ghosts and halo: mirrored, blurred copies of the bright parts through the centre.
     float ghosts = lb.x;
@@ -506,12 +515,12 @@ fragment float4 lens_composite(float4 pos [[position]],
             float2 suv = uvG + gv * (0.32 * fi + 0.18);
             float w = pow(max(1.0 - length(float2(0.5) - suv) / 0.75, 0.0), 6.0);
             float3 tint = 0.62 + 0.38 * cos(6.2832 * (fi * 0.17 + float3(0.0, 0.33, 0.67)));
-            g += lens_tap(bloom, lin, suv) * lens_in_frame(suv) * tint * w * (0.9 / fi);
+            g += lens_tap(bloom, lin, p.inputs[1], suv) * lens_in_frame(suv) * tint * w * (0.9 / fi);
         }
         float2 hv = normalize(gv * float2(asp, 1.0) + 1e-5) / float2(asp, 1.0) * 0.42;
         float hw = pow(max(1.0 - length(float2(0.5) - (uvG + hv)) / 0.75, 0.0), 4.0);
-        g += float3(lens_tap(bloom, lin, uvG + hv * 1.02).r, lens_tap(bloom, lin, uvG + hv).g,
-                    lens_tap(bloom, lin, uvG + hv * 0.98).b) * hw * 0.22;
+        g += float3(lens_tap(bloom, lin, p.inputs[1], uvG + hv * 1.02).r, lens_tap(bloom, lin, p.inputs[1], uvG + hv).g,
+                    lens_tap(bloom, lin, p.inputs[1], uvG + hv * 0.98).b) * hw * 0.22;
         col += g * ghosts * 0.12;
     }
 
