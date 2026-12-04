@@ -57,6 +57,10 @@ class Bridge(private val activity: MainActivity, private val view: PocketView,
             "place_main" -> activity.runOnUiThread { activity.placeMain(msg.getString("screen")) }
             // Backend.set_background(Shader): the scene behind the main window.
             "background" -> activity.runOnUiThread { activity.setBackground(msg) }
+            // Backend.set_foreground(Shader): a scene over the main window.
+            "foreground" -> activity.runOnUiThread { activity.setForeground(msg) }
+            // Backend.set_scene_budget: each scene's share of the GPU.
+            "budget" -> activity.runOnUiThread { activity.setBudget(msg) }
             // Backend.set_post_effect: the effect over the main window.
             "posteffect" -> activity.runOnUiThread { activity.setPostEffect(msg) }
             "background_work" -> activity.runOnUiThread {
@@ -76,7 +80,11 @@ class Bridge(private val activity: MainActivity, private val view: PocketView,
 class MainActivity : Activity() {
     private lateinit var top: PocketView
     private lateinit var root: LinearLayout
-    private lateinit var background: BackgroundView
+    private lateinit var background: SceneLayer
+    /** A scene over everything (Backend.set_foreground): the top layer. */
+    private lateinit var foreground: SceneLayer
+    /** The post effect's overlaid parts, over the UI layer (EffectLayer). */
+    private val effect = EffectLayer()
     private var py: PyObject? = null
     private val presentations = mutableListOf<Presentation>()
     private val screens by lazy { ScreenLayout(this) }
@@ -95,16 +103,20 @@ class MainActivity : Activity() {
         // The main window fills what docked windows leave (see openWindow).
         root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         // A theme's shader background and post effect run on a surface under the
-        // panes (BackgroundView), the size of the main window; hidden until then.
-        background = BackgroundView(this).apply { visibility = android.view.View.GONE }
+        // main window's layers (SceneLayer, EffectLayer), the size of the main window.
+        background = SceneLayer(this, "background", PocketView.BG_LAYER, transparent = false)
+        foreground = SceneLayer(this, "foreground", PocketView.FG_LAYER, transparent = true)
         val panes = android.widget.FrameLayout(this)
         val fill = android.widget.FrameLayout.LayoutParams.MATCH_PARENT
-        panes.addView(background, android.widget.FrameLayout.LayoutParams(fill, fill))
         panes.addView(top, android.widget.FrameLayout.LayoutParams(fill, fill))
         root.addView(panes, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(root)
-        top.onUserInput = { background.noteInput() }
-        background.onCaptureWanted = { on -> top.capture = if (on) background::uiFrame else null }
+        top.onUserInput = { background.noteInput(); effect.noteInput(); foreground.noteInput() }
+        // The main window's layers under its PocketView: background, then (over
+        // the UI layer) the post effect's.
+        top.onLayerHost = { sc, w, h ->
+            background.host(sc, w, h); effect.host(sc, w, h); foreground.host(sc, w, h)
+        }
         if (intent.hasExtra("bg_time"))
             background.holdAt(intent.getFloatExtra("bg_time", 0f).toDouble(),
                               intent.getFloatExtra("bg_seed", 0f).toDouble())
@@ -179,7 +191,7 @@ class MainActivity : Activity() {
             // the default display, an activity of its own can.
             val focusable = spec.optBoolean("focusable", true)
             val view = PocketView(createDisplayContext(display), windowId)
-            view.onUserInput = { background.noteInput() }
+            view.onUserInput = { background.noteInput(); effect.noteInput(); foreground.noteInput() }
             if (!focusable) { view.isFocusable = false; view.isFocusableInTouchMode = false }
             view.deliver = { msg -> pyInput.execute { main.callAttr("deliver", windowId, msg) } }
             val close = SurfaceActivity.open(this, display, focusable,
@@ -195,7 +207,7 @@ class MainActivity : Activity() {
                 presentation.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
             }
             val view = PocketView(presentation.context, windowId)
-            view.onUserInput = { background.noteInput() }
+            view.onUserInput = { background.noteInput(); effect.noteInput(); foreground.noteInput() }
             if (!focusable) { view.isFocusable = false; view.isFocusableInTouchMode = false }
             view.deliver = { msg -> pyInput.execute { main.callAttr("deliver", windowId, msg) } }
             presentation.setContentView(view)
@@ -208,7 +220,7 @@ class MainActivity : Activity() {
         }
         // Docked along the bottom of the main screen, the requested height tall.
         val view = PocketView(this, windowId)
-        view.onUserInput = { background.noteInput() }
+        view.onUserInput = { background.noteInput(); effect.noteInput(); foreground.noteInput() }
         if (!spec.optBoolean("focusable", true)) { view.isFocusable = false; view.isFocusableInTouchMode = false }
         view.deliver = { msg -> pyInput.execute { main.callAttr("deliver", windowId, msg) } }
         val asked = kotlin.math.ceil(spec.optDouble("h", 200.0) * resources.displayMetrics.density).toInt()
@@ -229,13 +241,31 @@ class MainActivity : Activity() {
         val on = msg.optString("kind") in setOf("shader", "graph")
         top.transparentBackground = on
         background.setShader(msg)
-        background.visibility = if (background.showing) android.view.View.VISIBLE else android.view.View.GONE
     }
 
-    /** The "posteffect" message: an effect over the panes, or none. */
+    /** The "foreground" message: a scene over everything, or none. */
+    fun setForeground(msg: JSONObject) = foreground.setShader(msg)
+
+    fun setBudget(msg: JSONObject) {
+        background.setBudget(msg.optDouble("background", 0.25))
+        foreground.setBudget(msg.optDouble("foreground", 0.25))
+    }
+
+    /** The "posteffect" message: the colour (tint, glow, bloom) is the UI's
+     *  own, the scanlines, vignette and roll are the effect layer's, and
+     *  drop_shadow is drawn with the text. Flicker is not drawn (macOS draws
+     *  none). */
     fun setPostEffect(msg: JSONObject) {
-        top.textShadow = background.setEffect(msg)
-        background.visibility = if (background.showing) android.view.View.VISIBLE else android.view.View.GONE
+        val on = msg.optBoolean("on")
+        fun f(k: String) = if (on) msg.optDouble(k, 0.0).toFloat() else 0f
+        top.textShadow = f("drop_shadow")
+        val tint = if (!on) null
+            else msg.optJSONArray("tint")?.let { t -> FloatArray(3) { (t.optDouble(it, 0.0) / 255.0).toFloat() } }
+        val bloom = f("bloom")
+        top.colorEffect = if (!on) null else PocketView.ColorEffect(tint, f("glow"), bloom,
+            if (f("scanline") > 0f) minOf(bloom * 18f, 2f) else bloom * 18f)
+        effect.density = resources.displayMetrics.density
+        effect.set(f("scanline"), f("vignette"), f("roll"), tint)
     }
 
     // --- the platform's services (PuiKit's open_url, clipboard, notifications) ---
@@ -476,6 +506,8 @@ class MainActivity : Activity() {
         super.onStart()
         top.deliver?.invoke("""{"type":"visibility","visible":true}""")
         background.onResume()
+        effect.noteInput()
+        foreground.onResume()
         foldTracker = androidx.window.java.layout.WindowInfoTrackerCallbackAdapter(
             androidx.window.layout.WindowInfoTracker.getOrCreate(this)).also {
             it.addWindowLayoutInfoListener(this, mainExecutor, foldListener)
@@ -487,6 +519,8 @@ class MainActivity : Activity() {
     override fun onStop() {
         top.deliver?.invoke("""{"type":"visibility","visible":false}""")
         background.onPause()
+        effect.onPause()
+        foreground.onPause()
         foldTracker?.removeWindowLayoutInfoListener(foldListener)
         foldTracker = null
         presentations.forEach { it.hide() }

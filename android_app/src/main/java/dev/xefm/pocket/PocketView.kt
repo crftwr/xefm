@@ -98,15 +98,22 @@ class PocketView(context: Context, private val windowName: String) : SurfaceView
         isFocusableInTouchMode = true
         synchronized(views) { views.add(WeakReference(this)) }
         // Over the window, translucent: the window shows nothing of its own
-        // here, and a shader background's surface (BackgroundView) shows
+        // here, and a shader background's layer (SceneLayer) shows
         // through where the UI paints no fill. Nothing in the window is drawn
         // over a PocketView (a popup or the keyboard is a window of its own).
         setZOrderOnTop(true)
         holder.setFormat(android.graphics.PixelFormat.TRANSLUCENT)
         holder.addCallback(object : SurfaceHolder.Callback {
             override fun surfaceCreated(h: SurfaceHolder) = redraw()
-            override fun surfaceChanged(h: SurfaceHolder, format: Int, w: Int, hh: Int) = redraw()
-            override fun surfaceDestroyed(h: SurfaceHolder) {}
+            override fun surfaceChanged(h: SurfaceHolder, format: Int, w: Int, hh: Int) {
+                fitUiLayer(w, hh)
+                onLayerHost?.invoke(surfaceControl, w, hh)
+                redraw()
+            }
+            override fun surfaceDestroyed(h: SurfaceHolder) {
+                onLayerHost?.invoke(null, 0, 0)
+                dropUiLayer()
+            }
         })
     }
 
@@ -216,33 +223,60 @@ class PocketView(context: Context, private val windowName: String) : SurfaceView
             else if (!again) return
         }
         applyTextShadow()
-        val sink = capture
-        if (sink != null) {
-            if (width <= 0 || height <= 0) return
-            // Three in turn: the GL thread may still be uploading the last one.
-            var bmp = captureBitmaps[captureNext]
-            if (bmp == null || bmp.width != width || bmp.height != height) {
-                bmp?.recycle()
-                bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-                captureBitmaps[captureNext] = bmp
-            }
-            captureNext = (captureNext + 1) % captureBitmaps.size
-            drawFrame(Canvas(bmp!!))
-            sink(bmp)
-            if (!surfaceCleared) toSurface { it.drawColor(Color.TRANSPARENT, android.graphics.PorterDuff.Mode.CLEAR) }
-            surfaceCleared = true
-            return
-        }
-        surfaceCleared = false
-        toSurface { drawFrame(it) }
+        toSurface { drawColored(it) }
     }
 
     private inline fun toSurface(draw: (Canvas) -> Unit) {
-        if (!holder.surface.isValid) return
-        val canvas = try { holder.lockHardwareCanvas() } catch (e: Exception) { null } ?: return
-        try { draw(canvas) } finally { holder.unlockCanvasAndPost(canvas) }
+        synchronized(layerLock) {
+            val surface = uiSurface ?: return
+            if (!surface.isValid) return
+            val canvas = try { surface.lockHardwareCanvas() } catch (e: Exception) { null } ?: return
+            try { draw(canvas) } finally { surface.unlockCanvasAndPost(canvas) }
+        }
         postedThisRefresh = true
         armRefresh()
+    }
+
+    // --- the window's layers ---------------------------------------------------
+    //
+    // This view's own surface shows nothing: it takes the touches, the keys and
+    // the IME, and parents the window's layers - SurfaceControls of our own, in
+    // an order we set (xefm#1034: background, UI, post effect, foreground; each
+    // its own size, as a desktop backend's layers are). The UI is drawn into
+    // the UI layer, full size.
+
+    /** The window's other layers go under this view's surface (the main
+     *  window's background, effect and foreground): told its control and size,
+     *  or null when it is gone. Main thread. */
+    var onLayerHost: ((android.view.SurfaceControl?, Int, Int) -> Unit)? = null
+
+    private val layerLock = Any()
+    private var uiLayer: android.view.SurfaceControl? = null
+    private var uiSurface: android.view.Surface? = null
+
+    private fun fitUiLayer(w: Int, h: Int) {
+        if (w <= 0 || h <= 0) return
+        synchronized(layerLock) {
+            val t = android.view.SurfaceControl.Transaction()
+            val sc = uiLayer ?: android.view.SurfaceControl.Builder()
+                .setName("pocket-ui-$windowName").setParent(surfaceControl)
+                .setBufferSize(w, h).setFormat(android.graphics.PixelFormat.RGBA_8888)
+                .build().also { uiLayer = it; uiSurface = android.view.Surface(it) }
+            t.setBufferSize(sc, w, h)
+            t.setLayer(sc, UI_LAYER)
+            @Suppress("DEPRECATION")
+            t.setGeometry(sc, android.graphics.Rect(0, 0, w, h), android.graphics.Rect(0, 0, w, h), 0)
+            t.setVisibility(sc, true)
+            t.apply()
+        }
+    }
+
+    private fun dropUiLayer() {
+        synchronized(layerLock) {
+            uiSurface?.release(); uiSurface = null
+            uiLayer?.let { android.view.SurfaceControl.Transaction().reparent(it, null).apply(); it.release() }
+            uiLayer = null
+        }
     }
 
     // --- messages from Python (any thread) ---------------------------------
@@ -289,15 +323,127 @@ class PocketView(context: Context, private val windowName: String) : SurfaceView
 
     private var firstDrawn = false
 
-    /** A post effect runs over this window: each frame is drawn into a bitmap
-     *  handed to [capture] (the GL side composites it), and the surface itself
-     *  shows nothing - the view still takes the touches and keys. Called on
-     *  the draw thread. */
-    @Volatile var capture: ((Bitmap) -> Unit)? = null
-        set(value) { field = value; redraw() }
-    private val captureBitmaps = arrayOfNulls<Bitmap>(3)
-    private var captureNext = 0
-    private var surfaceCleared = false
+    /** The post effect's colour - tint, glow, bloom - is the UI's own: the
+     *  frame is recorded into a RenderNode wearing a RenderEffect (Android 12),
+     *  drawn on the GPU into the UI layer as ever; nothing is read back. Before
+     *  Android 12 tint and glow are a colour filter on a layer, and bloom is
+     *  left out. Its scanlines, vignette and roll are laid over the
+     *  window by its effect layer (EffectLayer). Main thread sets it. */
+    class ColorEffect(val tint: FloatArray?, val glow: Float, val bloom: Float,
+                      /** CIBloom's radius in dp: bloom x 18, at most 2 under scanlines. */
+                      val bloomRadius: Float = bloom * 18f) {
+        val any get() = tint != null || glow > 0f || bloom > 0f
+    }
+    @Volatile var colorEffect: ColorEffect? = null
+        set(value) { field = value?.takeIf { it.any }; colorBuilt = null; redraw() }
+    private var colorBuilt: ColorEffect? = null
+    private var colorNode: android.graphics.RenderNode? = null
+    private var colorPaint: android.graphics.Paint? = null
+
+    /** The look is macOS's (xefm#1034), whose colour stages are Core Image's
+     *  built-in filters: CIColorMonochrome (the Rec. 709 luma overlaid with
+     *  the tint) and CIColorControls (contrast about 0.5, then saturation
+     *  about the luma, then brightness added), both in linear light - AGSL
+     *  computes them exactly (Android 13). Before it, this colour matrix
+     *  comes near in the encoded values. Glow sets the controls as macOS does. */
+    private fun colorMatrix(e: ColorEffect): android.graphics.ColorMatrix {
+        val c = 1f + e.glow * 0.15f; val sat = 1f + e.glow * 0.4f; val b = e.glow * 0.12f * 255f
+        val m = android.graphics.ColorMatrix(floatArrayOf(
+            c, 0f, 0f, 0f, 127.5f * (1f - c), 0f, c, 0f, 0f, 127.5f * (1f - c),
+            0f, 0f, c, 0f, 127.5f * (1f - c), 0f, 0f, 0f, 1f, 0f))
+        m.postConcat(android.graphics.ColorMatrix().apply { setSaturation(sat) })
+        m.postConcat(android.graphics.ColorMatrix(floatArrayOf(
+            1f, 0f, 0f, 0f, b, 0f, 1f, 0f, 0f, b, 0f, 0f, 1f, 0f, b, 0f, 0f, 0f, 1f, 0f)))
+        e.tint?.let { t ->
+            // Overlay near its dark half: 2 x luma x tint.
+            val tm = android.graphics.ColorMatrix(floatArrayOf(
+                2 * t[0] * 0.2125f, 2 * t[0] * 0.7154f, 2 * t[0] * 0.0721f, 0f, 0f,
+                2 * t[1] * 0.2125f, 2 * t[1] * 0.7154f, 2 * t[1] * 0.0721f, 0f, 0f,
+                2 * t[2] * 0.2125f, 2 * t[2] * 0.7154f, 2 * t[2] * 0.0721f, 0f, 0f,
+                0f, 0f, 0f, 1f, 0f))
+            tm.postConcat(m)
+            return tm
+        }
+        return m
+    }
+
+    private val GRADE_AGSL = """
+uniform shader content;
+uniform float3 uTint;
+uniform float uHasTint;
+uniform float3 uControls;
+half4 main(float2 xy) {
+    half4 c = content.eval(xy);
+    if (c.a <= 0.0) return c;
+    float3 v = toLinearSrgb(float3(c.rgb) / float(c.a));
+    const float3 L709 = float3(0.2125, 0.7154, 0.0721);
+    if (uHasTint > 0.5) {
+        float l = dot(v, L709);
+        v = l < 0.5 ? 2.0 * l * uTint : 1.0 - 2.0 * (1.0 - l) * (1.0 - uTint);
+    }
+    v = (v - 0.5) * uControls.x + 0.5;
+    float l2 = dot(v, L709);
+    v = l2 + uControls.y * (v - l2) + uControls.z;
+    v = fromLinearSrgb(clamp(v, 0.0, 1.0));
+    return half4(half3(v) * c.a, c.a);
+}"""
+
+    /** The colour stages as a RenderEffect (Android 12): exact in AGSL from
+     *  Android 13, the colour matrix before. */
+    private fun gradeEffect(e: ColorEffect): android.graphics.RenderEffect {
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            val shader = android.graphics.RuntimeShader(GRADE_AGSL)
+            val lin = { v: Float -> if (v <= 0.04045f) v / 12.92f else Math.pow((v + 0.055) / 1.055, 2.4).toFloat() }
+            val t = e.tint
+            shader.setFloatUniform("uTint", if (t != null) lin(t[0]) else 0f,
+                                   if (t != null) lin(t[1]) else 0f, if (t != null) lin(t[2]) else 0f)
+            shader.setFloatUniform("uHasTint", if (t != null) 1f else 0f)
+            shader.setFloatUniform("uControls", 1f + e.glow * 0.15f, 1f + e.glow * 0.4f, e.glow * 0.12f)
+            return android.graphics.RenderEffect.createRuntimeShaderEffect(shader, "content")
+        }
+        return android.graphics.RenderEffect.createColorFilterEffect(
+            android.graphics.ColorMatrixColorFilter(colorMatrix(e)))
+    }
+
+    /** drawFrame, through the colour effect when there is one. */
+    private fun drawColored(canvas: Canvas) {
+        val e = colorEffect ?: run { drawFrame(canvas); return }
+        if (android.os.Build.VERSION.SDK_INT >= 31 && canvas.isHardwareAccelerated) {
+            val node = colorNode ?: android.graphics.RenderNode("pocket-color").also { colorNode = it }
+            if (colorBuilt !== e || node.width != width || node.height != height) {
+                node.setPosition(0, 0, width, height)
+                val grade = gradeEffect(e)
+                node.setRenderEffect(if (e.bloom <= 0f) grade else {
+                    // CIBloom: the brighter of the graded frame and a Gaussian
+                    // blur of it (sigma = the radius, macOS's bloom x 18 dp)
+                    // times the intensity.
+                    val r = e.bloomRadius * density
+                    val halo = android.graphics.RenderEffect.createColorFilterEffect(
+                        android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix().apply {
+                            setScale(e.bloom, e.bloom, e.bloom, e.bloom) }),
+                        android.graphics.RenderEffect.createBlurEffect(r, r, grade,
+                            android.graphics.Shader.TileMode.DECAL))
+                    android.graphics.RenderEffect.createBlendModeEffect(grade, halo,
+                        android.graphics.BlendMode.LIGHTEN)
+                })
+                colorBuilt = e
+            }
+            val rc = node.beginRecording()
+            try { drawFrame(rc) } finally { node.endRecording() }
+            canvas.drawColor(Color.TRANSPARENT, android.graphics.PorterDuff.Mode.CLEAR)
+            canvas.drawRenderNode(node)
+            return
+        }
+        val paint = colorPaint ?: Paint().also { colorPaint = it }
+        if (colorBuilt !== e) {
+            paint.colorFilter = android.graphics.ColorMatrixColorFilter(colorMatrix(e))
+            colorBuilt = e
+        }
+        canvas.drawColor(Color.TRANSPARENT, android.graphics.PorterDuff.Mode.CLEAR)
+        canvas.saveLayer(null, paint)
+        drawFrame(canvas)
+        canvas.restore()
+    }
 
     /** PostEffect.drop_shadow: a soft shadow under the text only (not the
      *  fills), down and to the right, as the macOS backend draws it. 0 for none.
@@ -957,6 +1103,11 @@ class PocketView(context: Context, private val windowName: String) : SurfaceView
     private val imagePaint = Paint().apply { isFilterBitmap = true; isAntiAlias = true }
 
     companion object {
+        /** The window's layers, back to front (the UI's; the others to come). */
+        const val BG_LAYER = 0
+        const val UI_LAYER = 1
+        const val FX_LAYER = 2
+        const val FG_LAYER = 3
         const val TAG = "PocketView"
         /** Longest side an image is kept at; larger ones are decoded smaller. */
         private const val MAX_IMAGE_SIDE = 2048
