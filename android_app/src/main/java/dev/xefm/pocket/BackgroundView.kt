@@ -68,13 +68,15 @@ uniform vec2 uRes;
 uniform float uTime;
 uniform vec3 uTint;
 uniform float uHasTint, uHasBg;
+uniform vec2 uBgPart;
+uniform float uBgOpacity;
 uniform float uBloom, uScanline, uVignette, uGlow, uFlicker, uRoll;
 in vec2 vUV;
 out vec4 outColor;
 const vec3 LUMA = vec3(0.299, 0.587, 0.114);
 vec3 frameAt(vec2 uv) {
   vec4 ui = texture(uUI, vec2(uv.x, 1.0 - uv.y));
-  vec3 bg = uHasBg > 0.5 ? texture(uBg, uv).rgb : vec3(0.0);
+  vec3 bg = uHasBg > 0.5 ? texture(uBg, uv * uBgPart).rgb * uBgOpacity : vec3(0.0);
   return mix(bg, ui.rgb, ui.a);
 }
 void main() {
@@ -264,6 +266,7 @@ void main() {
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
+        renderer.viewW = w; renderer.viewH = h
         applySize(w, h)
     }
 
@@ -327,7 +330,13 @@ void main() {
             if (fxMoves) effectClock += dt
             val bgParked = !active || (rate <= 0.0 && fade == fadeTarget)
             val parked = bgParked && !fxMoves
-            if (parked || fade < 1.0 || fxMoves || now - lastDrawn >= 1000.0 / frameRate) {
+            // Due once the interval less half a tick has passed: the tick
+            // nearest it draws, whichever side it falls. "At least the
+            // interval" skipped every early tick: 40 frames a second of 60,
+            // 22-25 of a scene's 30 (puikit's _frame_gate, xefm#1034).
+            val interval = 1000.0 / frameRate
+            if (parked || fade < 1.0 || fxMoves || renderer.scaleBusy
+                    || now - lastDrawn >= interval - 0.5 * minOf(dt * 1000.0, interval)) {
                 lastDrawn = now
                 frame.time = (if (fixedTime >= 0) fixedTime else clock).toFloat()
                 frame.presence = if (fixedTime >= 0) 1f else smooth(fade).toFloat()
@@ -348,6 +357,19 @@ void main() {
         @Volatile var pixelScale = 1f
         /** The background's size as a fraction of the surface (below 1 under an effect). */
         @Volatile var bgFraction = 1f
+        // How finely the scene renders here, measured (ScaleCalibration), and
+        // what the compositor shows of the surface. GL thread, but for these.
+        @Volatile var scaleBusy = false
+        @Volatile var viewW = 0
+        @Volatile var viewH = 0
+        private val cal = ScaleCalibration()
+        private var sceneId = 0
+        private var sizeSeen = ""
+        private var sizeSince = 0.0
+        private var shownPart = -1f
+        private var shownOpacity = -1f
+        private var bgPart = 1f
+        private var bgOpacity = 1f
         @Volatile private var pending: Triple<String?, FloatArray?, FloatArray?>? = null
         @Volatile private var pendingGraph: JSONObject? = null
         @Volatile private var clearPending = false
@@ -414,22 +436,85 @@ void main() {
 
         override fun onDrawFrame(gl: GL10?) {
             takePending()
+            val now = SystemClock.uptimeMillis() / 1000.0
             val fx = effect
+            val bw = if (fx == null) w else maxOf(1, Math.round(w * bgFraction))
+            val bh = if (fx == null) h else maxOf(1, Math.round(h * bgFraction))
+            val hasBg = graph != null || prog != 0
+            // The scale: measured when the scene or the settled size is new.
+            val key = "$sceneId:${bw}x$bh"
+            if (key != sizeSeen) { sizeSeen = key; sizeSince = now }
+            if (hasBg && now - sizeSince >= 0.3 && (graph?.ready() ?: true)) {
+                val newScene = cal.pending || (cal.key as String).substringBefore(':') != "$sceneId"
+                cal.begin(key, newScene, now)
+            }
+            val shown = hasBg && !cal.pending
+            val f = cal.fraction(now).toFloat()
+            val op = cal.opacity(now).toFloat()
+            scaleBusy = cal.busy(now) || (hasBg && cal.pending)
             if (fx == null) {
-                drawBackground(0, w, h)
+                if (shown) timedDraw(0, bw, bh, f, now) else clearSurface()
+                showPart(if (shown) f else 1f, op, bw, bh)
                 return
             }
-            // Under an effect: the background into its texture, then the effect.
-            val hasBg = graph != null || prog != 0
-            if (hasBg) {
-                val bw = maxOf(1, Math.round(w * bgFraction)); val bh = maxOf(1, Math.round(h * bgFraction))
+            // Under an effect: the background into its texture, then the effect,
+            // which samples the part drawn; the surface is shown whole.
+            if (shown) {
                 ensureBgTarget(bw, bh)
-                drawBackground(bgFbo, bw, bh)
+                timedDraw(bgFbo, bw, bh, f, now)
             }
-            drawEffect(fx, hasBg)
+            bgPart = f; bgOpacity = op
+            drawEffect(fx, shown)
+            showPart(1f, 1f, w, h)
+        }
+
+        /** drawBackground at [f], timed to the GPU's end while measuring. */
+        private fun timedDraw(fbo: Int, bw: Int, bh: Int, f: Float, now: Double) {
+            if (!cal.measuring) { drawBackground(fbo, bw, bh, f); return }
+            GLES30.glFinish()
+            val t0 = System.nanoTime()
+            drawBackground(fbo, bw, bh, f)
+            GLES30.glFinish()
+            if (cal.record((System.nanoTime() - t0) / 1e6, frameRate, now, f.toDouble())) {
+                val (a, b) = cal.model ?: (0.0 to 0.0)
+                Log.i(TAG, "background scale %.2f (%.1f + %.1f f^2 ms a frame, %.1f ms allowed)"
+                    .format(cal.factor, a, b, cal.allowed))
+            }
+        }
+
+        private fun clearSurface() {
+            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+            GLES30.glViewport(0, 0, w, h)
+            GLES30.glClearColor(0f, 0f, 0f, 0f)
+            GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+        }
+
+        /**
+         * The compositor shows the surface's bottom-left part a frame of [f]
+         * draws, stretched over the view (1 px in from its far edges, past
+         * which the frame did not draw), at [op]: one transaction, put with
+         * the frame being drawn where the platform can (Android 14), so the
+         * two land together.
+         */
+        private fun showPart(f: Float, op: Float, bw: Int, bh: Int) {
+            val vw = viewW; val vh = viewH
+            if (vw <= 0 || vh <= 0 || bw <= 0 || bh <= 0) return
+            if (f >= 1f && op >= 1f && shownPart >= 1f && shownOpacity >= 1f) return
+            val sc = surfaceControl ?: return
+            val lw = minOf(bw, Math.ceil((bw * f).toDouble()).toInt())
+            val lh = minOf(bh, Math.ceil((bh * f).toDouble()).toInt())
+            val inset = if (f < 1f) 1 else 0
+            val t = android.view.SurfaceControl.Transaction()
+            @Suppress("DEPRECATION")
+            t.setGeometry(sc, android.graphics.Rect(0, bh - lh + inset, maxOf(1, lw - inset), bh),
+                          android.graphics.Rect(0, 0, vw, vh), 0)
+            t.setAlpha(sc, op)
+            if (android.os.Build.VERSION.SDK_INT >= 34) applyTransactionToFrame(t) else t.apply()
+            shownPart = f; shownOpacity = op
         }
 
         private fun takePending() {
+            if (clearPending || pendingGraph != null || pending != null) { sceneId += 1; cal.reset() }
             if (clearPending) {
                 clearPending = false
                 graph?.release(); graph = null; graphMsg = null
@@ -456,14 +541,15 @@ void main() {
         }
 
         /** The background into `fbo` (0: the surface) at bw x bh, or a clear. */
-        private fun drawBackground(fbo: Int, bw: Int, bh: Int) {
+        private fun drawBackground(fbo: Int, bw: Int, bh: Int, f: Float = 1f) {
             graph?.let { g ->
                 g.draw(bw, bh, ShaderGraph.Uniforms(frame.time, opacity * frame.presence, ink,
-                    frame.seed, frame.seedPrev, frame.seedMix, pixelScale), buf, fbo)
+                    frame.seed, frame.seedPrev, frame.seedMix, pixelScale * f), buf, fbo, f)
                 return
             }
             GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, fbo)
-            GLES30.glViewport(0, 0, bw, bh)
+            // Only the bottom-left part (ScaleCalibration's fraction).
+            GLES30.glViewport(0, 0, Math.ceil((bw * f).toDouble()).toInt(), Math.ceil((bh * f).toDouble()).toInt())
             if (prog == 0) {
                 GLES30.glClearColor(0f, 0f, 0f, 0f)
                 GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
@@ -473,12 +559,12 @@ void main() {
             GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, buf)
             GLES30.glEnableVertexAttribArray(loc[0])
             GLES30.glVertexAttribPointer(loc[0], 2, GLES30.GL_FLOAT, false, 0, 0)
-            if (loc[1] >= 0) GLES30.glUniform2f(loc[1], bw.toFloat(), bh.toFloat())
+            if (loc[1] >= 0) GLES30.glUniform2f(loc[1], bw * f, bh * f)
             if (loc[2] >= 0) GLES30.glUniform1f(loc[2], frame.time)
             if (loc[3] >= 0) GLES30.glUniform1f(loc[3], opacity * frame.presence)
             if (loc[4] >= 0) GLES30.glUniform4fv(loc[4], 1, ink, 0)
             if (loc[5] >= 0) GLES30.glUniform4fv(loc[5], 1, backdrop, 0)
-            if (loc[6] >= 0) GLES30.glUniform1f(loc[6], pixelScale)
+            if (loc[6] >= 0) GLES30.glUniform1f(loc[6], pixelScale * f)
             GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
         }
 
@@ -513,7 +599,7 @@ void main() {
             if (fxProg == 0) {
                 fxProg = link(FX_VERT, FX_FRAG)
                 if (fxProg == 0) { drawBackground(0, w, h); return }
-                for (u in listOf("uUI", "uBg", "uRes", "uTime", "uTint", "uHasTint", "uHasBg",
+                for (u in listOf("uUI", "uBg", "uBgPart", "uBgOpacity", "uRes", "uTime", "uTint", "uHasTint", "uHasBg",
                                  "uBloom", "uScanline", "uVignette", "uGlow", "uFlicker", "uRoll"))
                     fxLoc[u] = GLES30.glGetUniformLocation(fxProg, u)
             }
@@ -547,6 +633,8 @@ void main() {
             GLES30.glUniform3fv(fxLoc["uTint"]!!, 1, tint ?: floatArrayOf(0f, 0f, 0f), 0)
             GLES30.glUniform1f(fxLoc["uHasTint"]!!, if (tint != null) 1f else 0f)
             GLES30.glUniform1f(fxLoc["uHasBg"]!!, if (hasBg) 1f else 0f)
+            GLES30.glUniform2f(fxLoc["uBgPart"]!!, bgPart, bgPart)
+            GLES30.glUniform1f(fxLoc["uBgOpacity"]!!, bgOpacity)
             GLES30.glUniform1f(fxLoc["uBloom"]!!, fx.bloom)
             GLES30.glUniform1f(fxLoc["uScanline"]!!, fx.scanline)
             GLES30.glUniform1f(fxLoc["uVignette"]!!, fx.vignette)

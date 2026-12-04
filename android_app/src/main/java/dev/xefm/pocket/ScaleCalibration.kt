@@ -1,0 +1,130 @@
+package dev.xefm.pocket
+
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sqrt
+
+/**
+ * How finely to render the shader background here, measured and changed
+ * without steps: puikit/backends/_render_scale.py, ported (the same constants
+ * and rule; the web client has the third copy). The surface keeps the scene's
+ * own scale; a frame draws a fraction of it, shown stretched by the
+ * compositor (BackgroundView), so nothing is rebuilt. GL thread only.
+ */
+class ScaleCalibration {
+    companion object {
+        const val BUDGET = 0.25
+        const val MIN = 0.3
+        const val STEP = 0.05
+        const val WARM = 2
+        const val FIT = 4
+        const val NOISE = 1.15
+        const val RESIZE = 4
+        const val OPACITY = 0.85
+        const val TAIL = 0.3
+        const val EASE = 0.5
+        const val GIVE_UP = 40
+
+        fun fit(samples: List<Pair<Double, Double>>): Pair<Double, Double> {
+            val xs = samples.map { it.first * it.first }; val ys = samples.map { it.second }
+            val mx = xs.average(); val my = ys.average()
+            val v = xs.sumOf { (it - mx) * (it - mx) }
+            if (samples.size < 3 || v < 1e-4) return 0.0 to my / max(mx, 1e-6)
+            val b = xs.indices.sumOf { (xs[it] - mx) * (ys[it] - my) } / v
+            return if (b <= 0) 0.0 to my / max(mx, 1e-6) else (my - b * mx) to b
+        }
+
+        fun solve(a: Double, b: Double, allowed: Double): Double =
+            if (b <= 0 || allowed <= a) MIN else max(MIN, min(1.0, sqrt((allowed - a) / b)))
+    }
+
+    var key: Any? = null; private set
+    var fadeIn = false; private set
+    var factor = 1.0; private set
+    var model: Pair<Double, Double>? = null; private set
+    var allowed = 0.0; private set
+    var measuring = false; private set
+    private var cur = 1.0
+    private var frames = 0
+    private val samples = ArrayList<Pair<Double, Double>>()
+    private var ease: Triple<Double, Double, Double>? = null
+    private var doneAt: Double? = null
+    private var doneOpacity = 1.0
+
+    val pending get() = key == null
+
+    fun reset() { key = null; measuring = false; ease = null; doneAt = null }
+
+    fun begin(k: Any, fade: Boolean, now: Double) {
+        if (k == key) return
+        val start = fraction(now)
+        key = k; fadeIn = fade
+        measuring = true; frames = 0; samples.clear(); ease = null; doneAt = null
+        cur = if (fade) MIN else start
+    }
+
+    fun fraction(now: Double): Double {
+        if (measuring) return cur
+        ease?.let { (f0, f1, t0) ->
+            var t = (now - t0) / EASE
+            if (t >= 1) { ease = null; return f1 }
+            t = t * t * (3 - 2 * t)
+            return f0 + (f1 - f0) * t
+        }
+        return factor
+    }
+
+    /** A render's time at [fraction] (null: none), the scene drawn [rate] a second. */
+    fun record(ms: Double?, rate: Double, now: Double, fraction: Double = cur): Boolean {
+        if (!measuring) return false
+        frames += 1
+        allowed = BUDGET * 1000.0 / max(1.0, rate)
+        if (ms == null || frames <= WARM) {
+            if (samples.isEmpty() && frames >= GIVE_UP) return decide(cur, now)
+            return false
+        }
+        samples += fraction to ms
+        val (a, b) = fit(samples).also { model = it }
+        if (!fadeIn) return if (samples.size >= RESIZE) decide(solve(a, b, allowed), now) else false
+        val nxt = min(1.0, cur + STEP)
+        val spread = samples.map { Math.round(it.first * 1000) }.toSet().size
+        if (samples.size < FIT || spread < 3) {
+            val last = samples.takeLast(2).map { it.second }
+            if (last.average() > allowed * NOISE) {
+                val done = samples.filter { it.second <= allowed }.map { it.first }
+                return decide(done.maxOrNull() ?: MIN, now)
+            }
+            if (cur >= 1.0) return decide(1.0, now)
+            cur = nxt
+            return false
+        }
+        if (a + b * nxt * nxt > allowed || cur >= 1.0) return decide(min(nxt, solve(a, b, allowed)), now)
+        cur = nxt
+        return false
+    }
+
+    private fun decide(f: Double, now: Double): Boolean {
+        doneOpacity = opacity(now)
+        val start = cur
+        measuring = false; factor = f; doneAt = now
+        if (abs(start - f) > 1e-3) ease = Triple(start, f, now)
+        return true
+    }
+
+    fun opacity(now: Double): Double {
+        if (pending) return 0.0
+        if (!fadeIn) return 1.0
+        if (measuring) {
+            if (frames <= WARM) return 0.0
+            val rise = (cur - MIN) / (1 - MIN)
+            return OPACITY * min(1.0, 0.15 + 0.85 * rise)
+        }
+        val d = doneAt ?: return 1.0
+        val t = min(1.0, (now - d) / TAIL)
+        return doneOpacity + (1 - doneOpacity) * t
+    }
+
+    /** Measuring or easing: the frames must keep coming. */
+    fun busy(now: Double) = measuring || ease != null || (fadeIn && doneAt != null && now - doneAt!! < TAIL)
+}

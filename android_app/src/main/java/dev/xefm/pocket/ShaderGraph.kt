@@ -233,11 +233,21 @@ class ShaderGraph(private val msg: JSONObject) {
     class Uniforms(val time: Float, val opacity: Float, val ink: FloatArray, val seed: Float,
                    val seedPrev: Float, val seedMix: Float, val pixelScale: Float)
 
+    /** Built and its textures up: a frame now is a frame of the scene. */
+    fun ready(): Boolean = !failed && uploadTextures()
+
+    /** The part of a drawable-sized target a frame draws (draw's fraction). */
+    private var part = 1f
+    private fun used(t: Target) = if (t.size != null) 1f else part
+
     /**
      * Draw one frame into the current surface (w x h). The backdrop until the
      * textures are up and the bake is done; nothing at all if the scene failed.
+     * [fraction] draws only that bottom-left part (GL's origin) of the surface
+     * and of the drawable-sized targets, as a smaller surface would be drawn
+     * (PassUniforms.inputs[i].w is the fraction in use).
      */
-    fun draw(w: Int, h: Int, u: Uniforms, vbo: Int, screen: Int = 0) {
+    fun draw(w: Int, h: Int, u: Uniforms, vbo: Int, screen: Int = 0, fraction: Float = 1f) {
         this.screen = screen
         if (failed || !uploadTextures()) { clear(); return }
         allocate(w, h)
@@ -248,7 +258,9 @@ class ShaderGraph(private val msg: JSONObject) {
             }
             baked = true
         }
+        part = fraction
         for (s in frame) run(s, w, h, u, vbo, 0)
+        part = 1f
     }
 
     /** Where the last pass draws: the window, or the post effect's input. */
@@ -263,7 +275,8 @@ class ShaderGraph(private val msg: JSONObject) {
     private fun run(s: Step, w: Int, h: Int, u: Uniforms, vbo: Int, slice: Int) {
         val p = programs[s.program]
         val out = if (s.output >= 0) targets[s.output] else null
-        val ow = out?.w ?: w; val oh = out?.h ?: h; val od = out?.d ?: 1
+        val of = if (out != null) used(out) else part
+        val ow = (out?.w ?: w) * of; val oh = (out?.h ?: h) * of; val od = out?.d ?: 1
         if (out == null) {
             GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, screen)
         } else {
@@ -271,10 +284,10 @@ class ShaderGraph(private val msg: JSONObject) {
             if (out.is3d) GLES30.glFramebufferTextureLayer(GLES30.GL_FRAMEBUFFER,
                 GLES30.GL_COLOR_ATTACHMENT0, out.tex, 0, slice)
         }
-        GLES30.glViewport(0, 0, ow, oh)
+        GLES30.glViewport(0, 0, Math.ceil(ow.toDouble()).toInt(), Math.ceil(oh.toDouble()).toInt())
         GLES30.glUseProgram(p.id)
         val l = p.loc
-        if (l[0] >= 0) GLES30.glUniform2f(l[0], w.toFloat(), h.toFloat())
+        if (l[0] >= 0) GLES30.glUniform2f(l[0], w * part, h * part)
         if (l[1] >= 0) GLES30.glUniform1f(l[1], u.time)
         if (l[2] >= 0) GLES30.glUniform1f(l[2], u.opacity)
         if (l[3] >= 0) GLES30.glUniform4fv(l[3], 1, u.ink, 0)
@@ -284,7 +297,7 @@ class ShaderGraph(private val msg: JSONObject) {
         if (l[7] >= 0) GLES30.glUniform1f(l[7], u.seedMix)
         if (l[8] >= 0) GLES30.glUniform1f(l[8], u.pixelScale)
         if (l[9] >= 0) GLES30.glUniform4fv(l[9], 1, s.params, 0)
-        if (l[10] >= 0) GLES30.glUniform4f(l[10], ow.toFloat(), oh.toFloat(), od.toFloat(), slice.toFloat())
+        if (l[10] >= 0) GLES30.glUniform4f(l[10], ow, oh, od.toFloat(), slice.toFloat())
         val sizes = FloatArray(32)
         for ((i, ref) in s.inputs.withIndex()) {
             GLES30.glActiveTexture(GLES30.GL_TEXTURE0 + i)
@@ -293,10 +306,13 @@ class ShaderGraph(private val msg: JSONObject) {
                 sizes[i * 4] = textureSizes[ref.second][0].toFloat()
                 sizes[i * 4 + 1] = textureSizes[ref.second][1].toFloat()
                 sizes[i * 4 + 2] = 1f
+                sizes[i * 4 + 3] = 1f
             } else {
                 val t = targets[ref.second]
                 GLES30.glBindTexture(if (t.is3d) GLES30.GL_TEXTURE_3D else GLES30.GL_TEXTURE_2D, t.tex)
-                sizes[i * 4] = t.w.toFloat(); sizes[i * 4 + 1] = t.h.toFloat(); sizes[i * 4 + 2] = t.d.toFloat()
+                val f = used(t)
+                sizes[i * 4] = t.w * f; sizes[i * 4 + 1] = t.h * f; sizes[i * 4 + 2] = t.d.toFloat()
+                sizes[i * 4 + 3] = f
             }
         }
         if (l[11] >= 0) GLES30.glUniform4fv(l[11], 8, sizes, 0)

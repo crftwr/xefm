@@ -17,20 +17,32 @@ import android.util.Log
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
-import android.view.View
+import android.view.SurfaceHolder
+import android.view.SurfaceView
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.lang.ref.WeakReference
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Replays PuiKit display-list ops (the web backend's op vocabulary, in dp) on a
  * Canvas, and reports input back as the normalized JSON messages client.js
  * sends. Knows nothing about widgets, base units or layout.
+ *
+ * A frame is drawn as it arrives, not at the next Choreographer frame: the
+ * view is a SurfaceView, and a thread of the app's own (pocket-draw) parses
+ * the newest frame and draws it into the surface - a frame replaced before
+ * it was drawn is not even parsed. Python hands a frame over and goes on.
+ * That thread alone touches the drawing state (paints, caches, the frame);
+ * the main thread's settings reach it through volatile fields. As a View,
+ * drawn in onDraw, a frame waited ~9 ms for the next Choreographer frame and
+ * was shown 35 ms after its key; drawn as it arrives, 20 (xefm#1034).
  */
-class PocketView(context: Context, private val windowName: String) : View(context) {
+class PocketView(context: Context, private val windowName: String) : SurfaceView(context) {
 
     /** Sends one input message to the Python backend (set by the activity). */
     var deliver: ((String) -> Unit)? = null
@@ -43,8 +55,8 @@ class PocketView(context: Context, private val windowName: String) : View(contex
 
     /** A shader background runs behind this view: leave its own background
      *  unpainted, so the scene shows wherever the UI paints no fill. */
-    var transparentBackground = false
-        set(value) { field = value; invalidate() }
+    @Volatile var transparentBackground = false
+        set(value) { field = value; redraw() }
 
     private fun clearBackground(canvas: Canvas) {
         if (transparentBackground) canvas.drawColor(Color.TRANSPARENT, android.graphics.PorterDuff.Mode.CLEAR)
@@ -85,6 +97,152 @@ class PocketView(context: Context, private val windowName: String) : View(contex
         isFocusable = true
         isFocusableInTouchMode = true
         synchronized(views) { views.add(WeakReference(this)) }
+        // Over the window, translucent: the window shows nothing of its own
+        // here, and a shader background's surface (BackgroundView) shows
+        // through where the UI paints no fill. Nothing in the window is drawn
+        // over a PocketView (a popup or the keyboard is a window of its own).
+        setZOrderOnTop(true)
+        holder.setFormat(android.graphics.PixelFormat.TRANSLUCENT)
+        holder.addCallback(object : SurfaceHolder.Callback {
+            override fun surfaceCreated(h: SurfaceHolder) = redraw()
+            override fun surfaceChanged(h: SurfaceHolder, format: Int, w: Int, hh: Int) = redraw()
+            override fun surfaceDestroyed(h: SurfaceHolder) {}
+        })
+    }
+
+    // --- the draw thread -----------------------------------------------------
+
+    /** False until constructed: SurfaceView's own constructor may ask for a
+     *  redraw before this class's fields exist. */
+    private var ready = false
+    /** The newest frame not drawn yet, as Python sent it (parsed on the draw thread). */
+    private val pendingFrame = AtomicReference<String?>(null)
+    /** A draw is queued; one queued is enough, it draws the newest. */
+    private val drawQueued = AtomicBoolean(false)
+    /** Something besides a frame wants the frame drawn again (an image came, a setting changed). */
+    private val redrawWanted = AtomicBoolean(false)
+
+    init { ready = true }
+
+    /** Pieces of frames to come, as Python sent them (in order, never dropped). */
+    private val pendingDefs = java.util.concurrent.ConcurrentLinkedQueue<String>()
+    /** Every piece the draw thread holds, by id: a frame is a list of them
+     *  (PuiKit's web_backend._frame_parts). Draw thread only. */
+    private val pieces = HashMap<Int, JSONArray>()
+    /** A piece's drawing, recorded once and replayed (moved) on every frame
+     *  after: the JSON is read and the paints set up once a piece, as Windows
+     *  keeps a text's layout. Not for a piece with a clip (its state spans
+     *  pieces) or an image (it may not be decoded yet). Draw thread only;
+     *  emptied with the pieces, and when the text shadow changes. */
+    private val nodes = HashMap<Int, android.graphics.Picture?>()
+
+    /** A "defs" message from Python (any thread): kept for the draw thread. */
+    fun onDefsText(text: String) {
+        pendingDefs.add(text)
+    }
+
+    private fun takeDefs() {
+        while (true) {
+            val text = pendingDefs.poll() ?: return
+            val msg = try { JSONObject(text) } catch (e: Exception) { Log.w(TAG, "bad defs: $e"); continue }
+            if (msg.optBoolean("reset")) { pieces.clear(); nodes.clear() }
+            val defs = msg.optJSONArray("defs") ?: continue
+            for (i in 0 until defs.length()) {
+                val def = defs.getJSONArray(i)
+                pieces[def.getInt(0)] = def.getJSONArray(1)
+            }
+        }
+    }
+
+    /** A frame message from Python (any thread): kept, not parsed, and drawn. */
+    fun onFrameText(text: String) {
+        pendingFrame.set(text)
+        queueDraw()
+    }
+
+    /** Draw the current frame again (any thread). */
+    fun redraw() {
+        if (!ready) return
+        redrawWanted.set(true)
+        queueDraw()
+    }
+
+    private fun queueDraw() {
+        if (drawQueued.compareAndSet(false, true)) drawHandler.post { drawNow() }
+    }
+
+    // One buffer a display refresh: a frame posted while one this refresh is
+    // still queued waits in the surface's queue for a refresh of its own
+    // (a terminal's update to shown went 40 -> 42 ms though drawn 7 ms
+    // sooner, xefm#1034). So the first frame after a refresh is drawn at
+    // once, and one more before the next refresh waits for it (Choreographer
+    // on this thread), drawn then as the newest - as Windows draws no frame
+    // right after one. Draw thread only.
+    private var postedThisRefresh = false
+    private var refreshArmed = false
+    private var drawAtRefresh = false
+
+    private fun armRefresh() {
+        if (refreshArmed) return
+        refreshArmed = true
+        android.view.Choreographer.getInstance().postFrameCallback {
+            refreshArmed = false
+            postedThisRefresh = false
+            if (drawAtRefresh) {
+                drawAtRefresh = false
+                drawNow()
+            }
+        }
+    }
+
+    private fun drawNow() {
+        drawQueued.set(false)
+        if (postedThisRefresh) {
+            drawAtRefresh = true
+            armRefresh()
+            return
+        }
+        val again = redrawWanted.getAndSet(false)
+        val text = pendingFrame.getAndSet(null)
+        // The pieces Python sent before the frame just taken: it sends them
+        // ahead of the frame that first names them.
+        takeDefs()
+        if (text != null) {
+            val msg = try { JSONObject(text) } catch (e: Exception) { Log.w(TAG, "bad frame: $e"); null }
+            // A frame that names no changed rows (PuiKit sends one only to
+            // carry a key's timestamp) shows what is on screen already.
+            val dirty = msg?.optJSONArray("dirty")
+            if (msg != null && !(dirty != null && dirty.length() == 0 && frame != null)) frame = msg
+            else if (!again) return
+        }
+        applyTextShadow()
+        val sink = capture
+        if (sink != null) {
+            if (width <= 0 || height <= 0) return
+            // Three in turn: the GL thread may still be uploading the last one.
+            var bmp = captureBitmaps[captureNext]
+            if (bmp == null || bmp.width != width || bmp.height != height) {
+                bmp?.recycle()
+                bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                captureBitmaps[captureNext] = bmp
+            }
+            captureNext = (captureNext + 1) % captureBitmaps.size
+            drawFrame(Canvas(bmp!!))
+            sink(bmp)
+            if (!surfaceCleared) toSurface { it.drawColor(Color.TRANSPARENT, android.graphics.PorterDuff.Mode.CLEAR) }
+            surfaceCleared = true
+            return
+        }
+        surfaceCleared = false
+        toSurface { drawFrame(it) }
+    }
+
+    private inline fun toSurface(draw: (Canvas) -> Unit) {
+        if (!holder.surface.isValid) return
+        val canvas = try { holder.lockHardwareCanvas() } catch (e: Exception) { null } ?: return
+        try { draw(canvas) } finally { holder.unlockCanvasAndPost(canvas) }
+        postedThisRefresh = true
+        armRefresh()
     }
 
     // --- messages from Python (any thread) ---------------------------------
@@ -99,10 +257,7 @@ class PocketView(context: Context, private val windowName: String) : View(contex
                 // The screens first: open() waits for the resize, so they are known by then.
                 post { onHello?.invoke(); sendResize() }
             }
-            "frame" -> {
-                frame = msg
-                postInvalidateOnAnimation()
-            }
+            "frame" -> onFrameText(msg.toString())
             "asset" -> loadAsset(msg.getString("id"), msg.getString("path"), msg.optBoolean("temp"))
         }
     }
@@ -123,7 +278,7 @@ class PocketView(context: Context, private val windowName: String) : View(contex
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration?) {
         super.onConfigurationChanged(newConfig)
         if (fontDir != null) sendResize()
-        invalidate()
+        redraw()
     }
 
     private fun send(obj: JSONObject) {
@@ -135,40 +290,32 @@ class PocketView(context: Context, private val windowName: String) : View(contex
     private var firstDrawn = false
 
     /** A post effect runs over this window: each frame is drawn into a bitmap
-     *  handed to [capture] (the GL side composites it), and the view itself
-     *  shows nothing - it still takes the touches and keys. */
-    var capture: ((Bitmap) -> Unit)? = null
-        set(value) { field = value; invalidate() }
+     *  handed to [capture] (the GL side composites it), and the surface itself
+     *  shows nothing - the view still takes the touches and keys. Called on
+     *  the draw thread. */
+    @Volatile var capture: ((Bitmap) -> Unit)? = null
+        set(value) { field = value; redraw() }
     private val captureBitmaps = arrayOfNulls<Bitmap>(3)
+    private var captureNext = 0
+    private var surfaceCleared = false
 
     /** PostEffect.drop_shadow: a soft shadow under the text only (not the
-     *  fills), down and to the right, as the macOS backend draws it. 0 for none. */
-    var textShadow = 0f
-        set(value) {
-            field = value
-            if (value > 0f) {
-                val depth = 0.6f + value * 1.4f          // dp; the canvas is scaled by the density
-                val alpha = (255 * minOf(0.6f, 0.2f + value * 0.45f)).toInt()
-                text.setShadowLayer(maxOf(0.1f, value * 1.6f), depth * 0.5f, depth, Color.argb(alpha, 0, 0, 0))
-            } else text.clearShadowLayer()
-            invalidate()
-        }
-    private var captureNext = 0
+     *  fills), down and to the right, as the macOS backend draws it. 0 for none.
+     *  Set on the main thread; the draw thread puts it on its paint. */
+    @Volatile var textShadow = 0f
+        set(value) { field = value; redraw() }
+    private var shadowApplied = 0f
 
-    override fun onDraw(canvas: Canvas) {
-        val sink = capture
-        if (sink == null || width <= 0 || height <= 0) { drawFrame(canvas); return }
-        // Three in turn: the GL thread may still be uploading the last one.
-        var bmp = captureBitmaps[captureNext]
-        if (bmp == null || bmp.width != width || bmp.height != height) {
-            bmp?.recycle()
-            bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-            captureBitmaps[captureNext] = bmp
-        }
-        captureNext = (captureNext + 1) % captureBitmaps.size
-        drawFrame(Canvas(bmp!!))
-        sink(bmp)
-        canvas.drawColor(Color.TRANSPARENT, android.graphics.PorterDuff.Mode.CLEAR)
+    private fun applyTextShadow() {
+        val value = textShadow
+        if (value == shadowApplied) return
+        shadowApplied = value
+        nodes.clear()       // recorded with the old shadow
+        if (value > 0f) {
+            val depth = 0.6f + value * 1.4f          // dp; the canvas is scaled by the density
+            val alpha = (255 * minOf(0.6f, 0.2f + value * 0.45f)).toInt()
+            text.setShadowLayer(maxOf(0.1f, value * 1.6f), depth * 0.5f, depth, Color.argb(alpha, 0, 0, 0))
+        } else text.clearShadowLayer()
     }
 
     private fun drawFrame(canvas: Canvas) {
@@ -178,20 +325,83 @@ class PocketView(context: Context, private val windowName: String) : View(contex
         canvas.save()
         canvas.scale(density, density)
         clipDepth = 0
-        val ops = f.getJSONArray("ops")
-        for (i in 0 until ops.length()) paint(canvas, ops.getJSONArray(i))
+        val ops = f.optJSONArray("ops")
+        if (ops != null) for (i in 0 until ops.length()) paint(canvas, ops.getJSONArray(i))
+        else paintPieces(canvas, f)
         while (clipDepth > 0) { canvas.restore(); clipDepth-- }
         canvas.restore()
         val now = SystemClock.uptimeMillis()
         if (f.has("key_t")) {
             val keyT = f.getDouble("key_t").toLong()
-            Log.i(TAG, "[$windowName] key-to-draw ${now - keyT} ms (draw ${now - t0} ms, ser ${f.optDouble("ser_ms")} ms, ${ops.length()} ops)")
+            Log.i(TAG, "[$windowName] key-to-draw ${now - keyT} ms (draw ${now - t0} ms, ser ${f.optDouble("ser_ms")} ms, ${ops?.length() ?: f.optJSONArray("list")?.length()} ops)")
             f.remove("key_t")
         }
         if (!firstDrawn) {
             firstDrawn = true
-            onFirstFrame?.invoke()
+            onFirstFrame?.let { cb -> post { cb() } }
         }
+    }
+
+    /** A frame as a list of pieces, each ``id`` or ``[id, dy]`` (drawn moved
+     *  down dy); ``tdefs`` are the frame's own. A piece not held: Python is
+     *  told, and sends them all with the next frame. */
+    private fun paintPieces(c: Canvas, f: JSONObject) {
+        val list = f.optJSONArray("list") ?: return
+        var temp: HashMap<Int, JSONArray>? = null
+        val tdefs = f.optJSONArray("tdefs")
+        if (tdefs != null && tdefs.length() > 0) {
+            val t = HashMap<Int, JSONArray>()
+            for (i in 0 until tdefs.length()) { val def = tdefs.getJSONArray(i); t[def.getInt(0)] = def.getJSONArray(1) }
+            temp = t
+        }
+        var missing = false
+        for (i in 0 until list.length()) {
+            val entry = list.get(i)
+            val id: Int
+            val dy: Float
+            if (entry is JSONArray) { id = entry.getInt(0); dy = entry.getDouble(1).toFloat() }
+            else { id = (entry as Number).toInt(); dy = 0f }
+            val ops = if (id < 0) temp?.get(id) else pieces[id]
+            if (ops == null) { missing = true; continue }
+            val node = if (id > 0) nodeOf(id, ops) else null
+            if (node != null) {
+                if (dy != 0f) c.translate(0f, dy)
+                c.drawPicture(node)
+                if (dy != 0f) c.translate(0f, -dy)
+                continue
+            }
+            for (k in 0 until ops.length()) {
+                val op = ops.getJSONArray(k)
+                if (dy == 0f) { paint(c, op); continue }
+                if (op.getString(0) == "clip") {
+                    // A clip saves the canvas: moved by its rect, not the
+                    // matrix, or the move would come back with its unclip.
+                    c.save(); clipDepth++
+                    c.clipRect(d(op, 1), d(op, 2) + dy, d(op, 1) + d(op, 3), d(op, 2) + dy + d(op, 4))
+                } else {
+                    c.translate(0f, dy)
+                    paint(c, op)
+                    c.translate(0f, -dy)
+                }
+            }
+        }
+        if (missing) send(JSONObject().put("type", "defs_missing"))
+    }
+
+    private fun nodeOf(id: Int, ops: JSONArray): android.graphics.Picture? {
+        if (nodes.containsKey(id)) return nodes[id]
+        for (k in 0 until ops.length()) {
+            when (ops.getJSONArray(k).getString(0)) {
+                "clip", "unclip", "img" -> { nodes[id] = null; return null }
+            }
+        }
+        val picture = android.graphics.Picture()
+        val rc = picture.beginRecording(maxOf(1, (width / density).toInt() + 1), maxOf(1, (height / density).toInt() + 1))
+        val depth = clipDepth
+        try { for (k in 0 until ops.length()) paint(rc, ops.getJSONArray(k)) }
+        finally { picture.endRecording(); clipDepth = depth }
+        nodes[id] = picture
+        return picture
     }
 
     private fun color(css: Any?): Int? {
@@ -758,6 +968,11 @@ class PocketView(context: Context, private val windowName: String) : View(contex
         private val decoder = Executors.newSingleThreadExecutor { r -> Thread(r, "image-decode") }
         private val views = mutableListOf<WeakReference<PocketView>>()
 
+        /** Where every window's frames are parsed and drawn, in turn. */
+        private val drawHandler by lazy {
+            android.os.Handler(android.os.HandlerThread("pocket-draw").apply { start() }.looper)
+        }
+
         private fun loadAsset(id: String, path: String, temp: Boolean) {
             if (images.containsKey(id) || !decoding.add(id)) return
             decoder.execute {
@@ -783,7 +998,7 @@ class PocketView(context: Context, private val windowName: String) : View(contex
                 }
                 synchronized(views) {
                     views.removeAll { it.get() == null }
-                    views.forEach { it.get()?.postInvalidateOnAnimation() }
+                    views.forEach { it.get()?.redraw() }
                 }
             }
         }
