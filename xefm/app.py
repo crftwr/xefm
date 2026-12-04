@@ -51,7 +51,6 @@ from puikit.panel import DrawContext
 #: Whether the Panel answers if a pointer move changed what it drew (PuiKit's
 #: ``dispatch_event`` for MOUSE_MOVE, which came with ``DrawContext.pointer_in``);
 #: before that it always said False and every move had to redraw.
-_MOVE_TELLS_REDRAW = hasattr(DrawContext, "pointer_in")
 
 #: Starting a status poller and a poller deciding to end take this lock, so a
 #: poller on its way out is never taken for one still watching (no GIL keeps
@@ -60,12 +59,8 @@ _POLLER_LOCK = threading.Lock()
 
 
 def _set_shader_cache_dir(path) -> None:
-    """PuiKit's set_shader_cache_dir, where PuiKit has it (older ones keep
-    compiled shaders in their own default folder, or none)."""
-    try:
-        from puikit.background import set_shader_cache_dir
-    except ImportError:
-        return
+    """Where PuiKit keeps compiled shaders."""
+    from puikit.background import set_shader_cache_dir
     set_shader_cache_dir(path)
 from puikit.background import Shader, Wallpaper
 from puikit.posteffect import PRESETS as _POST_EFFECT_PRESETS
@@ -1117,19 +1112,6 @@ def _tab_label(pane: dict) -> str:
 #: A folder tab's icon by what the pane shows (#1019): a directory, an
 #: archive, a search's results, an imported list. Glyphs every terminal font
 #: has.
-def _panel_takes_menu_bar_owners() -> bool:
-    """Whether this PuiKit's ``Panel.set_menu_bar`` takes an ``owner``: a
-    layer's bar, active while the layer is on top (#1019)."""
-    import inspect
-
-    from puikit import Panel
-    try:
-        return "owner" in inspect.signature(Panel.set_menu_bar).parameters
-    except (TypeError, ValueError):
-        return False
-
-
-_MENU_BAR_OWNERS = _panel_takes_menu_bar_owners()
 
 _PANE_TAB_ICONS = {"dir": "▸", "archive": "▣", "search": "⌕", "list": "≡"}
 
@@ -6456,10 +6438,8 @@ class XeFMApp:
         OS menu bar while a layer that does not own it is on top - a dialog's
         guard (xefm#388) - and a session's view is a layer, but a screen of
         the window, which shows the very same bar; the items' ``when`` say
-        what each can do there (:mod:`xefm.menu_when`). A PuiKit without
-        menu bar owners leaves the bar greyed on a session's screen."""
-        if _MENU_BAR_OWNERS:
-            self.panel.set_menu_bar(self.menu_bar.menu, owner=view)
+        what each can do there (:mod:`xefm.menu_when`)."""
+        self.panel.set_menu_bar(self.menu_bar.menu, owner=view)
 
     def _chrome_bands(self) -> tuple[float, float, float]:
         """The heights of the window's chrome now: the menu bar in the window
@@ -15723,9 +15703,7 @@ class XeFMApp:
         notification."""
         backend = self.backend
         if event == "started":
-            begin = getattr(backend, "begin_background_work", None)  # PuiKit 1.37+
-            if begin is not None:
-                self._work_tokens[task.id] = begin(task.title.rstrip("… "))
+            self._work_tokens[task.id] = backend.begin_background_work(task.title.rstrip("… "))
             return
         if task.id not in self._work_tokens:
             return
@@ -16621,9 +16599,8 @@ class XeFMApp:
             # The Panel says whether the move changed anything the last frame drew
             # from the pointer; redrawing the window for every move that did not
             # held the frame's time hostage to the mouse (the background stopped
-            # while it moved). An older PuiKit has no answer, so there every move
-            # redraws as it always did.
-            if self.panel.dispatch_event(event) or not _MOVE_TELLS_REDRAW:
+            # while it moved).
+            if self.panel.dispatch_event(event):
                 self.panel.render()
             return
         # quit_app (Cmd-Q, Alt-F4) is the window's close button as a key: it
@@ -16963,13 +16940,6 @@ def main() -> None:
     # because PuiKit reads the variable when the backend opens, below.
     if args.ui_watchdog is not None:
         os.environ["PUIKIT_UI_WATCHDOG"] = args.ui_watchdog
-        if importlib.util.find_spec("puikit._watchdog") is None:
-            # An older PuiKit ignores the variable, and a switch that silently
-            # does nothing is worse than no switch at all when the thing being
-            # investigated is "why did nothing get reported?".
-            getLogger("Main").warning(
-                "--ui-watchdog needs a PuiKit with the UI-thread stall detector; "
-                "the installed one ignores it")
     # Those reports - and PuiKit's own warnings - are logged under "puikit",
     # which is not one of XeFM's loggers and so has no route into the log pane
     # until it is given one.

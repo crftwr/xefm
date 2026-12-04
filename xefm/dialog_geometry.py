@@ -85,11 +85,7 @@ VIEWER_FADE_OUT_MS = 70
 
 def _beneath(panel: Any, layer: Any) -> list:
     """What ``layer`` covers (``Panel.beneath``): the screen before it came up."""
-    beneath = getattr(panel, "beneath", None)
-    if beneath is not None:
-        return beneath(layer)
-    base = getattr(panel, "base", None)  # an older PuiKit
-    return [base] if base is not None else []
+    return panel.beneath(layer)
 
 
 def animate_viewer_open(panel: Any, viewer: Any) -> bool:

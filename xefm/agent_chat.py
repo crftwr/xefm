@@ -1160,8 +1160,7 @@ def _thought_markdown(item: Item, index: int) -> str:
 def to_markdown(items: list[Item]) -> str:
     """The transcript's Markdown source: what the user wrote on a panel drawn
     as the message field looks (``::: box field``, so an earlier message reads
-    like the field it was typed in; a PuiKit without the variant draws a plain
-    box), each thing the agent did under it with a dot colored by how it went
+    like the field it was typed in), each thing the agent did under it with a dot colored by how it went
     (``::: bullet <role>``)."""
     out: list[str] = []
     for index, item in enumerate(items):

@@ -30,10 +30,7 @@ import time
 from dataclasses import replace
 from typing import Any, Callable
 
-try:
-    from puikit.widgets import MultiClickTracker
-except ImportError:  # PuiKit before the release that exported it
-    from puikit.widgets._input import MultiClickTracker
+from puikit.widgets import MultiClickTracker
 from puikit.backend import Style, TextAttribute, TRANSPARENT
 from puikit.color import (LC_BODY, LC_LARGE, LC_MIN_NONTEXT, apca_lc, ensure_text_headroom,
                           legible_ink, oklab_distance, oklab_to_rgb, rgb_to_oklab)
@@ -363,38 +360,15 @@ class _Placed:
         self.x = 0.0
 
 
-#: The drawing calls a row makes that _RowRecorder keeps: their second
-#: argument is the row's y.
+#: The drawing calls a row makes at its y, their second argument (_BlockRow).
 _ROW_DRAW_CALLS = frozenset(("fill_rect", "round_rect", "dim_rect"))
-
-
-class _RowRecorder:
-    """Stands in for the draw context while a row draws (``FilePane._draw_row``):
-    its drawing calls are kept, with the row's y taken out, for the row to be
-    drawn again by replaying them wherever it is (a scroll moves every row,
-    and the rows are what they were); everything else - the theme, ``ink``,
-    the base size - is the context's own."""
-
-    def __init__(self, ctx, y: float) -> None:
-        self._ctx = ctx
-        self._y = y
-        self.ops: list = []
-
-    def __getattr__(self, name):
-        attr = getattr(self._ctx, name)
-        if callable(attr) and (name.startswith("draw_") or name in _ROW_DRAW_CALLS):
-            def record(*args, **kwargs):
-                args = (args[0], args[1] - self._y) + args[2:]
-                self.ops.append((name, args, kwargs))
-            return record
-        return attr
 
 
 class _BlockRow:
     """The context a row draws on inside a PuiKit block (DrawContext.draw_block):
     the block's pen, with the row's y taken out of every drawing call (the pen
-    measures from the block's top-left, which is the row's), as _RowRecorder
-    takes it out; everything else is the pen's, which is the context's."""
+    measures from the block's top-left, which is the row's); everything else
+    is the pen's, which is the context's."""
 
     def __init__(self, pen, y: float) -> None:
         self._pen = pen
@@ -495,8 +469,8 @@ class FilePane(Widget):
         self._last_cursor = -1
         #: Each row's drawing calls, by what the row shows (_draw_rows), for
         #: as long as what every row is drawn with stays the same.
-        self._row_ops: dict = {}
-        self._row_ops_key: Any = None
+        self._row_look: Any = None              # what a row is drawn with (draw)
+        self._row_gen = 0                       # names it in the rows' block keys
         #: Top inner-margin (base units) captured each draw, so a pointer's
         #: widget-local ``y`` maps back to the right row despite the inset.
         self._margin_y = 0.0
@@ -840,10 +814,12 @@ class FilePane(Widget):
              if r is not None and r.refresh), default=None)
         selected = self.pane["selected_files"]
 
-        # A row is drawn by replaying its drawing calls of an earlier frame,
-        # shifted to where it is now: a scroll moves every row of the pane, the
-        # other pane does not change at all, and each row is what it was. Kept
-        # while everything a row is drawn with but its own state is the same.
+        # Each row is a PuiKit block (DrawContext.draw_block), drawn as recorded
+        # where it is now: a scroll moves every row of the pane, the other pane
+        # does not change at all, and each row is what it was. The backend keeps
+        # it too (one piece on the web and Android, one pass on Windows and
+        # macOS). A row's key holds its own state and a generation that moves
+        # with everything else it is drawn with.
         frame_key = (time.time() // self.refresh_interval if self.refresh_interval else None,
                      # a relative date ("5 min ago") changes with the clock alone
                      id(ctx.theme), ctx.background, ctx.surface_opacity, ctx.base_size,
@@ -854,17 +830,10 @@ class FilePane(Widget):
                      # by value: the plan is placed afresh every frame
                      tuple((p.kind, p.x, p.w, p.col, p.resolved, p.attr,
                             tuple((m[0], m[2]) for m in p.markers)) for p in plan))
-        if frame_key != self._row_ops_key:
-            self._row_ops_key = frame_key
-            self._row_ops = {}
-            self._row_gen = getattr(self, "_row_gen", 0) + 1   # names the blocks' look
-        row_ops = self._row_ops
-        if len(row_ops) > 4 * (int(view_h) + 8):
-            row_ops.clear()
-
-        # PuiKit's draw_block (1.42): None on an older PuiKit, which keeps the
-        # rows recorded here instead.
-        draw_block = getattr(ctx, "draw_block", None)
+        if frame_key != self._row_look:
+            self._row_look = frame_key
+            self._row_gen += 1
+        draw_block = ctx.draw_block
         row_w = float(ctx.size_units[0])
         first = int(self.offset)
         frac = self.offset - first
@@ -881,27 +850,12 @@ class FilePane(Widget):
                                                     i in self.search_matches)
                 key = (str(entry), id(records.get(str(entry))), is_cursor, is_selected,
                        is_match, round(y - math.floor(y), 6))
-                if draw_block is not None:
-                    # PuiKit's blocks: the backend keeps the row too (one piece
-                    # on the web and Android, one pass on Windows and macOS).
-                    draw_block((self._row_gen, key), 0.0, y, (row_w, 1.0),
-                               lambda b, y=y, entry=entry, c=is_cursor, s=is_selected, m=is_match:
-                               self._draw_row(_BlockRow(b, y), y, entry, c, s, m, grid, ruled,
-                                              plan, records, store, content_left,
-                                              content_right, band_left, band_right, measure,
-                                              measure_mono))
-                    row += 1
-                    continue
-                ops = row_ops.get(key)
-                if ops is None:
-                    recorder = _RowRecorder(ctx, y)
-                    self._draw_row(recorder, y, entry, is_cursor, is_selected, is_match,
-                                   grid, ruled, plan, records, store, content_left,
-                                   content_right, band_left, band_right, measure,
-                                   measure_mono)
-                    ops = row_ops[key] = recorder.ops
-                for name, args, kwargs in ops:
-                    getattr(ctx, name)(args[0], args[1] + y, *args[2:], **kwargs)
+                draw_block((self._row_gen, key), 0.0, y, (row_w, 1.0),
+                           lambda b, y=y, entry=entry, c=is_cursor, s=is_selected, m=is_match:
+                           self._draw_row(_BlockRow(b, y), y, entry, c, s, m, grid, ruled,
+                                          plan, records, store, content_left,
+                                          content_right, band_left, band_right, measure,
+                                          measure_mono))
             row += 1
 
         self._bar = None

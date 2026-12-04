@@ -1450,18 +1450,9 @@ class DirectoryDiffView(Widget):
         resizable, so the cursor and the band brighten can respond."""
         if not self._resizable:
             return False
-        pointer_in = getattr(ctx, "pointer_in", None)
-        if pointer_in is not None:
-            # Asked as a sub-rect, so only crossing the gutter redraws the viewer
-            # (PuiKit's Panel.dispatch_event); older PuiKit reads the pointer.
-            return pointer_in(self._sep_x, 0, self._right_x - self._sep_x, h - 2)
-        panel = getattr(ctx, "panel", None)
-        p = panel.pointer if panel is not None else None
-        if p is None:
-            return False
-        sx, sy, _sw, _sh = ctx.screen_rect
-        lx, ly = p[0] - sx, p[1] - sy
-        return self._sep_x <= lx < self._right_x and 0 <= ly < h - 2
+        # Asked as a sub-rect, so only crossing the gutter redraws the viewer
+        # (PuiKit's Panel.dispatch_event).
+        return ctx.pointer_in(self._sep_x, 0, self._right_x - self._sep_x, h - 2)
 
     def _draw_status_screen(self, ctx, w: int, h: int, muted, bg) -> None:
         if self._scanning:

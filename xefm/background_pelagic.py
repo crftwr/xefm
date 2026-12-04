@@ -56,7 +56,7 @@ import math
 import re
 from dataclasses import replace
 
-from .background_lens import AVAILABLE, Look, lens_shader
+from .background_lens import Look, lens_shader
 
 #: Options a theme's ``animation`` dict may carry for this scene.
 OPTIONS = ("jellyfish", "exposure", "brightness")

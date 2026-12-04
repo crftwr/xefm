@@ -25,7 +25,16 @@
 # PuiKit is XeFM's UI/rendering framework (the TUI/GUI backend layer), published
 # on PyPI as of 1.0. For co-development against a local checkout, ``make venv``
 # additionally installs it editable from ../puikit, which overrides this pin.
-# 1.41.0 is the floor for what the themes and dialogs look like off the desktop:
+# 1.42.0 is the floor for DrawContext.draw_block (puikit#266), which the file
+# pane draws its rows with, and for the frames XeFM Pocket's view now reads
+# (pieces the page keeps, puikit#265). Hard: on 1.41.0 the file pane would raise
+# AttributeError. It also brings shader backgrounds rendered at a scale measured
+# on the machine, a scene's frame rate held, and a terminal's rows drawn as
+# blocks (puikit#265, #266). With it, the checks XeFM made for features of
+# older PuiKits - the picture scenes' passes (1.18), the terminal widget and its
+# keywords, menu bar owners, pointer_in, Panel.beneath, set_shader_cache_dir,
+# set_wide_chars, begin_background_work, the UI watchdog - are gone.
+# 1.41.0 was the floor before for what the themes and dialogs look like off the desktop:
 # the picture scenes (Earth, Blocks, Crystal, Pelagic) and the CRT effect on
 # XeFM Pocket (1.40.0, puikit#257) and in the browser with the text drop shadow
 # (puikit#258), and an open dialog placed again when the window shrinks under
@@ -387,7 +396,7 @@
 # itself from under a covering confirm box -- issue #333), and
 # ``MenuBar.open_menu`` / ``open_menu_mnemonic`` (keyboard menu activation --
 # issue #304).
-puikit>=1.41.0
+puikit>=1.42.0
 pygments
 boto3
 watchdog

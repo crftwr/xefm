@@ -40,11 +40,9 @@ from __future__ import annotations
 import math
 from dataclasses import replace
 
-from .background_lens import AVAILABLE, Look, lens_shader
+from puikit.background import Pass, Target
 
-if AVAILABLE:
-    # PuiKit 1.17.0 and older run a shader as one pass; see background_earth.
-    from puikit.background import Pass, Target
+from .background_lens import Look, lens_shader
 
 #: Options a theme's ``animation`` dict may carry for this scene.
 OPTIONS = ("exposure", "brightness", "focus")

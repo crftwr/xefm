@@ -72,8 +72,7 @@ class RowCache(unittest.TestCase):
             self.pane["focused_index"] = cursor
             self.pane["selected_files"] = {str(files[i]) for i in picked}
             self.assertEqual(self._shot(backend, panel), self._fresh(kept), f"step {step}")
-        # Rows were kept: here, or as PuiKit's blocks where it has them.
-        self.assertTrue(kept._row_ops or (kept.__dict__.get("_puikit_blocks") or (0, 0, {}))[2])
+        self.assertTrue(kept.__dict__["_puikit_blocks"][2])   # rows kept as blocks
 
 
 if __name__ == "__main__":

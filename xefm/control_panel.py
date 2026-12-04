@@ -652,7 +652,7 @@ class ControlPanel:
         button would."""
         box = pending.get("box")
         if box is not None:
-            box.press(label)  # MessageBox.press, PuiKit 1.37.0 (the floor)
+            box.press(label)  # MessageBox.press
         self.app.panel.render()
 
     def show_screen(self, index: int) -> None:

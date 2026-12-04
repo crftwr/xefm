@@ -352,11 +352,6 @@ it in the core needed neither; the cost is ~3.6 MB of package data.
 
 ## Open items
 
-- Release the PuiKit side, then raise the floor in `requirements.txt`. The
-  floor is soft: on PuiKit 1.17.0 and older `background_lens.AVAILABLE` is
-  false, the picture scenes are not registered, and their themes show their
-  plain backgrounds.
-
 - Hand check in the desktop app on macOS and Windows: theme switch latency
   (textures decode off-thread), live resize, idle freeze, each lens.
 - Windows GPU cost on a typical iGPU.

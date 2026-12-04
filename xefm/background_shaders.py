@@ -52,22 +52,10 @@ from __future__ import annotations
 
 from typing import Callable
 
-from xefm.background_blocks import AVAILABLE as BLOCKS_AVAILABLE
 from xefm.background_blocks import OPTIONS as BLOCKS_OPTIONS, blocks_shader
-from xefm.background_crystal import AVAILABLE as CRYSTAL_AVAILABLE
 from xefm.background_crystal import OPTIONS as CRYSTAL_OPTIONS, crystal_shader
-from xefm.background_earth import AVAILABLE as EARTH_AVAILABLE
 from xefm.background_earth import OPTIONS as EARTH_OPTIONS, earth_shader
-from xefm.background_pelagic import AVAILABLE as PELAGIC_AVAILABLE
 from xefm.background_pelagic import OPTIONS as PELAGIC_OPTIONS, pelagic_shader
-
-try:
-    from puikit.background import Shader as _Shader
-    #: Whether PuiKit takes a render density in points (Shader.pixel_density);
-    #: an older one would refuse the field, so a scene leaves it out there.
-    _HAS_DENSITY = "pixel_density" in _Shader.__dataclass_fields__
-except ImportError:          # pragma: no cover - PuiKit is a hard dependency
-    _HAS_DENSITY = False
 
 #: A flowing sheet of particles — a wave surface rendered as a point cloud.
 #:
@@ -3949,10 +3937,8 @@ def _with_points(source: str, dialect: str) -> str:
     that works in ``pos / XEFM_RP`` and ``resolution / XEFM_RP`` keeps every one of
     them in Retina pixels on any display: PuiKit's ``pixel_scale`` (render pixels
     per point) is 2 on Retina at full scale, so ``XEFM_RP`` is 1 there and the
-    scene computes exactly what it did. PuiKit before ``pixel_scale`` reads 1.0."""
-    if not _HAS_DENSITY:
-        rp = "1.0"
-    elif dialect == "msl":
+    scene computes exactly what it did."""
+    if dialect == "msl":
         rp = "(u.pixel_scale * 0.5)"
     else:
         rp = "(pixel_scale * 0.5)"
@@ -3962,7 +3948,7 @@ def _with_points(source: str, dialect: str) -> str:
 SHADER_KINDS: dict[str, dict] = {
     "wave": {"source": WAVE_MSL, "source_hlsl": WAVE_HLSL, "source_glsl": WAVE_GLSL,
              "resolution_scale": 0.5, "idle": "fade",
-             **({"pixel_density": 1.0} if _HAS_DENSITY else {})},
+             "pixel_density": 1.0},
     # Rain renders at full resolution: it is thin bright lines, and at half scale the
     # upscale makes them crawl and shimmer. It can afford to — a pixel tests three
     # columns and most exit before touching a drop.
@@ -4002,16 +3988,16 @@ SHADER_KINDS: dict[str, dict] = {
     # own textures and lens, and has no GLSL (the web backend binds neither) —
     # see xefm.background_earth. These are its defaults; a theme's options
     # rebuild them through SCENE_OPTIONS below.
-    **({"earth": earth_shader()} if EARTH_AVAILABLE else {}),
+    "earth": earth_shader(),
     # Composed stills too, both of them: a field of metal columns with light
     # leaking up between them (xefm.background_blocks), and a macro of crystals
     # growing out of basalt, which bakes a volume and films it with a depth of
     # field (xefm.background_crystal). Each brings its own lens.
-    **({"blocks": blocks_shader()} if BLOCKS_AVAILABLE else {}),
-    **({"crystal": crystal_shader()} if CRYSTAL_AVAILABLE else {}),
+    "blocks": blocks_shader(),
+    "crystal": crystal_shader(),
     # Open water looking up: jellyfish, sun shafts, Snell's window, a turtle now
     # and then (xefm.background_pelagic). Physically coloured, like Earth.
-    **({"pelagic": pelagic_shader()} if PELAGIC_AVAILABLE else {}),
+    "pelagic": pelagic_shader(),
 }
 
 #: Scenes that take options of their own beyond the shared ``speed``/``opacity``/
@@ -4019,8 +4005,8 @@ SHADER_KINDS: dict[str, dict] = {
 #: function that turns them into the scene's ``Shader`` fields (replacing its
 #: ``SHADER_KINDS`` entry). A scene absent here takes no options.
 SCENE_OPTIONS: dict[str, tuple[tuple[str, ...], Callable[..., dict]]] = {
-    **({"earth": (EARTH_OPTIONS, earth_shader)} if EARTH_AVAILABLE else {}),
-    **({"blocks": (BLOCKS_OPTIONS, blocks_shader)} if BLOCKS_AVAILABLE else {}),
-    **({"crystal": (CRYSTAL_OPTIONS, crystal_shader)} if CRYSTAL_AVAILABLE else {}),
-    **({"pelagic": (PELAGIC_OPTIONS, pelagic_shader)} if PELAGIC_AVAILABLE else {}),
+    "earth": (EARTH_OPTIONS, earth_shader),
+    "blocks": (BLOCKS_OPTIONS, blocks_shader),
+    "crystal": (CRYSTAL_OPTIONS, crystal_shader),
+    "pelagic": (PELAGIC_OPTIONS, pelagic_shader),
 }

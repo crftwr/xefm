@@ -60,13 +60,9 @@ from __future__ import annotations
 from dataclasses import replace
 from pathlib import Path
 
-from .background_lens import AVAILABLE, Look, lens_shader
+from puikit.background import ShaderTexture
 
-if AVAILABLE:
-    # PuiKit 1.17.0 and older have neither textures nor passes: the scene cannot
-    # be built, so xefm.background_shaders leaves it out and a theme naming it
-    # gets the plain background — the same as any unknown scene.
-    from puikit.background import ShaderTexture
+from .background_lens import Look, lens_shader
 
 #: The textures, in the scene pass's slot order — day (sRGB colour), clouds
 #: (grey coverage in red), relief (slope east/north in red/green, ocean mask in
@@ -76,7 +72,7 @@ TEXTURES = (
     ShaderTexture(str(ASSET_DIR / "day.jpg"), srgb=True, name="day"),
     ShaderTexture(str(ASSET_DIR / "clouds.jpg"), name="clouds"),
     ShaderTexture(str(ASSET_DIR / "relief.jpg"), name="relief"),
-) if AVAILABLE else ()
+)
 
 #: Shot names. ``auto`` (or ``None``) picks one at random per scene; a name
 #: holds that one shot. The first ten are scenes of one slot, in the order of

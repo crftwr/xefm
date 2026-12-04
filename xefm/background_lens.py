@@ -52,13 +52,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, fields
 
-try:
-    from puikit.background import Pass, Target
-    AVAILABLE = True
-except ImportError:
-    # PuiKit 1.17.0 and older run a shader as a single pass, so the lens cannot
-    # be built; the scenes that need it are left out (see background_earth).
-    AVAILABLE = False
+from puikit.background import Pass, Target
 
 #: Pyramid depth. Six halvings take a 1080-line target to a 17-line top level —
 #: wide enough that the sun's bloom reaches across the frame.
