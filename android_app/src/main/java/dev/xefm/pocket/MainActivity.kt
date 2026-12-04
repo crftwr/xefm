@@ -258,10 +258,13 @@ class MainActivity : Activity() {
         val on = msg.optBoolean("on")
         fun f(k: String) = if (on) msg.optDouble(k, 0.0).toFloat() else 0f
         top.textShadow = f("drop_shadow")
-        top.colorEffect = if (!on) null else PocketView.ColorEffect(
-            msg.optJSONArray("tint")?.let { t -> FloatArray(3) { (t.optDouble(it, 0.0) / 255.0).toFloat() } },
-            f("glow"), f("bloom"))
-        effect.set(f("scanline"), f("vignette"), f("flicker"), f("roll"))
+        val tint = if (!on) null
+            else msg.optJSONArray("tint")?.let { t -> FloatArray(3) { (t.optDouble(it, 0.0) / 255.0).toFloat() } }
+        val bloom = f("bloom")
+        top.colorEffect = if (!on) null else PocketView.ColorEffect(tint, f("glow"), bloom,
+            if (f("scanline") > 0f) minOf(bloom * 18f, 2f) else bloom * 18f)
+        effect.density = resources.displayMetrics.density
+        effect.set(f("scanline"), f("vignette"), f("flicker"), f("roll"), tint)
     }
 
     // --- the platform's services (PuiKit's open_url, clipboard, notifications) ---

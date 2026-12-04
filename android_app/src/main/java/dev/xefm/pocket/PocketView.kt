@@ -329,7 +329,9 @@ class PocketView(context: Context, private val windowName: String) : SurfaceView
      *  Android 12 tint and glow are a colour filter on a layer, and bloom is
      *  left out. Its scanlines, vignette, flicker and roll are laid over the
      *  window by its effect layer (EffectLayer). Main thread sets it. */
-    class ColorEffect(val tint: FloatArray?, val glow: Float, val bloom: Float) {
+    class ColorEffect(val tint: FloatArray?, val glow: Float, val bloom: Float,
+                      /** CIBloom's radius in dp: bloom x 18, at most 2 under scanlines. */
+                      val bloomRadius: Float = bloom * 18f) {
         val any get() = tint != null || glow > 0f || bloom > 0f
     }
     @Volatile var colorEffect: ColorEffect? = null
@@ -338,22 +340,69 @@ class PocketView(context: Context, private val windowName: String) : SurfaceView
     private var colorNode: android.graphics.RenderNode? = null
     private var colorPaint: android.graphics.Paint? = null
 
-    /** The web pass's colour: glow scales (1 + glow * 0.35), tint maps the
-     *  luma onto the tint (x 1.15). */
+    /** The look is macOS's (xefm#1034), whose colour stages are Core Image's
+     *  built-in filters: CIColorMonochrome (the Rec. 709 luma overlaid with
+     *  the tint) and CIColorControls (contrast about 0.5, then saturation
+     *  about the luma, then brightness added), both in linear light - AGSL
+     *  computes them exactly (Android 13). Before it, this colour matrix
+     *  comes near in the encoded values. Glow sets the controls as macOS does. */
     private fun colorMatrix(e: ColorEffect): android.graphics.ColorMatrix {
-        val m = android.graphics.ColorMatrix()
-        val g = 1f + e.glow * 0.35f
-        m.setScale(g, g, g, 1f)
+        val c = 1f + e.glow * 0.15f; val sat = 1f + e.glow * 0.4f; val b = e.glow * 0.12f * 255f
+        val m = android.graphics.ColorMatrix(floatArrayOf(
+            c, 0f, 0f, 0f, 127.5f * (1f - c), 0f, c, 0f, 0f, 127.5f * (1f - c),
+            0f, 0f, c, 0f, 127.5f * (1f - c), 0f, 0f, 0f, 1f, 0f))
+        m.postConcat(android.graphics.ColorMatrix().apply { setSaturation(sat) })
+        m.postConcat(android.graphics.ColorMatrix(floatArrayOf(
+            1f, 0f, 0f, 0f, b, 0f, 1f, 0f, 0f, b, 0f, 0f, 1f, 0f, b, 0f, 0f, 0f, 1f, 0f)))
         e.tint?.let { t ->
-            val k = 1.15f
+            // Overlay near its dark half: 2 x luma x tint.
             val tm = android.graphics.ColorMatrix(floatArrayOf(
-                t[0] * k * 0.299f, t[0] * k * 0.587f, t[0] * k * 0.114f, 0f, 0f,
-                t[1] * k * 0.299f, t[1] * k * 0.587f, t[1] * k * 0.114f, 0f, 0f,
-                t[2] * k * 0.299f, t[2] * k * 0.587f, t[2] * k * 0.114f, 0f, 0f,
+                2 * t[0] * 0.2125f, 2 * t[0] * 0.7154f, 2 * t[0] * 0.0721f, 0f, 0f,
+                2 * t[1] * 0.2125f, 2 * t[1] * 0.7154f, 2 * t[1] * 0.0721f, 0f, 0f,
+                2 * t[2] * 0.2125f, 2 * t[2] * 0.7154f, 2 * t[2] * 0.0721f, 0f, 0f,
                 0f, 0f, 0f, 1f, 0f))
-            m.postConcat(tm)
+            tm.postConcat(m)
+            return tm
         }
         return m
+    }
+
+    private val GRADE_AGSL = """
+uniform shader content;
+uniform float3 uTint;
+uniform float uHasTint;
+uniform float3 uControls;
+half4 main(float2 xy) {
+    half4 c = content.eval(xy);
+    if (c.a <= 0.0) return c;
+    float3 v = toLinearSrgb(float3(c.rgb) / float(c.a));
+    const float3 L709 = float3(0.2125, 0.7154, 0.0721);
+    if (uHasTint > 0.5) {
+        float l = dot(v, L709);
+        v = l < 0.5 ? 2.0 * l * uTint : 1.0 - 2.0 * (1.0 - l) * (1.0 - uTint);
+    }
+    v = (v - 0.5) * uControls.x + 0.5;
+    float l2 = dot(v, L709);
+    v = l2 + uControls.y * (v - l2) + uControls.z;
+    v = fromLinearSrgb(clamp(v, 0.0, 1.0));
+    return half4(half3(v) * c.a, c.a);
+}"""
+
+    /** The colour stages as a RenderEffect (Android 12): exact in AGSL from
+     *  Android 13, the colour matrix before. */
+    private fun gradeEffect(e: ColorEffect): android.graphics.RenderEffect {
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            val shader = android.graphics.RuntimeShader(GRADE_AGSL)
+            val lin = { v: Float -> if (v <= 0.04045f) v / 12.92f else Math.pow((v + 0.055) / 1.055, 2.4).toFloat() }
+            val t = e.tint
+            shader.setFloatUniform("uTint", if (t != null) lin(t[0]) else 0f,
+                                   if (t != null) lin(t[1]) else 0f, if (t != null) lin(t[2]) else 0f)
+            shader.setFloatUniform("uHasTint", if (t != null) 1f else 0f)
+            shader.setFloatUniform("uControls", 1f + e.glow * 0.15f, 1f + e.glow * 0.4f, e.glow * 0.12f)
+            return android.graphics.RenderEffect.createRuntimeShaderEffect(shader, "content")
+        }
+        return android.graphics.RenderEffect.createColorFilterEffect(
+            android.graphics.ColorMatrixColorFilter(colorMatrix(e)))
     }
 
     /** drawFrame, through the colour effect when there is one. */
@@ -363,26 +412,19 @@ class PocketView(context: Context, private val windowName: String) : SurfaceView
             val node = colorNode ?: android.graphics.RenderNode("pocket-color").also { colorNode = it }
             if (colorBuilt !== e || node.width != width || node.height != height) {
                 node.setPosition(0, 0, width, height)
-                val color = android.graphics.RenderEffect.createColorFilterEffect(
-                    android.graphics.ColorMatrixColorFilter(colorMatrix(e)))
-                node.setRenderEffect(if (e.bloom <= 0f) color else {
-                    // Bloom: what is over 0.55 bright, blurred and added
-                    // (bloom x 0.35, as the web pass), before the colour.
-                    val over = android.graphics.ColorMatrix(floatArrayOf(
-                        1f, 0f, 0f, 0f, -0.55f * 255, 0f, 1f, 0f, 0f, -0.55f * 255,
-                        0f, 0f, 1f, 0f, -0.55f * 255, 0f, 0f, 0f, 1f, 0f))
-                    over.postConcat(android.graphics.ColorMatrix().apply {
-                        // The web pass sums 16 taps' excess x 0.35; a blur averages.
-                        val k = e.bloom * 0.35f * 16f; setScale(k, k, k, 1f) })
-                    val r = 4f * density
-                    val halo = android.graphics.RenderEffect.createBlurEffect(r, r,
-                        android.graphics.RenderEffect.createColorFilterEffect(
-                            android.graphics.ColorMatrixColorFilter(over)),
-                        android.graphics.Shader.TileMode.DECAL)
-                    android.graphics.RenderEffect.createChainEffect(color,
-                        android.graphics.RenderEffect.createBlendModeEffect(
-                            android.graphics.RenderEffect.createOffsetEffect(0f, 0f), halo,
-                            android.graphics.BlendMode.PLUS))
+                val grade = gradeEffect(e)
+                node.setRenderEffect(if (e.bloom <= 0f) grade else {
+                    // CIBloom: the brighter of the graded frame and a Gaussian
+                    // blur of it (sigma = the radius, macOS's bloom x 18 dp)
+                    // times the intensity.
+                    val r = e.bloomRadius * density
+                    val halo = android.graphics.RenderEffect.createColorFilterEffect(
+                        android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix().apply {
+                            setScale(e.bloom, e.bloom, e.bloom, e.bloom) }),
+                        android.graphics.RenderEffect.createBlurEffect(r, r, grade,
+                            android.graphics.Shader.TileMode.DECAL))
+                    android.graphics.RenderEffect.createBlendModeEffect(grade, halo,
+                        android.graphics.BlendMode.LIGHTEN)
                 })
                 colorBuilt = e
             }
