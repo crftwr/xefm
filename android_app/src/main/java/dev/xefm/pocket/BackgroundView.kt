@@ -195,6 +195,7 @@ void main() {
         fades = msg.optString("idle") == "fade"
         reducedMotion = msg.optBoolean("reduced_motion")
         frameRate = msg.optDouble("frame_rate", 0.0).takeIf { it > 0 } ?: DEFAULT_FPS
+        renderer.adaptive = msg.optBoolean("adaptive_scale", true)
         val density = resources.displayMetrics.density
         val asked = msg.optDouble("pixel_density", 0.0).toFloat()
         bgScale = if (asked > 0) (asked / density).coerceIn(0.1f, 1f)
@@ -357,6 +358,9 @@ void main() {
         @Volatile var pixelScale = 1f
         /** The background's size as a fraction of the surface (below 1 under an effect). */
         @Volatile var bgFraction = 1f
+        /** Whether the scene may be rendered at a measured fraction of its scale
+         *  (Shader.adaptive_scale); false renders it whole, unmeasured. */
+        @Volatile var adaptive = true
         // How finely the scene renders here, measured (ScaleCalibration), and
         // what the compositor shows of the surface. GL thread, but for these.
         @Volatile var scaleBusy = false
@@ -446,7 +450,7 @@ void main() {
             if (key != sizeSeen) { sizeSeen = key; sizeSince = now }
             if (hasBg && now - sizeSince >= 0.3 && (graph?.ready() ?: true)) {
                 val newScene = cal.pending || (cal.key as String).substringBefore(':') != "$sceneId"
-                cal.begin(key, newScene, now)
+                cal.begin(key, newScene, now, adaptive)
             }
             val shown = hasBg && !cal.pending
             val f = cal.fraction(now).toFloat()
