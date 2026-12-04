@@ -61,9 +61,7 @@ class MenuItem(_MenuItem):
     #: label in a script with no letter case (Japanese, Chinese, Korean), the
     #: first letter of its English, shown as ``ファイル(F)`` the way Windows
     #: writes them in those languages. A label in a cased script with no mark
-    #: keeps its own first letter, as menus in those languages do. Declared
-    #: here as well as in PuiKit (1.35.0) so an older PuiKit, which draws no
-    #: mnemonic of its own, still takes the argument.
+    #: keeps its own first letter, as menus in those languages do.
     mnemonic: str | None = None
 
     def __post_init__(self):

@@ -1180,11 +1180,7 @@ def apply_wide_chars(config) -> None:
     value = getattr(config, 'WIDE_CHARS', None)
     if not value or not _wide_chars_shape_ok(value):
         return
-    try:
-        from puikit.text import set_wide_chars
-    except ImportError:
-        logger.warning("WIDE_CHARS needs a newer PuiKit (set_wide_chars); ignored")
-        return
+    from puikit.text import set_wide_chars
     widened = set_wide_chars(value)
     skipped = sorted(set(value) - widened)
     if skipped:

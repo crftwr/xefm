@@ -25,12 +25,8 @@ logger = getLogger("Terminal")
 
 from puikit.event import Event, EventType
 
-try:
-    from puikit.widgets.terminal_view import TerminalView as _PuiKitTerminalView
-    from puikit.widgets.terminal_view import available as _terminal_available
-except ImportError:  # a PuiKit without the widget
-    _PuiKitTerminalView = None  # type: ignore[assignment,misc]
-    _terminal_available = None
+from puikit.widgets.terminal_view import TerminalView as _PuiKitTerminalView
+from puikit.widgets.terminal_view import available as _terminal_available
 
 #: The action context of the terminal (xefm.actions.TERMINAL).
 CONTEXT = "terminal"
@@ -113,37 +109,20 @@ def strip_event(view, event) -> bool:
 
 def unavailable(config=None) -> str | None:
     """None when XeFM's terminal can run here, else why not."""
-    if _PuiKitTerminalView is None or _terminal_available is None:
-        return "this PuiKit has no TerminalView"
     return _terminal_available()
 
 
 def _term_program_kwargs() -> dict:
     """``TERM_PROGRAM=XeFM`` for the programs in the terminal: the terminal
     they run in is XeFM's, as VS Code's says ``vscode`` (PuiKit sets its own
-    ``PUIKIT_TERMINAL`` beside it either way). An older PuiKit takes no name
-    and says ``PuiKit``."""
-    import inspect
-    try:
-        params = inspect.signature(_PuiKitTerminalView.__init__).parameters
-    except (TypeError, ValueError):
-        return {}
-    if "term_program" not in params:
-        return {}
+    ``PUIKIT_TERMINAL`` beside it either way)."""
     from xefm import __version__
     return {"term_program": ("XeFM", __version__)}
 
 
 def _supported_kwargs(**kwargs) -> dict:
-    """The keyword arguments this PuiKit's TerminalView takes, of ``kwargs``:
-    shell integration, notifications and progress came in a later release
-    than the widget itself."""
-    import inspect
-    try:
-        params = inspect.signature(_PuiKitTerminalView.__init__).parameters
-    except (TypeError, ValueError):
-        return {}
-    return {k: v for k, v in kwargs.items() if k in params and v is not None}
+    """``kwargs`` but those left None, which take TerminalView's defaults."""
+    return {k: v for k, v in kwargs.items() if v is not None}
 
 
 def _user_actions() -> set:
@@ -152,10 +131,7 @@ def _user_actions() -> set:
     return {a.name for a in registry.actions(CONTEXT) if a.is_user and a.context == CONTEXT}
 
 
-_Base = _PuiKitTerminalView if _PuiKitTerminalView is not None else object
-
-
-class TerminalView(_Base):  # type: ignore[misc,valid-type]
+class TerminalView(_PuiKitTerminalView):
     """One terminal session's view - a shell, a terminal program, a terminal
     editor - run in a full-window layer, as terminal mode runs it in its own
     terminal.
