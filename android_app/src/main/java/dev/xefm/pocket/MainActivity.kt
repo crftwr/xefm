@@ -76,7 +76,7 @@ class Bridge(private val activity: MainActivity, private val view: PocketView,
 class MainActivity : Activity() {
     private lateinit var top: PocketView
     private lateinit var root: LinearLayout
-    private lateinit var background: BackgroundView
+    private lateinit var background: BackgroundLayer
     private var py: PyObject? = null
     private val presentations = mutableListOf<Presentation>()
     private val screens by lazy { ScreenLayout(this) }
@@ -96,14 +96,15 @@ class MainActivity : Activity() {
         root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         // A theme's shader background and post effect run on a surface under the
         // panes (BackgroundView), the size of the main window; hidden until then.
-        background = BackgroundView(this).apply { visibility = android.view.View.GONE }
+        background = BackgroundLayer(this)
         val panes = android.widget.FrameLayout(this)
         val fill = android.widget.FrameLayout.LayoutParams.MATCH_PARENT
-        panes.addView(background, android.widget.FrameLayout.LayoutParams(fill, fill))
         panes.addView(top, android.widget.FrameLayout.LayoutParams(fill, fill))
         root.addView(panes, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(root)
         top.onUserInput = { background.noteInput() }
+        // The background is the main window's back layer, under its UI.
+        top.onLayerHost = { sc, w, h -> background.host(sc, w, h) }
         background.onCaptureWanted = { on -> top.capture = if (on) background::uiFrame else null }
         if (intent.hasExtra("bg_time"))
             background.holdAt(intent.getFloatExtra("bg_time", 0f).toDouble(),
@@ -229,13 +230,11 @@ class MainActivity : Activity() {
         val on = msg.optString("kind") in setOf("shader", "graph")
         top.transparentBackground = on
         background.setShader(msg)
-        background.visibility = if (background.showing) android.view.View.VISIBLE else android.view.View.GONE
     }
 
     /** The "posteffect" message: an effect over the panes, or none. */
     fun setPostEffect(msg: JSONObject) {
         top.textShadow = background.setEffect(msg)
-        background.visibility = if (background.showing) android.view.View.VISIBLE else android.view.View.GONE
     }
 
     // --- the platform's services (PuiKit's open_url, clipboard, notifications) ---

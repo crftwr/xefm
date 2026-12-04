@@ -107,9 +107,13 @@ class PocketView(context: Context, private val windowName: String) : SurfaceView
             override fun surfaceCreated(h: SurfaceHolder) = redraw()
             override fun surfaceChanged(h: SurfaceHolder, format: Int, w: Int, hh: Int) {
                 fitUiLayer(w, hh)
+                onLayerHost?.invoke(surfaceControl, w, hh)
                 redraw()
             }
-            override fun surfaceDestroyed(h: SurfaceHolder) = dropUiLayer()
+            override fun surfaceDestroyed(h: SurfaceHolder) {
+                onLayerHost?.invoke(null, 0, 0)
+                dropUiLayer()
+            }
         })
     }
 
@@ -258,6 +262,11 @@ class PocketView(context: Context, private val windowName: String) : SurfaceView
     // an order we set (xefm#1034: background, UI, post effect, foreground; each
     // its own size, as a desktop backend's layers are). The UI is drawn into
     // the UI layer, full size.
+
+    /** The window's other layers go under this view's surface (the main
+     *  window's background, effect and foreground): told its control and size,
+     *  or null when it is gone. Main thread. */
+    var onLayerHost: ((android.view.SurfaceControl?, Int, Int) -> Unit)? = null
 
     private val layerLock = Any()
     private var uiLayer: android.view.SurfaceControl? = null
@@ -1001,6 +1010,7 @@ class PocketView(context: Context, private val windowName: String) : SurfaceView
 
     companion object {
         /** The window's layers, back to front (the UI's; the others to come). */
+        const val BG_LAYER = 0
         const val UI_LAYER = 1
         const val TAG = "PocketView"
         /** Longest side an image is kept at; larger ones are decoded smaller. */

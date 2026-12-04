@@ -19,8 +19,9 @@ import javax.microedition.khronos.opengles.GL10
 /**
  * What PuiKit draws behind and over the main window: a theme's shader
  * background (capability "background_shader") and its post effect
- * ("post_effects"), on an OpenGL ES 3 surface under the main window's
- * PocketView.
+ * ("post_effects"), drawn with OpenGL ES 3 into the main window's back layer
+ * (a GLLayer: a SurfaceControl of our own under the PocketView's surface,
+ * below its UI layer - xefm#1034).
  *
  * - **A background** is the scene's GLSL ES 3.00 program (the web backend's
  *   single-pass form), or for a scene with passes and textures a ShaderGraph.
@@ -45,7 +46,7 @@ import javax.microedition.khronos.opengles.GL10
  * small (the hardware scaler stretches it); with one the surface is full size,
  * for crisp text, and only the background's texture is small.
  */
-class BackgroundView(context: Context) : GLSurfaceView(context) {
+class BackgroundLayer(private val context: Context) {
     companion object {
         const val TAG = "Background"
         const val IDLE_S = 15.0
@@ -131,6 +132,13 @@ void main() {
 
     private val renderer = SceneRenderer()
     private val frame = Frame()
+    /** The layer it draws into: the window's back layer, under the UI (GLLayer). */
+    private val layer = GLLayer("background", PocketView.BG_LAYER, renderer)
+    private fun requestRender() = layer.requestRender()
+    // The host (the main window's PocketView): its surface parents the layer.
+    private var hostControl: android.view.SurfaceControl? = null
+    private var width = 0
+    private var height = 0
 
     // Background settings (main thread).
     private var speed = 1.0
@@ -169,12 +177,6 @@ void main() {
     private var fixedTime = -1.0
     private var fixedSeed = -1.0
 
-    init {
-        setEGLContextClientVersion(3)
-        preserveEGLContextOnPause = true
-        setRenderer(renderer)
-        renderMode = RENDERMODE_WHEN_DIRTY
-    }
 
     /** Whether anything is drawn here (else the view can be hidden). */
     val showing get() = active || effect != null
@@ -196,7 +198,7 @@ void main() {
         reducedMotion = msg.optBoolean("reduced_motion")
         frameRate = msg.optDouble("frame_rate", 0.0).takeIf { it > 0 } ?: DEFAULT_FPS
         renderer.adaptive = msg.optBoolean("adaptive_scale", true)
-        val density = resources.displayMetrics.density
+        val density = context.resources.displayMetrics.density
         val asked = msg.optDouble("pixel_density", 0.0).toFloat()
         bgScale = if (asked > 0) (asked / density).coerceIn(0.1f, 1f)
             else minOf(msg.optDouble("resolution_scale", 1.0).toFloat().coerceIn(0.1f, 1f),
@@ -265,28 +267,32 @@ void main() {
         if (showing && !running) start()
     }
 
-    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-        super.onSizeChanged(w, h, oldw, oldh)
+    /** The host's surface and size (the main window's PocketView), or none
+     *  (paused): the layer goes under it, or away. Main thread. */
+    fun host(parent: android.view.SurfaceControl?, w: Int, h: Int) {
+        hostControl = parent
+        width = w; height = h
         renderer.viewW = w; renderer.viewH = h
+        if (parent == null) { layer.detach(); stop(); return }
         applySize(w, h)
-    }
-
-    private fun applySize(w: Int, h: Int) {
-        if (w <= 0 || h <= 0) return
-        val scale = if (effect != null) 1f else bgScale
-        renderer.bgFraction = if (effect != null) bgScale else 1f
-        holder.setFixedSize(maxOf(1, Math.round(w * scale)), maxOf(1, Math.round(h * scale)))
-    }
-
-    override fun onPause() {
-        stop()
-        super.onPause()
-    }
-
-    override fun onResume() {
-        super.onResume()
         if (showing) noteInput()
     }
+
+    /** The layer's buffer follows what is drawn: full size for an effect's
+     *  crisp UI, the background's own size without one; none when nothing
+     *  is shown. */
+    private fun applySize(w: Int, h: Int) {
+        if (w <= 0 || h <= 0) return
+        val parent = hostControl ?: return
+        if (!showing) { layer.detach(); return }
+        val scale = if (effect != null) 1f else bgScale
+        renderer.bgFraction = if (effect != null) bgScale else 1f
+        layer.attach(parent, maxOf(1, Math.round(w * scale)), maxOf(1, Math.round(h * scale)), w, h)
+    }
+
+    fun onPause() = stop()
+
+    fun onResume() { if (showing) noteInput() }
 
     private fun start() {
         running = true
@@ -354,7 +360,7 @@ void main() {
 
     // --- the GL side ------------------------------------------------------------
 
-    private inner class SceneRenderer : Renderer {
+    private inner class SceneRenderer : GLSurfaceView.Renderer {
         @Volatile var pixelScale = 1f
         /** The background's size as a fraction of the surface (below 1 under an effect). */
         @Volatile var bgFraction = 1f
@@ -504,16 +510,11 @@ void main() {
             val vw = viewW; val vh = viewH
             if (vw <= 0 || vh <= 0 || bw <= 0 || bh <= 0) return
             if (f >= 1f && op >= 1f && shownPart >= 1f && shownOpacity >= 1f) return
-            val sc = surfaceControl ?: return
             val lw = minOf(bw, Math.ceil((bw * f).toDouble()).toInt())
             val lh = minOf(bh, Math.ceil((bh * f).toDouble()).toInt())
             val inset = if (f < 1f) 1 else 0
-            val t = android.view.SurfaceControl.Transaction()
-            @Suppress("DEPRECATION")
-            t.setGeometry(sc, android.graphics.Rect(0, bh - lh + inset, maxOf(1, lw - inset), bh),
-                          android.graphics.Rect(0, 0, vw, vh), 0)
-            t.setAlpha(sc, op)
-            if (android.os.Build.VERSION.SDK_INT >= 34) applyTransactionToFrame(t) else t.apply()
+            layer.show(android.graphics.Rect(0, bh - lh + inset, maxOf(1, lw - inset), bh),
+                       android.graphics.Rect(0, 0, vw, vh), op)
             shownPart = f; shownOpacity = op
         }
 
