@@ -68,6 +68,9 @@ class GLLayer(private val name: String, private val z: Int,
         t.setLayer(sc, z)
         @Suppress("DEPRECATION")
         t.setGeometry(sc, Rect(0, 0, bw, bh), Rect(0, 0, vw, vh), 0)
+        // A SurfaceControl is made hidden: shown here, or a layer nothing else
+        // shows (the effect's) is drawn and never seen.
+        t.setVisibility(sc, true)
         t.apply()
         requestRender()
     }

@@ -191,6 +191,13 @@ void main() {
             GLES30.glBindAttribLocation(p, 0, "p")
             GLES30.glLinkProgram(p)
             GLES30.glDeleteShader(vs); GLES30.glDeleteShader(fs)
+            val ok = IntArray(1)
+            GLES30.glGetProgramiv(p, GLES30.GL_LINK_STATUS, ok, 0)
+            if (ok[0] == 0) {
+                Log.w(TAG, "effect did not link: ${GLES30.glGetProgramInfoLog(p)}")
+                GLES30.glDeleteProgram(p)
+                return 0
+            }
             return p
         }
     }
