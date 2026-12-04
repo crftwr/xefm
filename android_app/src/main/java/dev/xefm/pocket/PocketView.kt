@@ -223,25 +223,7 @@ class PocketView(context: Context, private val windowName: String) : SurfaceView
             else if (!again) return
         }
         applyTextShadow()
-        val sink = capture
-        if (sink != null) {
-            if (width <= 0 || height <= 0) return
-            // Three in turn: the GL thread may still be uploading the last one.
-            var bmp = captureBitmaps[captureNext]
-            if (bmp == null || bmp.width != width || bmp.height != height) {
-                bmp?.recycle()
-                bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-                captureBitmaps[captureNext] = bmp
-            }
-            captureNext = (captureNext + 1) % captureBitmaps.size
-            drawFrame(Canvas(bmp!!))
-            sink(bmp)
-            if (!surfaceCleared) toSurface { it.drawColor(Color.TRANSPARENT, android.graphics.PorterDuff.Mode.CLEAR) }
-            surfaceCleared = true
-            return
-        }
-        surfaceCleared = false
-        toSurface { drawFrame(it) }
+        toSurface { drawColored(it) }
     }
 
     private inline fun toSurface(draw: (Canvas) -> Unit) {
@@ -341,15 +323,85 @@ class PocketView(context: Context, private val windowName: String) : SurfaceView
 
     private var firstDrawn = false
 
-    /** A post effect runs over this window: each frame is drawn into a bitmap
-     *  handed to [capture] (the GL side composites it), and the surface itself
-     *  shows nothing - the view still takes the touches and keys. Called on
-     *  the draw thread. */
-    @Volatile var capture: ((Bitmap) -> Unit)? = null
-        set(value) { field = value; redraw() }
-    private val captureBitmaps = arrayOfNulls<Bitmap>(3)
-    private var captureNext = 0
-    private var surfaceCleared = false
+    /** The post effect's colour - tint, glow, bloom - is the UI's own: the
+     *  frame is recorded into a RenderNode wearing a RenderEffect (Android 12),
+     *  drawn on the GPU into the UI layer as ever; nothing is read back. Before
+     *  Android 12 tint and glow are a colour filter on a layer, and bloom is
+     *  left out. Its scanlines, vignette, flicker and roll are laid over the
+     *  window by its effect layer (EffectLayer). Main thread sets it. */
+    class ColorEffect(val tint: FloatArray?, val glow: Float, val bloom: Float) {
+        val any get() = tint != null || glow > 0f || bloom > 0f
+    }
+    @Volatile var colorEffect: ColorEffect? = null
+        set(value) { field = value?.takeIf { it.any }; colorBuilt = null; redraw() }
+    private var colorBuilt: ColorEffect? = null
+    private var colorNode: android.graphics.RenderNode? = null
+    private var colorPaint: android.graphics.Paint? = null
+
+    /** The web pass's colour: glow scales (1 + glow * 0.35), tint maps the
+     *  luma onto the tint (x 1.15). */
+    private fun colorMatrix(e: ColorEffect): android.graphics.ColorMatrix {
+        val m = android.graphics.ColorMatrix()
+        val g = 1f + e.glow * 0.35f
+        m.setScale(g, g, g, 1f)
+        e.tint?.let { t ->
+            val k = 1.15f
+            val tm = android.graphics.ColorMatrix(floatArrayOf(
+                t[0] * k * 0.299f, t[0] * k * 0.587f, t[0] * k * 0.114f, 0f, 0f,
+                t[1] * k * 0.299f, t[1] * k * 0.587f, t[1] * k * 0.114f, 0f, 0f,
+                t[2] * k * 0.299f, t[2] * k * 0.587f, t[2] * k * 0.114f, 0f, 0f,
+                0f, 0f, 0f, 1f, 0f))
+            m.postConcat(tm)
+        }
+        return m
+    }
+
+    /** drawFrame, through the colour effect when there is one. */
+    private fun drawColored(canvas: Canvas) {
+        val e = colorEffect ?: run { drawFrame(canvas); return }
+        if (android.os.Build.VERSION.SDK_INT >= 31 && canvas.isHardwareAccelerated) {
+            val node = colorNode ?: android.graphics.RenderNode("pocket-color").also { colorNode = it }
+            if (colorBuilt !== e || node.width != width || node.height != height) {
+                node.setPosition(0, 0, width, height)
+                val color = android.graphics.RenderEffect.createColorFilterEffect(
+                    android.graphics.ColorMatrixColorFilter(colorMatrix(e)))
+                node.setRenderEffect(if (e.bloom <= 0f) color else {
+                    // Bloom: what is over 0.55 bright, blurred and added
+                    // (bloom x 0.35, as the web pass), before the colour.
+                    val over = android.graphics.ColorMatrix(floatArrayOf(
+                        1f, 0f, 0f, 0f, -0.55f * 255, 0f, 1f, 0f, 0f, -0.55f * 255,
+                        0f, 0f, 1f, 0f, -0.55f * 255, 0f, 0f, 0f, 1f, 0f))
+                    over.postConcat(android.graphics.ColorMatrix().apply {
+                        // The web pass sums 16 taps' excess x 0.35; a blur averages.
+                        val k = e.bloom * 0.35f * 16f; setScale(k, k, k, 1f) })
+                    val r = 4f * density
+                    val halo = android.graphics.RenderEffect.createBlurEffect(r, r,
+                        android.graphics.RenderEffect.createColorFilterEffect(
+                            android.graphics.ColorMatrixColorFilter(over)),
+                        android.graphics.Shader.TileMode.DECAL)
+                    android.graphics.RenderEffect.createChainEffect(color,
+                        android.graphics.RenderEffect.createBlendModeEffect(
+                            android.graphics.RenderEffect.createOffsetEffect(0f, 0f), halo,
+                            android.graphics.BlendMode.PLUS))
+                })
+                colorBuilt = e
+            }
+            val rc = node.beginRecording()
+            try { drawFrame(rc) } finally { node.endRecording() }
+            canvas.drawColor(Color.TRANSPARENT, android.graphics.PorterDuff.Mode.CLEAR)
+            canvas.drawRenderNode(node)
+            return
+        }
+        val paint = colorPaint ?: Paint().also { colorPaint = it }
+        if (colorBuilt !== e) {
+            paint.colorFilter = android.graphics.ColorMatrixColorFilter(colorMatrix(e))
+            colorBuilt = e
+        }
+        canvas.drawColor(Color.TRANSPARENT, android.graphics.PorterDuff.Mode.CLEAR)
+        canvas.saveLayer(null, paint)
+        drawFrame(canvas)
+        canvas.restore()
+    }
 
     /** PostEffect.drop_shadow: a soft shadow under the text only (not the
      *  fills), down and to the right, as the macOS backend draws it. 0 for none.
@@ -1012,6 +1064,7 @@ class PocketView(context: Context, private val windowName: String) : SurfaceView
         /** The window's layers, back to front (the UI's; the others to come). */
         const val BG_LAYER = 0
         const val UI_LAYER = 1
+        const val FX_LAYER = 2
         const val TAG = "PocketView"
         /** Longest side an image is kept at; larger ones are decoded smaller. */
         private const val MAX_IMAGE_SIDE = 2048

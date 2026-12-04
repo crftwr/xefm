@@ -1,10 +1,8 @@
 package dev.xefm.pocket
 
 import android.content.Context
-import android.graphics.Bitmap
 import android.opengl.GLES30
 import android.opengl.GLSurfaceView
-import android.opengl.GLUtils
 import android.os.SystemClock
 import android.util.Log
 import android.view.Choreographer
@@ -12,13 +10,12 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import java.util.concurrent.atomic.AtomicReference
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 
 /**
  * What PuiKit draws behind and over the main window: a theme's shader
- * background (capability "background_shader") and its post effect
+ * background (capability "background_shader")
  * ("post_effects"), drawn with OpenGL ES 3 into the main window's back layer
  * (a GLLayer: a SurfaceControl of our own under the PocketView's surface,
  * below its UI layer - xefm#1034).
@@ -27,11 +24,9 @@ import javax.microedition.khronos.opengles.GL10
  *   single-pass form), or for a scene with passes and textures a ShaderGraph.
  *   The PocketView then clears to transparent, so the scene shows wherever the
  *   UI paints no fill.
- * - **A post effect** (the web client's CRT pass: bloom, scanlines, vignette,
- *   tint, glow, roll, flicker) needs the UI as a texture: the PocketView draws
- *   each frame into a bitmap (PocketView.capture) and shows nothing; here the
- *   background goes to an offscreen texture and the effect composites the two
- *   onto the surface.
+ * - **A post effect** is not drawn here any more: its colour is the UI's own
+ *   (PocketView.colorEffect) and its scanlines, vignette, flicker and roll
+ *   are laid over the window by the effect layer (EffectLayer).
  *
  * It rests as the desktop backends do (Shader.idle): after IDLE_S without input
  * a "freeze" scene coasts to a stop over RAMP_DOWN_S and holds its last frame, a
@@ -56,59 +51,6 @@ class BackgroundLayer(private val context: Context) {
         const val DEFAULT_FPS = 60.0
         const val SEED_BLEND_S = 6.0
         private const val VERT = "#version 300 es\nin vec2 p;\nvoid main(){ gl_Position = vec4(p,0.0,1.0); }"
-        // The web client's post effect (puikit/backends/web/client.js); only the UI's
-        // texture is sampled flipped (a bitmap's top row is its first) and a missing
-        // background is black (the UI frame is opaque without one).
-        private const val FX_VERT = "#version 300 es\nin vec2 p; out vec2 vUV;" +
-            "void main(){ vUV = p*0.5+0.5; gl_Position = vec4(p,0.0,1.0); }"
-        private const val FX_FRAG = """#version 300 es
-precision highp float;
-uniform sampler2D uUI;
-uniform sampler2D uBg;
-uniform vec2 uRes;
-uniform float uTime;
-uniform vec3 uTint;
-uniform float uHasTint, uHasBg;
-uniform vec2 uBgPart;
-uniform float uBgOpacity;
-uniform float uBloom, uScanline, uVignette, uGlow, uFlicker, uRoll;
-in vec2 vUV;
-out vec4 outColor;
-const vec3 LUMA = vec3(0.299, 0.587, 0.114);
-vec3 frameAt(vec2 uv) {
-  vec4 ui = texture(uUI, vec2(uv.x, 1.0 - uv.y));
-  vec3 bg = uHasBg > 0.5 ? texture(uBg, uv * uBgPart).rgb * uBgOpacity : vec3(0.0);
-  return mix(bg, ui.rgb, ui.a);
-}
-void main() {
-  vec2 uv = vUV;
-  vec3 col = frameAt(uv);
-  if (uBloom > 0.0) {
-    vec3 b = vec3(0.0);
-    vec2 px = 1.0 / uRes;
-    for (int i = 0; i < 8; i++) {
-      float a = float(i) / 8.0 * 6.2831853;
-      vec2 o = vec2(cos(a), sin(a));
-      b += max(frameAt(uv + o * px * 3.0) - 0.55, 0.0);
-      b += max(frameAt(uv + o * px * 6.0) - 0.55, 0.0);
-    }
-    col += uBloom * b * 0.35;
-  }
-  col *= 1.0 + uGlow * 0.35;
-  if (uHasTint > 0.5) { float l = dot(col, LUMA); col = uTint * l * 1.15; }
-  float scan = 0.5 + 0.5 * cos(uv.y * uRes.y * 3.14159 * 0.5);
-  col *= 1.0 - uScanline * scan * 0.65;
-  float d = distance(uv, vec2(0.5));
-  col *= 1.0 - uVignette * smoothstep(0.35, 0.9, d);
-  if (uRoll > 0.0) {
-    float bandY = fract(uTime * 0.09);
-    float band = smoothstep(0.06, 0.0, abs(uv.y - bandY));
-    float noise = 0.5 + 0.5 * sin(uv.x * uRes.x * 0.7 + uTime * 60.0);
-    col += uRoll * band * 0.6 * noise;
-  }
-  col *= 1.0 - uFlicker * 0.08 * (0.5 + 0.5 * sin(uTime * 47.0));
-  outColor = vec4(col, 1.0);
-}"""
     }
 
     /** What the next frame draws with: written on the main thread, read on the GL thread. */
@@ -118,17 +60,7 @@ void main() {
         @Volatile var seed: Float = 0f,
         @Volatile var seedPrev: Float = 0f,
         @Volatile var seedMix: Float = 1f,
-        @Volatile var effectTime: Float = 0f,
     )
-
-    /** The post effect's settings (the "posteffect" message). */
-    private class Effect(val tint: FloatArray?, val bloom: Float, val scanline: Float,
-                         val vignette: Float, val glow: Float, val flicker: Float, val roll: Float) {
-        val moves get() = flicker > 0f || roll > 0f
-        /** Anything to composite (drop_shadow alone is drawn with the text). */
-        val composites get() = tint != null || bloom > 0f || scanline > 0f || vignette > 0f ||
-            glow > 0f || moves
-    }
 
     private val renderer = SceneRenderer()
     private val frame = Frame()
@@ -148,12 +80,6 @@ void main() {
     private var frameRate = DEFAULT_FPS
     @Volatile private var bgScale = 1f
     private var active = false
-
-    // Post effect (main thread; the renderer reads `effect`).
-    @Volatile private var effect: Effect? = null
-    private var effectClock = 0.0
-    /** Called with the PocketView's frames while an effect runs; null without one. */
-    var onCaptureWanted: ((Boolean) -> Unit)? = null
 
     // Rest state (main thread), the desktop backends' rate / fade ramps.
     private var rate = 1.0
@@ -179,7 +105,7 @@ void main() {
 
 
     /** Whether anything is drawn here (else the view can be hidden). */
-    val showing get() = active || effect != null
+    val showing get() = active
 
     // --- the background -------------------------------------------------------
 
@@ -227,36 +153,9 @@ void main() {
         fixedSeed = seed
     }
 
-    // --- the post effect ----------------------------------------------------
-
-    /** The "posteffect" message: an effect over the main window, or none. Its
-     *  drop_shadow is returned for the PocketView to draw with the text. */
-    fun setEffect(msg: JSONObject): Float {
-        val e = if (!msg.optBoolean("on")) null else Effect(
-            msg.optJSONArray("tint")?.let { t -> FloatArray(3) { (t.optDouble(it, 0.0) / 255.0).toFloat() } },
-            msg.optDouble("bloom", 0.0).toFloat(), msg.optDouble("scanline", 0.0).toFloat(),
-            msg.optDouble("vignette", 0.0).toFloat(), msg.optDouble("glow", 0.0).toFloat(),
-            msg.optDouble("flicker", 0.0).toFloat(), msg.optDouble("roll", 0.0).toFloat())
-        effect = e?.takeIf { it.composites }
-        effectClock = 0.0
-        onCaptureWanted?.invoke(effect != null)
-        settle()
-        noteInput()
-        requestRender()
-        return if (msg.optBoolean("on")) msg.optDouble("drop_shadow", 0.0).toFloat() else 0f
-    }
-
-    /** A frame of the main window while an effect runs (PocketView.capture). */
-    fun uiFrame(bitmap: Bitmap) {
-        renderer.ui(bitmap)
-        requestRender()
-    }
-
-    /** The surface's size follows what is drawn: full for an effect's crisp UI,
-     *  the background's own size without one. */
     private fun settle() {
         applySize(width, height)
-        if (!active && effect == null) stop()
+        if (!active) stop()
     }
 
     // --- input, size, lifecycle ------------------------------------------------
@@ -278,16 +177,13 @@ void main() {
         if (showing) noteInput()
     }
 
-    /** The layer's buffer follows what is drawn: full size for an effect's
-     *  crisp UI, the background's own size without one; none when nothing
-     *  is shown. */
+    /** The layer's buffer is the scene's own size, stretched over the window
+     *  by the compositor; none when nothing is shown. */
     private fun applySize(w: Int, h: Int) {
         if (w <= 0 || h <= 0) return
         val parent = hostControl ?: return
         if (!showing) { layer.detach(); return }
-        val scale = if (effect != null) 1f else bgScale
-        renderer.bgFraction = if (effect != null) bgScale else 1f
-        layer.attach(parent, maxOf(1, Math.round(w * scale)), maxOf(1, Math.round(h * scale)), w, h)
+        layer.attach(parent, maxOf(1, Math.round(w * bgScale)), maxOf(1, Math.round(h * bgScale)), w, h)
     }
 
     fun onPause() = stop()
@@ -332,17 +228,13 @@ void main() {
                 reseedOwed = false
             }
             if (seedMix < 1.0) seedMix = minOf(1.0, seedMix + dt / SEED_BLEND_S)
-            val fx = effect
-            val fxMoves = fx != null && fx.moves && used && !reducedMotion
-            if (fxMoves) effectClock += dt
-            val bgParked = !active || (rate <= 0.0 && fade == fadeTarget)
-            val parked = bgParked && !fxMoves
+            val parked = !active || (rate <= 0.0 && fade == fadeTarget)
             // Due once the interval less half a tick has passed: the tick
             // nearest it draws, whichever side it falls. "At least the
             // interval" skipped every early tick: 40 frames a second of 60,
             // 22-25 of a scene's 30 (puikit's _frame_gate, xefm#1034).
             val interval = 1000.0 / frameRate
-            if (parked || fade < 1.0 || fxMoves || renderer.scaleBusy
+            if (parked || fade < 1.0 || renderer.scaleBusy
                     || now - lastDrawn >= interval - 0.5 * minOf(dt * 1000.0, interval)) {
                 lastDrawn = now
                 frame.time = (if (fixedTime >= 0) fixedTime else clock).toFloat()
@@ -350,7 +242,6 @@ void main() {
                 frame.seed = (if (fixedSeed >= 0) fixedSeed else seed).toFloat()
                 frame.seedPrev = (if (fixedSeed >= 0) fixedSeed else seedPrev).toFloat()
                 frame.seedMix = if (fixedSeed >= 0) 1f else smooth(seedMix).toFloat()
-                frame.effectTime = effectClock.toFloat()
                 requestRender()
             }
             if (parked) { running = false; if (active) reseedOwed = true }
@@ -362,8 +253,6 @@ void main() {
 
     private inner class SceneRenderer : GLSurfaceView.Renderer {
         @Volatile var pixelScale = 1f
-        /** The background's size as a fraction of the surface (below 1 under an effect). */
-        @Volatile var bgFraction = 1f
         /** Whether the scene may be rendered at a measured fraction of its scale
          *  (Shader.adaptive_scale); false renders it whole, unmeasured. */
         @Volatile var adaptive = true
@@ -378,12 +267,9 @@ void main() {
         private var sizeSince = 0.0
         private var shownPart = -1f
         private var shownOpacity = -1f
-        private var bgPart = 1f
-        private var bgOpacity = 1f
         @Volatile private var pending: Triple<String?, FloatArray?, FloatArray?>? = null
         @Volatile private var pendingGraph: JSONObject? = null
         @Volatile private var clearPending = false
-        private val uiPending = AtomicReference<Bitmap?>(null)
         private var prog = 0
         private var buf = 0
         private var ink = floatArrayOf(1f, 1f, 1f, 1f)
@@ -394,15 +280,6 @@ void main() {
         private var lastSource: String? = null
         private var graph: ShaderGraph? = null
         private var graphMsg: JSONObject? = null
-        // The effect's program, the UI's texture, the background's offscreen target.
-        private var fxProg = 0
-        private val fxLoc = HashMap<String, Int>()
-        private var uiTex = 0
-        private var bgTex = 0
-        private var bgFbo = 0
-        private var bgW = 0
-        private var bgH = 0
-
         fun program(source: String?, ink: FloatArray?, backdrop: FloatArray?) {
             pendingGraph = null
             pending = Triple(source, ink, backdrop)
@@ -422,7 +299,6 @@ void main() {
             requestRender()
         }
 
-        fun ui(bitmap: Bitmap) { uiPending.set(bitmap) }
 
         override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
             val tri = floatArrayOf(-1f, -1f, 3f, -1f, -1f, 3f)
@@ -434,7 +310,7 @@ void main() {
             GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, buf)
             GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER, tri.size * 4, data, GLES30.GL_STATIC_DRAW)
             // A new context: everything is built again from what was last set.
-            prog = 0; fxProg = 0; uiTex = 0; bgTex = 0; bgFbo = 0; bgW = 0; bgH = 0
+            prog = 0
             lastSource?.let { pending = Triple(it, ink, backdrop) }
             graph = null
             graphMsg?.let { pendingGraph = it }
@@ -447,9 +323,8 @@ void main() {
         override fun onDrawFrame(gl: GL10?) {
             takePending()
             val now = SystemClock.uptimeMillis() / 1000.0
-            val fx = effect
-            val bw = if (fx == null) w else maxOf(1, Math.round(w * bgFraction))
-            val bh = if (fx == null) h else maxOf(1, Math.round(h * bgFraction))
+            val bw = w
+            val bh = h
             val hasBg = graph != null || prog != 0
             // The scale: measured when the scene or the settled size is new.
             val key = "$sceneId:${bw}x$bh"
@@ -462,20 +337,8 @@ void main() {
             val f = cal.fraction(now).toFloat()
             val op = cal.opacity(now).toFloat()
             scaleBusy = cal.busy(now) || (hasBg && cal.pending)
-            if (fx == null) {
-                if (shown) timedDraw(0, bw, bh, f, now) else clearSurface()
-                showPart(if (shown) f else 1f, op, bw, bh)
-                return
-            }
-            // Under an effect: the background into its texture, then the effect,
-            // which samples the part drawn; the surface is shown whole.
-            if (shown) {
-                ensureBgTarget(bw, bh)
-                timedDraw(bgFbo, bw, bh, f, now)
-            }
-            bgPart = f; bgOpacity = op
-            drawEffect(fx, shown)
-            showPart(1f, 1f, w, h)
+            if (shown) timedDraw(0, bw, bh, f, now) else clearSurface()
+            showPart(if (shown) f else 1f, op, bw, bh)
         }
 
         /** drawBackground at [f], timed to the GPU's end while measuring. */
@@ -570,82 +433,6 @@ void main() {
             if (loc[4] >= 0) GLES30.glUniform4fv(loc[4], 1, ink, 0)
             if (loc[5] >= 0) GLES30.glUniform4fv(loc[5], 1, backdrop, 0)
             if (loc[6] >= 0) GLES30.glUniform1f(loc[6], pixelScale * f)
-            GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
-        }
-
-        private fun texture(): Int {
-            val ids = IntArray(1)
-            GLES30.glGenTextures(1, ids, 0)
-            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, ids[0])
-            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
-            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
-            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
-            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
-            return ids[0]
-        }
-
-        private fun ensureBgTarget(bw: Int, bh: Int) {
-            if (bgTex != 0 && bw == bgW && bh == bgH) return
-            if (bgTex != 0) GLES30.glDeleteTextures(1, intArrayOf(bgTex), 0)
-            if (bgFbo != 0) GLES30.glDeleteFramebuffers(1, intArrayOf(bgFbo), 0)
-            bgTex = texture()
-            GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA8, bw, bh, 0,
-                                GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, null)
-            val ids = IntArray(1)
-            GLES30.glGenFramebuffers(1, ids, 0); bgFbo = ids[0]
-            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, bgFbo)
-            GLES30.glFramebufferTexture2D(GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0,
-                                          GLES30.GL_TEXTURE_2D, bgTex, 0)
-            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
-            bgW = bw; bgH = bh
-        }
-
-        private fun drawEffect(fx: Effect, hasBg: Boolean) {
-            if (fxProg == 0) {
-                fxProg = link(FX_VERT, FX_FRAG)
-                if (fxProg == 0) { drawBackground(0, w, h); return }
-                for (u in listOf("uUI", "uBg", "uBgPart", "uBgOpacity", "uRes", "uTime", "uTint", "uHasTint", "uHasBg",
-                                 "uBloom", "uScanline", "uVignette", "uGlow", "uFlicker", "uRoll"))
-                    fxLoc[u] = GLES30.glGetUniformLocation(fxProg, u)
-            }
-            if (uiTex == 0) {
-                uiTex = texture()
-                GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA8, 1, 1, 0,
-                                    GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, null)
-            }
-            uiPending.getAndSet(null)?.let { bmp ->
-                if (!bmp.isRecycled) {
-                    GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, uiTex)
-                    GLUtils.texImage2D(GLES30.GL_TEXTURE_2D, 0, bmp, 0)
-                }
-            }
-            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
-            GLES30.glViewport(0, 0, w, h)
-            GLES30.glUseProgram(fxProg)
-            GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, buf)
-            GLES30.glEnableVertexAttribArray(0)
-            GLES30.glVertexAttribPointer(0, 2, GLES30.GL_FLOAT, false, 0, 0)
-            GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
-            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, uiTex)
-            GLES30.glUniform1i(fxLoc["uUI"]!!, 0)
-            GLES30.glActiveTexture(GLES30.GL_TEXTURE1)
-            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, if (hasBg) bgTex else uiTex)
-            GLES30.glUniform1i(fxLoc["uBg"]!!, 1)
-            GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
-            GLES30.glUniform2f(fxLoc["uRes"]!!, w.toFloat(), h.toFloat())
-            GLES30.glUniform1f(fxLoc["uTime"]!!, frame.effectTime)
-            val tint = fx.tint
-            GLES30.glUniform3fv(fxLoc["uTint"]!!, 1, tint ?: floatArrayOf(0f, 0f, 0f), 0)
-            GLES30.glUniform1f(fxLoc["uHasTint"]!!, if (tint != null) 1f else 0f)
-            GLES30.glUniform1f(fxLoc["uHasBg"]!!, if (hasBg) 1f else 0f)
-            GLES30.glUniform2f(fxLoc["uBgPart"]!!, bgPart, bgPart)
-            GLES30.glUniform1f(fxLoc["uBgOpacity"]!!, bgOpacity)
-            GLES30.glUniform1f(fxLoc["uBloom"]!!, fx.bloom)
-            GLES30.glUniform1f(fxLoc["uScanline"]!!, fx.scanline)
-            GLES30.glUniform1f(fxLoc["uVignette"]!!, fx.vignette)
-            GLES30.glUniform1f(fxLoc["uGlow"]!!, fx.glow)
-            GLES30.glUniform1f(fxLoc["uFlicker"]!!, fx.flicker)
-            GLES30.glUniform1f(fxLoc["uRoll"]!!, fx.roll)
             GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
         }
 
