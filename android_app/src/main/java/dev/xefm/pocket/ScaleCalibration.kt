@@ -56,8 +56,13 @@ class ScaleCalibration {
 
     fun reset() { key = null; measuring = false; ease = null; doneAt = null }
 
-    fun begin(k: Any, fade: Boolean, now: Double) {
+    fun begin(k: Any, fade: Boolean, now: Double, adaptive: Boolean = true) {
         if (k == key) return
+        if (!adaptive) {   // Shader.adaptive_scale off: not measured, whole, shown at once
+            key = k; fadeIn = false; measuring = false; ease = null; doneAt = null
+            factor = 1.0; cur = 1.0; model = null
+            return
+        }
         val start = fraction(now)
         key = k; fadeIn = fade
         measuring = true; frames = 0; samples.clear(); ease = null; doneAt = null
