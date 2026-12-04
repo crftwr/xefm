@@ -10,7 +10,7 @@ import kotlin.math.sqrt
  * without steps: puikit/backends/_render_scale.py, ported (the same constants
  * and rule; the web client has the third copy). The surface keeps the scene's
  * own scale; a frame draws a fraction of it, shown stretched by the
- * compositor (BackgroundView), so nothing is rebuilt. GL thread only.
+ * compositor (SceneLayer), so nothing is rebuilt. GL thread only.
  */
 class ScaleCalibration {
     companion object {
@@ -56,6 +56,16 @@ class ScaleCalibration {
 
     fun reset() { key = null; measuring = false; ease = null; doneAt = null }
 
+    /** This scene's share of the GPU (PuiKit's set_scene_budget); a new one
+     *  measures the scene again (no scene's key: the next begin fades in). */
+    var budget = BUDGET; private set
+    fun setBudget(b: Double) {
+        val v = b.coerceIn(0.01, 1.0)
+        if (v == budget) return
+        budget = v
+        if (key != null) key = ":"
+    }
+
     fun begin(k: Any, fade: Boolean, now: Double, adaptive: Boolean = true) {
         if (k == key) return
         if (!adaptive) {   // Shader.adaptive_scale off: not measured, whole, shown at once
@@ -84,7 +94,7 @@ class ScaleCalibration {
     fun record(ms: Double?, rate: Double, now: Double, fraction: Double = cur): Boolean {
         if (!measuring) return false
         frames += 1
-        allowed = BUDGET * 1000.0 / max(1.0, rate)
+        allowed = budget * 1000.0 / max(1.0, rate)
         if (ms == null || frames <= WARM) {
             if (samples.isEmpty() && frames >= GIVE_UP) return decide(cur, now)
             return false

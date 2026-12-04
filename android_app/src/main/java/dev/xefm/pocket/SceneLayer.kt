@@ -41,7 +41,8 @@ import javax.microedition.khronos.opengles.GL10
  * small (the hardware scaler stretches it); with one the surface is full size,
  * for crisp text, and only the background's texture is small.
  */
-class BackgroundLayer(private val context: Context) {
+class SceneLayer(private val context: Context, private val name: String, z: Int,
+                 private val transparent: Boolean) {
     companion object {
         const val TAG = "Background"
         const val IDLE_S = 15.0
@@ -65,7 +66,7 @@ class BackgroundLayer(private val context: Context) {
     private val renderer = SceneRenderer()
     private val frame = Frame()
     /** The layer it draws into: the window's back layer, under the UI (GLLayer). */
-    private val layer = GLLayer("background", PocketView.BG_LAYER, renderer)
+    private val layer = GLLayer(name, z, renderer)
     private fun requestRender() = layer.requestRender()
     // The host (the main window's PocketView): its surface parents the layer.
     private var hostControl: android.view.SurfaceControl? = null
@@ -186,6 +187,13 @@ class BackgroundLayer(private val context: Context) {
         layer.attach(parent, maxOf(1, Math.round(w * bgScale)), maxOf(1, Math.round(h * bgScale)), w, h)
     }
 
+    /** This scene's share of the GPU (the "budget" message). */
+    fun setBudget(b: Double) {
+        layer.queueEvent { renderer.cal.setBudget(b) }
+        if (showing) noteInput()
+        requestRender()
+    }
+
     fun onPause() = stop()
 
     fun onResume() { if (showing) noteInput() }
@@ -261,7 +269,7 @@ class BackgroundLayer(private val context: Context) {
         @Volatile var scaleBusy = false
         @Volatile var viewW = 0
         @Volatile var viewH = 0
-        private val cal = ScaleCalibration()
+        val cal = ScaleCalibration()
         private var sceneId = 0
         private var sizeSeen = ""
         private var sizeSince = 0.0
@@ -350,8 +358,8 @@ class BackgroundLayer(private val context: Context) {
             GLES30.glFinish()
             if (cal.record((System.nanoTime() - t0) / 1e6, frameRate, now, f.toDouble())) {
                 val (a, b) = cal.model ?: (0.0 to 0.0)
-                Log.i(TAG, "background scale %.2f (%.1f + %.1f f^2 ms a frame, %.1f ms allowed)"
-                    .format(cal.factor, a, b, cal.allowed))
+                Log.i(TAG, "%s scale %.2f (%.1f + %.1f f^2 ms a frame, %.1f ms allowed)"
+                    .format(name, cal.factor, a, b, cal.allowed))
             }
         }
 
@@ -410,6 +418,14 @@ class BackgroundLayer(private val context: Context) {
 
         /** The background into `fbo` (0: the surface) at bw x bh, or a clear. */
         private fun drawBackground(fbo: Int, bw: Int, bh: Int, f: Float = 1f) {
+            if (transparent) {
+                // A foreground: nothing of the last frame stays - what the scene
+                // leaves (alpha 0, or discarded) shows what is under it.
+                GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, fbo)
+                GLES30.glViewport(0, 0, bw, bh)
+                GLES30.glClearColor(0f, 0f, 0f, 0f)
+                GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+            }
             graph?.let { g ->
                 g.draw(bw, bh, ShaderGraph.Uniforms(frame.time, opacity * frame.presence, ink,
                     frame.seed, frame.seedPrev, frame.seedMix, pixelScale * f), buf, fbo, f)

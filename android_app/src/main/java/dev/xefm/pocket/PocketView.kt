@@ -98,7 +98,7 @@ class PocketView(context: Context, private val windowName: String) : SurfaceView
         isFocusableInTouchMode = true
         synchronized(views) { views.add(WeakReference(this)) }
         // Over the window, translucent: the window shows nothing of its own
-        // here, and a shader background's surface (BackgroundView) shows
+        // here, and a shader background's layer (SceneLayer) shows
         // through where the UI paints no fill. Nothing in the window is drawn
         // over a PocketView (a popup or the keyboard is a window of its own).
         setZOrderOnTop(true)
@@ -1065,6 +1065,7 @@ class PocketView(context: Context, private val windowName: String) : SurfaceView
         const val BG_LAYER = 0
         const val UI_LAYER = 1
         const val FX_LAYER = 2
+        const val FG_LAYER = 3
         const val TAG = "PocketView"
         /** Longest side an image is kept at; larger ones are decoded smaller. */
         private const val MAX_IMAGE_SIDE = 2048
