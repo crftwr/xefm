@@ -25,8 +25,10 @@ quality there:
 
 from __future__ import annotations
 
+import math
+import time
 from dataclasses import replace
-from typing import Callable
+from typing import Any, Callable
 
 try:
     from puikit.widgets import MultiClickTracker
@@ -361,6 +363,33 @@ class _Placed:
         self.x = 0.0
 
 
+#: The drawing calls a row makes that _RowRecorder keeps: their second
+#: argument is the row's y.
+_ROW_DRAW_CALLS = frozenset(("fill_rect", "round_rect", "dim_rect"))
+
+
+class _RowRecorder:
+    """Stands in for the draw context while a row draws (``FilePane._draw_row``):
+    its drawing calls are kept, with the row's y taken out, for the row to be
+    drawn again by replaying them wherever it is (a scroll moves every row,
+    and the rows are what they were); everything else - the theme, ``ink``,
+    the base size - is the context's own."""
+
+    def __init__(self, ctx, y: float) -> None:
+        self._ctx = ctx
+        self._y = y
+        self.ops: list = []
+
+    def __getattr__(self, name):
+        attr = getattr(self._ctx, name)
+        if callable(attr) and (name.startswith("draw_") or name in _ROW_DRAW_CALLS):
+            def record(*args, **kwargs):
+                args = (args[0], args[1] - self._y) + args[2:]
+                self.ops.append((name, args, kwargs))
+            return record
+        return attr
+
+
 class FilePane(Widget):
     def __init__(
         self,
@@ -445,6 +474,10 @@ class FilePane(Widget):
         #: fractional on backends whose scroll carries sub-unit deltas (smooth).
         self.offset: float = 0.0
         self._last_cursor = -1
+        #: Each row's drawing calls, by what the row shows (_draw_rows), for
+        #: as long as what every row is drawn with stays the same.
+        self._row_ops: dict = {}
+        self._row_ops_key: Any = None
         #: Top inner-margin (base units) captured each draw, so a pointer's
         #: widget-local ``y`` maps back to the right row despite the inset.
         self._margin_y = 0.0
@@ -788,6 +821,27 @@ class FilePane(Widget):
              if r is not None and r.refresh), default=None)
         selected = self.pane["selected_files"]
 
+        # A row is drawn by replaying its drawing calls of an earlier frame,
+        # shifted to where it is now: a scroll moves every row of the pane, the
+        # other pane does not change at all, and each row is what it was. Kept
+        # while everything a row is drawn with but its own state is the same.
+        frame_key = (time.time() // self.refresh_interval if self.refresh_interval else None,
+                     # a relative date ("5 min ago") changes with the clock alone
+                     id(ctx.theme), ctx.background, ctx.surface_opacity, ctx.base_size,
+                     ctx.size_units, self.active, grid, ruled, content_left, content_right,
+                     band_left, band_right, id(records), store.version,
+                     self.pane.get("virtual"), self.clipboard_cut,
+                     frozenset(self.clipboard_marks) if self.clipboard_marks else None,
+                     # by value: the plan is placed afresh every frame
+                     tuple((p.kind, p.x, p.w, p.col, p.resolved, p.attr,
+                            tuple((m[0], m[2]) for m in p.markers)) for p in plan))
+        if frame_key != self._row_ops_key:
+            self._row_ops_key = frame_key
+            self._row_ops = {}
+        row_ops = self._row_ops
+        if len(row_ops) > 4 * (int(view_h) + 8):
+            row_ops.clear()
+
         first = int(self.offset)
         frac = self.offset - first
         row = 0
@@ -798,10 +852,21 @@ class FilePane(Widget):
                 break
             if i >= 0:
                 entry = files[i]
-                self._draw_row(ctx, my + ry, entry, i == cursor, str(entry) in selected,
-                               i in self.search_matches, grid, ruled, plan,
-                               records, store, content_left, content_right,
-                               band_left, band_right, measure, measure_mono)
+                y = my + ry
+                is_cursor, is_selected, is_match = (i == cursor, str(entry) in selected,
+                                                    i in self.search_matches)
+                key = (str(entry), id(records.get(str(entry))), is_cursor, is_selected,
+                       is_match, round(y - math.floor(y), 6))
+                ops = row_ops.get(key)
+                if ops is None:
+                    recorder = _RowRecorder(ctx, y)
+                    self._draw_row(recorder, y, entry, is_cursor, is_selected, is_match,
+                                   grid, ruled, plan, records, store, content_left,
+                                   content_right, band_left, band_right, measure,
+                                   measure_mono)
+                    ops = row_ops[key] = recorder.ops
+                for name, args, kwargs in ops:
+                    getattr(ctx, name)(args[0], args[1] + y, *args[2:], **kwargs)
             row += 1
 
         self._bar = None
