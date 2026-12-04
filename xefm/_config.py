@@ -210,6 +210,16 @@ class Config:
     #   #   background behind them shows through. A single per-theme value, separate
     #   #   from the background so it applies to any kind. 1 = fully opaque UI.
     #   #     'opacity': 0.6
+    #   # --- a scene in front of the panes (GUI backend only) ---
+    #   #   Drawn over the listing and the post effect; takes no clicks or keys.
+    #   #   ('foreground' is the text colour, so the scene has its own key.)
+    #   #     'foreground_animation': 'jellyfish'
+    #   #     'foreground_animation': {'type': 'jellyfish', 'speed': 1.0, 'opacity': 0.8}
+    #   # --- how much of the graphics card a scene may use (GUI backend only) ---
+    #   #   A share of its time (0.01..1, 0.25 each when left out); XeFM draws a
+    #   #   scene a little softer on a slower card to keep within it.
+    #   #     'animation_budget': 0.25
+    #   #     'foreground_animation_budget': 0.25
     #
     # Example:
     #

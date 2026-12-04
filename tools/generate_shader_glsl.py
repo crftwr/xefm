@@ -34,7 +34,8 @@ sys.path.insert(0, _SRC)
 
 from xefm import background_shaders as S  # noqa: E402
 
-SCENES = ["WAVE", "RAIN", "STARFIELD", "GRID", "CONSTELLATION", "DATASTREAM", "HOLOGRAM"]
+SCENES = ["WAVE", "RAIN", "STARFIELD", "GRID", "CONSTELLATION", "DATASTREAM", "HOLOGRAM",
+          "FG_JELLYFISH"]
 _TARGET = os.path.join(_SRC, "xefm/background_shaders.py")
 
 
