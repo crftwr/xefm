@@ -619,9 +619,18 @@ LensLook lens_look() {
 #endif
 }
 
-float3 lens_tap0(float2 uv) { return lens_t0.SampleLevel(lens_s0, uv, 0).rgb; }
-float3 lens_tap1(float2 uv) { return lens_t1.SampleLevel(lens_s0, uv, 0).rgb; }
-float3 lens_tap2(float2 uv) { return lens_t2.SampleLevel(lens_s0, uv, 0).rgb; }
+// Input slot i's coordinates: a backend may draw only part of a drawable-sized
+// target (PassUniforms.inputs[i].w, the fraction in use; 0 or 1 = all of it),
+// so 0..1 maps onto that part, kept half a texel inside it.
+float2 lens_fit(int i, float2 uv) {
+    float s = pass_inputs[i].w > 0.0 ? pass_inputs[i].w : 1.0;
+    float2 h = 0.5 / max(pass_inputs[i].xy, float2(1.0, 1.0));
+    return clamp(uv, h, 1.0 - h) * s;
+}
+
+float3 lens_tap0(float2 uv) { return lens_t0.SampleLevel(lens_s0, lens_fit(0, uv), 0).rgb; }
+float3 lens_tap1(float2 uv) { return lens_t1.SampleLevel(lens_s0, lens_fit(1, uv), 0).rgb; }
+float3 lens_tap2(float2 uv) { return lens_t2.SampleLevel(lens_s0, lens_fit(2, uv), 0).rgb; }
 
 float4 lens_down(float4 pos : SV_Position) : SV_Target {
     float2 tx = 1.0 / pass_inputs[0].xy;
@@ -653,7 +662,7 @@ float4 lens_up(float4 pos : SV_Position) : SV_Target {
              + 2.0 * (lens_tap0(uv + float2(0, -1) * tx) + lens_tap0(uv + float2(0, 1) * tx)
                     + lens_tap0(uv + float2(-1, 0) * tx) + lens_tap0(uv + float2(1, 0) * tx))
              + 4.0 * lens_tap0(uv);
-    return float4(lens_t1.SampleLevel(lens_s1, uv, 0).rgb + t / 16.0, 1.0);
+    return float4(lens_t1.SampleLevel(lens_s1, lens_fit(1, uv), 0).rgb + t / 16.0, 1.0);
 }
 
 float4 lens_streak(float4 pos : SV_Position) : SV_Target {
@@ -693,12 +702,12 @@ float3 lens_depth_of_field(float2 uv, float2 px, float dof, float range) {
         float a = float(i) * 1.5708;
         float2 o = i == 0 ? float2(0.0, 0.0) : float2(cos(a) / asp, sin(a)) * LENS_FOCUS_SPREAD;
         float w = i == 0 ? 2.0 : 1.0;
-        inv += w * lens_t0.SampleLevel(lens_s0, float2(0.5, 0.5) + o, 0).a;
+        inv += w * lens_t0.SampleLevel(lens_s0, lens_fit(0, float2(0.5, 0.5) + o), 0).a;
         wsum += w;
     }
     float focus = wsum / max(inv, 1e-4);
     float maxr = dof * resolution.y;
-    float4 c0 = lens_t0.SampleLevel(lens_s0, uv, 0);
+    float4 c0 = lens_t0.SampleLevel(lens_s0, lens_fit(0, uv), 0);
     float r0 = clamp(abs(1.0 - focus * c0.a) * range, 0.0, 1.0) * maxr;
     float3 acc = lens_dof_encode(c0.rgb);
     float tot = 1.0;
@@ -707,7 +716,7 @@ float3 lens_depth_of_field(float2 uv, float2 px, float dof, float range) {
         float fi = float(j);
         float rr = sqrt(fi / 40.0) * r0;
         float a = fi * 2.39996 + rot;
-        float4 s = lens_t0.SampleLevel(lens_s0, uv + float2(cos(a), sin(a)) * rr / resolution, 0);
+        float4 s = lens_t0.SampleLevel(lens_s0, lens_fit(0, uv + float2(cos(a), sin(a)) * rr / resolution), 0);
         float rs = clamp(abs(1.0 - focus * s.a) * range, 0.0, 1.0) * maxr;
         float w = clamp(rs - rr + 1.0, 0.0, 1.0);
         acc += lens_dof_encode(s.rgb) * w;
