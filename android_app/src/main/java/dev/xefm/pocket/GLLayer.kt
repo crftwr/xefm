@@ -25,7 +25,10 @@ import java.util.concurrent.atomic.AtomicBoolean
  * surface, so a pause keeps every program and texture.
  */
 class GLLayer(private val name: String, private val z: Int,
-              private val renderer: GLSurfaceView.Renderer) {
+              private val renderer: GLSurfaceView.Renderer,
+              /** Frees what the renderer made, its context current (GL thread):
+               *  called when the layer is dropped for good (detach(free)). */
+              private val onFree: (() -> Unit)? = null) {
     companion object { const val TAG = "GLLayer" }
 
     private val thread = HandlerThread("gl-$name").apply { start() }
@@ -91,16 +94,26 @@ class GLLayer(private val name: String, private val z: Int,
         SurfaceControl.Transaction().setVisibility(sc, visible).apply()
     }
 
-    /** The host's surface is gone (a pause): drop the layer; the GL context
-     *  stays. Main thread. */
-    fun detach() {
-        val s = surface ?: return
+    /** Drop the layer. The host's surface is gone (a pause): the GL context
+     *  stays, with every program and texture, for a quick return. [free]:
+     *  nothing is shown here any more - the renderer frees what it made and
+     *  the context goes too. Main thread. */
+    fun detach(free: Boolean = false) {
+        val s = surface
+        if (s == null) {
+            if (free) gl.post { freeContext() }
+            return
+        }
         surface = null
         val sc = control
         control = null
         bufferW = 0; bufferH = 0
         gl.post {
-            unbind()
+            if (free) {
+                onFree?.invoke()               // with the surface still current
+                unbind()
+                freeContext()
+            } else unbind()
             s.release()
         }
         sc?.let { SurfaceControl.Transaction().reparent(it, null).apply(); it.release() }
@@ -147,6 +160,14 @@ class GLLayer(private val name: String, private val z: Int,
         EGL14.eglMakeCurrent(display, eglSurface, eglSurface, context)
         if (!created) { renderer.onSurfaceCreated(null, null); created = true }
         drawnW = 0; drawnH = 0
+    }
+
+    private fun freeContext() {
+        if (context == EGL14.EGL_NO_CONTEXT) return
+        EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
+        EGL14.eglDestroyContext(display, context)
+        context = EGL14.EGL_NO_CONTEXT
+        created = false
     }
 
     private fun unbind() {

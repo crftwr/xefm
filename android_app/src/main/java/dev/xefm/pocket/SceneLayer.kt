@@ -66,7 +66,7 @@ class SceneLayer(private val context: Context, private val name: String, z: Int,
     private val renderer = SceneRenderer()
     private val frame = Frame()
     /** The layer it draws into: the window's back layer, under the UI (GLLayer). */
-    private val layer = GLLayer(name, z, renderer)
+    private val layer = GLLayer(name, z, renderer, onFree = { renderer.free() })
     private fun requestRender() = layer.requestRender()
     // The host (the main window's PocketView): its surface parents the layer.
     private var hostControl: android.view.SurfaceControl? = null
@@ -183,7 +183,7 @@ class SceneLayer(private val context: Context, private val name: String, z: Int,
     private fun applySize(w: Int, h: Int) {
         if (w <= 0 || h <= 0) return
         val parent = hostControl ?: return
-        if (!showing) { layer.detach(); return }
+        if (!showing) { layer.detach(free = true); return }
         layer.attach(parent, maxOf(1, Math.round(w * bgScale)), maxOf(1, Math.round(h * bgScale)), w, h)
     }
 
@@ -300,6 +300,16 @@ class SceneLayer(private val context: Context, private val name: String, z: Int,
             pending = null
             pendingGraph = msg
             requestRender()
+        }
+
+        /** No scene any more and the layer dropped: its program, its graph's
+         *  textures and targets go now, not when a scene is set again. GL thread. */
+        fun free() {
+            graph?.release(); graph = null; graphMsg = null
+            if (prog != 0) { GLES30.glDeleteProgram(prog); prog = 0 }
+            if (buf != 0) { GLES30.glDeleteBuffers(1, intArrayOf(buf), 0); buf = 0 }
+            lastSource = null
+            // A scene set meanwhile (pending) is left for the next context.
         }
 
         fun clearScene() {

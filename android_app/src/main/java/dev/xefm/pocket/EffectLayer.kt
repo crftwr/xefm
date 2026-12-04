@@ -92,7 +92,7 @@ void main() {
 
     private fun attach() {
         val parent = hostControl ?: return
-        if (parts == null || width <= 0 || height <= 0) { layer.detach(); stop(); return }
+        if (parts == null || width <= 0 || height <= 0) { layer.detach(free = parts == null); stop(); return }
         layer.attach(parent, width, height, width, height)
     }
 
