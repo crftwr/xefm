@@ -243,10 +243,7 @@ class MainActivity : Activity() {
         background.setShader(msg)
     }
 
-    /** The "posteffect" message: an effect over the panes, or none. */
-    /** The "posteffect" message: the colour (tint, glow, bloom) is the UI's
-     *  own, the scanlines, vignette, flicker and roll are the effect layer's,
-     *  and drop_shadow is drawn with the text. */
+    /** The "foreground" message: a scene over everything, or none. */
     fun setForeground(msg: JSONObject) = foreground.setShader(msg)
 
     fun setBudget(msg: JSONObject) {
@@ -254,6 +251,10 @@ class MainActivity : Activity() {
         foreground.setBudget(msg.optDouble("foreground", 0.25))
     }
 
+    /** The "posteffect" message: the colour (tint, glow, bloom) is the UI's
+     *  own, the scanlines, vignette and roll are the effect layer's, and
+     *  drop_shadow is drawn with the text. Flicker is not drawn (macOS draws
+     *  none). */
     fun setPostEffect(msg: JSONObject) {
         val on = msg.optBoolean("on")
         fun f(k: String) = if (on) msg.optDouble(k, 0.0).toFloat() else 0f
@@ -264,7 +265,7 @@ class MainActivity : Activity() {
         top.colorEffect = if (!on) null else PocketView.ColorEffect(tint, f("glow"), bloom,
             if (f("scanline") > 0f) minOf(bloom * 18f, 2f) else bloom * 18f)
         effect.density = resources.displayMetrics.density
-        effect.set(f("scanline"), f("vignette"), f("flicker"), f("roll"), tint)
+        effect.set(f("scanline"), f("vignette"), f("roll"), tint)
     }
 
     // --- the platform's services (PuiKit's open_url, clipboard, notifications) ---

@@ -327,7 +327,7 @@ class PocketView(context: Context, private val windowName: String) : SurfaceView
      *  frame is recorded into a RenderNode wearing a RenderEffect (Android 12),
      *  drawn on the GPU into the UI layer as ever; nothing is read back. Before
      *  Android 12 tint and glow are a colour filter on a layer, and bloom is
-     *  left out. Its scanlines, vignette, flicker and roll are laid over the
+     *  left out. Its scanlines, vignette and roll are laid over the
      *  window by its effect layer (EffectLayer). Main thread sets it. */
     class ColorEffect(val tint: FloatArray?, val glow: Float, val bloom: Float,
                       /** CIBloom's radius in dp: bloom x 18, at most 2 under scanlines. */

@@ -25,13 +25,13 @@ import javax.microedition.khronos.opengles.GL10
  *   The PocketView then clears to transparent, so the scene shows wherever the
  *   UI paints no fill.
  * - **A post effect** is not drawn here any more: its colour is the UI's own
- *   (PocketView.colorEffect) and its scanlines, vignette, flicker and roll
+ *   (PocketView.colorEffect) and its scanlines, vignette and roll
  *   are laid over the window by the effect layer (EffectLayer).
  *
  * It rests as the desktop backends do (Shader.idle): after IDLE_S without input
  * a "freeze" scene coasts to a stop over RAMP_DOWN_S and holds its last frame, a
  * "fade" scene keeps its speed and dissolves into its backdrop over the same
- * span; input brings it back over RAMP_UP_S; the effect's roll and flicker stop
+ * span; input brings it back over RAMP_UP_S; the effect's roll stops
  * with it. Parked, nothing is drawn but a UI change. Reduced motion freezes and
  * never fades. Out of sight (onPause) nothing runs at all.
  *

@@ -13,7 +13,7 @@ import javax.microedition.khronos.opengles.GL10
 
 /**
  * The parts of a post effect laid over the main window (xefm#1034): its
- * scanlines, vignette, flicker and roll, drawn into the window's effect layer
+ * scanlines, vignette and roll, drawn into the window's effect layer
  * (a GLLayer over the UI layer and under a foreground), full size so the lines
  * stay crisp. The UI's pixels are never read or drawn again for it: a
  * darkening is black at the share it darkens (premultiplied, the layer scales
@@ -21,8 +21,9 @@ import javax.microedition.khronos.opengles.GL10
  * effect's colour - tint, glow, bloom - is the UI's own (PocketView.colorEffect).
  *
  * The web client's pass, split: what it multiplied the frame by and what it
- * added. Roll and flicker move only while the app is used, and stop with the
- * background when it parks; reduced motion drops them (PuiKit sends none).
+ * added. The roll moves only while the app is used, and stops with the
+ * background when it parks; reduced motion drops it (PuiKit sends none).
+ * Flicker is not drawn: macOS draws none.
  */
 class EffectLayer {
     companion object {
@@ -32,14 +33,12 @@ class EffectLayer {
         // macOS's layers (xefm#1034): dark rows 2 dp in 4 from the top, a
         // vignette on an ellipse fitting the window (clear to 0.55 of the
         // half-extent, darkest at 1.45), the roll band (144 dp, brightest 85 %
-        // down it) - each over what is under it, premultiplied. Flicker is the
-        // web's (macOS draws none).
+        // down it) - each over what is under it, premultiplied.
         private const val FRAG = """#version 300 es
 precision highp float;
 uniform vec2 uRes;
 uniform float uDensity;
-uniform float uTime;
-uniform float uScanline, uVignette, uFlicker;
+uniform float uScanline, uVignette;
 uniform float uRollTop, uRollAlpha;
 uniform vec3 uRollColor;
 in vec2 vUV;
@@ -54,7 +53,6 @@ void main() {
     float d = length((uv - 0.5) / 0.5);
     o = over(vec4(0.0, 0.0, 0.0, min(uVignette, 1.0) * clamp((d - 0.55) / 0.9, 0.0, 1.0)), o);
   }
-  if (uFlicker > 0.0) o = over(vec4(0.0, 0.0, 0.0, uFlicker * 0.08 * (0.5 + 0.5 * sin(uTime * 47.0))), o);
   if (uRollAlpha > 0.0) {
     float pos = (yDp - uRollTop) / 144.0;
     if (pos > 0.0 && pos < 1.0) {
@@ -67,16 +65,15 @@ void main() {
         const val IDLE_S = 15.0
     }
 
-    private class Parts(val scanline: Float, val vignette: Float, val flicker: Float, val roll: Float,
+    private class Parts(val scanline: Float, val vignette: Float, val roll: Float,
                         val rollColor: FloatArray) {
-        val moves get() = flicker > 0f || roll > 0f
+        val moves get() = roll > 0f
         val any get() = scanline > 0f || vignette > 0f || moves
     }
 
     private val renderer = Renderer()
     private val layer = GLLayer("effect", PocketView.FX_LAYER, renderer)
     @Volatile private var parts: Parts? = null
-    @Volatile private var time = 0f
     // The roll, as macOS schedules it: a band sweeps down over 1.6-3.2 s every
     // 5-13 s, starting only while the app is used; one under way finishes.
     private var rollNext = 0L
@@ -87,8 +84,6 @@ void main() {
     @Volatile var density = 1f
     private val random = java.util.Random()
     private fun randMs(a: Int, b: Int) = (a + random.nextInt(b - a)).toLong()
-    private var clock = 0.0
-    private var lastTick = 0L
     private var lastInput = SystemClock.uptimeMillis()
     private var running = false
     private var hostControl: SurfaceControl? = null
@@ -98,13 +93,12 @@ void main() {
     /** The "posteffect" message's overlaid parts (the rest is the UI's); the
      *  roll band's colour is macOS's: the tint (or a phosphor green) lifted by
      *  110 a channel. */
-    fun set(scanline: Float, vignette: Float, flicker: Float, roll: Float, tint: FloatArray?) {
+    fun set(scanline: Float, vignette: Float, roll: Float, tint: FloatArray?) {
         val base = tint?.map { it * 255f } ?: listOf(170f, 255f, 185f)
-        val p = Parts(scanline, vignette, flicker, roll,
+        val p = Parts(scanline, vignette, roll,
                       FloatArray(3) { minOf(255f, base[it] + 110f) / 255f })
         rollNext = SystemClock.uptimeMillis() + randMs(5000, 13000); rollStart = 0L
         parts = p.takeIf { it.any }
-        clock = 0.0; time = 0f
         attach()
         layer.requestRender()
         noteInput()
@@ -131,7 +125,6 @@ void main() {
 
     private fun start() {
         running = true
-        lastTick = SystemClock.uptimeMillis()
         Choreographer.getInstance().postFrameCallback(tick)
     }
 
@@ -144,13 +137,10 @@ void main() {
         override fun doFrame(frameTimeNanos: Long) {
             if (!running) return
             val now = SystemClock.uptimeMillis()
-            val dt = ((now - lastTick) / 1000.0).coerceIn(0.0, 0.25)
-            lastTick = now
             val used = (now - lastInput) / 1000.0 < IDLE_S
             val p = parts
             if (p == null) { running = false; return }
             var draw = false
-            if (p.flicker > 0f && used) { clock += dt; time = clock.toFloat(); draw = true }
             if (p.roll > 0f) {
                 if (rollStart == 0L && used && now >= rollNext) { rollStart = now; rollDur = randMs(1600, 3200) }
                 if (rollStart != 0L) {
@@ -162,7 +152,7 @@ void main() {
             }
             if (draw) layer.requestRender()
             // Keep ticking while a roll may still start (used) or one is under way.
-            if (rollStart != 0L || (used && (p.roll > 0f || p.flicker > 0f))) {
+            if (rollStart != 0L || (used && p.roll > 0f)) {
                 Choreographer.getInstance().postFrameCallback(this)
             } else running = false
         }
@@ -185,7 +175,7 @@ void main() {
             GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, buf)
             GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER, tri.size * 4, data, GLES30.GL_STATIC_DRAW)
             prog = link()
-            for (u in listOf("uRes", "uDensity", "uTime", "uScanline", "uVignette", "uFlicker",
+            for (u in listOf("uRes", "uDensity", "uScanline", "uVignette",
                              "uRollTop", "uRollAlpha", "uRollColor"))
                 loc[u] = GLES30.glGetUniformLocation(prog, u)
         }
@@ -205,10 +195,8 @@ void main() {
             GLES30.glVertexAttribPointer(0, 2, GLES30.GL_FLOAT, false, 0, 0)
             GLES30.glUniform2f(loc["uRes"]!!, w.toFloat(), h.toFloat())
             GLES30.glUniform1f(loc["uDensity"]!!, density)
-            GLES30.glUniform1f(loc["uTime"]!!, time)
             GLES30.glUniform1f(loc["uScanline"]!!, p.scanline)
             GLES30.glUniform1f(loc["uVignette"]!!, p.vignette)
-            GLES30.glUniform1f(loc["uFlicker"]!!, p.flicker)
             GLES30.glUniform1f(loc["uRollTop"]!!, rollTop)
             GLES30.glUniform1f(loc["uRollAlpha"]!!, if (rollOn) p.roll * 0.9f else 0f)
             GLES30.glUniform3fv(loc["uRollColor"]!!, 1, p.rollColor, 0)
