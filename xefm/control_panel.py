@@ -21,6 +21,7 @@ answered. Every button and menu item runs what the key bound to it would.
 
 from __future__ import annotations
 
+import inspect
 import os
 import time
 from typing import TYPE_CHECKING, Any, NamedTuple
@@ -32,6 +33,8 @@ from puikit.widgets import Widget
 from xefm.i18n import core as _tr, ids as _ids
 from xefm.log_manager import getLogger
 from xefm import screen_layout
+
+_POPUP_TAKES_TOP = "top" in inspect.signature(Panel.popup_menu).parameters
 
 if TYPE_CHECKING:
     from xefm.app import XeFMApp
@@ -588,7 +591,13 @@ class ControlPanel:
             x, y = rect[0], rect[1] + rect[3]
         else:
             x, y = 0.5, layout(self.window.size_units[1]).content_top
-        self.panel.popup_menu(menu, x, y)
+        # The menu hangs from the menu row and never rises over it: a long
+        # one scrolls below the row (PuiKit's popup_menu top, newer than the
+        # floor, so passed only where it is taken).
+        if _POPUP_TAKES_TOP:
+            self.panel.popup_menu(menu, x, y, top=y)
+        else:
+            self.panel.popup_menu(menu, x, y)
         self.render()
         return True
 
