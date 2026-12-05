@@ -113,12 +113,14 @@ def test_the_keyboard_types_into_the_main_window(app, monkeypatch):
     panel.render()
     _tap_key(panel, "a")
     _tap_key(panel, "shift")
+    _tap_key(panel, "a")          # Shift-A: "A", and a binding of its own
+    _tap_key(panel, "shift")
     _tap_key(panel, "1")          # Shift-1 types "!"
     _tap_key(panel, "ctrl")
     _tap_key(panel, "c")          # a chord: no text
     _tap_key(panel, "backspace")
     assert [(e.key, e.char, e.modifiers) for e in sent] == [
-        ("a", "a", frozenset()), ("!", "!", frozenset()),
+        ("a", "a", frozenset()), ("a", "A", frozenset({"shift"})), ("!", "!", frozenset()),
         ("c", None, frozenset({"ctrl"})), ("backspace", None, frozenset())]
 
 

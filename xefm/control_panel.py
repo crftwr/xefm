@@ -1141,14 +1141,17 @@ class _ControlPanelView(Widget):
         if self.page_id == "composer" and not mods and not self.owner.ime_on:
             self._compose(kind, value, shift)
             return
+        # Shift goes with the key, as from a physical keyboard: Shift+A is
+        # "a" with Shift (a binding of its own), while a symbol's glyph has
+        # Shift in it already and char_key_event drops it (Shift+1 is "!").
+        held = mods | ({"shift"} if shift else set())
         if kind == "key":
-            event = Event(type=EventType.KEY, key=value,
-                          modifiers=mods | ({"shift"} if shift else set()))
+            event = Event(type=EventType.KEY, key=value, modifiers=held)
         elif mods and value.isalpha():
             # A chord (Ctrl+C): the letter as a key, with no text to insert.
-            event = Event(type=EventType.KEY, key=value.lower(), modifiers=mods)
+            event = Event(type=EventType.KEY, key=value.lower(), modifiers=held)
         else:
-            event = char_key_event(_glyph(value, shift), mods)
+            event = char_key_event(_glyph(value, shift), held)
         self.owner.type_key(event)
 
     def _compose(self, kind: str, value: str, shift: bool) -> None:
