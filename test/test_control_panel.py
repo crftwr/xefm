@@ -150,6 +150,37 @@ def test_the_keyboard_is_laid_out_like_a_physical_one(app):
     assert keys["left"][0] < keys["down"][0] < keys["right"][0]
 
 
+def test_a_double_tapped_modifier_stays_on_until_tapped_again(app, monkeypatch):
+    panel = _opened(app)
+    sent = []
+    monkeypatch.setattr(panel, "type_key", sent.append)
+    clock = {"now": 100.0}
+    monkeypatch.setattr(control_panel.time, "monotonic", lambda: clock["now"])
+    panel.view.page = control_panel.KEYBOARD_PAGE
+    panel.render()
+    _tap_key(panel, "ctrl")
+    clock["now"] += 0.2
+    _tap_key(panel, "ctrl")       # a double tap: locked
+    clock["now"] += 1
+    _tap_key(panel, "c")
+    _tap_key(panel, "v")          # still Ctrl
+    _tap_key(panel, "shift")      # a one-shot beside the lock
+    _tap_key(panel, "a")
+    _tap_key(panel, "a")
+    clock["now"] += 1
+    _tap_key(panel, "ctrl")       # released
+    _tap_key(panel, "a")
+    clock["now"] += 1
+    _tap_key(panel, "alt")
+    clock["now"] += 1
+    _tap_key(panel, "alt")        # a slow second tap only turns it off
+    _tap_key(panel, "a")
+    assert [(e.key, e.modifiers) for e in sent] == [
+        ("c", frozenset({"ctrl"})), ("v", frozenset({"ctrl"})),
+        ("a", frozenset({"ctrl", "shift"})), ("a", frozenset({"ctrl"})),
+        ("a", frozenset()), ("a", frozenset())]
+
+
 def test_the_keyboard_comes_up_while_the_main_window_takes_text(app, monkeypatch):
     import types as _types
     panel = _opened(app)
