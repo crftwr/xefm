@@ -90,6 +90,8 @@ class MainActivity : Activity() {
     /** Each Presentation's view (the control panel moves it while the keyboard is up). */
     private val presentationViews = mutableMapOf<Presentation, PocketView>()
     private val screens by lazy { ScreenLayout(this) }
+    /** A debug build's TEST_BANNER receiver (registered only there). */
+    private var testBannerReceiver: android.content.BroadcastReceiver? = null
     /** The display the activity was on at the last look (it can be moved). */
     private var lastDisplayId = android.view.Display.DEFAULT_DISPLAY
 
@@ -136,6 +138,7 @@ class MainActivity : Activity() {
             onBackInvokedDispatcher.registerOnBackInvokedCallback(
                 android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT) { sendBack() }
         }
+        listenForTestBanner()
         askForAllFilesAccess()
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
@@ -660,7 +663,30 @@ class MainActivity : Activity() {
         if (hasFocus) immersive()
     }
 
+    /** A debug build only: `adb shell am broadcast -a dev.xefm.pocket.TEST_BANNER
+     *  --es text "..."` puts a notice over every window (PocketView.testBanner)
+     *  while an automated test drives the device, so the person holding it
+     *  knows not to touch it; no text (or empty) takes it away. A release build
+     *  never registers it. android_app/test_banner.sh sends it. */
+    private fun listenForTestBanner() {
+        if ((applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) == 0) return
+        val receiver = object : android.content.BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                val text = intent.getStringExtra("text")?.takeIf { it.isNotEmpty() }
+                PocketView.testBanner = text
+                Log.w(TAG, "test banner: ${text ?: "(off)"}")
+            }
+        }
+        val filter = android.content.IntentFilter(TEST_BANNER)
+        // Exported: adb's shell sends it, from outside the app.
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED)
+        else registerReceiver(receiver, filter)
+        testBannerReceiver = receiver
+    }
+
     override fun onDestroy() {
+        testBannerReceiver?.let { unregisterReceiver(it) }
+        PocketView.testBanner = null
         py?.callAttr("quit")
         presentations.forEach { it.dismiss() }
         pyInput.shutdown()
@@ -669,6 +695,8 @@ class MainActivity : Activity() {
 
     companion object {
         const val TAG = "PocketMain"
+        /** The debug build's broadcast for the automated-test notice. */
+        const val TEST_BANNER = "dev.xefm.pocket.TEST_BANNER"
         /** How long (ms) the window the panel left keeps its picture: long
          *  enough for the view to have drawn in the other. */
         const val HANDOVER_MS = 300L

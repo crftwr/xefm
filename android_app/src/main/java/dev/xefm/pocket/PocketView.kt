@@ -223,7 +223,41 @@ class PocketView(context: Context, private val windowName: String) : SurfaceView
             else if (!again) return
         }
         applyTextShadow()
-        toSurface { drawColored(it) }
+        toSurface { drawColored(it); drawTestBanner(it) }
+    }
+
+    private val bannerFrame = Paint().apply {
+        color = BANNER_COLOR; style = Paint.Style.STROKE
+    }
+    private val bannerFill = Paint().apply { color = BANNER_COLOR; isAntiAlias = true }
+    private val bannerText = Paint().apply {
+        color = Color.BLACK; isAntiAlias = true; typeface = Typeface.DEFAULT_BOLD
+    }
+
+    /** testBanner, over the frame: an amber edge round the window and the
+     *  notice at its bottom centre, so a person sees at a glance that a test
+     *  is driving the app. Drawn on the UI layer, so it follows the view to
+     *  whichever window holds it. */
+    private fun drawTestBanner(canvas: Canvas) {
+        val label = testBanner ?: return
+        val d = density
+        val w = canvas.width.toFloat()
+        val h = canvas.height.toFloat()
+        val edge = 4f * d
+        bannerFrame.strokeWidth = edge
+        canvas.drawRect(edge / 2, edge / 2, w - edge / 2, h - edge / 2, bannerFrame)
+        bannerText.textSize = 15f * d
+        val padX = 14f * d
+        val bh = 28f * d
+        val bw = minOf(w - 2 * edge, bannerText.measureText(label) + 2 * padX)
+        val left = (w - bw) / 2
+        val top = h - edge - bh
+        canvas.drawRoundRect(left, top, left + bw, h - edge, 6f * d, 6f * d, bannerFill)
+        val fm = bannerText.fontMetrics
+        canvas.save()
+        canvas.clipRect(left, top, left + bw, h - edge)
+        canvas.drawText(label, left + padX, top + bh / 2 - (fm.ascent + fm.descent) / 2, bannerText)
+        canvas.restore()
     }
 
     private inline fun toSurface(draw: (Canvas) -> Unit) {
@@ -1151,6 +1185,19 @@ half4 main(float2 xy) {
         const val FX_LAYER = 2
         const val FG_LAYER = 3
         const val TAG = "PocketView"
+        private val BANNER_COLOR = Color.rgb(255, 176, 0)
+
+        /** A notice over every window while an automated test drives the app
+         *  (a debug build's TEST_BANNER broadcast, MainActivity); null for
+         *  none. Read on the draw thread. */
+        @Volatile var testBanner: String? = null
+            set(value) {
+                field = value
+                synchronized(views) {
+                    views.removeAll { it.get() == null }
+                    views.forEach { it.get()?.redraw() }
+                }
+            }
         /** Longest side an image is kept at; larger ones are decoded smaller. */
         private const val MAX_IMAGE_SIDE = 2048
 
