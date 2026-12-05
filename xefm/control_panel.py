@@ -175,22 +175,22 @@ ACTIVITY_PAGE = PAGE_SETS["files"].index("activity")
 #: right of 1, A a quarter right of Q, Z half right of A), Shift left of Z,
 #: the other modifiers at the bottom left and the arrows an inverted T at the
 #: bottom right. Every row is the same number of units wide, so a key sits
-#: over the one below it (↑ over ↓).
+#: over the one below it (↑ over ↓), and the right edges of Backspace, ``\``,
+#: Enter and → are the keyboard's.
 _KEYBOARD_ROWS: tuple[tuple[tuple[str, str, str, float], ...], ...] = (
-    (("Esc", "key", "escape", 1.5), ("Tab", "key", "tab", 1.5), ("", "gap", "", 0.75),
+    (("Esc", "key", "escape", 1.5), ("Tab", "key", "tab", 1.5), ("", "gap", "", 0.5),
      ("Home", "key", "home", 1.5), ("End", "key", "end", 1.5),
      ("PgUp", "key", "pageup", 1.5), ("PgDn", "key", "pagedown", 1.5),
-     ("", "gap", "", 0.75), ("Del", "key", "delete", 1.5), ("⌫", "key", "backspace", 2)),
-    (*((c, "char", c, 1) for c in "1234567890-=`"), ("", "gap", "", 1)),
-    (("", "gap", "", 0.5), *((c, "char", c, 1) for c in "qwertyuiop[]\\"),
-     ("", "gap", "", 0.5)),
+     ("", "gap", "", 0.5), ("Del", "key", "delete", 1.5), ("⌫", "key", "backspace", 2)),
+    (*((c, "char", c, 1) for c in "1234567890-=`"), ("", "gap", "", 0.5)),
+    (("", "gap", "", 0.5), *((c, "char", c, 1) for c in "qwertyuiop[]\\")),
     (("", "gap", "", 0.75), *((c, "char", c, 1) for c in "asdfghjkl;'"),
-     ("⏎", "key", "enter", 2.25)),
+     ("⏎", "key", "enter", 1.75)),
     (("⇧", "mod", "shift", 1.25), *((c, "char", c, 1) for c in "zxcvbnm,./"),
-     ("", "gap", "", 0.25), ("↑", "key", "up", 1.25), ("", "gap", "", 1.25)),
+     ("↑", "key", "up", 1.125), ("", "gap", "", 1.125)),
     (("あ", "ime", "", 1.25), ("Ctrl", "mod", "ctrl", 1.25), ("Alt", "mod", "alt", 1.25),
-     ("", "char", " ", 6.25), ("", "gap", "", 0.25), ("←", "key", "left", 1.25),
-     ("↓", "key", "down", 1.25), ("→", "key", "right", 1.25)),
+     ("", "char", " ", 6.375), ("←", "key", "left", 1.125),
+     ("↓", "key", "down", 1.125), ("→", "key", "right", 1.125)),
 )
 #: The height (units) of a keyboard row at most: on a tall screen the keys
 #: keep the shape of keys and sit at the bottom, under the thumbs.
@@ -1091,17 +1091,20 @@ class _ControlPanelView(Widget):
             row_h = KEY_ROW_HEIGHT
             top = bottom - len(rows) * row_h - gap * (len(rows) - 1)
         shift = "shift" in self.mods
+        # A base unit is about twice as tall as it is wide: the gap between
+        # two keys side by side is as long on screen as the one between rows.
+        hgap = gap * self._icon_aspect()
         for r, row in enumerate(rows):
             units = sum(k[3] for k in row)
             # A key of width k spans k units and the k - 1 gaps inside it, so
             # a key starts at the same x on every row of equal units.
-            unit_w = (w - gap * (units + 1)) / units
-            x = gap
+            unit_w = (w - hgap * (units + 1)) / units
+            x = hgap
             y = top + r * (row_h + gap)
             for cap, kind, value, width in row:
-                kw = unit_w * width + gap * (width - 1)
+                kw = unit_w * width + hgap * (width - 1)
                 if kind == "gap":
-                    x += kw + gap
+                    x += kw + hgap
                     continue
                 lit = (kind == "mod" and value in self.mods) or (kind == "ime" and self.owner.ime_on)
                 bg = theme.accent if lit else theme.button_secondary_bg
@@ -1119,7 +1122,7 @@ class _ControlPanelView(Widget):
                 tw = ctx.measure_text(label, style)
                 ctx.draw_text(x + max(0.0, (kw - tw) / 2), y + (row_h - 1) / 2, label, style)
                 self._hits.append((x, y, kw, row_h, ("keyboard", (kind, value))))
-                x += kw + gap
+                x += kw + hgap
 
     def _press_key(self, kind: str, value: str) -> None:
         """A key of the keyboard went down: into the main window, or into the

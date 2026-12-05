@@ -139,6 +139,9 @@ def test_the_keyboard_is_laid_out_like_a_physical_one(app):
         assert keys[lower][0] - keys[upper][0] == pytest.approx(key * step)
     for name in ("home", "end", "pageup", "pagedown", "delete"):
         assert keys[name][1] == keys["backspace"][1]
+    edge = keys["backspace"][0] + keys["backspace"][2]
+    for name in ("\\", "enter", "right"):
+        assert keys[name][0] + keys[name][2] == pytest.approx(edge)
     assert keys["ctrl"][0] < keys[" "][0] < keys["left"][0]
     assert keys["ctrl"][1] == keys["down"][1] > keys["up"][1]
     assert keys["up"][0] == pytest.approx(keys["down"][0])
