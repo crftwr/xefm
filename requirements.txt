@@ -25,7 +25,13 @@
 # PuiKit is XeFM's UI/rendering framework (the TUI/GUI backend layer), published
 # on PyPI as of 1.0. For co-development against a local checkout, ``make venv``
 # additionally installs it editable from ../puikit, which overrides this pin.
-# 1.42.0 is the floor for DrawContext.draw_block (puikit#266), which the file
+# 1.43.0 is the floor for Backend.set_foreground and Backend.set_scene_budget
+# (puikit#270-#279): a theme's foreground_animation is a scene drawn in front of
+# the panes, and animation_budget / foreground_animation_budget give each scene
+# its share of the GPU. Hard: XeFM calls both unguarded when it applies a theme.
+# It also brings the post effect looking the same on every backend (macOS's
+# Core Image look, flicker drawn nowhere) and 60 Hz web and Android ticks.
+# 1.42.0 was the floor before for DrawContext.draw_block (puikit#266), which the file
 # pane draws its rows with, and for the frames XeFM Pocket's view now reads
 # (pieces the page keeps, puikit#265). Hard: on 1.41.0 the file pane would raise
 # AttributeError. It also brings shader backgrounds rendered at a scale measured
@@ -396,7 +402,7 @@
 # itself from under a covering confirm box -- issue #333), and
 # ``MenuBar.open_menu`` / ``open_menu_mnemonic`` (keyboard menu activation --
 # issue #304).
-puikit>=1.42.0
+puikit>=1.43.0
 pygments
 boto3
 watchdog
