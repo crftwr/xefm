@@ -25,7 +25,14 @@
 # PuiKit is XeFM's UI/rendering framework (the TUI/GUI backend layer), published
 # on PyPI as of 1.0. For co-development against a local checkout, ``make venv``
 # additionally installs it editable from ../puikit, which overrides this pin.
-# 1.43.0 is the floor for Backend.set_foreground and Backend.set_scene_budget
+# 1.43.1 is the floor for fixes XeFM's own screens show (puikit#280-#284): on
+# a terminal an odd number of columns wide, a centered picker (screens list,
+# command palette) left its search field in pieces - "abcde" typed showed
+# "[ c e" - and on macOS the Crystal theme's background never appeared. Soft:
+# nothing raises on 1.43.0, it draws wrong. It also makes live resizing on
+# macOS smoother and fixes a flow text run with a line break failing to paint
+# on Windows.
+# 1.43.0 was the floor before for Backend.set_foreground and Backend.set_scene_budget
 # (puikit#270-#279): a theme's foreground_animation is a scene drawn in front of
 # the panes, and animation_budget / foreground_animation_budget give each scene
 # its share of the GPU. Hard: XeFM calls both unguarded when it applies a theme.
@@ -402,7 +409,7 @@
 # itself from under a covering confirm box -- issue #333), and
 # ``MenuBar.open_menu`` / ``open_menu_mnemonic`` (keyboard menu activation --
 # issue #304).
-puikit>=1.43.0
+puikit>=1.43.1
 pygments
 boto3
 watchdog
