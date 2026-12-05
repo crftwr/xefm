@@ -685,8 +685,8 @@
 "help.choose_screens" = "Welcher Bildschirm die Dateien zeigt, auf einem Gerät mit zwei Bildschirmen (Menü Ansicht)"
 "help.help" = "Diese Hilfe zeigen"
 "help.quit" = "XeFM beenden"
-"filer.control_panel_prev_page" = "Vorherige Seite des Bedienfelds anzeigen"
-"filer.control_panel_next_page" = "Nächste Seite des Bedienfelds anzeigen"
+"common.control_panel_prev_page" = "Vorherige Seite des Bedienfelds anzeigen"
+"common.control_panel_next_page" = "Nächste Seite des Bedienfelds anzeigen"
 
 [label]
 "help.version" = "Version {version}"

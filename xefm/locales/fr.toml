@@ -685,8 +685,8 @@
 "help.choose_screens" = "L'écran qui affiche les fichiers, sur un appareil à deux écrans (menu Présentation)"
 "help.help" = "Afficher cette aide"
 "help.quit" = "Quitter XeFM"
-"filer.control_panel_prev_page" = "Afficher la page précédente du panneau de commande"
-"filer.control_panel_next_page" = "Afficher la page suivante du panneau de commande"
+"common.control_panel_prev_page" = "Afficher la page précédente du panneau de commande"
+"common.control_panel_next_page" = "Afficher la page suivante du panneau de commande"
 
 [label]
 "help.version" = "Version {version}"

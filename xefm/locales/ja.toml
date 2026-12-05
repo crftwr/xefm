@@ -705,8 +705,8 @@
 "help.choose_screens" = "2 画面の端末で、ファイル一覧をどちらの画面に出すか（表示メニュー）"
 "help.help" = "このヘルプを表示"
 "help.quit" = "XeFM を終了"
-"filer.control_panel_prev_page" = "操作パネルの前のページを表示"
-"filer.control_panel_next_page" = "操作パネルの次のページを表示"
+"common.control_panel_prev_page" = "操作パネルの前のページを表示"
+"common.control_panel_next_page" = "操作パネルの次のページを表示"
 
 [label]
 "help.version" = "バージョン {version}"

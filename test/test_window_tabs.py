@@ -778,6 +778,32 @@ def test_a_session_takes_the_window_tab_keys_from_its_program():
     assert not no_program_receives(key("t", "ctrl"))  # Ctrl-T stays the shell's
 
 
+def test_a_gamepads_own_buttons_are_keys_no_program_receives():
+    # A terminal has no encoding for L1 / L2 or a combination held with a
+    # gamepad modifier, so a session takes them for the window's tabs and
+    # the control panel's pages; what PuiKit made keyboard keys of (the
+    # D-pad's arrows, confirm) still goes to the program.
+    from xefm.terminal import no_program_receives
+    key = lambda k, *mods: Event(type=EventType.KEY, key=k, modifiers=frozenset(mods))
+    for button in ("l1", "r1", "l2", "r2", "north", "start"):
+        assert no_program_receives(key(button))
+    assert no_program_receives(key("dpad_left", "l1"))
+    assert not no_program_receives(key("left"))
+    assert not no_program_receives(key("confirm"))
+
+
+def test_the_control_panels_pages_turn_from_a_session(monkeypatch):
+    # L2 / R2 are common actions a surface runs for the app.
+    from xefm import surface_actions
+    from xefm.config import KeyBindings
+    from xefm.keymap_presets import table
+    assert {"control_panel_prev_page", "control_panel_next_page"} <= surface_actions.APP_WIDE
+    keys = KeyBindings(table(None))
+    l2 = Event(type=EventType.KEY, key="l2", modifiers=frozenset())
+    for context in ("terminal", "agent_chat"):
+        assert keys.find_action_for_event(l2, context=context) == "control_panel_prev_page"
+
+
 def test_next_screen_walks_every_tab(monkeypatch):
     app = _app(monkeypatch)
     app.new_shell()

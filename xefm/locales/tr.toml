@@ -685,8 +685,8 @@
 "help.choose_screens" = "İki ekranlı bir cihazda dosyaların gösterildiği ekran (Görünüm menüsü)"
 "help.help" = "Bu yardımı göster"
 "help.quit" = "XeFM’den çık"
-"filer.control_panel_prev_page" = "Kontrol panelinin önceki sayfasını göster"
-"filer.control_panel_next_page" = "Kontrol panelinin sonraki sayfasını göster"
+"common.control_panel_prev_page" = "Kontrol panelinin önceki sayfasını göster"
+"common.control_panel_next_page" = "Kontrol panelinin sonraki sayfasını göster"
 
 [label]
 "help.version" = "Sürüm {version}"

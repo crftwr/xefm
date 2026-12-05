@@ -15516,6 +15516,8 @@ class XeFMApp:
         "move_screen_left": lambda self: self._has_screens(),
         "move_screen_right": lambda self: self._has_screens(),
         "new_shell": lambda self: not in_terminal(),
+        "control_panel_prev_page": lambda self: self.__dict__.get("_control_panel") is not None,
+        "control_panel_next_page": lambda self: self.__dict__.get("_control_panel") is not None,
     }
 
     def _help_entries(self, entries):

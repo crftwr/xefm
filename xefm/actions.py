@@ -593,9 +593,10 @@ _FILER_ACTIONS = [
     # and nothing else uses.
     _a("jobs", FILER),
     # The control panel's pages (CONTROL_PANEL, #1059): a gamepad's L2 / R2
-    # (xefm.keymaps.gamepad); no keyboard key.
-    _a("control_panel_prev_page", FILER, default_keys=()),
-    _a("control_panel_next_page", FILER, default_keys=()),
+    # (xefm.keymaps.gamepad); no keyboard key. Common: the panel is beside
+    # a viewer or a session's screen too (xefm.surface_actions).
+    _a("control_panel_prev_page", COMMON, default_keys=()),
+    _a("control_panel_next_page", COMMON, default_keys=()),
     # Similar-file scans (#571), run by similar-files as their own process.
     # Unbound: the Tools menu and the palette reach it.
     _a("find_similar", FILER,

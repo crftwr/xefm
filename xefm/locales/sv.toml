@@ -685,8 +685,8 @@
 "help.choose_screens" = "Vilken skärm som visar filerna, på en enhet med två skärmar (Visa-menyn)"
 "help.help" = "Visa denna hjälp"
 "help.quit" = "Avsluta XeFM"
-"filer.control_panel_prev_page" = "Visa kontrollpanelens föregående sida"
-"filer.control_panel_next_page" = "Visa kontrollpanelens nästa sida"
+"common.control_panel_prev_page" = "Visa kontrollpanelens föregående sida"
+"common.control_panel_next_page" = "Visa kontrollpanelens nästa sida"
 
 [label]
 "help.version" = "Version {version}"
