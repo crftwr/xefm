@@ -2363,10 +2363,8 @@ class XeFMApp:
         # The menu's Quit item shows, and answers to, the keymap's key for it.
         self.panel.set_quit_handler(self._on_quit_request, self._quit_shortcut())
         # Android ends a backgrounded app without a quit request, so save as
-        # it goes to the background too. PuiKit before 1.44 has no such call.
-        set_background_handler = getattr(self.panel, "set_background_handler", None)
-        if set_background_handler is not None:
-            set_background_handler(self._on_background)
+        # it goes to the background too.
+        self.panel.set_background_handler(self._on_background)
         # The file clipboard (#577): XeFM's own, with the OS one as a bridge
         # where the backend has it (macOS / Windows desktop).
         self.clipboard = FileClipboard(self.panel)
