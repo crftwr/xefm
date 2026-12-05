@@ -54,7 +54,18 @@ Approval answers through the same dialog: `_agent_chat_ask` records
 `on_result`. Hosts reads `~/.ssh/config` (`SSHConfigParser`) and opens
 `XeFMApp.open_ssh_session(host)`; tmux buttons send Ctrl-B and a key; SSH Key
 runs `ssh-keygen` when there is no key. The keyboard's IME key calls
-`backend.set_soft_keyboard()` (PuiKit, guarded).
+`backend.set_soft_keyboard()` (PuiKit, guarded). While `ime_on`, both typing
+pages draw the focused field and `_IME_ROWS` (the IME key plus the keyboard's
+top row, at most `IME_ROW_HEIGHT`, at the top where a pinned keyboard does not
+cover it) instead of the full keyboard, and the Composer's keys go to the main
+window like the Keyboard page's - the platform keyboard types there, not into
+the composer. `ime_on` is XeFM's own record: a keyboard dismissed by the
+platform (Back, Gboard's hide key) is not reported yet, so the row stays until
+**あ** is tapped or the field stops taking text. Put away, `ime_closing` keeps
+the row drawn until the next RESIZE (the panel getting back the rows the
+keyboard covered) or `IME_CLOSE_WAIT`: drawn at once, the whole keyboard showed
+squeezed into the rows left for a moment. A pinned keyboard reports no rows, so
+there the wait runs out.
 
 A screen or a physical keyboard coming or going is a RESIZE from PuiKit:
 `render()` moves the window (`_relocate`: its platform options updated) when `single_touch_screen()` changed or, on a

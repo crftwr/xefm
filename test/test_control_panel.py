@@ -332,6 +332,67 @@ def test_sym_types_the_punctuation_shift_does_not_reach(app, monkeypatch):
     assert sent[-1].char == "|"
 
 
+def _keyboard_values(view):
+    return {h[4][1][1] for h in view._hits if h[4][0] == "keyboard"}
+
+
+def test_the_platform_keyboard_puts_ours_away_but_for_one_row(app, monkeypatch):
+    from puikit import Event, EventType
+    panel = _opened(app)
+    shown = []
+    monkeypatch.setattr(app.backend, "set_soft_keyboard", shown.append, raising=False)
+    sent = []
+    monkeypatch.setattr(panel, "type_key", sent.append)
+    panel.view.page = control_panel.KEYBOARD_PAGE
+    panel.render()
+    assert "a" in _keyboard_values(panel.view)
+    _tap_key(panel, "")                          # the IME key
+    panel.render()
+    assert shown == [True]
+    assert _keyboard_values(panel.view) == {"", "escape", "tab", "ctrl", "alt",
+                                            "left", "down", "up", "right"}
+    _tap_key(panel, "escape")                    # what the platform's lacks
+    assert sent[-1].key == "escape"
+    _tap_key(panel, "")                          # and back
+    panel.render()
+    assert shown == [True, False]
+    # Not the whole keyboard squeezed into the rows the platform's covered:
+    # the row stays until the window has them back.
+    assert "a" not in _keyboard_values(panel.view)
+    panel._on_event(Event(type=EventType.RESIZE))
+    assert "a" in _keyboard_values(panel.view)
+
+
+def test_the_row_outlasts_the_platform_keyboard_only_so_long(app, monkeypatch):
+    panel = _opened(app)
+    later = []
+    monkeypatch.setattr(app.panel, "call_later", lambda delay, fn: later.append(fn) or (lambda: None))
+    monkeypatch.setattr(app.backend, "set_soft_keyboard", lambda visible: None, raising=False)
+    panel.view.page = control_panel.KEYBOARD_PAGE
+    panel.toggle_ime()
+    panel.toggle_ime()
+    panel.render()
+    assert "a" not in _keyboard_values(panel.view)
+    later[-1]()                                  # no RESIZE came (one screen)
+    assert "a" in _keyboard_values(panel.view)
+
+
+def test_with_the_platform_keyboard_the_composer_types_into_the_terminal(app, monkeypatch):
+    panel = _opened(app)
+    view = panel.view
+    monkeypatch.setattr(panel, "screen_kind", lambda: "terminal")
+    monkeypatch.setattr(view, "_screen_key", lambda: "term-1")
+    monkeypatch.setattr(app.backend, "set_soft_keyboard", lambda visible: None, raising=False)
+    sent = []
+    monkeypatch.setattr(panel, "type_key", sent.append)
+    view.show("composer")
+    panel.render()
+    _tap_key(panel, "")
+    panel.render()
+    _tap_key(panel, "up")
+    assert sent[-1].key == "up" and view.composer == ""
+
+
 def test_an_agents_question_is_answered_from_the_approval_page(app, monkeypatch):
     panel = _opened(app)
     view = panel.view

@@ -244,6 +244,21 @@ display there, where nothing takes keys, so `onShown` has `MainActivity`
 `moveTaskToFront` itself (`REORDER_TASKS`); after that a tap on the panel does
 not take the keys away from the panes.
 
+**The platform keyboard on the panel's screen.** It opens on the display that
+holds the focus, which a Presentation cannot take, so while it is up the
+panel's view moves into `ImeHostActivity` (a `SurfaceActivity`) on that screen
+(`MainActivity.setSoftKeyboard`). Moving it flashed, as recorded on the
+Retroid with `screenrecord` frame by frame: Android's new-task transition drew a
+white frame, and a SurfaceView gets a new surface in its new window, blank
+until it draws - the launcher showed through. So `ImeHostActivity` is
+transparent with no starting window or animation (the `ImeHost` theme,
+launched without `FLAG_ACTIVITY_NO_ANIMATION`), and each move hands over: the
+window the view leaves gets a picture of it (`PocketView.snapshot`, the last
+frame drawn into a bitmap) over the view, the view moves once that picture is
+on screen (a frame-commit callback), and that window is hidden or closed
+`HANDOVER_MS` later. `PixelCopy` of the view does not do for the picture: the
+UI is drawn into a child layer, not the view's own surface.
+
 **XeFM's control panel follows.** It moves (`ControlPanel._relocate`:
 `update_platform_options`, then folded or not) when the screens in use change
 (`control_panel.touch_screens`, touch devices only) - the same two in the

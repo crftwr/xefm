@@ -72,7 +72,10 @@ stops; over a text field it shows what the field holds. **Shift**, **Ctrl**,
 **Alt** and **Sym** apply to the next key only: **Sym** turns the letter keys
 into the punctuation a shell needs (`|`, `~`, `{`, `}`, `[`, `]`, ...). **あ**
 brings up the system's own keyboard, for kana-kanji conversion and other input
-methods; tap it again to put it away.
+methods. While it is up, XeFM's keyboard shrinks to one row of the keys it
+seldom has - **Esc**, **Tab**, **Ctrl**, **Alt** and the arrows - beside **あ**;
+tap **あ** again to put the system's keyboard away and bring XeFM's back. On the
+**Compose** page the system's keyboard types straight into the terminal.
 
 A terminal: **Keyboard** first, then **Compose** - build a command on the
 keyboard and **Send** it whole (↑ and ↓ bring back the ones sent before) -

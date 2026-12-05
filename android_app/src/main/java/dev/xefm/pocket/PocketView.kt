@@ -415,6 +415,26 @@ half4 main(float2 xy) {
             android.graphics.ColorMatrixColorFilter(colorMatrix(e)))
     }
 
+    /** What the view shows now, drawn into a bitmap - to stand in for it
+     *  while it moves to another window, whose new surface is blank until it
+     *  has drawn again - to `done` on the main thread; null when there is
+     *  nothing to draw or drawing failed. */
+    fun snapshot(done: (Bitmap?) -> Unit) {
+        val w = width
+        val h = height
+        val main = android.os.Handler(android.os.Looper.getMainLooper())
+        if (w <= 0 || h <= 0 || !ready) { done(null); return }
+        drawHandler.post {
+            val bmp = if (frame == null) null else try {
+                Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { drawColored(Canvas(it)) }
+            } catch (e: Exception) {
+                Log.w(TAG, "snapshot failed: $e")
+                null
+            }
+            main.post { done(bmp) }
+        }
+    }
+
     /** drawFrame, through the colour effect when there is one. */
     private fun drawColored(canvas: Canvas) {
         val e = colorEffect ?: run { drawFrame(canvas); return }

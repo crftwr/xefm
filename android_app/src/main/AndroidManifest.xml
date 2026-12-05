@@ -27,6 +27,13 @@
             android:excludeFromRecents="true"
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|navigation|uiMode|fontScale|fontWeightAdjustment|layoutDirection|locale|touchscreen|colorMode|grammaticalGender" />
+        <!-- Hosts the platform keyboard on the control panel's screen:
+             transparent, so nothing flashes as it comes up (SurfaceActivity.kt). -->
+        <activity android:name=".ImeHostActivity" android:exported="false"
+            android:taskAffinity="dev.xefm.pocket.surface"
+            android:excludeFromRecents="true"
+            android:theme="@style/ImeHost"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|navigation|uiMode|fontScale|fontWeightAdjustment|layoutDirection|locale|touchscreen|colorMode|grammaticalGender" />
         <service android:name=".WorkService" android:exported="false"
             android:foregroundServiceType="dataSync" />
         <provider android:name=".PocketProvider"
