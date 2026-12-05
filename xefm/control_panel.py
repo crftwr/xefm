@@ -13,9 +13,10 @@ one - and ``True`` / ``False`` force it.
 
 Along its top, the window's tabs (the file manager and each session) choose
 what the main window shows; under them, the pages for what is on screen -
-the file manager's, a terminal's, an agent's - swiped or tapped. Every button
-runs a named action through the app's dispatch, exactly as a key bound to it
-would.
+the file manager's, a terminal's, an agent's - swiped or tapped. The file
+manager's Menu page is the menu bar laid out for a finger: its menus as a
+grid, each opening its pulldown here. Every button and menu item runs what
+the key bound to it would.
 """
 
 from __future__ import annotations
@@ -97,8 +98,7 @@ def touch_screens(backend: Any) -> tuple:
 #: Each page's tab label ID. The IDs are marked with ``ids`` so the catalog
 #: checks see them.
 PAGE_LABELS = {
-    "navigation": _ids.label("control_panel.page.navigation"),
-    "operations": _ids.label("control_panel.page.operations"),
+    "menu": _ids.label("control_panel.page.menu"),
     "activity": _ids.label("control_panel.page.activity"),
     "keyboard": _ids.label("control_panel.page.keyboard"),
     "composer": _ids.label("control_panel.page.composer"),
@@ -108,7 +108,7 @@ PAGE_LABELS = {
 
 #: The pages for what is on the main screen (concept section 6).
 PAGE_SETS = {
-    "files": ("navigation", "operations", "activity", "keyboard"),
+    "files": ("menu", "activity", "keyboard"),
     "terminal": ("keyboard", "composer", "hosts", "activity"),
     "agent": ("approval", "keyboard", "activity"),
 }
@@ -116,51 +116,15 @@ PAGE_SETS = {
 #: Pages a finger types on: the panel never switches away from them by itself.
 TYPING_PAGES = ("keyboard", "composer")
 
-#: Button pages: rows of (button label ID, action). A label given as a pair is
-#: (left pane active, right pane active) - the copy bar points the way a copy
-#: goes.
-BUTTON_PAGES: dict[str, tuple] = {
-    "navigation": (
-        (
-            (_ids.button("control_panel.up"), "cursor_up"),
-            (_ids.button("control_panel.open"), "open_item"),
-            (_ids.button("control_panel.select"), "toggle_select_down"),
-        ),
-        (
-            (_ids.button("control_panel.down"), "cursor_down"),
-            (_ids.button("control_panel.parent"), "go_parent"),
-            (_ids.button("control_panel.switch"), "switch_pane"),
-        ),
-        (
-            (_ids.button("control_panel.back"), "go_back"),
-            ((_ids.button("control_panel.copy_right"), _ids.button("control_panel.copy_left")),
-             "copy_files"),
-            (_ids.button("control_panel.forward"), "go_forward"),
-        ),
-    ),
-    "operations": (
-        (
-            (_ids.button("control_panel.copy"), "copy_files"),
-            (_ids.button("control_panel.move"), "move_files"),
-            (_ids.button("control_panel.rename"), "rename"),
-        ),
-        (
-            (_ids.button("control_panel.delete"), "delete_files"),
-            (_ids.button("control_panel.new_folder"), "create_directory"),
-            (_ids.button("control_panel.view"), "view_file"),
-        ),
-        (
-            (_ids.button("control_panel.edit"), "edit_file"),
-            (_ids.button("control_panel.terminal"), "subshell"),
-            (_ids.button("control_panel.jobs"), "jobs"),
-        ),
-    ),
-}
-
-#: Compatibility with the file manager's page order (tests, the docs).
-PAGES = tuple((page, PAGE_LABELS[page], BUTTON_PAGES.get(page, ())) for page in PAGE_SETS["files"])
+#: The file manager's page order, by index (tests, the docs).
+MENU_PAGE = PAGE_SETS["files"].index("menu")
 KEYBOARD_PAGE = PAGE_SETS["files"].index("keyboard")
 ACTIVITY_PAGE = PAGE_SETS["files"].index("activity")
+
+#: The Menu page's grid: at most this many menus across.
+MENU_COLUMNS = 4
+#: Below this width (units: a phone held upright) the grid is three across.
+MENU_NARROW = 32.0
 
 #: The keyboard (concept section 7): XeFM's own, typing into whatever holds
 #: focus in the main window. Each key is (cap, kind, value, width): kind
@@ -234,17 +198,15 @@ _TMUX = (
 #: Apache-2.0, fetched by tools/fetch_control_panel_icons.py), by what the
 #: button runs - an action, or one of the panel's own kinds.
 ICONS = {
-    "cursor_up": "arrow_upward", "cursor_down": "arrow_downward",
-    "open_item": "folder_open", "toggle_select_down": "check_box",
-    "go_parent": "drive_folder_upload", "switch_pane": "swap_horiz",
-    "go_back": "arrow_back", "go_forward": "arrow_forward",
     "copy_files": "content_copy", "move_files": "drive_file_move",
-    "rename": "drive_file_rename_outline", "delete_files": "delete",
-    "create_directory": "create_new_folder", "view_file": "visibility",
-    "edit_file": "edit", "subshell": "terminal", "jobs": "hourglass_empty",
-    "command_palette": "apps",
+    "subshell": "terminal", "command_palette": "apps",
     None: "expand_less",   # the folded panel's More
     ("host", None): "dns", ("ssh_key", None): "key",
+    # The menu bar's menus, by their [menu] ID (the Menu page's grid).
+    ("menu", "file"): "folder_open", ("menu", "edit"): "edit",
+    ("menu", "go"): "explore", ("menu", "select"): "check_box",
+    ("menu", "view"): "visibility", ("menu", "tools"): "build",
+    ("menu", "help"): "help_outline",
 }
 _ICON_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "control_panel")
 #: Tinted icons, by (name, color): the PNGs are black on transparent, and an
@@ -529,6 +491,8 @@ class ControlPanel:
         Activity page, an agent's question to the Approval page - never while
         a finger is typing, and each only once, so the user can leave it."""
         view = self.view
+        if self.menu_open:
+            return   # not from under an open menu: it would cover the new page
         typing = view.page_id in TYPING_PAGES or view.page_before_text is not None
         jobs = len(self.app.tasks.background_tasks())
         if jobs > self._jobs_seen and not typing and "activity" in view.pages:
@@ -725,12 +689,71 @@ class ControlPanel:
         self.app._menu(action)
         self.render()
 
+    # --- the menu bar, as the Menu page -------------------------------------
+
+    @property
+    def menu_open(self) -> bool:
+        """A menu is open on this window (the only layer it ever holds)."""
+        return self.panel is not None and self.panel.has_layers
+
+    def menus(self) -> list:
+        """The menu bar's menus (File, Edit, ...), the live bar: what a
+        config reload rebuilds, the items' ``when`` evaluated as they open."""
+        bar = getattr(self.app.menu_bar, "menu", None)
+        return [item for item in getattr(bar, "items", ()) if getattr(item, "submenu", None) is not None]
+
+    def open_menu(self, index: int | None = None,
+                  rect: tuple[float, float, float, float] | None = None) -> bool:
+        """Open a menu on this window: menu ``index``'s pulldown under its
+        button ``rect`` (a tap on the Menu page), or with ``index`` None the
+        whole bar as one menu - the menus as its rows, each opening to the
+        side - which a gamepad walks with the D-pad (the ``menu`` action).
+        False when the panel is not there to hold it."""
+        if self.panel is None or self.window is None or self.window.closed:
+            return False
+        if self.menu_open:
+            return True
+        menus = self.menus()
+        if index is None:
+            from puikit import Menu
+            menu = Menu(*menus)
+        elif 0 <= index < len(menus):
+            menu = menus[index].submenu
+        else:
+            return False
+        if self.compact or self.hidden:
+            self.set_expanded(True)
+        self.view.show("menu")
+        self.render()   # the page under the menu, before the menu covers it
+        if rect is not None:
+            x, y = rect[0], rect[1] + rect[3]
+        else:
+            x, y = 0.5, CONTENT_TOP
+        self.panel.popup_menu(menu, x, y)
+        self.render()
+        return True
+
+    def menu_key(self, event) -> None:
+        """A key that reached the main window while a menu is open here: the
+        menu takes it, as the keyboard - or a gamepad, whose buttons arrive
+        as keys there - drives a menu on the main window. The platform's Back
+        closes it as Escape does."""
+        if event.key == "back" and not event.modifiers:
+            from puikit.event import Event
+            event = Event(type=EventType.KEY, key="escape")
+        self.panel.dispatch_event(event)
+        self.app.panel.render()   # an item ran: the main window follows, then this one
+
     def _on_event(self, event) -> None:
         if event.type is EventType.RESIZE:
             self._end_ime_closing()
             self._fit()
+        had_menu = self.menu_open
         self.panel.dispatch_event(event)
-        self.render()
+        if had_menu and not self.menu_open:
+            self.app.panel.render()   # an item ran: the main window follows, then this one
+        else:
+            self.render()
 
     def _on_close(self) -> None:
         if self._on_alert in self.app.log_alert_hooks:
@@ -824,10 +847,8 @@ class _ControlPanelView(Widget):
         page_id = self.page_id
         top = CONTENT_TOP
         bottom = h - 1.0
-        if page_id == "navigation":
-            top = self._draw_pane_info(ctx, w, top)
-        if page_id in BUTTON_PAGES:
-            self._draw_buttons(ctx, self._rows(page_id), w, top, bottom)
+        if page_id == "menu":
+            self._draw_menu_grid(ctx, w, top, bottom)
         elif page_id in TYPING_PAGES and (self.owner.ime_on or self.owner.ime_closing):
             # The platform's keyboard types into the main window, the
             # Composer's page included: the field shown is the one it fills.
@@ -851,13 +872,6 @@ class _ControlPanelView(Widget):
         elif page_id == "approval":
             self._draw_approval(ctx, w, top, bottom)
         self._draw_dots(ctx, w, h)
-
-    def _rows(self, page_id: str) -> tuple:
-        """A button page's rows, a copy bar pointing the way a copy goes."""
-        right = self.owner.app.pm.active_pane == "right"
-        return tuple(tuple(((label[1] if right else label[0]) if isinstance(label, tuple) else label,
-                            action) for label, action in row)
-                     for row in BUTTON_PAGES[page_id])
 
     def _draw_compact(self, ctx, w: float, h: float) -> None:
         """The folded panel: the buttons used most and More, in one row."""
@@ -940,33 +954,33 @@ class _ControlPanelView(Widget):
                 ctx.fill_rect(x + 0.5, y + 1.0, tab_w - 1.0, 0.15, Style(bg=theme.accent))
             self._hits.append((*rect, ("page", i)))
 
-    def _draw_pane_info(self, ctx, w: float, top: float) -> float:
-        """One column per pane, as the panes stand above: where it is, what is
-        under its cursor, how much is selected."""
-        app = self.owner.app
+    def _draw_menu_grid(self, ctx, w: float, top: float, bottom: float) -> None:
+        """The Menu page: the menu bar's menus as a grid of buttons, each
+        opening its pulldown under it (``("menu", index)``)."""
+        from xefm.i18n import ident
+        menus = self.owner.menus()
+        if not menus:
+            return
         theme = ctx.theme
-        col_w = w / 2
-        for i, side in enumerate(("left", "right")):
-            if self._pressed == (i * col_w, top, col_w, 3.0):
-                ctx.round_rect(i * col_w + 0.2, top, col_w - 0.4, 3.0,
-                               Style(bg=_pressed_face(theme, _surface(theme))), radius=CHIP_RADIUS, hints={"fill": True})
-            pane = app.pane(side)
-            active = app.pm.active_pane == side
-            x = i * col_w + 0.5
-            avail = col_w - 1.0
-            path_style = Style(fg=theme.accent if active else theme.muted_text,
-                               attr=TextAttribute.BOLD if active else TextAttribute.NORMAL)
-            ctx.draw_text(x, top, _elide_start(ctx, str(pane["path"]), avail, path_style), path_style)
-            files = pane["files"]
-            name = _entry_name(files[pane["focused_index"]]) if files else ""
-            ctx.draw_text(x, top + 1, _elide_start(ctx, name, avail, Style(fg=theme.text)),
-                          Style(fg=theme.text))
-            selected = len(pane["selected_files"])
-            if selected:
-                text = _tr.label("control_panel.selected", count=selected)
-                ctx.draw_text(x, top + 2, text, Style(fg=theme.muted_text))
-            self._hits.append((i * col_w, top, col_w, 3.0, ("pane", side)))
-        return top + 3.2
+        gap = 0.5
+        cols = min(len(menus), MENU_COLUMNS if w >= MENU_NARROW else MENU_COLUMNS - 1)
+        rows = -(-len(menus) // cols)
+        bw = (w - gap * (cols + 1)) / cols
+        bh = max(1.5, (bottom - top - gap * (rows - 1)) / rows)
+        style = Style(fg=theme.button_text, attr=TextAttribute.BOLD)
+        faces = [(item.label, self._icon("menu", ident(item.label), theme.button_text))
+                 for item in menus]
+        bare = any(icon is not None and not self._fits_beside(ctx, bw, bh, label, style)
+                   for label, icon in faces)
+        for i, (label, icon) in enumerate(faces):
+            x = gap + (i % cols) * (bw + gap)
+            y = top + (i // cols) * (bh + gap)
+            bg = theme.button_bg
+            if self._pressed == (x, y, bw, bh):
+                bg = _pressed_face(theme, bg)
+            ctx.round_rect(x, y, bw, bh, Style(bg=bg), radius=BUTTON_RADIUS, hints={"fill": True})
+            self._draw_face(ctx, x, y, bw, bh, label, style, icon, bare=bare)
+            self._hits.append((x, y, bw, bh, ("menu", i)))
 
     def _draw_buttons(self, ctx, rows, w: float, top: float, bottom: float,
                       kind: str = "action") -> None:
@@ -1005,7 +1019,10 @@ class _ControlPanelView(Widget):
         caps = getattr(self.owner.app.backend, "capabilities", None)
         if caps is None or not caps.supports("images"):
             return None
-        name = ICONS.get(value) if kind == "action" else ICONS.get((kind, None))
+        if kind == "action":
+            name = ICONS.get(value)
+        else:
+            name = ICONS.get((kind, value if kind == "menu" else None))
         return tinted_icon(name, color) if name else None
 
     def _icon_aspect(self) -> float:
@@ -1368,9 +1385,9 @@ class _ControlPanelView(Widget):
             owner.show_screen(value)
         elif kind == "new_session":
             owner.run("new_shell")
-        elif kind == "pane":
-            if owner.app.pm.active_pane != value:
-                owner.run("switch_pane")
+        elif kind == "menu":
+            rect = next((h[:4] for h in self._hits if h[4] == what), None)
+            owner.open_menu(value, rect)
         elif kind == "action":
             owner.run(value)
         elif kind == "host":
@@ -1410,12 +1427,6 @@ def _pressed_face(theme, color):
     the change has to show around the finger."""
     text = theme.text
     return tuple(round(c + (t - c) * 0.25) for c, t in zip(color[:3], text[:3]))
-
-
-def _entry_name(path) -> str:
-    """The last component of a listing entry (a path or a URI string)."""
-    text = str(path).rstrip("/\\")
-    return text.rsplit("/", 1)[-1].rsplit("\\", 1)[-1] or str(path)
 
 
 def _elide_start(ctx, text: str, avail: float, style: Style) -> str:

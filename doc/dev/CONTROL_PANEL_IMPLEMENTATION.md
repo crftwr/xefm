@@ -30,7 +30,8 @@ refusal) is a logged warning and no panel.
 Buttons carry Material Icons (round, Apache-2.0) from
 `xefm/assets/control_panel/`, fetched by `tools/fetch_control_panel_icons.py`
 and committed: 96 px PNGs, black on transparent. `ICONS` maps an action (or one
-of the panel's own kinds) to a name; `tinted_icon()` paints the alpha mask in
+of the panel's own kinds, or `("menu", <[menu] ID>)` for the Menu page's
+grid) to a name; `tinted_icon()` paints the alpha mask in
 the button's text color with Pillow and caches the RasterImage per color. A
 backend without the `images` capability, or no Pillow, leaves the label alone.
 Base units are about twice as tall as wide, so an icon's `w` hint is its height
@@ -38,9 +39,9 @@ times `base_h / base_w`, or `fit="contain"` shrinks it to half.
 
 ## Pages per screen
 
-`PAGE_SETS` gives the pages for what the main window shows - `files`,
-`terminal`, `agent` (`ControlPanel.screen_kind()` from `app._screens.current`)
-- and the view keeps the page index per screen id, so each screen comes back
+`PAGE_SETS` gives the pages for what the main window shows - `files` (Menu,
+Activity, Keyboard), `terminal`, `agent` (`ControlPanel.screen_kind()` from
+`app._screens.current`) - and the view keeps the page index per screen id, so each screen comes back
 on its page. `TYPING_PAGES` (Keyboard, Compose) are never switched away from by
 the panel itself. `_auto_page` brings Activity forward when the background job
 count rises and Approval when a new entry for the agent on screen appears in
@@ -76,16 +77,48 @@ which also gives `create_window` its `display` option), and hides it on one scre
 `backend.hardware_keyboard()` is true. One move is asked for at a time
 (`_reopen_pending`): the renders before it runs ask no more.
 
-## Pages are a table
+## The Menu page is the menu bar
 
-`PAGES` lists each page's id, its tab label ID and its button rows; a button is
-`(label ID, action name)`. A tap runs the action through `XeFMApp._menu` —
-`dispatch` + render — so a button behaves exactly like the key bound to the
-same action: user overrides, selection handling, confirmations, the quick-view
-guard. Adding a button is adding a row entry and its `[button]` text.
+The file manager's first page draws `app.menu_bar.menu` - the live bar, the
+one a config reload rebuilds - as a grid: its top-level entries, at most
+`MENU_COLUMNS` across (one fewer under `MENU_NARROW`), each button's icon
+looked up by the entry's `[menu]` ID (`i18n.ident(item.label)`), so a
+translated label still finds it. There is no second table of commands to keep
+in step with the bar: an item added to a menu - by the core, a config's or an
+extension's `MENU_ITEMS` - is on the panel too, and its `when` greys it here
+as it does there.
 
-The label IDs are written literally inside `ids.button(...)` / `ids.label(...)`
-so `test_i18n`'s source scan finds them (an f-string ID is invisible to it).
+A tap opens that entry's submenu with the control panel's own
+`Panel.popup_menu`, under the button: on Android (no `native_menus`) PuiKit
+pushes a `MenuPopup` layer onto this window, fitted to it, which takes taps,
+scrolls when cut to the window, and opens submenus beside itself.
+`ControlPanel.open_menu(None)` opens the whole bar as one `Menu` instead (the
+entries as rows, each a submenu): what the `menu` action does while the panel
+holds the bar's place (`XeFMApp.open_menu`), so a gamepad reaches every menu
+with the D-pad alone. It is not a `MenuBar` pulldown - that would need the
+bar's private walking protocol - so ←/→ enter and leave submenus rather than
+hop between menus.
+
+The panel's window never takes the keyboard, so keys and a gamepad's buttons
+arrive at the main window. While a menu is open here (`menu_open`: the only
+layer this window ever holds), `XeFMApp.on_event` hands every KEY to
+`ControlPanel.menu_key` before anything else answers it - Back is turned into
+Escape - and repaints both windows. A menu item that ran from a tap repaints
+both too (`_on_event`: a menu was open and is not any more), since items call
+the app's methods directly rather than through `dispatch`.
+
+`Panel.popup_menu` measures the window it fits the menu to through the
+backend's current window scope. From a tap that is this window (its handler
+runs inside `dispatch_event`); from the `menu` action it is the main window's,
+which only matters for a menu taller or wider than the main window allows -
+the bar's seven rows at the panel's top-left are neither. PuiKit could enter
+the Panel's window scope in `popup_menu` as `render` and `dispatch_event` do.
+
+The folded row's buttons (`COMPACT_BUTTONS`) are `(label ID, action name)`; a
+tap runs the action through `XeFMApp._menu` - `dispatch` + render - so a
+button behaves exactly like the key bound to the same action. The label IDs are
+written literally inside `ids.button(...)` / `ids.label(...)` so `test_i18n`'s
+source scan finds them (an f-string ID is invisible to it).
 
 ## One screen: folding
 

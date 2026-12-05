@@ -4,8 +4,8 @@ English \| [日本語](CONTROL_PANEL_FEATURE.ja.md)
 
 The control panel is a second window of touch controls for the file manager.
 The two panes keep their screen, and the control panel holds what a finger
-needs: where each pane is, the common operations as buttons, a keyboard, and
-the background jobs and the log.
+needs: the menu bar's menus as buttons, a keyboard, and the background jobs
+and the log.
 
 It is made for touch devices, above all handhelds with two screens, where the
 panes stay on the top screen and the control panel takes the bottom one. On a
@@ -49,16 +49,15 @@ showing. Each screen keeps the page you left it on.
 
 The file manager:
 
-**Navigate** — the two panes side by side, as they stand above: the folder each
-one shows (the active pane's in the accent color), the item under its cursor,
-and how many items are selected. Tap the other pane's column to make it the
-active one. Below them: **Up**, **Down**, **Open**, **Parent**, **Select**
-(toggle the item and move down), **Switch Pane**, **Back** and **Forward**
-(the folder history), and the copy bar, **Copy →** or **← Copy**, pointing the
-way a copy goes.
-
-**Operate** — **Copy** and **Move** (to the other pane), **Rename**, **Delete**,
-**New Folder**, **View**, **Edit**, **Terminal** and **Jobs**.
+**Menu** — the menu bar's menus, **File**, **Edit**, **Go**, **Select**,
+**View**, **Tools** and **Help**, as a grid of buttons. Tap one and its menu
+opens on the panel: tap an item to run it, or tap outside the menu to close
+it. They are the menu bar's own menus, so they hold everything the desktop's
+do - the items your configuration and extensions add included - and an item
+that does not apply now is greyed. The menu bar's action, `menu`, opens the
+whole bar here as one menu, for a gamepad or a keyboard: the D-pad or the
+arrows move through it (right opens a menu, left goes back), confirm or
+`Enter` runs an item, and cancel, `Esc` or Android's Back closes it.
 
 **Activity** — the [background jobs](BACKGROUND_JOBS_FEATURE.md) that are
 running (tap one to open the jobs list), and under them the log. A dot after
@@ -91,7 +90,8 @@ An AI agent: **Approval** - what the agent asks to do, with its answers as
 buttons (the same as the dialog's); it comes forward when a question arrives -
 then **Keyboard** and **Activity**.
 
-Each button runs the same action as its key: **Copy** is `copy_files`, **Delete**
-is `delete_files`, and so on, so a button acts on the selection when there is
-one, asks what the key asks, and follows your configuration. The keys for each
+Each button and menu item runs the same action as its key: **File → Copy to
+Other Pane** is `copy_files`, **File → Move to Trash…** is `delete_files`, and
+so on, so it acts on the selection when there is one, asks what the key asks,
+and follows your configuration. The keys for each
 action are listed in [Keymap Presets](KEYMAP_PRESETS_FEATURE.md).

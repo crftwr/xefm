@@ -4509,7 +4509,7 @@ class XeFMApp:
                 "control_panel_prev_page": (lambda: self._turn_control_panel(-1), False),
                 "control_panel_next_page": (lambda: self._turn_control_panel(1), False),
                 "find_similar": (self.find_similar, False),
-                "menu": (self.menu_bar.open_menu, None),
+                "menu": (self.open_menu, None),
                 "redraw": (lambda: None, True),
                 "reread": (self.reread, False),
                 "choose_layout": (self.choose_layout, False),
@@ -4737,6 +4737,15 @@ class XeFMApp:
     # One method per action that is more than a call to an existing one. They
     # stay small on purpose: the table above is meant to be read as the list of
     # what the file list can do, which only works while the entries are names.
+
+    def open_menu(self) -> None:
+        """The ``menu`` action: the menu bar, from the keyboard or a gamepad.
+        While a control panel holds the bar's place, the menu opens there, the
+        whole bar as one menu (its Menu page); else the bar's first pulldown."""
+        panel = getattr(self, "_control_panel", None)
+        if panel is not None and self._chrome_elsewhere and panel.open_menu():
+            return
+        self.menu_bar.open_menu()
 
     def _turn_control_panel(self, step: int) -> None:
         """Turn the control panel's page (L2 / R2 on a gamepad); nothing when
@@ -16710,6 +16719,13 @@ class XeFMApp:
             self.key_sequence.cancel()
             self._on_quit_request()
             return
+        # A menu open on the control panel takes the keys: that window never
+        # takes the keyboard, so they - and a gamepad's buttons - arrive here.
+        control_panel = self.__dict__.get("_control_panel")
+        if event.type is EventType.KEY and control_panel is not None and control_panel.menu_open:
+            self.key_sequence.cancel()
+            control_panel.menu_key(event)
+            return
         # The platform's Back (Android): close what is on top, else leave.
         if event.type is EventType.KEY and event.key == "back" and not event.modifiers:
             self._on_back()
@@ -16740,7 +16756,7 @@ class XeFMApp:
                     and getattr(surface, "takes_binding",
                                 lambda e, a: True)(event, "menu")):
                 self.key_sequence.cancel()
-                self.menu_bar.open_menu()
+                self.open_menu()
                 self.panel.render()
                 return
         # A modal layer (message box, menu popup) owns events while open: route
