@@ -368,7 +368,7 @@ class SceneLayer(private val context: Context, private val name: String, z: Int,
             GLES30.glFinish()
             if (cal.record((System.nanoTime() - t0) / 1e6, frameRate, now, f.toDouble())) {
                 val (a, b) = cal.model ?: (0.0 to 0.0)
-                Log.i(TAG, "%s scale %.2f (%.1f + %.1f f^2 ms a frame, %.1f ms allowed)"
+                Log.d(TAG, "%s scale %.2f (%.1f + %.1f f^2 ms a frame, %.1f ms allowed)"
                     .format(name, cal.factor, a, b, cal.allowed))
             }
         }
