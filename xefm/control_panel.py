@@ -1010,8 +1010,20 @@ class _ControlPanelView(Widget):
         ctx.round_rect(0.3, top, w - 0.6, 1.3, Style(bg=theme.button_secondary_bg),
                        radius=CHIP_RADIUS, hints={"fill": True})
         style = Style(fg=theme.text)
-        shown = text[:cursor] + "▏" + text[cursor:]
-        ctx.draw_text(0.8, top + 0.15, _elide_start(ctx, shown, w - 1.6, style), style)
+        # The caret is a drawn mark, not a glyph in the text: a "▏" between
+        # Japanese characters fell back to a CJK font that gave it a full-width
+        # advance, leaving a blank cell after the bar.
+        shown = _elide_start(ctx, text, w - 1.6, style)
+        dropped = len(text) - len(shown) + (1 if shown != text else 0)
+        if cursor < dropped:
+            # The caret sits in the elided head: show the head instead.
+            shown = _elide_end(ctx, text, w - 1.6, style)
+            dropped = 0
+        ctx.draw_text(0.8, top + 0.15, shown, style)
+        lead = shown[:1] if dropped else ""
+        caret_x = 0.8 + ctx.measure_text(lead + text[dropped:cursor], style)
+        ctx.draw_caret(caret_x, top + 0.15, height=1.0, theme=theme,
+                       on=theme.button_secondary_bg)
         return top + 1.6
 
     def _draw_keyboard(self, ctx, w: float, top: float, bottom: float, send: bool = False) -> None:
