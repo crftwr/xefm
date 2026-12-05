@@ -826,7 +826,7 @@ class ImageViewer(Widget):
         # own actions without either surface stealing the other's key. Esc is
         # the universal modal dismiss and stays hardcoded.
         action = find_action_for_event(event, context=_CONTEXT)
-        if event.key == "escape" or action == "quit":
+        if event.means("escape") or action == "quit":
             self._close()
             return True
         if action == "help":

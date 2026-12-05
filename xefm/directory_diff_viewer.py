@@ -1820,9 +1820,9 @@ class DirectoryDiffView(Widget):
                 handler()
                 self._update_priorities()
                 return True
-        if (event.key == "escape" or action == "quit") and self._plan is not None:
+        if (event.means("escape") or action == "quit") and self._plan is not None:
             self._leave_plan()
-        elif event.key == "escape" or action == "quit":
+        elif event.means("escape") or action == "quit":
             self._close()
         else:
             handler = self._handlers_table().get(action)

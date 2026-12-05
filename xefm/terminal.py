@@ -313,7 +313,7 @@ class TerminalView(_PuiKitTerminalView):
                 # The exit bar: Enter or Escape closes it, shell or program,
                 # before PuiKit's own handling would start the shell again.
                 # Any other key is nobody's: the program is gone.
-                if event.key in ("enter", "escape"):
+                if (event.means("enter") or event.means("escape")):
                     self.on_close_request(self)
                 return True
         super().handle_event(event)

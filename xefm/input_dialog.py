@@ -365,7 +365,7 @@ class InputDialog(FocusContainer, Widget):
                 c.on_tab()
                 self._drain_completion()
                 return True
-            if key == "escape":
+            if event.means("escape"):
                 # Esc closes the candidate list first; a second Esc cancels.
                 if c is not None and c.active:
                     c.dismiss()
@@ -373,7 +373,7 @@ class InputDialog(FocusContainer, Widget):
                 else:
                     self._cancel()
                 return True
-            if key == "enter":
+            if event.means("enter"):
                 # A highlighted candidate is accepted into the field; with none
                 # highlighted, Enter is an ordinary submit.
                 if c is not None and c.accept():

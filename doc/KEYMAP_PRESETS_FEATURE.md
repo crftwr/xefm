@@ -461,8 +461,8 @@ released on its own, it is a button of its own.
 
 | Button | Does |
 |---|---|
-| SOUTH (A on most pads) | Enter - opens, confirms a dialog |
-| EAST (B on most pads) | Escape - cancels, closes a dialog |
+| SOUTH (A on most pads) | `CONFIRM` - does what Enter does: opens, confirms a dialog |
+| EAST (B on most pads) | `CANCEL` - `go_parent` in the file list (an open quick view closes first); elsewhere what Escape does: cancels, closes a dialog |
 | D-pad | The arrow keys |
 | L1 + D-pad up / down | Page Up / Page Down |
 | NORTH | `toggle_select_down` |
@@ -471,12 +471,13 @@ released on its own, it is a button of its own.
 | SELECT | `switch_screen` - between the panes and the last session, also from inside a terminal |
 | L1 + SELECT | `menu` |
 | L1 alone (pressed and released) / R1 alone | `prev_screen` / `next_screen` - the window's tabs |
-| L1 + EAST | `go_parent` |
 | L1 + D-pad left / right | `go_back` / `go_forward` |
 | L2 / R2 | the [control panel](CONTROL_PANEL_FEATURE.md)'s previous / next page |
 
 In `KEY_BINDINGS` they are written like keyboard keys: `'NORTH'`,
-`'L1-DPAD_LEFT'`.
+`'L1-DPAD_LEFT'`. `CONFIRM` and `CANCEL` are keys of their own, so binding
+one leaves Enter and Escape alone; wherever nothing binds them, they do what
+Enter and Escape do.
 
 The table is for L1 and R1 as the modifiers. To hold others - say, the
 triggers - set `GAMEPAD_MODIFIERS` in `config.py`:

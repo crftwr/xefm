@@ -342,12 +342,12 @@ class HistoryInputDialog(FocusContainer, Widget):
             return True
         if event.type is EventType.KEY:
             key = event.key
-            if key == "escape":
+            if event.means("escape"):
                 if self.browsing:
                     self._back_to_typing()
                 else:
                     self._cancel()
-            elif key == "enter":
+            elif event.means("enter"):
                 if self.browsing:
                     self.choose()
                 else:

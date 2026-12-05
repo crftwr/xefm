@@ -12398,12 +12398,13 @@ class XeFMApp:
         """Enter or Esc while a pick is open: finish it. Whether the key was
         taken."""
         pick = getattr(self, "_pick", None)
-        if pick is None or getattr(event, "key", None) not in ("enter", "escape"):
+        if pick is None or getattr(event, "key", None) not in (
+                "enter", "escape", "confirm", "cancel"):
             return False
         if getattr(event, "modifiers", None):
             return False
         self._pick = None
-        if event.key == "escape":
+        if event.key in ("escape", "cancel"):
             self.log_info(_tr.message("log.pick_key.pick_cancelled"))
             pick[0](None)
         else:
@@ -16737,6 +16738,14 @@ class XeFMApp:
             if self._pick_key(event):
                 self.key_sequence.cancel()
                 return
+            # A gamepad's cancel closes the quick view before it does what the
+            # file list binds it to (going up a level): Escape's first job here.
+            if (event.key == "cancel" and not event.modifiers
+                    and self._quick_view is not None and not self.key_sequence.pending):
+                self._close_quick_view()
+                self.log_info(_tr.message("log.on_event.quick_view_closed"))
+                self.panel.render()
+                return
             has_sel = bool(self.active_pane()["selected_files"])
             outcome, sequence_action = self.key_sequence.feed(event, has_sel)
             if outcome == key_sequence.WAIT:
@@ -16753,7 +16762,7 @@ class XeFMApp:
                 self.panel.render()
             elif action is None and self._menu_mnemonic(event):
                 self.panel.render()
-            elif (action is None and event.key == "escape"
+            elif (action is None and event.means("escape")
                     and self._quick_view is not None):
                 self._close_quick_view()
                 self.log_info(_tr.message("log.on_event.quick_view_closed"))

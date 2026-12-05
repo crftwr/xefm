@@ -25,7 +25,10 @@
 # PuiKit is XeFM's UI/rendering framework (the TUI/GUI backend layer), published
 # on PyPI as of 1.0. For co-development against a local checkout, ``make venv``
 # additionally installs it editable from ../puikit, which overrides this pin.
-# 1.43.1 is the floor for fixes XeFM's own screens show (puikit#280-#284): on
+# 1.44.0 is the floor for a gamepad's confirm and cancel as keys of their own
+# (puikit#287): B goes up a level in the file list while Escape keeps its own
+# meaning. Hard: XeFM tests event.means(), which an older Event lacks.
+# 1.43.1 was the floor before for fixes XeFM's own screens show (puikit#280-#284): on
 # a terminal an odd number of columns wide, a centered picker (screens list,
 # command palette) left its search field in pieces - "abcde" typed showed
 # "[ c e" - and on macOS the Crystal theme's background never appeared. Soft:
@@ -409,7 +412,7 @@
 # itself from under a covering confirm box -- issue #333), and
 # ``MenuBar.open_menu`` / ``open_menu_mnemonic`` (keyboard menu activation --
 # issue #304).
-puikit>=1.43.1
+puikit>=1.44.0
 pygments
 boto3
 watchdog

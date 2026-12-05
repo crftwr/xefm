@@ -589,10 +589,10 @@ class ChatView(FocusContainer, Widget):
         if key in ("up", "down"):
             self._menu_move(-1 if key == "up" else 1)
             return True
-        if key in ("tab", "enter") and not mods:
-            self._menu_take(run=key == "enter")
+        if (key == "tab" or event.means("enter")) and not mods:
+            self._menu_take(run=event.means("enter"))
             return True
-        if key == "escape":
+        if event.means("escape"):
             self.menu = None
             self._menu_closed_on = self.input.text
             return True
@@ -943,7 +943,7 @@ class ChatView(FocusContainer, Widget):
         action = find_action_for_event(event, context=CONTEXT)
         if action is not None and self._takes(event, action) and self.run_action(action):
             return
-        if key == "escape" and not mods:
+        if event.means("escape") and not mods:
             # Stops the agent, or drops a selection - and no more: the
             # conversation is one of the window's tabs (#1019), which Esc
             # does not leave, as it leaves no shell's.

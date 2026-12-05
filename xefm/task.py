@@ -955,13 +955,13 @@ class ProgressDialog(Widget):
     def handle_event(self, event: Event) -> bool:
         if event.type is EventType.KEY:
             n = len(self._buttons)
-            if event.key == "escape":
+            if event.means("escape"):
                 self._confirm_cancel()
             elif event.key in ("left", "up"):
                 self._focused = (self._focused - 1) % n
             elif event.key in ("right", "down", "tab"):
                 self._focused = (self._focused + 1) % n
-            elif event.key in ("enter", "space") or event.char == " ":
+            elif (event.means("enter") or event.key == "space") or event.char == " ":
                 self._buttons[self._focused].handle_event(event)
         elif event.type is EventType.MOUSE_CLICK and event.x is not None:
             ey = event.y or 0

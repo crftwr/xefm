@@ -360,8 +360,8 @@ Orthodox と OS native では、ファイル一覧で文字を入力すると検
 
 | ボタン | 動作 |
 |---|---|
-| SOUTH（多くのパッドの A） | Enter — 開く、ダイアログで確定 |
-| EAST（多くのパッドの B） | Escape — キャンセル、ダイアログを閉じる |
+| SOUTH（多くのパッドの A） | `CONFIRM` — Enter と同じ動作：開く、ダイアログで確定 |
+| EAST（多くのパッドの B） | `CANCEL` — ファイル一覧では `go_parent`（クイックビューが開いていれば先にそれを閉じる）。それ以外では Escape と同じ動作：キャンセル、ダイアログを閉じる |
 | 十字キー | 矢印キー |
 | L1 + 十字キー上 / 下 | Page Up / Page Down |
 | NORTH | `toggle_select_down` |
@@ -370,11 +370,10 @@ Orthodox と OS native では、ファイル一覧で文字を入力すると検
 | SELECT | `switch_screen` — ペインと最後に使ったセッションの切り替え（ターミナルの中からも） |
 | L1 + SELECT | `menu` |
 | L1 単独（押して離す） / R1 単独 | `prev_screen` / `next_screen` — ウィンドウのタブ |
-| L1 + EAST | `go_parent` |
 | L1 + 十字キー左 / 右 | `go_back` / `go_forward` |
 | L2 / R2 | [操作パネル](CONTROL_PANEL_FEATURE.ja.md)の前 / 次のページ |
 
-`KEY_BINDINGS` では、キーボードのキーと同じように `'NORTH'`、`'L1-DPAD_LEFT'` と書きます。
+`KEY_BINDINGS` では、キーボードのキーと同じように `'NORTH'`、`'L1-DPAD_LEFT'` と書きます。`CONFIRM` と `CANCEL` はそれ自体が独立したキーなので、割り当てを変えても Enter と Escape には影響しません。割り当てのない場所では、Enter と Escape と同じように働きます。
 
 この表は L1 と R1 を修飾キーにしたときのものです。ほかのボタン（たとえばトリガー）を修飾キーにするには、`config.py` で `GAMEPAD_MODIFIERS` を設定します。
 

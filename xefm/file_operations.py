@@ -2256,7 +2256,7 @@ class ConflictDialog(FocusContainer, Widget):
     def _on_key(self, event: Event) -> None:
         key = event.key
         char = (event.char or "").lower()
-        if key == "escape":
+        if event.means("escape"):
             self._resolve("cancel")
         elif key == "tab":
             move_focus(self, -1 if "shift" in event.modifiers else 1, wrap=True)
@@ -2267,7 +2267,7 @@ class ConflictDialog(FocusContainer, Widget):
         elif key in ("up", "down"):
             self._hop_row()
             self._render()
-        elif key == "enter":
+        elif event.means("enter"):
             if self._focused is self._checkbox:
                 self._checkbox.toggle()
                 self._render()

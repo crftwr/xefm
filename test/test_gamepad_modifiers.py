@@ -107,3 +107,36 @@ def test_each_layout_places_every_face_button_once():
     for table in gamepad.LAYOUTS.values():
         assert sorted(table) == ["a", "b", "x", "y"]
         assert sorted(table.values()) == ["east", "north", "south", "west"]
+
+
+# --- CONFIRM / CANCEL: the confirm and cancel buttons, standing for ENTER / ESCAPE
+
+
+def _key(name):
+    from puikit import Event, EventType
+    return Event(type=EventType.KEY, key=name)
+
+
+def test_cancel_goes_up_a_level_in_the_file_list():
+    assert gamepad.bindings()["go_parent"] == ["CANCEL"]
+    assert "L1-EAST" not in sum(gamepad.bindings().values(), [])
+
+
+def test_cancel_unbound_does_what_escape_does():
+    from xefm.config import KeyBindings
+    # go_parent rebound without CANCEL, which the defaults give it
+    kb = KeyBindings({"unselect_all": ["ESCAPE"], "go_parent": ["BACKSPACE"]})
+    assert kb.find_action_for_event(_key("cancel"), context="filer") == "unselect_all"
+    assert kb.find_action_for_event(_key("confirm"), context="filer") == \
+        kb.find_action_for_event(_key("enter"), context="filer")
+    assert kb.is_action_for_event(_key("cancel"), "unselect_all", context="filer")
+    assert kb.sequence_lookup([_key("cancel")], context="filer") == ("unselect_all", False)
+
+
+def test_cancel_bound_keeps_its_own_meaning_and_escape_its_own():
+    from xefm.config import KeyBindings
+    kb = KeyBindings({"unselect_all": ["ESCAPE"], "go_parent": ["CANCEL"]})
+    assert kb.find_action_for_event(_key("cancel"), context="filer") == "go_parent"
+    assert kb.find_action_for_event(_key("escape"), context="filer") == "unselect_all"
+    assert not kb.is_action_for_event(_key("cancel"), "unselect_all", context="filer")
+    assert kb.sequence_lookup([_key("cancel")], context="filer") == ("go_parent", False)

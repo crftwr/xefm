@@ -361,10 +361,10 @@ class CompareSelectDialog(FocusContainer, Widget):
 
     def _on_key(self, event: Event) -> None:
         key = event.key
-        if key == "escape":
+        if event.means("escape"):
             self._finish(None)
             return
-        if key == "enter":
+        if event.means("enter"):
             self._accept()
             return
         if key == "up":

@@ -341,9 +341,9 @@ class BatchRenameDialog(FocusContainer, Widget):
             return True
         if event.type is EventType.KEY:
             key = event.key
-            if key == "escape":
+            if event.means("escape"):
                 self._cancel()
-            elif key == "enter":
+            elif event.means("enter"):
                 self._accept()
             elif key == "tab":
                 self.active = (self.replace_edit if self.active is self.search_edit

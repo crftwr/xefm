@@ -238,12 +238,12 @@ class ConnectFormDialog(FocusContainer, Widget):
 
     def _on_key(self, event: Event) -> None:
         key = event.key
-        if key == "escape":
+        if event.means("escape"):
             self._close()
             if self.on_cancel is not None:
                 self.on_cancel()
             return
-        if key == "enter":
+        if event.means("enter"):
             self._accept()
             return
         if key == "tab":
@@ -428,7 +428,7 @@ class _BusyDialog(Widget):
     def handle_event(self, event: Event) -> bool:
         if click_hint(self, self._hint_hits, event):
             return True
-        if event.type is EventType.KEY and event.key == "escape":
+        if event.type is EventType.KEY and event.means("escape"):
             self.on_cancel()
         return True  # modal
 

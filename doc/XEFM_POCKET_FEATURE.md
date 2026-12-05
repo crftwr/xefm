@@ -47,8 +47,9 @@ out of the way.
 
 ## The gamepad
 
-The buttons work the same under every keymap preset. Confirm, cancel and the
-D-pad are Enter, Escape and the arrows; the rest, and L1 / R1 as modifiers,
+The buttons work the same under every keymap preset. Confirm and cancel do
+what Enter and Escape do, except that cancel goes up a level in the file
+list; the D-pad is the arrows. The rest, and L1 / R1 as modifiers,
 are listed in [Keymap Presets](KEYMAP_PRESETS_FEATURE.md#a-gamepad), which
 also tells how to hold other buttons as the modifiers (`GAMEPAD_MODIFIERS`,
 the triggers for instance). The face
