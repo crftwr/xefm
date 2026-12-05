@@ -582,7 +582,7 @@ def test_buttons_draw_their_icons_where_images_are_drawn(app, monkeypatch):
     assert view._icon("menu", "file", (255, 255, 255)) is not None
 
 
-# --- the panes moving to the other screen (choose_screens) ---------------------
+# --- the panes moving to the other screen (swap_displays) ----------------------
 
 def _touch(app, monkeypatch, frames):
     """A touch backend reporting ``frames`` (screen sizes, main first)."""
@@ -613,31 +613,11 @@ def test_the_desktop_has_no_touch_screens_to_follow(app):
     assert control_panel.touch_screens(app.backend) == ()
 
 
-def test_choose_screens_says_so_where_there_is_nothing_to_choose(app, monkeypatch):
+def test_swap_displays_says_so_where_there_is_nothing_to_swap(app, monkeypatch):
     logged = []
     monkeypatch.setattr(app, "log_info", logged.append)
-    app.choose_screens()
-    assert logged == ["There is only one screen: nothing to choose"]
-
-
-def test_choosing_one_screen_moves_the_same_window_and_folds_it(app, monkeypatch):
-    from xefm import screen_layout
-    frames = [(768, 432), (472, 411)]
-    _touch(app, monkeypatch, lambda: frames)
-    panel = _opened(app)
-    window = panel.window
-    assert not panel.single
-    moves, sizes = [], []
-    monkeypatch.setattr(window, "update_platform_options", moves.append, raising=False)
-    monkeypatch.setattr(window, "resize_to_px", lambda w, h: sizes.append(h), raising=False)
-    monkeypatch.setattr(screen_layout, "single", lambda app: True)
-    panel.reopen()
-    assert panel.window is window                       # moved, not opened again
-    assert moves == [{"android": {"display": "main"}}]
-    assert panel.single and panel.compact and sizes
-    monkeypatch.setattr(screen_layout, "single", lambda app: False)
-    panel.reopen()
-    assert moves[-1] == {"android": {"display": None}} and not panel.single
+    app.swap_displays()
+    assert logged == ["There is only one display: nothing to swap"]
 
 
 def test_key_caps_read_on_a_light_key_face(app):

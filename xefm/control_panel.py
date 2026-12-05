@@ -31,7 +31,6 @@ from puikit.widgets import Widget
 
 from xefm.i18n import core as _tr, ids as _ids
 from xefm.log_manager import getLogger
-from xefm import screen_layout
 
 if TYPE_CHECKING:
     from xefm.app import XeFMApp
@@ -261,8 +260,6 @@ class ControlPanel:
         #: The screen on in the main window at the last look.
         self._last_screen: Any = None
         self._reopening = False
-        #: One screen chosen on a two-screen device, when the window was opened.
-        self._chosen_single = False
         #: touch_screens() when the window was opened (_reopen on a change).
         self._screens_seen: tuple = ()
         #: A _reopen already asked for: renders before it runs ask no more.
@@ -288,18 +285,15 @@ class ControlPanel:
         try:
             # It is driven by touch and never takes the keyboard: keys - and a
             # gamepad's buttons - stay with the panes.
-            # One screen, or two with only one chosen (xefm/screen_layout.py):
-            # docked under the panes and folded.
-            self._chosen_single = screen_layout.single(self.app)
-            self.single = single_touch_screen(backend) or self._chosen_single
+            # One screen: docked under the panes and folded.
+            self.single = single_touch_screen(backend)
             self._screens_seen = touch_screens(backend)
             self.expanded = not self.single
             self.hidden = False
             self.window = backend.create_window(WINDOW_WIDTH,
                                                 COMPACT_HEIGHT if self.single else WINDOW_HEIGHT,
                                                 title=_tr.title("control_panel.title"),
-                                                style=WindowStyle(activates=False),
-                                                platform_options=screen_layout.panel_options(self.app))
+                                                style=WindowStyle(activates=False))
         except Exception as e:  # CapabilityNotSupported, or a platform refusal
             logger.warning(f"Control panel not opened: {e}")
             return False
@@ -327,24 +321,18 @@ class ControlPanel:
         self.render()
         return True
 
-    def reopen(self) -> None:
-        """Put the window where it now belongs: after the user chose one
-        screen or two (xefm/screen_layout.py)."""
-        self._relocate()
-
     def _relocate(self) -> None:
-        """A screen came or went, the panes moved, or one screen or two was
-        chosen: move the window there (its platform options updated, the same
-        handle) and fold or unfold it to match."""
+        """A screen came or went, or the panes moved to the other display
+        (xefm/screen_layout.py): move the window there (its platform options
+        updated, the same handle) and fold or unfold it to match."""
         self._reopen_pending = False
         if self.window is None:
             return
         update = self.window.update_platform_options
         backend = self.app.backend
-        self._chosen_single = screen_layout.single(self.app)
-        single = single_touch_screen(backend) or self._chosen_single
+        single = single_touch_screen(backend)
         try:
-            update(screen_layout.panel_options(self.app) or {"android": {"display": None}})
+            update({"android": {"display": None}})
         except Exception as e:  # noqa: BLE001 - a platform refusal: open it afresh
             logger.warning(f"Control panel not moved ({e}); opening it again")
             self._reopen()
@@ -386,7 +374,7 @@ class ControlPanel:
             return
         backend = self.app.backend
         if not self._reopening and (
-                (single_touch_screen(backend) or self._chosen_single) != self.single
+                single_touch_screen(backend) != self.single
                 or touch_screens(backend) != self._screens_seen):
             if not self._reopen_pending:
                 self._reopen_pending = True

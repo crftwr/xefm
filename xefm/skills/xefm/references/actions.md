@@ -149,7 +149,7 @@ the user picked in **Tools ▸ Advanced ▸ Keymap…**; ask which if `KEY_PRESE
 | `report_issue` | Open a bug report with this XeFM's details filled in | — | — | — | — |
 | `check_for_updates` | Look for a newer version of XeFM | — | — | — | — |
 | `about` | Show XeFM's version and the Python it runs on | — | — | — | — |
-| `choose_screens` | Choose which screen holds the files and whether the other is used (dual-screen devices) | — | — | — | — |
+| `swap_displays` | Put the files on the other display and the control panel on this one (dual-display devices) | — | — | — | — |
 | `ssh_session` | Open an SSH session to a host in ~/.ssh/config | — | — | — | — |
 | `show_ssh_key` | Show your SSH public key (made first if there is none) and copy it to the clipboard | — | — | — | — |
 | `quit` | Quit XeFM — or close the open viewer | `Q` | `Alt-F4` | `Ctrl-Q` | `Shift-Z Shift-Z`, `Shift-Z Shift-Q` |
