@@ -180,6 +180,16 @@ _KEYBOARD_ROWS: tuple[tuple[tuple[str, str, str, float], ...], ...] = (
      (";", "char", ";", 1), ("=", "char", "=", 1)),
 )
 
+#: What stays of the keyboard while the platform's own is up: that one types
+#: the text, so only the keys it seldom has are left - and "あ", to put it
+#: away and bring this keyboard back. One row, at the top of the page, where
+#: a keyboard pinned to the bottom of the screen does not cover it.
+_IME_ROWS: tuple[tuple[tuple[str, str, str, float], ...], ...] = (
+    (("あ", "ime", "", 1.2), *_KEYBOARD_ROWS[0]),
+)
+#: The height (units) of that row's keys, at most.
+IME_ROW_HEIGHT = 2.6
+
 #: What Shift makes of a non-letter key (a US layout, as the config's key
 #: names assume).
 _SHIFTED = {"1": "!", "2": "@", "3": "#", "4": "$", "5": "%", "6": "^", "7": "&",
@@ -774,6 +784,14 @@ class _ControlPanelView(Widget):
             top = self._draw_pane_info(ctx, w, top)
         if page_id in BUTTON_PAGES:
             self._draw_buttons(ctx, self._rows(page_id), w, top, bottom)
+        elif page_id in TYPING_PAGES and self.owner.ime_on:
+            # The platform's keyboard types into the main window, the
+            # Composer's page included: the field shown is the one it fills.
+            text = self._field_text()
+            if text is not None:
+                top = self._draw_field(ctx, w, top, text[0], text[1])
+            self._draw_keyboard(ctx, w, top, min(bottom, top + IME_ROW_HEIGHT),
+                                rows=_IME_ROWS)
         elif page_id == "keyboard":
             text = self._field_text()
             if text is not None:
@@ -1026,14 +1044,16 @@ class _ControlPanelView(Widget):
                        on=theme.button_secondary_bg)
         return top + 1.6
 
-    def _draw_keyboard(self, ctx, w: float, top: float, bottom: float, send: bool = False) -> None:
+    def _draw_keyboard(self, ctx, w: float, top: float, bottom: float, send: bool = False,
+                       rows: tuple = _KEYBOARD_ROWS) -> None:
         theme = ctx.theme
         gap = 0.3
-        rows = len(_KEYBOARD_ROWS)
-        row_h = (bottom - top - gap * (rows - 1)) / rows
+        row_h = (bottom - top - gap * (len(rows) - 1)) / len(rows)
+        if row_h <= 0:
+            return
         shift = "shift" in self.mods
         sym = "sym" in self.mods
-        for r, row in enumerate(_KEYBOARD_ROWS):
+        for r, row in enumerate(rows):
             units = sum(k[3] for k in row)
             unit_w = (w - gap * (len(row) + 1)) / units
             x = gap
@@ -1072,7 +1092,7 @@ class _ControlPanelView(Widget):
         mods = frozenset(m for m in self.mods if m not in ("shift", "sym"))
         shift, sym = "shift" in self.mods, "sym" in self.mods
         self.mods.clear()
-        if self.page_id == "composer" and not mods:
+        if self.page_id == "composer" and not mods and not self.owner.ime_on:
             self._compose(kind, value, shift, sym)
             return
         if kind == "key":
