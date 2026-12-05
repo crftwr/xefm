@@ -15710,7 +15710,7 @@ class XeFMApp:
         ``'stacked'``, ``'side_by_side'``, or ``'auto'`` - stacked while the
         window is taller than it is wide, as a phone held upright, where two
         panes side by side would leave each a handful of columns."""
-        setting = getattr(self.config, "PANE_ARRANGEMENT", "auto")
+        setting = getattr(self.config, "PANE_ARRANGEMENT", "side_by_side")
         if setting == "stacked":
             return True
         if setting != "auto":
@@ -16665,8 +16665,8 @@ class XeFMApp:
             self.panel.render()
         if event.type is EventType.RESIZE:
             # A screen or a physical keyboard came or went; the keyboard may be
-            # the first one, which asks for a keymap. A window turned upright
-            # stacks the panes (PANE_ARRANGEMENT).
+            # the first one, which asks for a keymap. With PANE_ARRANGEMENT
+            # 'auto', a window turned upright stacks the panes.
             if self._arrange_panes():
                 self._apply_main_layout()
             self._maybe_ask_keymap_preset()

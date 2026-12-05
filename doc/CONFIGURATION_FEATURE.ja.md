@@ -110,7 +110,7 @@ THEMES = {
 ```python
 SHOW_HIDDEN_FILES       = False  # show hidden files (toggle at runtime with toggle_hidden)
 DEFAULT_LEFT_PANE_RATIO = 0.5    # left pane width as a ratio (0.1 - 0.9)
-PANE_ARRANGEMENT        = 'auto' # 'auto' (stacked in an upright window), 'side_by_side' or 'stacked'
+PANE_ARRANGEMENT        = 'side_by_side' # 'side_by_side', 'stacked' or 'auto' (stacked in an upright window)
 DEFAULT_LOG_HEIGHT_RATIO = 0.25  # log pane height as a ratio (0.1 - 0.5)
 DATE_FORMAT             = 'short'  # 'short' (YY-MM-DD HH:mm) or 'full' (YYYY-MM-DD HH:mm:ss)
 SEPARATE_EXTENSIONS     = True   # show extensions in their own column
@@ -119,7 +119,7 @@ MAX_EXTENSION_LENGTH    = 5      # longer extensions stay with the filename
 
 実行中は `[`／`]` でペインの分割位置を、`{`／`}` でログペインの高さを調整できます。`DEFAULT_LOG_HEIGHT_RATIO` は、ドラッグや `{`／`}` で調整していない間のログペインの高さを決めます。手で設定した高さは再起動後も保持され、設定より優先されます。`reset_log_height` アクションで設定した既定に戻ります（高さも再び設定に従うようになります）。レイアウトの比率は起動時に読み込まれるので、設定で変更したものは次の起動時に反映されます。
 
-`PANE_ARRANGEMENT` は、2 つのファイルペインのウインドウでの並べ方を決めます。`'auto'` では左右に並べ、ウインドウが横より縦に長い間は上下に並べます。縦に持ったスマートフォンのように、左右に並べると各ペインが数桁しか使えない場合のためです。ウインドウの向きが変わると並べ方も変わります。`'side_by_side'`（左右）と `'stacked'`（上下）は、ウインドウの形にかかわらず並べ方を固定します。上下に並べたときは左ペインが上になり、`DEFAULT_LEFT_PANE_RATIO` は高さに占める割合になります。
+`PANE_ARRANGEMENT` は、2 つのファイルペインのウインドウでの並べ方を決めます。既定の `'side_by_side'` は、ウインドウの形にかかわらず左右に並べます。`'stacked'` は常に上下に並べます。`'auto'` では左右に並べ、ウインドウが横より縦に長い間は上下に並べます。縦に持ったスマートフォンのように、左右に並べると各ペインが数桁しか使えない場合のためで、ウインドウの向きが変わると並べ方も変わります。上下に並べたときは左ペインが上になり、`DEFAULT_LEFT_PANE_RATIO` は高さに占める割合になります。
 
 `DATE_FORMAT` は、ファイルペインでの更新日時の表示形式を選びます。`'short'` は `YY-MM-DD HH:mm`（コンパクトで秒なし）、`'full'` は `YYYY-MM-DD HH:mm:ss`（4 桁の年と秒あり）です。どちらも ISO-8601 の順序で、長い形式では日付の列が自動で広がります。設定項目を編集したあと、**ツール → 設定を再読み込み**（Tools → Reload Configuration）を実行すれば再起動せずに反映されます。
 
