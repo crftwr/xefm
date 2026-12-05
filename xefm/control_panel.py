@@ -421,6 +421,9 @@ class ControlPanel:
         self._follow_text_input()
         self._auto_page()
         self._place_log()
+        # The theme is the main window's: a switch replaces app.panel.theme, and
+        # this window repaints with the main one (render_both), so it follows here.
+        self.panel.theme = self.app.panel.theme
         self.panel.render()
 
     # --- what is on the main screen ---------------------------------------------
@@ -902,7 +905,8 @@ class _ControlPanelView(Widget):
             if bg is not None:
                 ctx.round_rect(x + 0.15, 0.05, chip_w - 0.3, SESSION_ROW_H - 0.1,
                                Style(bg=bg), radius=CHIP_RADIUS, hints={"fill": True})
-            style = Style(fg=theme.text if on else theme.muted_text,
+            fg = theme.text if on else theme.muted_text
+            style = Style(fg=ctx.ink(fg, on=bg) if bg is not None else fg,
                           attr=TextAttribute.BOLD if on else TextAttribute.NORMAL)
             label = f"{chip.lead} {chip.label}".strip()
             ctx.draw_text(x + 0.5, 0.1, _elide_end(ctx, label, chip_w - 1.0, style), style)
@@ -1088,7 +1092,7 @@ class _ControlPanelView(Widget):
         theme = ctx.theme
         ctx.round_rect(0.3, top, w - 0.6, 1.3, Style(bg=theme.button_secondary_bg),
                        radius=CHIP_RADIUS, hints={"fill": True})
-        style = Style(fg=theme.text)
+        style = Style(fg=ctx.ink(theme.text, on=theme.button_secondary_bg))
         # The caret is a drawn mark, not a glyph in the text: a "▏" between
         # Japanese characters fell back to a CJK font that gave it a full-width
         # advance, leaving a blank cell after the bar.
@@ -1137,17 +1141,20 @@ class _ControlPanelView(Widget):
                     bg = _pressed_face(theme, bg)
                 ctx.round_rect(x, y, kw, row_h, Style(bg=bg), radius=KEY_RADIUS,
                                hints={"fill": True})
+                # The face is the theme's secondary button, light on some
+                # themes (Pelagic's shell white): the cap is inked against it.
+                fg = ctx.ink(theme.button_text, on=bg)
                 if kind == "mod" and value in self.locked_mods:
                     # Locked: a bar along the bottom, as a Caps Lock light.
                     ctx.round_rect(x + kw * 0.3, y + row_h - 0.35, kw * 0.4, 0.15,
-                                   Style(bg=theme.button_text), radius=2.0,
+                                   Style(bg=fg), radius=2.0,
                                    hints={"fill": True})
                 label = cap
                 if kind == "char":
                     label = _glyph(value, shift) if value != " " else ""
                 elif send and value == "enter":
                     label = _tr.button("control_panel.send")
-                style = Style(fg=theme.button_text, attr=TextAttribute.BOLD)
+                style = Style(fg=fg, attr=TextAttribute.BOLD)
                 label = _elide_end(ctx, label, kw - 0.2, style)
                 tw = ctx.measure_text(label, style)
                 ctx.draw_text(x + max(0.0, (kw - tw) / 2), y + (row_h - 1) / 2, label, style)

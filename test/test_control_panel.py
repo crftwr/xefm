@@ -66,6 +66,14 @@ def test_opens_a_secondary_window_with_the_pages(app):
     assert "a.txt" not in text                # the panes are above, not here
 
 
+def test_the_panel_follows_a_theme_switch(app):
+    panel = _opened(app)
+    assert panel.panel.theme is app.panel.theme
+    app._apply_theme(app._theme_index + 1)
+    app.panel.render()                        # repaints the panel too
+    assert panel.panel.theme is app.themes[app._theme_index][1]
+
+
 def test_the_menu_page_is_the_menu_bar_as_a_grid(app):
     panel = _opened(app)
     assert panel.view.page_id == "menu"
@@ -642,3 +650,39 @@ def test_choosing_one_screen_moves_the_same_window_and_folds_it(app, monkeypatch
     monkeypatch.setattr(screen_layout, "single", lambda app: False)
     panel.reopen()
     assert moves[-1] == {"android": {"display": None}} and not panel.single
+
+
+def test_key_caps_read_on_a_light_key_face(app):
+    """Pelagic's secondary face is shell white: a cap in the theme's white
+    button text would vanish on it, so it is inked against the face."""
+    from puikit.color import LC_BODY, apca_lc
+    from xefm.app import THEMES
+    panel = _opened(app)
+    app._apply_theme(next(i for i, (name, _t) in enumerate(app.themes) if name == "Pelagic"))
+    theme = dict(THEMES)["Pelagic"]
+    drawn = []
+    real_draw = type(panel.view)._draw_keyboard
+
+    class Ctx:
+        def __init__(self, ctx):
+            self._ctx = ctx
+
+        def __getattr__(self, name):
+            return getattr(self._ctx, name)
+
+        def draw_text(self, x, y, text, style):
+            drawn.append((text, style.fg))
+            self._ctx.draw_text(x, y, text, style)
+
+    def recording(view, ctx, *args, **kwargs):
+        return real_draw(view, Ctx(ctx), *args, **kwargs)
+
+    type(panel.view)._draw_keyboard = recording
+    try:
+        panel.view.show("keyboard")
+        app.panel.render()
+    finally:
+        type(panel.view)._draw_keyboard = real_draw
+    caps = [fg for text, fg in drawn if text == "q"]
+    assert caps, drawn[:5]
+    assert abs(apca_lc(caps[0], theme.button_secondary_bg)) >= LC_BODY - 1
