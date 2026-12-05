@@ -21,11 +21,8 @@ CATEGORIES = ("action", "alert", "av", "communication", "content", "device", "ed
 
 #: The icons the control panel draws (xefm/control_panel.py ICONS).
 ICONS = (
-    "arrow_upward", "arrow_downward", "folder_open", "check_box", "drive_folder_upload",
-    "swap_horiz", "arrow_back", "arrow_forward", "content_copy", "drive_file_move",
-    "drive_file_rename_outline", "delete", "create_new_folder", "visibility", "edit",
-    "terminal", "hourglass_empty", "apps", "expand_less", "expand_more", "dns", "key",
-    "send",
+    "content_copy", "drive_file_move", "terminal", "apps", "expand_less", "dns", "key",
+    "folder_open", "edit", "explore", "check_box", "visibility", "build", "help_outline",
 )
 
 

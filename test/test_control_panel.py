@@ -55,28 +55,88 @@ def _window_text(panel):
 def _opened(app):
     panel = control_panel.ControlPanel(app)
     assert panel.open()
+    app._control_panel = panel   # as XeFMApp.run keeps it
     return panel
 
 
 def test_opens_a_secondary_window_with_the_pages(app):
     panel = _opened(app)
     text = _window_text(panel)
-    assert "Navigate" in text and "Operate" in text and "Activity" in text
-    assert "a.txt" in text                    # the focused entry of a pane
+    assert "Menu" in text and "Activity" in text and "Keyboard" in text
+    assert "a.txt" not in text                # the panes are above, not here
 
 
-def test_a_button_runs_its_action_and_both_windows_follow(app):
-    from puikit import Event, EventType
-
+def test_the_menu_page_is_the_menu_bar_as_a_grid(app):
     panel = _opened(app)
-    view = panel.view
-    before = app.active_pane()["focused_index"]
-    hit = next(h for h in view._hits if h[4] == ("action", "cursor_down"))
-    x, y = hit[0] + hit[2] / 2, hit[1] + hit[3] / 2
+    assert panel.view.page_id == "menu"
+    text = _window_text(panel)
+    titles = [str(item.label) for item in app.menu_bar.menu.items]
+    assert titles[:2] == ["File", "Edit"] and all(t in text for t in titles)
+    cells = [h for h in panel.view._hits if h[4][0] == "menu"]
+    assert [h[4][1] for h in cells] == list(range(len(titles)))
+    assert len({h[1] for h in cells}) > 1     # more than one row: a grid
+
+
+def _tap_at(panel, x, y):
+    from puikit import Event, EventType
     panel._on_event(Event(EventType.MOUSE_DOWN, x=x, y=y, button="left"))
     panel._on_event(Event(EventType.MOUSE_UP, x=x, y=y, button="left"))
-    assert app.active_pane()["focused_index"] == before + 1
-    assert "b.txt" in _window_text(panel)     # repainted with the new cursor
+
+
+def _popup(panel):
+    return panel.panel._layers[-1].widget
+
+
+def _row(popup, label):
+    return next(i for i, item in enumerate(popup.menu.items)
+                if str(getattr(item, "label", "")).rstrip(".…") == label)
+
+
+def test_a_tapped_menu_opens_on_the_panel_and_its_item_runs(app, monkeypatch):
+    panel = _opened(app)
+    _rect, x, y = _centre(panel.view, ("menu", 0))      # File
+    _tap_at(panel, x, y)
+    assert panel.menu_open and not app.panel.has_layers
+    popup = _popup(panel)
+    assert popup.menu is app.menu_bar.menu.items[0].submenu
+    hints = panel.panel._layers[-1].hints   # fitted to this window, not the main one
+    assert hints["y"] + hints["h"] <= panel.window.size_units[1]
+    ran = []
+    row = _row(popup, "New Folder")
+    monkeypatch.setattr(popup.menu.items[row], "on_select", lambda: ran.append("mkdir"))
+    px, py = panel.panel._layers[-1].hints["x"], panel.panel._layers[-1].hints["y"]
+    _tap_at(panel, px + 1, py + (row + 0.5) * popup._row_h)
+    assert ran == ["mkdir"] and not panel.menu_open
+
+
+def test_keys_reaching_the_main_window_drive_the_panels_menu(app):
+    from puikit import Event, EventType
+    panel = _opened(app)
+    _rect, x, y = _centre(panel.view, ("menu", 2))      # Go
+    _tap_at(panel, x, y)
+    before = app.active_pane()["focused_index"]
+    app.on_event(Event(EventType.KEY, key="down"))     # a gamepad's D-pad
+    assert panel.menu_open and app.active_pane()["focused_index"] == before
+    assert _popup(panel).cursor >= 0
+    app.on_event(Event(EventType.KEY, key="back"))     # Android's Back closes it
+    assert not panel.menu_open
+
+
+def test_the_menu_action_opens_the_whole_bar_on_the_panel(app):
+    from puikit import Event, EventType
+    panel = _opened(app)
+    panel.view.show("activity")
+    app.dispatch("menu")
+    assert panel.view.page_id == "menu" and panel.menu_open
+    popup = _popup(panel)
+    hints = panel.panel._layers[-1].hints
+    assert hints["y"] + hints["h"] <= panel.window.size_units[1]
+    assert [str(i.label) for i in popup.menu.items] == [str(i.label) for i in app.menu_bar.menu.items]
+    app.on_event(Event(EventType.KEY, key="right"))    # into File
+    assert len(panel.panel._layers) == 2
+    app.on_event(Event(EventType.KEY, key="escape"))
+    app.on_event(Event(EventType.KEY, key="escape"))
+    assert not panel.menu_open
 
 
 def test_a_swipe_turns_the_page(app):
@@ -86,14 +146,7 @@ def test_a_swipe_turns_the_page(app):
     panel._on_event(Event(EventType.MOUSE_DOWN, x=30, y=6, button="left"))
     panel._on_event(Event(EventType.MOUSE_UP, x=10, y=6, button="left"))
     assert panel.view.page == 1
-    assert "Rename" in _window_text(panel)
-
-
-def test_main_window_repaints_reach_the_panel(app):
-    panel = _opened(app)
-    app.active_pane()["focused_index"] = 2
-    app.panel.render()
-    assert "c.txt" in _window_text(panel)
+    assert "No background jobs" in _window_text(panel)
 
 
 def _tap_key(panel, value):
@@ -203,7 +256,7 @@ def test_a_button_shows_pressed_while_the_finger_is_on_it(app):
     from puikit import Event, EventType
 
     panel = _opened(app)
-    rect, x, y = _centre(panel.view, ("action", "cursor_down"))
+    rect, x, y = _centre(panel.view, ("menu", 0))
     panel._on_event(Event(EventType.MOUSE_DOWN, x=x, y=y, button="left"))
     assert panel.view._pressed == rect
     pressed_hits = list(panel.view._hits)   # drawn pressed, same layout
@@ -217,12 +270,11 @@ def test_a_cancelled_press_runs_nothing(app):
     from puikit import Event, EventType
 
     panel = _opened(app)
-    before = app.active_pane()["focused_index"]
-    _rect, x, y = _centre(panel.view, ("action", "cursor_down"))
+    _rect, x, y = _centre(panel.view, ("menu", 0))
     panel._on_event(Event(EventType.MOUSE_DOWN, x=x, y=y, button="left"))
     panel._on_event(Event(EventType.MOUSE_UP, x=-1e6, y=-1e6, button="left",
                           hints={"cancel": True}))
-    assert app.active_pane()["focused_index"] == before
+    assert not panel.menu_open
     assert panel.view._pressed is None and panel.view.page == 0
 
 
@@ -230,14 +282,13 @@ def test_sliding_off_a_button_runs_neither(app):
     from puikit import Event, EventType
 
     panel = _opened(app)
-    before = app.active_pane()["focused_index"]
-    _r, x, y = _centre(panel.view, ("action", "cursor_down"))
-    _r2, x2, y2 = _centre(panel.view, ("action", "cursor_up"))
+    _r, x, y = _centre(panel.view, ("menu", 0))
+    _r2, x2, y2 = _centre(panel.view, ("menu", 1))
     panel._on_event(Event(EventType.MOUSE_DOWN, x=x, y=y, button="left"))
     panel._on_event(Event(EventType.MOUSE_DRAG, x=x2, y=y2, button="left"))
     assert panel.view._pressed is None        # the feedback left with the finger
     panel._on_event(Event(EventType.MOUSE_UP, x=x2, y=y2, button="left"))
-    assert app.active_pane()["focused_index"] == before
+    assert not panel.menu_open
 
 
 def test_the_log_and_menu_bar_move_to_the_panel(app):
@@ -351,15 +402,15 @@ def test_the_window_tabs_head_the_panel_and_plus_starts_a_shell(app, monkeypatch
 def test_each_kind_of_screen_has_its_pages_and_keeps_its_page(app, monkeypatch):
     panel = _opened(app)
     view = panel.view
-    view.show("operations")
-    assert view.page_id == "operations"
+    view.show("keyboard")
+    assert view.page_id == "keyboard"
     files_key = view._screen_key()
     monkeypatch.setattr(panel, "screen_kind", lambda: "terminal")
     monkeypatch.setattr(view, "_screen_key", lambda: "term-1")
     assert view.pages[0] == "keyboard" and "composer" in view.pages and "hosts" in view.pages
     monkeypatch.setattr(panel, "screen_kind", lambda: "files")
     monkeypatch.setattr(view, "_screen_key", lambda: files_key)
-    assert view.page_id == "operations"          # the file manager's page, kept
+    assert view.page_id == "keyboard"          # the file manager's page, kept
 
 
 def test_the_composer_builds_a_command_and_sends_it_whole(app, monkeypatch):
@@ -475,23 +526,14 @@ def test_an_agents_question_is_answered_from_the_approval_page(app, monkeypatch)
 def test_a_job_that_starts_brings_the_activity_page_forward(app, monkeypatch):
     panel = _opened(app)
     view = panel.view
-    view.show("operations")
+    view.show("menu")
     monkeypatch.setattr(app.tasks, "background_tasks",
                         lambda: [type("T", (), {"title": "Copying", "detail": ""})()])
     panel.render()
     assert view.page_id == "activity"
-    view.show("operations")
+    view.show("menu")
     panel.render()                               # the same job: not again
-    assert view.page_id == "operations"
-
-
-def test_the_copy_bar_points_the_way_a_copy_goes(app):
-    panel = _opened(app)
-    text = _window_text(panel)
-    assert "Copy →" in text                      # the left pane is active
-    app.pm.active_pane = "right"
-    panel.render()
-    assert "← Copy" in _window_text(panel)
+    assert view.page_id == "menu"
 
 
 def test_a_physical_keyboard_puts_the_one_screen_panel_away(single, app, monkeypatch):
@@ -541,6 +583,7 @@ def test_buttons_draw_their_icons_where_images_are_drawn(app, monkeypatch):
     assert view._icon("action", "copy_files", (255, 255, 255)) is not None
     assert view._icon("action", "no_such_action", (255, 255, 255)) is None
     assert view._icon("host", "nas", (255, 255, 255)) is not None
+    assert view._icon("menu", "file", (255, 255, 255)) is not None
 
 
 # --- the panes moving to the other screen (choose_screens) ---------------------
