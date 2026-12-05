@@ -65,7 +65,8 @@ it, and a touch that turns into a scroll runs nothing.
 ## Typing
 
 The control panel's keyboard types into whatever has focus: a rename, a
-search, the terminal. **Sym** gives the punctuation a shell needs, and **あ**
+search, the terminal. It is laid out like a physical US keyboard, symbols
+included, and **あ**
 brings up Android's own keyboard for Japanese and other input methods.
 
 ## A physical keyboard
