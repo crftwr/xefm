@@ -160,3 +160,29 @@ def test_cmd_q_does_nothing_where_the_keymap_does_not_bind_it(app_with):
     with patch.object(app, "_quit") as quit_:
         app.on_event(_cmd_q())
     assert not quit_.called
+
+
+# --------------------------------------------------------------------------- #
+# going to the background (Android may end the app there without a quit)
+# --------------------------------------------------------------------------- #
+
+def test_going_to_the_background_saves_without_ending_the_session(app_with):
+    app, _tmp = app_with()
+    if not hasattr(app.backend, "set_background_handler"):
+        import pytest
+        pytest.skip("PuiKit without set_background_handler")
+    with patch.object(app, "_save_session_tabs") as tabs, \
+            patch.object(app.state_manager, "cleanup_session") as end, \
+            patch.object(app.backend, "quit") as quit_:
+        app.backend._went_to_background()
+    assert tabs.called
+    assert not end.called and not quit_.called
+    assert app.state_manager.load_pane_state("left")["path"] == str(app.pm.left_pane["path"])
+
+
+def test_going_to_the_background_while_quitting_saves_nothing_twice(app_with):
+    app, _tmp = app_with()
+    app._quitting = True
+    with patch.object(app, "_save_application_state") as save:
+        app._on_background()
+    assert not save.called
