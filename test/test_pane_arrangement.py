@@ -1,9 +1,9 @@
 """PANE_ARRANGEMENT: the panes one above the other in an upright window.
 
-Two panes side by side on a phone held upright leave each a handful of
-columns. With 'auto' (the default) they stack while the window is taller than
-it is wide, and go back side by side when it turns; 'side_by_side' and
-'stacked' fix it.
+The default, 'side_by_side', keeps the panes side by side in any window.
+With 'auto' they stack while the window is taller than it is wide (a phone
+held upright, where side by side leaves each a handful of columns), and go
+back side by side when it turns; 'stacked' fixes them one above the other.
 
 Run with: python -m pytest test/test_pane_arrangement.py -v
 """
@@ -25,7 +25,7 @@ from xefm.state_manager import XeFMStateManager
 def make_app(monkeypatch):
     made = []
 
-    def make(width, height, setting="auto"):
+    def make(width, height, setting=None):
         tmp = os.path.realpath(tempfile.mkdtemp())
         state = tempfile.mkdtemp()
         b = create_backend("memory", width=width, height=height)
@@ -34,7 +34,7 @@ def make_app(monkeypatch):
                                state_manager=XeFMStateManager(db_path=os.path.join(state, "s.db")))
         app.file_monitor.stop_monitoring()
         app._settle_listings()
-        if setting != "auto":
+        if setting is not None:
             # The config may be shared (a class): put it back after the test.
             monkeypatch.setattr(app.config, "PANE_ARRANGEMENT", setting, raising=False)
             app.on_event(Event(EventType.RESIZE))
@@ -63,8 +63,15 @@ def test_a_wide_window_has_the_panes_side_by_side(make_app):
     assert left[0] < right[0] and left[1] == right[1]
 
 
-def test_an_upright_window_stacks_them_and_turning_it_puts_them_back(make_app):
+def test_an_upright_window_keeps_them_side_by_side_by_default(make_app):
     app, b = make_app(30, 40)                    # 30 x 80 cell pixels: upright
+    left, right = _rects(app)
+    assert not app._stacked
+    assert left[0] < right[0] and left[1] == right[1]
+
+
+def test_auto_stacks_them_upright_and_turning_it_puts_them_back(make_app):
+    app, b = make_app(30, 40, setting="auto")    # 30 x 80 cell pixels: upright
     left, right = _rects(app)
     assert app._stacked
     assert left[0] == right[0] and left[1] < right[1]

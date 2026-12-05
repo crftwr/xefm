@@ -1170,10 +1170,11 @@ class Config:
     RESTORE_SESSIONS = True
 
     # How the two file panes share the window.
+    # 'side_by_side': always side by side.
+    # 'stacked': always one above the other.
     # 'auto': side by side, or one above the other while the window is taller
     # than it is wide (a phone held upright).
-    # 'side_by_side' / 'stacked': always so.
-    PANE_ARRANGEMENT = 'auto'
+    PANE_ARRANGEMENT = 'side_by_side'
 
     # A second window of touch controls for the file manager: what each pane
     # is on, the common operations as buttons, the background jobs. On a
