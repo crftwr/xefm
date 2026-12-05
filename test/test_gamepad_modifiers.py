@@ -18,9 +18,8 @@ def test_the_triggers_trade_places_with_the_shoulders():
     assert keys["go_back"] == ["L2-DPAD_LEFT"]
     assert keys["menu"] == ["L2-SELECT"]
     assert keys["prev_screen"] == ["L2"] and keys["next_screen"] == ["R2"]
-    # The shoulders take the triggers' old part: the control panel's pages.
-    assert keys["control_panel_prev_page"] == ["L1"]
-    assert keys["control_panel_next_page"] == ["R1"]
+    # The shoulders take the triggers' old part, which is none.
+    assert not any(k in ("L1", "R1") for keys_ in keys.values() for k in keys_)
     assert keys["command_palette"] == ["START"]          # untouched
 
 
@@ -29,7 +28,6 @@ def test_swapped_order_and_a_three_way_trade():
     keys = gamepad.bindings(("R2", "L1"))
     assert keys["go_back"] == ["R2-DPAD_LEFT"]           # first role: R2
     assert keys["next_screen"] == ["L1"]                 # second role: L1
-    assert keys["control_panel_next_page"] == ["R1"]     # R2's old part
 
 
 def test_one_modifier_leaves_out_what_the_second_would_hold():

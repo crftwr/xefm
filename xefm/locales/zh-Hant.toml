@@ -169,6 +169,8 @@
 "context.dir.programs_using_it" = "使用中的程式…"
 "context.dir.new_from_template" = "從範本新增…"
 "custom" = "自訂"
+"tools.ssh_session" = "SSH 工作階段…"
+"tools.advanced.ssh_key" = "SSH 公開金鑰…"
 
 [title]
 "command_palette" = "命令選擇區"
@@ -302,7 +304,7 @@
 "tips_dialog.title" = "每日提示"
 "ext_install.cannot_install" = "無法安裝 {name}"
 "control_panel.title" = "控制面板"
-"control_panel.ssh_key" = "SSH 金鑰"
+"dlg.ssh_key" = "SSH 金鑰"
 "xefmctl.ask.reading" = "允許讀取？"
 "xefmctl.ask.fetch" = "允許取得？"
 "xefmctl.ask.action" = "允許 {name}？"
@@ -310,6 +312,7 @@
 "xefmctl.ask.session" = "允許終端機工作階段？"
 "xefmctl.ask.end_session" = "結束工作階段？"
 "xefmctl.confirm" = "確認"
+"dlg.ssh_session" = "SSH 工作階段"
 
 [action]
 "common.quit" = "結束 XeFM，或關閉開啟中的檢視器"
@@ -685,8 +688,8 @@
 "help.choose_screens" = "雙螢幕裝置上顯示檔案的螢幕（檢視功能表）"
 "help.help" = "顯示此說明"
 "help.quit" = "結束 XeFM"
-"common.control_panel_prev_page" = "顯示控制面板的上一頁"
-"common.control_panel_next_page" = "顯示控制面板的下一頁"
+"filer.ssh_session" = "開啟到 ~/.ssh/config 中某個主機的 SSH 工作階段"
+"filer.show_ssh_key" = "顯示你的 SSH 公開金鑰（沒有則先產生）並複製到剪貼簿"
 
 [label]
 "help.version" = "版本 {version}"
@@ -1177,18 +1180,11 @@
 "log.files_label" = "{count} 個檔案"
 "op.verb.trash_recycle_bin" = "資源回收筒"
 "ext_install.nothing" = "（無）"
-"control_panel.no_jobs" = "沒有背景工作"
-"control_panel.page.controls" = "操作"
-"control_panel.page.activity" = "活動"
+"activity.no_jobs" = "沒有背景工作"
+"screens.activity_tab" = "活動"
 "notify.task.done" = "完成"
 "notify.task.failed" = "失敗"
 "notify.task.cancelled" = "已取消"
-"control_panel.page.keyboard" = "鍵盤"
-"control_panel.page.composer" = "編寫"
-"control_panel.page.hosts" = "主機"
-"control_panel.page.approval" = "核准"
-"control_panel.no_hosts" = "~/.ssh/config 中沒有主機"
-"control_panel.no_approvals" = "沒有等待回覆的請求"
 "control_panel.more_approvals" = "另有 {count} 個等待中"
 "xefmctl.asker.agent" = "AI 代理程式"
 "xefmctl.asker.shell" = "某個 shell"
@@ -1666,7 +1662,7 @@
 "ext_list.none" = "{path} 中沒有擴充功能套件"
 "ext_list.check_updates" = "{item}（{menu}）可尋找新版本。"
 "ext_list.manage" = "在 Shell 中用 `xefm ext list | install | uninstall | enable | disable | outdated | upgrade` 管理它們。"
-"control_panel.ssh_key" = "公開金鑰已複製到剪貼簿。請將其加入伺服器上的 ~/.ssh/authorized_keys：\n\n`{key}`\n\n({path})"
+"dlg.ssh_key" = "公開金鑰已複製到剪貼簿。請將其加入伺服器上的 ~/.ssh/authorized_keys：\n\n`{key}`\n\n({path})"
 "xefmctl.ask.read_folder" = "{asker} 想要讀取 {path}。\n\n是否允許其在此工作階段的剩餘時間內讀取 {folder} 及其下的檔案？"
 "xefmctl.ask.read_remote" = "{asker} 想要從 {place} 讀取。\n\n是否允許其在此工作階段的剩餘時間內讀取本機磁碟以外的位置（伺服器、雲端儲存空間、封存檔）？"
 "xefmctl.ask.fetch" = "{asker} 想要將 {src} 複製到 {dest}。"
@@ -1683,6 +1679,7 @@
 "xefmctl.ask.session_shell" = "{asker} 想要在新的終端機工作階段中啟動 shell。"
 "xefmctl.ask.session_shell_in" = "{asker} 想要在新的終端機工作階段中啟動 shell。\n\n位置：{cwd}"
 "xefmctl.ask.end_session" = "{asker} 想要結束終端機工作階段 {name}。"
+"log.ssh_session.no_hosts" = "~/.ssh/config 中沒有主機"
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "升級"
@@ -1755,14 +1752,7 @@
 "control_panel.commands" = "命令"
 "control_panel.more" = "更多"
 "control_panel.less" = "▼"
-"control_panel.ok" = "確定"
-"control_panel.send" = "傳送"
-"control_panel.tmux_new" = "tmux 新增"
-"control_panel.tmux_prev" = "◀ 視窗"
-"control_panel.tmux_next" = "視窗 ▶"
-"control_panel.tmux_split" = "分割"
-"control_panel.tmux_detach" = "分離"
-"control_panel.ssh_key" = "SSH 金鑰"
+"dlg.ssh_key.ok" = "確定"
 
 [prompt]
 "dlg.agent_chat_close_request.message" = "{name} 正在工作。停止它並關閉工作階段？"

@@ -169,6 +169,8 @@
 "context.dir.programs_using_it" = "Kullanan programlar…"
 "context.dir.new_from_template" = "Şablondan yeni…"
 "custom" = "Özel"
+"tools.ssh_session" = "SSH oturumu…"
+"tools.advanced.ssh_key" = "SSH ortak anahtarı…"
 
 [title]
 "command_palette" = "Komut paleti"
@@ -302,7 +304,7 @@
 "tips_dialog.title" = "Günün İpucu"
 "ext_install.cannot_install" = "{name} yüklenemiyor"
 "control_panel.title" = "Kontrol Paneli"
-"control_panel.ssh_key" = "SSH anahtarı"
+"dlg.ssh_key" = "SSH anahtarı"
 "xefmctl.ask.reading" = "Okumaya izin verilsin mi?"
 "xefmctl.ask.fetch" = "Getirmeye izin verilsin mi?"
 "xefmctl.ask.action" = "{name} izni verilsin mi?"
@@ -310,6 +312,7 @@
 "xefmctl.ask.session" = "Terminal oturumuna izin verilsin mi?"
 "xefmctl.ask.end_session" = "Oturum sonlandırılsın mı?"
 "xefmctl.confirm" = "Onayla"
+"dlg.ssh_session" = "SSH oturumu"
 
 [action]
 "common.quit" = "XeFM’den çık veya açık görüntüleyiciyi kapat"
@@ -685,8 +688,8 @@
 "help.choose_screens" = "İki ekranlı bir cihazda dosyaların gösterildiği ekran (Görünüm menüsü)"
 "help.help" = "Bu yardımı göster"
 "help.quit" = "XeFM’den çık"
-"common.control_panel_prev_page" = "Kontrol panelinin önceki sayfasını göster"
-"common.control_panel_next_page" = "Kontrol panelinin sonraki sayfasını göster"
+"filer.ssh_session" = "~/.ssh/config içindeki bir ana bilgisayara SSH oturumu aç"
+"filer.show_ssh_key" = "SSH ortak anahtarını göster (yoksa önce oluşturulur) ve panoya kopyala"
 
 [label]
 "help.version" = "Sürüm {version}"
@@ -1177,18 +1180,11 @@
 "log.files_label" = "{count} dosya"
 "op.verb.trash_recycle_bin" = "Geri Dönüşüm Kutusu"
 "ext_install.nothing" = "(hiçbir şey)"
-"control_panel.no_jobs" = "Arka plan işi yok"
-"control_panel.page.controls" = "Kontroller"
-"control_panel.page.activity" = "Etkinlik"
+"activity.no_jobs" = "Arka plan işi yok"
+"screens.activity_tab" = "Etkinlik"
 "notify.task.done" = "Tamamlandı"
 "notify.task.failed" = "Başarısız"
 "notify.task.cancelled" = "İptal edildi"
-"control_panel.page.keyboard" = "Klavye"
-"control_panel.page.composer" = "Oluştur"
-"control_panel.page.hosts" = "Sunucular"
-"control_panel.page.approval" = "Onay"
-"control_panel.no_hosts" = "~/.ssh/config içinde sunucu yok"
-"control_panel.no_approvals" = "Yanıt bekleyen bir şey yok"
 "control_panel.more_approvals" = "{count} tane daha bekliyor"
 "xefmctl.asker.agent" = "Yapay zekâ ajanı"
 "xefmctl.asker.shell" = "Bir kabuk"
@@ -1666,7 +1662,7 @@
 "ext_list.none" = "{path} içinde uzantı paketi yok"
 "ext_list.check_updates" = "{item} ({menu}) daha yeni sürümleri arar."
 "ext_list.manage" = "Bunları bir kabukta `xefm ext list | install | uninstall | enable | disable | outdated | upgrade` ile yönetin."
-"control_panel.ssh_key" = "Ortak anahtar şimdi panoda. Sunucudaki ~/.ssh/authorized_keys dosyasına ekleyin:\n\n`{key}`\n\n({path})"
+"dlg.ssh_key" = "Ortak anahtar şimdi panoda. Sunucudaki ~/.ssh/authorized_keys dosyasına ekleyin:\n\n`{key}`\n\n({path})"
 "xefmctl.ask.read_folder" = "{asker}, {path} dosyasını okumak istiyor.\n\nOturumun geri kalanında {folder} ve altındaki dosyaları okumasına izin verilsin mi?"
 "xefmctl.ask.read_remote" = "{asker}, {place} konumundan okumak istiyor.\n\nOturumun geri kalanında bu bilgisayarın diski dışındaki yerleri (sunucular, bulut depolama, arşivler) okumasına izin verilsin mi?"
 "xefmctl.ask.fetch" = "{asker}, {src} öğesini {dest} konumuna kopyalamak istiyor."
@@ -1683,6 +1679,7 @@
 "xefmctl.ask.session_shell" = "{asker}, yeni bir terminal oturumunda kabuk başlatmak istiyor."
 "xefmctl.ask.session_shell_in" = "{asker}, yeni bir terminal oturumunda kabuk başlatmak istiyor.\n\nkonum: {cwd}"
 "xefmctl.ask.end_session" = "{asker}, {name} terminal oturumunu sonlandırmak istiyor."
+"log.ssh_session.no_hosts" = "~/.ssh/config içinde sunucu yok"
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "Güncelle"
@@ -1755,14 +1752,7 @@
 "control_panel.commands" = "Komutlar"
 "control_panel.more" = "Daha fazla"
 "control_panel.less" = "▼"
-"control_panel.ok" = "OK"
-"control_panel.send" = "Gönder"
-"control_panel.tmux_new" = "tmux Yeni"
-"control_panel.tmux_prev" = "◀ Pencere"
-"control_panel.tmux_next" = "Pencere ▶"
-"control_panel.tmux_split" = "Böl"
-"control_panel.tmux_detach" = "Ayır"
-"control_panel.ssh_key" = "SSH anahtarı"
+"dlg.ssh_key.ok" = "OK"
 
 [prompt]
 "dlg.agent_chat_close_request.message" = "{name} çalışıyor. Durdurup oturum kapatılsın mı?"

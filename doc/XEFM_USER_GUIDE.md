@@ -818,7 +818,7 @@ For detailed information about specific features, see these dedicated guides:
 - [Archive Feature](ARCHIVE_FEATURE.md) - Create, extract, and browse archives (incl. password-protected)
 - [File Details Feature](FILE_DETAILS_FEATURE.md) - Viewing detailed file information
 - [Programs Using a File](FILE_USERS_FEATURE.md) - Which program holds a file a delete or move could not remove, and Retry
-- [Control Panel](CONTROL_PANEL_FEATURE.md) - A second window of touch controls: pane information, operations as buttons, background jobs
+- [Control Panel](CONTROL_PANEL_FEATURE.md) - A second window of touch controls: the window's tabs, the menus as buttons, a keyboard; and the Activity tab (the log and the background jobs on a tab of their own)
 - [XeFM Pocket](XEFM_POCKET_FEATURE.md) - XeFM on Android handhelds: two screens, a gamepad, touch (in development)
 - [Searching the OS Index](OS_INDEX_SEARCH_FEATURE.md) - Spotlight and Windows Search, results as a list
 - [File Lists](FILE_LIST_IMPORT_FEATURE.md) - Show a list of paths from the clipboard, a file, or a command in a pane

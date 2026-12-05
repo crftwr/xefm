@@ -169,6 +169,8 @@
 "context.dir.programs_using_it" = "Програми, що його використовують…"
 "context.dir.new_from_template" = "Створити з шаблону…"
 "custom" = "Власні"
+"tools.ssh_session" = "Сеанс SSH…"
+"tools.advanced.ssh_key" = "Відкритий ключ SSH…"
 
 [title]
 "command_palette" = "Палітра команд"
@@ -302,7 +304,7 @@
 "tips_dialog.title" = "Порада дня"
 "ext_install.cannot_install" = "{name} не можна встановити"
 "control_panel.title" = "Панель керування"
-"control_panel.ssh_key" = "Ключ SSH"
+"dlg.ssh_key" = "Ключ SSH"
 "xefmctl.ask.reading" = "Дозволити читання?"
 "xefmctl.ask.fetch" = "Дозволити отримання?"
 "xefmctl.ask.action" = "Дозволити {name}?"
@@ -310,6 +312,7 @@
 "xefmctl.ask.session" = "Дозволити сеанс термінала?"
 "xefmctl.ask.end_session" = "Завершити сеанс?"
 "xefmctl.confirm" = "Підтвердження"
+"dlg.ssh_session" = "Сеанс SSH"
 
 [action]
 "common.quit" = "Вийти з XeFM або закрити відкритий переглядач"
@@ -685,8 +688,8 @@
 "help.choose_screens" = "На якому екрані файли, на пристрої з двома екранами (меню Вигляд)"
 "help.help" = "Показати цю довідку"
 "help.quit" = "Вийти з XeFM"
-"common.control_panel_prev_page" = "Показати попередню сторінку панелі керування"
-"common.control_panel_next_page" = "Показати наступну сторінку панелі керування"
+"filer.ssh_session" = "Відкрити сеанс SSH до хоста з ~/.ssh/config"
+"filer.show_ssh_key" = "Показати відкритий ключ SSH (створивши його, якщо його немає) і скопіювати в буфер обміну"
 
 [label]
 "help.version" = "Версія {version}"
@@ -1177,18 +1180,11 @@
 "log.files_label" = "файлів: {count}"
 "op.verb.trash_recycle_bin" = "Кошик"
 "ext_install.nothing" = "(нічого)"
-"control_panel.no_jobs" = "Немає фонових завдань"
-"control_panel.page.controls" = "Керування"
-"control_panel.page.activity" = "Активність"
+"activity.no_jobs" = "Немає фонових завдань"
+"screens.activity_tab" = "Активність"
 "notify.task.done" = "Готово"
 "notify.task.failed" = "Помилка"
 "notify.task.cancelled" = "Скасовано"
-"control_panel.page.keyboard" = "Клавіатура"
-"control_panel.page.composer" = "Набір"
-"control_panel.page.hosts" = "Хости"
-"control_panel.page.approval" = "Схвалення"
-"control_panel.no_hosts" = "У ~/.ssh/config немає хостів"
-"control_panel.no_approvals" = "Ніщо не чекає на відповідь"
 "control_panel.more_approvals" = "ще {count} чекають"
 "xefmctl.asker.agent" = "ШІ-агент"
 "xefmctl.asker.shell" = "Оболонка"
@@ -1666,7 +1662,7 @@
 "ext_list.none" = "У {path} немає пакетів розширень"
 "ext_list.check_updates" = "{item} ({menu}) шукає новіші версії."
 "ext_list.manage" = "Керуйте ними з оболонки: `xefm ext list | install | uninstall | enable | disable | outdated | upgrade`."
-"control_panel.ssh_key" = "Відкритий ключ скопійовано в буфер обміну. Додайте його до ~/.ssh/authorized_keys на сервері:\n\n`{key}`\n\n({path})"
+"dlg.ssh_key" = "Відкритий ключ скопійовано в буфер обміну. Додайте його до ~/.ssh/authorized_keys на сервері:\n\n`{key}`\n\n({path})"
 "xefmctl.ask.read_folder" = "{asker} хоче прочитати {path}.\n\nДозволити читати файли в {folder} і вкладених теках до кінця сеансу?"
 "xefmctl.ask.read_remote" = "{asker} хоче читати з {place}.\n\nДозволити читати місця поза диском цього комп'ютера (сервери, хмарне сховище, архіви) до кінця сеансу?"
 "xefmctl.ask.fetch" = "{asker} хоче скопіювати {src} до {dest}."
@@ -1683,6 +1679,7 @@
 "xefmctl.ask.session_shell" = "{asker} хоче запустити оболонку в новому сеансі термінала."
 "xefmctl.ask.session_shell_in" = "{asker} хоче запустити оболонку в новому сеансі термінала.\n\nу {cwd}"
 "xefmctl.ask.end_session" = "{asker} хоче завершити сеанс термінала {name}."
+"log.ssh_session.no_hosts" = "У ~/.ssh/config немає хостів"
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "Оновити"
@@ -1755,14 +1752,7 @@
 "control_panel.commands" = "Команди"
 "control_panel.more" = "Більше"
 "control_panel.less" = "▼"
-"control_panel.ok" = "Гаразд"
-"control_panel.send" = "Надіслати"
-"control_panel.tmux_new" = "tmux Нове"
-"control_panel.tmux_prev" = "◀ Вікно"
-"control_panel.tmux_next" = "Вікно ▶"
-"control_panel.tmux_split" = "Розділити"
-"control_panel.tmux_detach" = "Від'єднати"
-"control_panel.ssh_key" = "Ключ SSH"
+"dlg.ssh_key.ok" = "Гаразд"
 
 [prompt]
 "dlg.agent_chat_close_request.message" = "{name} працює. Зупинити й закрити сеанс?"

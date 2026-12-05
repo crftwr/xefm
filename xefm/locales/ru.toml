@@ -169,6 +169,8 @@
 "context.dir.programs_using_it" = "Использующие программы…"
 "context.dir.new_from_template" = "Создать из шаблона…"
 "custom" = "Пользовательские"
+"tools.ssh_session" = "Сеанс SSH…"
+"tools.advanced.ssh_key" = "Открытый ключ SSH…"
 
 [title]
 "command_palette" = "Палитра команд"
@@ -302,7 +304,7 @@
 "tips_dialog.title" = "Совет дня"
 "ext_install.cannot_install" = "{name} нельзя установить"
 "control_panel.title" = "Панель управления"
-"control_panel.ssh_key" = "Ключ SSH"
+"dlg.ssh_key" = "Ключ SSH"
 "xefmctl.ask.reading" = "Разрешить чтение?"
 "xefmctl.ask.fetch" = "Разрешить получение?"
 "xefmctl.ask.action" = "Разрешить {name}?"
@@ -310,6 +312,7 @@
 "xefmctl.ask.session" = "Разрешить сеанс терминала?"
 "xefmctl.ask.end_session" = "Завершить сеанс?"
 "xefmctl.confirm" = "Подтверждение"
+"dlg.ssh_session" = "Сеанс SSH"
 
 [action]
 "common.quit" = "Выйти из XeFM или закрыть открытый просмотрщик"
@@ -685,8 +688,8 @@
 "help.choose_screens" = "На каком экране файлы, на устройстве с двумя экранами (меню Вид)"
 "help.help" = "Показать эту справку"
 "help.quit" = "Выйти из XeFM"
-"common.control_panel_prev_page" = "Показать предыдущую страницу панели управления"
-"common.control_panel_next_page" = "Показать следующую страницу панели управления"
+"filer.ssh_session" = "Открыть сеанс SSH к хосту из ~/.ssh/config"
+"filer.show_ssh_key" = "Показать открытый ключ SSH (создав его, если его нет) и скопировать в буфер обмена"
 
 [label]
 "help.version" = "Версия {version}"
@@ -1177,18 +1180,11 @@
 "log.files_label" = "файлов: {count}"
 "op.verb.trash_recycle_bin" = "Корзина"
 "ext_install.nothing" = "(ничего)"
-"control_panel.no_jobs" = "Нет фоновых заданий"
-"control_panel.page.controls" = "Управление"
-"control_panel.page.activity" = "Активность"
+"activity.no_jobs" = "Нет фоновых заданий"
+"screens.activity_tab" = "Активность"
 "notify.task.done" = "Готово"
 "notify.task.failed" = "Ошибка"
 "notify.task.cancelled" = "Отменено"
-"control_panel.page.keyboard" = "Клавиатура"
-"control_panel.page.composer" = "Набор"
-"control_panel.page.hosts" = "Хосты"
-"control_panel.page.approval" = "Одобрение"
-"control_panel.no_hosts" = "В ~/.ssh/config нет хостов"
-"control_panel.no_approvals" = "Ничто не ждёт ответа"
 "control_panel.more_approvals" = "ещё {count} ждут"
 "xefmctl.asker.agent" = "ИИ-агент"
 "xefmctl.asker.shell" = "Оболочка"
@@ -1666,7 +1662,7 @@
 "ext_list.none" = "В {path} нет пакетов расширений"
 "ext_list.check_updates" = "{item} ({menu}) ищет новые версии."
 "ext_list.manage" = "Управляйте ими из оболочки: `xefm ext list | install | uninstall | enable | disable | outdated | upgrade`."
-"control_panel.ssh_key" = "Открытый ключ скопирован в буфер обмена. Добавьте его в ~/.ssh/authorized_keys на сервере:\n\n`{key}`\n\n({path})"
+"dlg.ssh_key" = "Открытый ключ скопирован в буфер обмена. Добавьте его в ~/.ssh/authorized_keys на сервере:\n\n`{key}`\n\n({path})"
 "xefmctl.ask.read_folder" = "{asker} хочет прочитать {path}.\n\nРазрешить чтение файлов в {folder} и вложенных папках до конца сеанса?"
 "xefmctl.ask.read_remote" = "{asker} хочет читать из {place}.\n\nРазрешить чтение мест вне диска этого компьютера (серверы, облачное хранилище, архивы) до конца сеанса?"
 "xefmctl.ask.fetch" = "{asker} хочет скопировать {src} в {dest}."
@@ -1683,6 +1679,7 @@
 "xefmctl.ask.session_shell" = "{asker} хочет запустить оболочку в новом сеансе терминала."
 "xefmctl.ask.session_shell_in" = "{asker} хочет запустить оболочку в новом сеансе терминала.\n\nв {cwd}"
 "xefmctl.ask.end_session" = "{asker} хочет завершить сеанс терминала {name}."
+"log.ssh_session.no_hosts" = "В ~/.ssh/config нет хостов"
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "Обновить"
@@ -1755,14 +1752,7 @@
 "control_panel.commands" = "Команды"
 "control_panel.more" = "Ещё"
 "control_panel.less" = "▼"
-"control_panel.ok" = "ОК"
-"control_panel.send" = "Отправить"
-"control_panel.tmux_new" = "tmux Новое"
-"control_panel.tmux_prev" = "◀ Окно"
-"control_panel.tmux_next" = "Окно ▶"
-"control_panel.tmux_split" = "Разделить"
-"control_panel.tmux_detach" = "Отключить"
-"control_panel.ssh_key" = "Ключ SSH"
+"dlg.ssh_key.ok" = "ОК"
 
 [prompt]
 "dlg.agent_chat_close_request.message" = "{name} работает. Остановить и закрыть сеанс?"

@@ -472,7 +472,6 @@ released on its own, it is a button of its own.
 | L1 + SELECT | `menu` |
 | L1 alone (pressed and released) / R1 alone | `prev_screen` / `next_screen` - the window's tabs |
 | L1 + D-pad left / right | `go_back` / `go_forward` |
-| L2 / R2 | the [control panel](CONTROL_PANEL_FEATURE.md)'s previous / next page |
 
 In `KEY_BINDINGS` they are written like keyboard keys: `'NORTH'`,
 `'L1-DPAD_LEFT'`. `CONFIRM` and `CANCEL` are keys of their own, so binding
@@ -490,7 +489,7 @@ Any of `L1`, `R1`, `L2`, `R2`, `THUMB_L` and `THUMB_R` (a stick pressed in)
 can be one. The buttons trade parts: the first takes L1's row in the table
 and the second R1's, and the buttons they replace take the parts they left.
 With `['L2', 'R2']`, L2 + D-pad left is `go_back`, L2 tapped is
-`prev_screen`, and L1 / R1 turn the control panel's pages.
+`prev_screen`, and L1 / R1 are free for `KEY_BINDINGS`.
 
 The bindings go by position, so the bottom button confirms and the right one
 cancels whatever letters they carry. A pad that reports its buttons by letter

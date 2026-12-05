@@ -592,11 +592,6 @@ _FILER_ACTIONS = [
     # Background jobs (#567). Ctrl-G: a plain Ctrl+letter every terminal sends
     # and nothing else uses.
     _a("jobs", FILER),
-    # The control panel's pages (CONTROL_PANEL, #1059): a gamepad's L2 / R2
-    # (xefm.keymaps.gamepad); no keyboard key. Common: the panel is beside
-    # a viewer or a session's screen too (xefm.surface_actions).
-    _a("control_panel_prev_page", COMMON, default_keys=()),
-    _a("control_panel_next_page", COMMON, default_keys=()),
     # Similar-file scans (#571), run by similar-files as their own process.
     # Unbound: the Tools menu and the palette reach it.
     _a("find_similar", FILER,
@@ -678,6 +673,10 @@ _FILER_ACTIONS = [
     _a("check_for_updates", FILER),
     _a("about", FILER),
     _a("choose_screens", FILER),
+    # SSH: a session to a host in ~/.ssh/config, and the public key a
+    # server asks for (Tools menu). Unbound.
+    _a("ssh_session", FILER),
+    _a("show_ssh_key", FILER),
 ]
 
 _TEXT_VIEWER_ACTIONS = [

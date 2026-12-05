@@ -169,6 +169,8 @@
 "context.dir.programs_using_it" = "Programas que o usam…"
 "context.dir.new_from_template" = "Novo a partir de modelo…"
 "custom" = "Personalizado"
+"tools.ssh_session" = "Sessão SSH…"
+"tools.advanced.ssh_key" = "Chave pública SSH…"
 
 [title]
 "command_palette" = "Paleta de comandos"
@@ -302,7 +304,7 @@
 "tips_dialog.title" = "Dica do dia"
 "ext_install.cannot_install" = "{name} não pode ser instalado"
 "control_panel.title" = "Painel de controle"
-"control_panel.ssh_key" = "Chave SSH"
+"dlg.ssh_key" = "Chave SSH"
 "xefmctl.ask.reading" = "Permitir a leitura?"
 "xefmctl.ask.fetch" = "Permitir a busca?"
 "xefmctl.ask.action" = "Permitir {name}?"
@@ -310,6 +312,7 @@
 "xefmctl.ask.session" = "Permitir a sessão de terminal?"
 "xefmctl.ask.end_session" = "Encerrar a sessão?"
 "xefmctl.confirm" = "Confirmar"
+"dlg.ssh_session" = "Sessão SSH"
 
 [action]
 "common.quit" = "Sair do XeFM, ou fechar o visualizador aberto"
@@ -685,8 +688,8 @@
 "help.choose_screens" = "Qual tela mostra os arquivos, em um dispositivo com duas telas (menu Exibir)"
 "help.help" = "Mostrar esta ajuda"
 "help.quit" = "Sair do XeFM"
-"common.control_panel_prev_page" = "Mostrar a página anterior do painel de controle"
-"common.control_panel_next_page" = "Mostrar a próxima página do painel de controle"
+"filer.ssh_session" = "Abrir uma sessão SSH para um host do ~/.ssh/config"
+"filer.show_ssh_key" = "Mostrar sua chave pública SSH (criada antes se não houver) e copiá-la para a área de transferência"
 
 [label]
 "help.version" = "Versão {version}"
@@ -1177,18 +1180,11 @@
 "log.files_label" = "{count} arquivos"
 "op.verb.trash_recycle_bin" = "Lixeira"
 "ext_install.nothing" = "(nada)"
-"control_panel.no_jobs" = "Nenhuma tarefa em segundo plano"
-"control_panel.page.controls" = "Controles"
-"control_panel.page.activity" = "Atividade"
+"activity.no_jobs" = "Nenhuma tarefa em segundo plano"
+"screens.activity_tab" = "Atividade"
 "notify.task.done" = "Concluído"
 "notify.task.failed" = "Falhou"
 "notify.task.cancelled" = "Cancelado"
-"control_panel.page.keyboard" = "Teclado"
-"control_panel.page.composer" = "Compor"
-"control_panel.page.hosts" = "Hosts"
-"control_panel.page.approval" = "Aprovação"
-"control_panel.no_hosts" = "Nenhum host em ~/.ssh/config"
-"control_panel.no_approvals" = "Nada aguardando resposta"
 "control_panel.more_approvals" = "mais {count} aguardando"
 "xefmctl.asker.agent" = "O agente de IA"
 "xefmctl.asker.shell" = "Um shell"
@@ -1666,7 +1662,7 @@
 "ext_list.none" = "Nenhum pacote de extensão em {path}"
 "ext_list.check_updates" = "{item} ({menu}) procura versões mais novas."
 "ext_list.manage" = "Gerencie-os em um shell com `xefm ext list | install | uninstall | enable | disable | outdated | upgrade`."
-"control_panel.ssh_key" = "A chave pública está agora na área de transferência. Adicione-a a ~/.ssh/authorized_keys no servidor:\n\n`{key}`\n\n({path})"
+"dlg.ssh_key" = "A chave pública está agora na área de transferência. Adicione-a a ~/.ssh/authorized_keys no servidor:\n\n`{key}`\n\n({path})"
 "xefmctl.ask.read_folder" = "{asker} quer ler {path}.\n\nPermitir que leia os arquivos em {folder} e abaixo pelo resto da sessão?"
 "xefmctl.ask.read_remote" = "{asker} quer ler de {place}.\n\nPermitir que leia locais fora do disco deste computador (servidores, armazenamento em nuvem, arquivos compactados) pelo resto da sessão?"
 "xefmctl.ask.fetch" = "{asker} quer copiar {src} para {dest}."
@@ -1683,6 +1679,7 @@
 "xefmctl.ask.session_shell" = "{asker} quer iniciar um shell em uma nova sessão de terminal."
 "xefmctl.ask.session_shell_in" = "{asker} quer iniciar um shell em uma nova sessão de terminal.\n\nem {cwd}"
 "xefmctl.ask.end_session" = "{asker} quer encerrar a sessão de terminal {name}."
+"log.ssh_session.no_hosts" = "Nenhum host em ~/.ssh/config"
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "Atualizar"
@@ -1755,14 +1752,7 @@
 "control_panel.commands" = "Comandos"
 "control_panel.more" = "Mais"
 "control_panel.less" = "▼"
-"control_panel.ok" = "OK"
-"control_panel.send" = "Enviar"
-"control_panel.tmux_new" = "tmux Nova"
-"control_panel.tmux_prev" = "◀ Janela"
-"control_panel.tmux_next" = "Janela ▶"
-"control_panel.tmux_split" = "Dividir"
-"control_panel.tmux_detach" = "Desanexar"
-"control_panel.ssh_key" = "Chave SSH"
+"dlg.ssh_key.ok" = "OK"
 
 [prompt]
 "dlg.agent_chat_close_request.message" = "{name} está trabalhando. Pará-lo e fechar a sessão?"

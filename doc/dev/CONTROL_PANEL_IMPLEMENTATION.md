@@ -17,9 +17,10 @@ XeFM Pocket, [ANDROID_APP_SYSTEM.md](ANDROID_APP_SYSTEM.md) §3 (crftwr/xefm#105
   knows where the window lands: on Android the backend puts it on the
   secondary display or docks it under the main screen; on the desktop it is an
   OS window. No Android-specific call is made.
-- `_ControlPanelView` — one widget that draws the whole window: page tabs, the
-  page, page dots. It keeps the hit rectangles of its last draw and resolves a
-  tap against them; a horizontal drag of `SWIPE_UNITS` or more turns the page.
+- `_ControlPanelView` — one widget that draws the whole window: the window's
+  tabs, the menu row, the keyboard (or an agent's question in its place). It
+  keeps the hit rectangles of its last draw and resolves a tap against them.
+  There are no pages: what it shows is the same for every screen.
 
 `XeFMApp.run` opens it after the first render, so the window can follow a live
 main panel. Failure to open (a backend without `multi_window`, a platform
@@ -30,8 +31,8 @@ refusal) is a logged warning and no panel.
 Buttons carry Material Icons (round, Apache-2.0) from
 `xefm/assets/control_panel/`, fetched by `tools/fetch_control_panel_icons.py`
 and committed: 96 px PNGs, black on transparent. `ICONS` maps an action (or one
-of the panel's own kinds, or `("menu", <[menu] ID>)` for the Controls page's
-menu row) to a name; `tinted_icon()` paints the alpha mask in
+of the panel's own kinds, or `("menu", <[menu] ID>)` for the menu row) to a
+name; `tinted_icon()` paints the alpha mask in
 the button's text color with Pillow and caches the RasterImage per color. A
 backend without the `images` capability, or no Pillow, leaves the label alone.
 Base units are about twice as tall as wide, so an icon's `w` hint is its height
@@ -40,48 +41,55 @@ times `base_h / base_w`, or `fit="contain"` shrinks it to half.
 ## Rows: shares of the window
 
 `layout(h)` places the window's rows as shares of its height - `SESSION_SHARE`
-(the window's tabs), `TABS_SHARE` (the page names), `MENU_SHARE` (the Controls
-page's menu row), `KEYBOARD_SHARE` (all the keyboard's rows, anchored at the
-page's bottom), `DOTS_SHARE` - not in base units: base units grow with the
-font, so a Font Size change would otherwise change how much of the screen each
-row takes. On a screen of its own the window is the screen, so these are
-shares of the screen. Each row keeps its text whole at least (`ROW_MIN`,
-`MENU_MIN`, `DOTS_MIN`, base units), which matters only on a short window (the
-docked one, `WINDOW_HEIGHT` units, itself sized by the font): the rows grow
-past their share there, and the keyboard takes what is left.
+(the window's tabs), `MENU_SHARE` (the menu row), `KEYBOARD_SHARE` (all the
+keyboard's rows, anchored at the bottom), `MARGIN_SHARE` under it - not in
+base units: base units grow with the font, so a Font Size change would
+otherwise change how much of the screen each row takes. On a screen of its own
+the window is the screen, so these are shares of the screen. Each row keeps
+its text whole at least (`ROW_MIN`, `MENU_MIN`, `MARGIN_MIN`, base units),
+which matters only on a short window (the docked one, `WINDOW_HEIGHT` units,
+itself sized by the font): the rows grow past their share there, and the
+keyboard takes what is left. A focused text field's line goes between the
+menu row and the keyboard.
 
-## Pages per screen
+## One layout for every screen
 
-`PAGE_SETS` gives the pages for what the main window shows - `files`
-(Controls, Activity), `terminal`, `agent` (`ControlPanel.screen_kind()` from
-`app._screens.current`) - and the view keeps the page index per screen id, so each screen comes back
-on its page. `TYPING_PAGES` (Keyboard, Compose, Controls) carry the keyboard:
-they type on the press and have no swipe. Keyboard and Compose are never
-switched away from by the panel itself; Controls only while the main window
-takes text (`_was_wanting`), since it is the file manager's menus too. `_auto_page` brings Activity forward when the background job
-count rises and Approval when a new entry for the agent on screen appears in
-`app.pending_approvals` - once each, so the user can leave. The keyboard comes
-up on the *start* of text input (`_was_wanting`), so a terminal, which always
-takes text, does not pin it.
+The panel used to have pages per screen (Controls and Activity for the file
+manager; Keyboard, Compose, Hosts for a terminal; Approval for an agent),
+swiped or tapped by name, with automatic page switching. They are gone:
+
+- the log is a tab of the main window (the Activity screen, below), not a
+  page here;
+- Compose (build a command, send it whole) was the keyboard with a line
+  buffer, which a shell's own line editing and history already give;
+- Hosts' tmux buttons were one program's keys; its host list and SSH key are
+  the `ssh_session` and `show_ssh_key` actions on the Tools menu
+  (`XeFMApp.ssh_session`, `XeFMApp.show_ssh_key`), so they work on the
+  desktop too;
+- an agent's question (`approvals()`: `app.pending_approvals` for the agent
+  on screen) takes the keyboard's place while one waits, and the keyboard
+  comes back once it is answered.
+
+So the menu row shows on every screen - the menu bar is every screen's, its
+items' `when` (`xefm/menu_when.py`) greying what does not serve the one on -
+and the keyboard is always there to type into the main window. The gamepad's
+L2 / R2, which turned the pages (`control_panel_prev_page` /
+`control_panel_next_page`), are unbound.
 
 Approval answers through the same dialog: `_agent_chat_ask` records
-`{"view", "box", "buttons", "text", "tool"}` and the page calls
+`{"view", "box", "buttons", "text", "tool"}` and the panel calls
 `MessageBox.press(label)` (PuiKit), which closes the dialog and runs its
-`on_result`. Hosts reads `~/.ssh/config` (`SSHConfigParser`) and opens
-`XeFMApp.open_ssh_session(host)`; tmux buttons send Ctrl-B and a key; SSH Key
-runs `ssh-keygen` when there is no key. The keyboard's IME key calls
-`backend.set_soft_keyboard()` (PuiKit, guarded). While `ime_on`, both typing
-pages draw the focused field and `_IME_ROWS` (the IME key plus the keyboard's
-top row, `IME_SHARE` of the window, at the top where a pinned keyboard does not
-cover it) instead of the full keyboard, and the Composer's keys go to the main
-window like the Keyboard page's - the platform keyboard types there, not into
-the composer. `ime_on` is XeFM's own record: a keyboard dismissed by the
-platform (Back, Gboard's hide key) is not reported yet, so the row stays until
-**あ** is tapped or the field stops taking text. Put away, `ime_closing` keeps
-the row drawn until the next RESIZE (the panel getting back the rows the
-keyboard covered) or `IME_CLOSE_WAIT`: drawn at once, the whole keyboard showed
-squeezed into the rows left for a moment. A pinned keyboard reports no rows, so
-there the wait runs out.
+`on_result`. The keyboard's IME key calls `backend.set_soft_keyboard()`
+(PuiKit, guarded). While `ime_on`, the panel draws the focused field and
+`_IME_ROWS` (the IME key plus the keyboard's top row, `IME_SHARE` of the
+window, under the menu row where a pinned keyboard does not cover it)
+instead of the full keyboard. `ime_on` is XeFM's own record: a keyboard
+dismissed by the platform (Back, Gboard's hide key) is not reported yet, so
+the row stays until **あ** is tapped or the field stops taking text. Put
+away, `ime_closing` keeps the row drawn until the next RESIZE (the panel
+getting back the rows the keyboard covered) or `IME_CLOSE_WAIT`: drawn at
+once, the whole keyboard showed squeezed into the rows left for a moment. A
+pinned keyboard reports no rows, so there the wait runs out.
 
 A screen or a physical keyboard coming or going is a RESIZE from PuiKit:
 `render()` moves the window (`_relocate`: its platform options updated) when `single_touch_screen()` changed or, on a
@@ -92,12 +100,10 @@ which also gives `create_window` its `display` option), and hides it on one scre
 `backend.hardware_keyboard()` is true. One move is asked for at a time
 (`_reopen_pending`): the renders before it runs ask no more.
 
-## The Controls page: the menu bar over the keyboard
+## The menu row
 
-The file manager's first page draws `app.menu_bar.menu` - the live bar, the
-one a config reload rebuilds - as one row of buttons right under the tabs, and the keyboard under it, as a session's Keyboard page draws it
-(`_ControlPanelView.keyboard_page` names the page the keyboard is on, for
-`_follow_text_input`). Each button's icon
+The panel draws `app.menu_bar.menu` - the live bar, the one a config reload
+rebuilds - as one row of buttons right under the tabs. Each button's icon
 looked up by the entry's `[menu]` ID (`i18n.ident(item.label)`), so a
 translated label still finds it. There is no second table of commands to keep
 in step with the bar: an item added to a menu - by the core, a config's or an
@@ -151,9 +157,12 @@ source scan finds them (an f-string ID is invisible to it).
 lists one screen. Then the window is created `COMPACT_HEIGHT` tall - one row
 of `COMPACT_BUTTONS` and More - docked under the panes, and
 `ControlPanel.set_expanded()` grows it to `WINDOW_HEIGHT` and back with the
-existing `WindowHandle.resize_to_px()`. Typing opens it up (`_follow_text_input`
-remembers it did, and folds back after); a page key opens it up rather than
-turning a page nobody sees. Two screens or the desktop (no touch) never fold.
+existing `WindowHandle.resize_to_px()`; the fold button (**▼**) is at the right
+end of the tabs row. Typing opens it up (`_follow_text_input` remembers it
+did, and folds back after); so does a menu opened by the `menu` action. Two
+screens or the desktop (no touch) never fold. A screen change resets
+`_was_wanting` (`_follow_screen`), so a terminal, which always takes text,
+does not open the panel up by being shown.
 
 Where the policy lives: in XeFM, not in a PuiKit layout preset. PuiKit only
 answers the two questions (how many screens, resize this window); what folds,
@@ -163,12 +172,42 @@ needs the same.
 ## What the main window gives up
 
 While the panel is open, `XeFMApp.move_chrome_to_control_panel()` rebuilds the
-main layout (`_apply_main_layout`) without the menu bar and the log, and the
-status bar drops its keyboard hints. The log view moves to the Activity page
-(placed by `ControlPanel._place_log` only while that page shows). An error or a
-warning (`LOG_ERROR_SOURCE` / `STDERR` in `_drain_captured_output`) calls
-`_log_alert`: five seconds on the status line, and `log_alert_hooks` mark the
-Activity tab.
+main layout (`_apply_main_layout`) without the menu bar and the tab strip, the
+status bar drops its keyboard hints, and `_sync_activity_screen()` opens the
+Activity screen (`LOG_PLACEMENT = 'auto'`).
+
+## The Activity screen (LOG_PLACEMENT)
+
+`xefm/activity_view.py`. The log is a screen of the window rather than a
+page of the panel, so it works without a panel too: `LOG_PLACEMENT` is
+`'pane'` (under the panes, as always), `'tab'`, or `'auto'` (`'tab'` while
+the panel holds the chrome). `XeFMApp._sync_activity_screen()` applies it at
+start, when the panel opens or closes, and on a config reload.
+
+- `ScreenManager.add_activity()` / `remove_activity()` (`xefm/screens.py`):
+  a `Screen` of kind `ACTIVITY` with no session and an empty, hidden layer
+  group, at tab index 1. `pinned()` is 2 while it exists: `move_tab` puts
+  nothing before it and `ScreenStrip`'s drag leaves it (`pinned=`); it has no
+  close button and `remove()` refuses it. Code that told the file manager
+  from a session by `screen.session is None` now asks `screen.kind == FILES`
+  where it means the file manager (the menu's `files` preset).
+- What it shows is the Panel's base, as the panes are the file manager's:
+  `_apply_main_layout` puts `VSplit(JobRows, log)` where the panes go while
+  it is current, and `pane_splitter` alone (no log) while another screen is.
+  `_show_screen` lays out again when the Activity screen is the one shown or
+  left. Its group still takes what is opened while it is on (a dialog), so
+  that hides with it like any screen's.
+- Keys: with no layer up, `XeFMApp._activity_key` takes every KEY while it
+  is on. An action in `activity_view.ACTIONS` (the app-wide ones of
+  `surface_actions.APP_WIDE`, the log's, `jobs`, `menu`, `command_palette`)
+  runs; any other key goes to the `LogView` (the arrows scroll), so nothing
+  reaches the hidden panes. `_palette_surface()` returns `ActivitySurface`,
+  so the palette lists those actions and no file action.
+- `_log_alert`: an error or warning while the log is on the Activity screen
+  and another screen is on counts in `activity_unread` - the tab's lead is
+  `⚠` (the status bar's attention mark) until the screen is shown - and
+  shows on the status line for `_ALERT_SECONDS`. The control panel's tab row
+  draws the same chips (`_window_tabs`), so it shows the mark too.
 
 ## Touch: pressed feedback
 
@@ -176,17 +215,16 @@ A finger hides what it presses, so the target has to show it is held. The view
 remembers the target under the finger on MOUSE_DOWN and draws it pressed (its
 fill moved a quarter of the way toward the text color: lighter on a dark theme,
 darker on a light one). The feedback leaves with the finger - sliding off the
-target, or far enough sideways to be a swipe, clears it - and the action runs on
-the Panel's MOUSE_CLICK, only when the finger came up still on the target. The
-keyboard page types on the press and lights the key until the release.
+target clears it - and the action runs on the Panel's MOUSE_CLICK, only when
+the finger came up still on the target. A key of the keyboard types on the
+press and lights until the release.
 
 This needs the press to arrive while the finger is down. The Android app sends
 it once the finger has rested for the tap timeout (a scroll that starts sooner
 sends none); a quick tap sends its press at once and its release a moment later.
 A press that then turns into a scroll or a long press ends with a `cancel` mouse
 message: a release off the window, flagged `hints["cancel"]`, so no click
-follows and the view does not read the clamped point as a swipe (PuiKit
-cc9378a).
+follows (PuiKit cc9378a).
 
 ## Keeping in step with the main window
 
@@ -204,8 +242,5 @@ this ships.
 
 ## Not yet
 
-- Gamepad page turning (L2/R2) and the rest of the concept's mapping belong to a
-  keymap preset for the device, not to this module.
-- Session tabs, the terminal keyboard page, the AI approval page.
-- Automatic page switching (to Activity when a transfer starts).
-- Hiding the panel while a physical keyboard is attached (single screen).
+- The rest of the concept's gamepad mapping belongs to a keymap preset for the
+  device, not to this module.

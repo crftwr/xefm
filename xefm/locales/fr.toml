@@ -169,6 +169,8 @@
 "context.dir.programs_using_it" = "Programmes qui l’utilisent…"
 "context.dir.new_from_template" = "Nouveau à partir d’un modèle…"
 "custom" = "Personnalisé"
+"tools.ssh_session" = "Session SSH…"
+"tools.advanced.ssh_key" = "Clé publique SSH…"
 
 [title]
 "command_palette" = "Palette de commandes"
@@ -302,7 +304,7 @@
 "tips_dialog.title" = "Astuce du jour"
 "ext_install.cannot_install" = "{name} ne peut pas être installé"
 "control_panel.title" = "Panneau de contrôle"
-"control_panel.ssh_key" = "Clé SSH"
+"dlg.ssh_key" = "Clé SSH"
 "xefmctl.ask.reading" = "Autoriser la lecture ?"
 "xefmctl.ask.fetch" = "Autoriser la récupération ?"
 "xefmctl.ask.action" = "Autoriser {name} ?"
@@ -310,6 +312,7 @@
 "xefmctl.ask.session" = "Autoriser la session de terminal ?"
 "xefmctl.ask.end_session" = "Terminer la session ?"
 "xefmctl.confirm" = "Confirmer"
+"dlg.ssh_session" = "Session SSH"
 
 [action]
 "common.quit" = "Quitter XeFM, ou fermer la visionneuse ouverte"
@@ -685,8 +688,8 @@
 "help.choose_screens" = "L'écran qui affiche les fichiers, sur un appareil à deux écrans (menu Présentation)"
 "help.help" = "Afficher cette aide"
 "help.quit" = "Quitter XeFM"
-"common.control_panel_prev_page" = "Afficher la page précédente du panneau de commande"
-"common.control_panel_next_page" = "Afficher la page suivante du panneau de commande"
+"filer.ssh_session" = "Ouvrir une session SSH vers un hôte de ~/.ssh/config"
+"filer.show_ssh_key" = "Afficher votre clé publique SSH (créée d'abord s'il n'y en a pas) et la copier dans le presse-papiers"
 
 [label]
 "help.version" = "Version {version}"
@@ -1177,18 +1180,11 @@
 "log.files_label" = "{count} fichiers"
 "op.verb.trash_recycle_bin" = "Corbeille"
 "ext_install.nothing" = "(rien)"
-"control_panel.no_jobs" = "Aucune tâche en arrière-plan"
-"control_panel.page.controls" = "Commandes"
-"control_panel.page.activity" = "Activité"
+"activity.no_jobs" = "Aucune tâche en arrière-plan"
+"screens.activity_tab" = "Activité"
 "notify.task.done" = "Terminé"
 "notify.task.failed" = "Échec"
 "notify.task.cancelled" = "Annulé"
-"control_panel.page.keyboard" = "Clavier"
-"control_panel.page.composer" = "Composer"
-"control_panel.page.hosts" = "Hôtes"
-"control_panel.page.approval" = "Approbation"
-"control_panel.no_hosts" = "Aucun hôte dans ~/.ssh/config"
-"control_panel.no_approvals" = "Rien n'attend de réponse"
 "control_panel.more_approvals" = "{count} autre(s) en attente"
 "xefmctl.asker.agent" = "L'agent IA"
 "xefmctl.asker.shell" = "Un shell"
@@ -1666,7 +1662,7 @@
 "ext_list.none" = "Aucun paquet d’extension dans {path}"
 "ext_list.check_updates" = "{item} ({menu}) cherche des versions plus récentes."
 "ext_list.manage" = "Gérez-les depuis un shell avec `xefm ext list | install | uninstall | enable | disable | outdated | upgrade`."
-"control_panel.ssh_key" = "La clé publique est maintenant dans le presse-papiers. Ajoutez-la à ~/.ssh/authorized_keys sur le serveur :\n\n`{key}`\n\n({path})"
+"dlg.ssh_key" = "La clé publique est maintenant dans le presse-papiers. Ajoutez-la à ~/.ssh/authorized_keys sur le serveur :\n\n`{key}`\n\n({path})"
 "xefmctl.ask.read_folder" = "{asker} veut lire {path}.\n\nL'autoriser à lire les fichiers de {folder} et de ses sous-dossiers pour le reste de sa session ?"
 "xefmctl.ask.read_remote" = "{asker} veut lire depuis {place}.\n\nL'autoriser à lire des emplacements hors du disque de cet ordinateur (serveurs, stockage cloud, archives) pour le reste de sa session ?"
 "xefmctl.ask.fetch" = "{asker} veut copier {src} vers {dest}."
@@ -1683,6 +1679,7 @@
 "xefmctl.ask.session_shell" = "{asker} veut démarrer un shell dans une nouvelle session de terminal."
 "xefmctl.ask.session_shell_in" = "{asker} veut démarrer un shell dans une nouvelle session de terminal.\n\ndans {cwd}"
 "xefmctl.ask.end_session" = "{asker} veut terminer la session de terminal {name}."
+"log.ssh_session.no_hosts" = "Aucun hôte dans ~/.ssh/config"
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "Mettre à jour"
@@ -1755,14 +1752,7 @@
 "control_panel.commands" = "Commandes"
 "control_panel.more" = "Plus"
 "control_panel.less" = "▼"
-"control_panel.ok" = "OK"
-"control_panel.send" = "Envoyer"
-"control_panel.tmux_new" = "tmux Nouvelle"
-"control_panel.tmux_prev" = "◀ Fenêtre"
-"control_panel.tmux_next" = "Fenêtre ▶"
-"control_panel.tmux_split" = "Diviser"
-"control_panel.tmux_detach" = "Détacher"
-"control_panel.ssh_key" = "Clé SSH"
+"dlg.ssh_key.ok" = "OK"
 
 [prompt]
 "dlg.agent_chat_close_request.message" = "{name} est en train de travailler. L’arrêter et fermer la session ?"

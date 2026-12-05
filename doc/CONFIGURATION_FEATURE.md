@@ -157,6 +157,7 @@ SHOW_HIDDEN_FILES       = False  # show hidden files (toggle at runtime with tog
 DEFAULT_LEFT_PANE_RATIO = 0.5    # left pane width as a ratio (0.1 - 0.9)
 PANE_ARRANGEMENT        = 'side_by_side' # 'side_by_side', 'stacked' or 'auto' (stacked in an upright window)
 DEFAULT_LOG_HEIGHT_RATIO = 0.25  # log pane height as a ratio (0.1 - 0.5)
+LOG_PLACEMENT           = 'auto' # 'pane', 'tab' or 'auto' (the tab while the control panel is open)
 DATE_FORMAT             = 'short'  # 'short' (YY-MM-DD HH:mm) or 'full' (YYYY-MM-DD HH:mm:ss)
 SEPARATE_EXTENSIONS     = True   # show extensions in their own column
 MAX_EXTENSION_LENGTH    = 5      # longer extensions stay with the filename
@@ -177,6 +178,14 @@ side, and one above the other while the window is taller than it is wide - a
 phone held upright, where side by side would leave each pane a handful of
 columns - following the window as it turns. Stacked, the left pane is the
 upper one and `DEFAULT_LEFT_PANE_RATIO` is its share of the height.
+
+`LOG_PLACEMENT` decides where the log goes. `'pane'` keeps it under the file
+panes. `'tab'` puts it on the **Activity** tab, with the background jobs over
+it: a tab of the window that stays beside the file manager's and cannot be
+closed, so the panes have the window to themselves. The default, `'auto'`, is
+`'tab'` while the [control panel](CONTROL_PANEL_FEATURE.md#the-activity-tab)
+is open and `'pane'` otherwise. **Tools → Reload Configuration** applies a
+change.
 
 `DATE_FORMAT` chooses how modification times are shown in the file panes:
 `'short'` gives `YY-MM-DD HH:mm` (compact, no seconds) and `'full'` gives
