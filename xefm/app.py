@@ -4741,7 +4741,7 @@ class XeFMApp:
     def open_menu(self) -> None:
         """The ``menu`` action: the menu bar, from the keyboard or a gamepad.
         While a control panel holds the bar's place, the menu opens there, the
-        whole bar as one menu (its Menu page); else the bar's first pulldown."""
+        whole bar as one menu (its Controls page); else the bar's first pulldown."""
         panel = getattr(self, "_control_panel", None)
         if panel is not None and self._chrome_elsewhere and panel.open_menu():
             return

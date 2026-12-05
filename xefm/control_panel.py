@@ -14,9 +14,9 @@ one - and ``True`` / ``False`` force it.
 Along its top, the window's tabs (the file manager and each session) choose
 what the main window shows; under them, the pages for what is on screen -
 the file manager's, a terminal's, an agent's - swiped or tapped. The file
-manager's Menu page is the menu bar laid out for a finger: its menus as a
-grid, each opening its pulldown here. Every button and menu item runs what
-the key bound to it would.
+manager's Controls page holds the menu bar laid out for a finger - its menus
+as one row of buttons, each opening its pulldown here - over the keyboard.
+Every button and menu item runs what the key bound to it would.
 """
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ from __future__ import annotations
 import os
 import subprocess
 import time
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 from puikit import EventType, Panel, Style, TextAttribute, WindowStyle
 from puikit.widgets import Widget
@@ -62,11 +62,49 @@ BUTTON_RADIUS = 14.0
 KEY_RADIUS = 8.0
 CHIP_RADIUS = 10.0
 
-#: The rows above a page: the window's tabs, then the page names.
-SESSION_ROW_H = 1.3
-TABS_Y = 1.4
-TABS_H = 1.3
-CONTENT_TOP = TABS_Y + TABS_H + 0.2
+#: The window's rows, as shares of its height - the screen's, where the panel
+#: has a screen of its own - so the font size changes the text in them, not
+#: how much of the screen each takes: the window's tabs, the page names, the
+#: Controls page's menu row, the keyboard (all its rows, at the bottom) and
+#: the page dots under it. Each keeps the text it holds whole at least
+#: (``*_MIN``, base units), so a big font on a small window grows a row
+#: rather than cutting its text; the keyboard takes what is left then.
+SESSION_SHARE = 0.05
+TABS_SHARE = 0.05
+MENU_SHARE = 0.10
+KEYBOARD_SHARE = 0.70
+DOTS_SHARE = 0.04
+#: What stays of the keyboard while the platform's own is up (_IME_ROWS).
+IME_SHARE = 0.12
+ROW_MIN = 1.3
+MENU_MIN = 1.5
+DOTS_MIN = 1.0
+IME_MIN = 1.5
+
+
+class Layout(NamedTuple):
+    """Where the window's rows go, in base units, for a window ``h`` tall."""
+    session_h: float
+    tabs_y: float
+    tabs_h: float
+    content_top: float
+    bottom: float        # the page's bottom: the dots are under it
+    menu_h: float
+    keyboard_h: float
+    ime_h: float
+
+
+def layout(h: float) -> Layout:
+    session_h = max(ROW_MIN, h * SESSION_SHARE)
+    tabs_h = max(ROW_MIN, h * TABS_SHARE)
+    gap = max(0.2, h * 0.01)
+    content_top = session_h + tabs_h + gap
+    bottom = h - max(DOTS_MIN, h * DOTS_SHARE)
+    return Layout(session_h=session_h, tabs_y=session_h, tabs_h=tabs_h,
+                  content_top=content_top, bottom=bottom,
+                  menu_h=max(MENU_MIN, h * MENU_SHARE),
+                  keyboard_h=h * KEYBOARD_SHARE,
+                  ime_h=max(IME_MIN, h * IME_SHARE))
 
 
 def single_touch_screen(backend: Any) -> bool:
@@ -98,7 +136,7 @@ def touch_screens(backend: Any) -> tuple:
 #: Each page's tab label ID. The IDs are marked with ``ids`` so the catalog
 #: checks see them.
 PAGE_LABELS = {
-    "menu": _ids.label("control_panel.page.menu"),
+    "controls": _ids.label("control_panel.page.controls"),
     "activity": _ids.label("control_panel.page.activity"),
     "keyboard": _ids.label("control_panel.page.keyboard"),
     "composer": _ids.label("control_panel.page.composer"),
@@ -108,23 +146,18 @@ PAGE_LABELS = {
 
 #: The pages for what is on the main screen (concept section 6).
 PAGE_SETS = {
-    "files": ("menu", "activity", "keyboard"),
+    "files": ("controls", "activity"),
     "terminal": ("keyboard", "composer", "hosts", "activity"),
     "agent": ("approval", "keyboard", "activity"),
 }
 
-#: Pages a finger types on: the panel never switches away from them by itself.
-TYPING_PAGES = ("keyboard", "composer")
+#: Pages with the keyboard on them: they type on the press and have no swipe.
+#: The Controls page is the file manager's keyboard page, under its menu row.
+TYPING_PAGES = ("keyboard", "composer", "controls")
 
 #: The file manager's page order, by index (tests, the docs).
-MENU_PAGE = PAGE_SETS["files"].index("menu")
-KEYBOARD_PAGE = PAGE_SETS["files"].index("keyboard")
+CONTROLS_PAGE = PAGE_SETS["files"].index("controls")
 ACTIVITY_PAGE = PAGE_SETS["files"].index("activity")
-
-#: The Menu page's grid: at most this many menus across.
-MENU_COLUMNS = 4
-#: Below this width (units: a phone held upright) the grid is three across.
-MENU_NARROW = 32.0
 
 #: The keyboard (concept section 7): XeFM's own, typing into whatever holds
 #: focus in the main window. Each key is (cap, kind, value, width): kind
@@ -160,10 +193,6 @@ _KEYBOARD_ROWS: tuple[tuple[tuple[str, str, str, float], ...], ...] = (
 #: Two taps on a modifier within this long (seconds) lock it on until it is
 #: tapped again; one tap holds it for the next key only.
 MOD_LOCK_TAP = 0.35
-#: The height (units) of a keyboard row at most: on a tall screen the keys
-#: keep the shape of keys and sit at the bottom, under the thumbs.
-KEY_ROW_HEIGHT = 2.4
-
 #: What stays of the keyboard while the platform's own is up: that one types
 #: the text, so only the keys it seldom has are left - and "あ", to put it
 #: away and bring this keyboard back. One row, at the top of the page, where
@@ -173,8 +202,6 @@ _IME_ROWS: tuple[tuple[tuple[str, str, str, float], ...], ...] = (
      ("Ctrl", "mod", "ctrl", 1), ("Alt", "mod", "alt", 1), ("←", "key", "left", 1),
      ("↓", "key", "down", 1), ("↑", "key", "up", 1), ("→", "key", "right", 1)),
 )
-#: The height (units) of that row's keys, at most.
-IME_ROW_HEIGHT = 2.6
 #: How long (seconds) the row outlasts the platform keyboard at most, waiting
 #: for the window to get back the rows that keyboard covered.
 IME_CLOSE_WAIT = 0.3
@@ -202,7 +229,7 @@ ICONS = {
     "subshell": "terminal", "command_palette": "apps",
     None: "expand_less",   # the folded panel's More
     ("host", None): "dns", ("ssh_key", None): "key",
-    # The menu bar's menus, by their [menu] ID (the Menu page's grid).
+    # The menu bar's menus, by their [menu] ID (the Controls page's row).
     ("menu", "file"): "folder_open", ("menu", "edit"): "edit",
     ("menu", "go"): "explore", ("menu", "select"): "check_box",
     ("menu", "view"): "visibility", ("menu", "tools"): "build",
@@ -287,6 +314,8 @@ class ControlPanel:
         self._reopen_pending = False
         #: The platform's own keyboard asked for (the keyboard's IME key).
         self.ime_on = False
+        #: The menu row's menu open on this window, None for the whole bar.
+        self._menu_index: int | None = None
         #: Put away, and the window not yet given back the rows it covered:
         #: the one row is drawn meanwhile, not the whole keyboard squeezed
         #: into them. Cleared by the next RESIZE, or IME_CLOSE_WAIT.
@@ -474,8 +503,9 @@ class ControlPanel:
         w, h = self.window.size_units
         jobs = len(self.app.tasks.background_tasks())
         rows = min(max(jobs, 1), ACTIVITY_JOB_ROWS)
-        top = CONTENT_TOP + rows + 0.5
-        return (0.0, top, max(1.0, w), max(1.0, h - 1.0 - top))
+        rows_at = layout(h)
+        top = rows_at.content_top + rows + 0.5
+        return (0.0, top, max(1.0, w), max(1.0, rows_at.bottom - top))
 
     def _on_alert(self, line: str) -> None:
         if self.view is not None and self.view.page_id != "activity":
@@ -496,7 +526,10 @@ class ControlPanel:
         view = self.view
         if self.menu_open:
             return   # not from under an open menu: it would cover the new page
-        typing = view.page_id in TYPING_PAGES or view.page_before_text is not None
+        # The Controls page is the file manager's menus as much as its
+        # keyboard: typed on only while the main window takes text.
+        typing = (view.page_id in ("keyboard", "composer") or view.page_before_text is not None
+                  or (view.page_id == "controls" and self._was_wanting))
         jobs = len(self.app.tasks.background_tasks())
         if jobs > self._jobs_seen and not typing and "activity" in view.pages:
             view.show("activity")
@@ -556,16 +589,19 @@ class ControlPanel:
         wants = bool(getattr(leaf, "wants_text_input", False))
         view = self.view
         was, self._was_wanting = self._was_wanting, wants
-        if wants and not was and view.page_id not in TYPING_PAGES and view.page_before_text is None:
+        # The Controls page is as good as away from the keyboard: the panel
+        # still opens up for the text and folds back after.
+        if (wants and not was and view.page_before_text is None
+                and (view.page_id not in TYPING_PAGES or view.page_id == "controls")):
             view.page_before_text = view.page
-            view.show("keyboard")
+            view.show(view.keyboard_page)
             if self.compact or self.hidden:
                 probe = getattr(self.app.backend, "hardware_keyboard", None)
                 if not (probe is not None and probe()):
                     self.set_expanded(True)
                     self._expanded_for_text = True
         elif not wants and was and view.page_before_text is not None:
-            if view.page_id == "keyboard":
+            if view.page_id == view.keyboard_page:
                 view.page = view.page_before_text
             view.page_before_text = None
             if self._expanded_for_text:
@@ -692,7 +728,7 @@ class ControlPanel:
         self.app._menu(action)
         self.render()
 
-    # --- the menu bar, as the Menu page -------------------------------------
+    # --- the menu bar, on the Controls page ---------------------------------
 
     @property
     def menu_open(self) -> bool:
@@ -708,7 +744,7 @@ class ControlPanel:
     def open_menu(self, index: int | None = None,
                   rect: tuple[float, float, float, float] | None = None) -> bool:
         """Open a menu on this window: menu ``index``'s pulldown under its
-        button ``rect`` (a tap on the Menu page), or with ``index`` None the
+        button ``rect`` (a tap on the Controls page), or with ``index`` None the
         whole bar as one menu - the menus as its rows, each opening to the
         side - which a gamepad walks with the D-pad (the ``menu`` action).
         False when the panel is not there to hold it."""
@@ -726,12 +762,15 @@ class ControlPanel:
             return False
         if self.compact or self.hidden:
             self.set_expanded(True)
-        self.view.show("menu")
+        self.view.show("controls")
         self.render()   # the page under the menu, before the menu covers it
+        if rect is None and index is not None:
+            rect = self.view.menu_rect(index)
+        self._menu_index = index
         if rect is not None:
             x, y = rect[0], rect[1] + rect[3]
         else:
-            x, y = 0.5, CONTENT_TOP
+            x, y = 0.5, layout(self.window.size_units[1]).content_top
         self.panel.popup_menu(menu, x, y)
         self.render()
         return True
@@ -744,8 +783,45 @@ class ControlPanel:
         if event.key == "back" and not event.modifiers:
             from puikit.event import Event
             event = Event(type=EventType.KEY, key="escape")
-        self.panel.dispatch_event(event)
+        if not (event.key in ("left", "right") and not event.modifiers
+                and self._step_menus(1 if event.key == "right" else -1)):
+            self.panel.dispatch_event(event)
         self.app.panel.render()   # an item ran: the main window follows, then this one
+
+    def _step_menus(self, step: int) -> bool:
+        """→ or ← in an open menu, when it leaves the menu rather than entering
+        or backing out of a submenu: True when handled here. A pulldown from
+        the menu row walks the row, as a menu bar's does (PuiKit's popup takes
+        → on a row with no submenu as a context menu's - running the row - and
+        this is not one). In the whole bar (``menu``) → on such a row does
+        nothing, and ← is PuiKit's (back, then closed)."""
+        top = self.panel.top_layer()
+        items = getattr(getattr(top, "menu", None), "items", ())
+        cursor = getattr(top, "cursor", -1)
+        entry = items[cursor] if 0 <= cursor < len(items) else None
+        if step > 0:
+            if (getattr(entry, "submenu", None) is not None
+                    and entry.is_enabled()):
+                return False   # → enters it
+        elif getattr(top, "parent", None) is not None:
+            return False       # ← backs out of a submenu
+        index = self._menu_index
+        if index is None:
+            return step > 0
+        menus = self.menus()
+        if not menus:
+            return False
+        self.close_menu()
+        self.open_menu((index + step) % len(menus))
+        return True
+
+    def close_menu(self) -> None:
+        """Close the open menu, submenus and all (Escape, one level at a time)."""
+        from puikit.event import Event
+        for _ in range(16):
+            if not self.menu_open:
+                break
+            self.panel.dispatch_event(Event(type=EventType.KEY, key="escape"))
 
     def _on_event(self, event) -> None:
         if event.type is EventType.RESIZE:
@@ -827,6 +903,16 @@ class _ControlPanelView(Widget):
     def page_id(self) -> str:
         return self.pages[self.page]
 
+    @property
+    def keyboard_page(self) -> str:
+        """The page the keyboard is on for what is on screen: the file
+        manager's Controls page, or a session's Keyboard page."""
+        return "controls" if "controls" in self.pages else "keyboard"
+
+    def menu_rect(self, index: int) -> tuple[float, float, float, float] | None:
+        """Where menu ``index``'s button was drawn last, or None."""
+        return next((h[:4] for h in self._hits if h[4] == ("menu", index)), None)
+
     def show(self, page_id: str) -> None:
         if page_id in self.pages:
             self.page = self.pages.index(page_id)
@@ -845,36 +931,42 @@ class _ControlPanelView(Widget):
             if h >= 1.5:
                 self._draw_compact(ctx, w, h)
             return
-        self._draw_sessions(ctx, w)
-        self._draw_tabs(ctx, w)
+        rows = layout(h)
+        self._draw_sessions(ctx, w, rows)
+        self._draw_tabs(ctx, w, rows)
         page_id = self.page_id
-        top = CONTENT_TOP
-        bottom = h - 1.0
-        if page_id == "menu":
-            self._draw_menu_grid(ctx, w, top, bottom)
-        elif page_id in TYPING_PAGES and (self.owner.ime_on or self.owner.ime_closing):
+        top = rows.content_top
+        bottom = rows.bottom
+        if page_id == "controls":
+            # The menus along the top, the keyboard under them.
+            self._draw_menu_row(ctx, w, top, top + rows.menu_h)
+            top += rows.menu_h + max(0.4, h * 0.015)
+        if page_id in TYPING_PAGES and (self.owner.ime_on or self.owner.ime_closing):
             # The platform's keyboard types into the main window, the
             # Composer's page included: the field shown is the one it fills.
             text = self._field_text()
             if text is not None:
                 top = self._draw_field(ctx, w, top, text[0], text[1])
-            self._draw_keyboard(ctx, w, top, min(bottom, top + IME_ROW_HEIGHT),
+            self._draw_keyboard(ctx, w, top, min(bottom, top + rows.ime_h),
                                 rows=_IME_ROWS)
-        elif page_id == "keyboard":
-            text = self._field_text()
-            if text is not None:
-                top = self._draw_field(ctx, w, top, text[0], text[1])
-            self._draw_keyboard(ctx, w, top, bottom)
-        elif page_id == "composer":
-            top = self._draw_field(ctx, w, top, self.composer, len(self.composer))
-            self._draw_keyboard(ctx, w, top, bottom, send=True)
+        elif page_id in ("keyboard", "controls", "composer"):
+            if page_id == "composer":
+                top = self._draw_field(ctx, w, top, self.composer, len(self.composer))
+            else:
+                text = self._field_text()
+                if text is not None:
+                    top = self._draw_field(ctx, w, top, text[0], text[1])
+            # Its share of the window, at the bottom under the thumbs; less
+            # when the rows above leave less.
+            self._draw_keyboard(ctx, w, max(top, bottom - rows.keyboard_h), bottom,
+                                send=page_id == "composer")
         elif page_id == "activity":
             self._draw_jobs(ctx, w, top, top + ACTIVITY_JOB_ROWS)
         elif page_id == "hosts":
             self._draw_hosts(ctx, w, top, bottom)
         elif page_id == "approval":
             self._draw_approval(ctx, w, top, bottom)
-        self._draw_dots(ctx, w, h)
+        self._draw_dots(ctx, w, h, rows)
 
     def _draw_compact(self, ctx, w: float, h: float) -> None:
         """The folded panel: the buttons used most and More, in one row."""
@@ -884,7 +976,7 @@ class _ControlPanelView(Widget):
         self._hits = [(*h_[:4], ("expand", None)) if h_[4] == ("action", None) else h_
                       for h_ in self._hits]
 
-    def _draw_sessions(self, ctx, w: float) -> None:
+    def _draw_sessions(self, ctx, w: float, rows: Layout) -> None:
         """The window's tabs (concept 5.3): the file manager and each session;
         a tap shows one on the main screen, + starts a shell."""
         app = self.owner.app
@@ -894,46 +986,50 @@ class _ControlPanelView(Widget):
         except Exception:
             chips, current = [], 0
         plus_w = 2.6
+        row_h = rows.session_h
+        ty = (row_h - 1) / 2
         n = max(1, len(chips))
         chip_w = min(14.0, (w - plus_w) / n)
         for i, chip in enumerate(chips):
             x = i * chip_w
             on = i == current
-            rect = (x, 0.0, chip_w, SESSION_ROW_H)
+            rect = (x, 0.0, chip_w, row_h)
             bg = _pressed_face(theme, _surface(theme)) if self._pressed == rect else (
                 theme.button_secondary_bg if on else None)
             if bg is not None:
-                ctx.round_rect(x + 0.15, 0.05, chip_w - 0.3, SESSION_ROW_H - 0.1,
+                ctx.round_rect(x + 0.15, 0.05, chip_w - 0.3, row_h - 0.1,
                                Style(bg=bg), radius=CHIP_RADIUS, hints={"fill": True})
             fg = theme.text if on else theme.muted_text
             style = Style(fg=ctx.ink(fg, on=bg) if bg is not None else fg,
                           attr=TextAttribute.BOLD if on else TextAttribute.NORMAL)
             label = f"{chip.lead} {chip.label}".strip()
-            ctx.draw_text(x + 0.5, 0.1, _elide_end(ctx, label, chip_w - 1.0, style), style)
+            ctx.draw_text(x + 0.5, ty, _elide_end(ctx, label, chip_w - 1.0, style), style)
             self._hits.append((*rect, ("screen", i)))
         x = w - plus_w
-        rect = (x, 0.0, plus_w, SESSION_ROW_H)
+        rect = (x, 0.0, plus_w, row_h)
         if self._pressed == rect:
-            ctx.round_rect(x + 0.15, 0.05, plus_w - 0.3, SESSION_ROW_H - 0.1,
+            ctx.round_rect(x + 0.15, 0.05, plus_w - 0.3, row_h - 0.1,
                            Style(bg=_pressed_face(theme, _surface(theme))), radius=CHIP_RADIUS, hints={"fill": True})
         style = Style(fg=theme.muted_text, attr=TextAttribute.BOLD)
-        ctx.draw_text(x + (plus_w - ctx.measure_text("+", style)) / 2, 0.1, "+", style)
+        ctx.draw_text(x + (plus_w - ctx.measure_text("+", style)) / 2, ty, "+", style)
         self._hits.append((*rect, ("new_session", None)))
 
-    def _draw_tabs(self, ctx, w: float) -> None:
+    def _draw_tabs(self, ctx, w: float, rows: Layout) -> None:
         theme = ctx.theme
         pages = self.pages
-        y = TABS_Y
+        y = rows.tabs_y
+        tabs_h = rows.tabs_h
+        ty = y + (tabs_h - 1) / 2
         if self.owner.single:
             # The fold button at the right end of the page names.
             fold_w = 3.0
             label = _tr.button("control_panel.less")
             style = Style(fg=theme.muted_text)
-            rect = (w - fold_w, y, fold_w, TABS_H)
+            rect = (w - fold_w, y, fold_w, tabs_h)
             if self._pressed == rect:
-                ctx.round_rect(w - fold_w + 0.2, y, fold_w - 0.4, TABS_H,
+                ctx.round_rect(w - fold_w + 0.2, y, fold_w - 0.4, tabs_h,
                                Style(bg=_pressed_face(theme, _surface(theme))), radius=CHIP_RADIUS, hints={"fill": True})
-            ctx.draw_text(w - fold_w + (fold_w - ctx.measure_text(label, style)) / 2, y + 0.1,
+            ctx.draw_text(w - fold_w + (fold_w - ctx.measure_text(label, style)) / 2, ty,
                           label, style)
             self._hits.append((*rect, ("collapse", None)))
             w -= fold_w
@@ -941,9 +1037,9 @@ class _ControlPanelView(Widget):
         for i, page_id in enumerate(pages):
             x = i * tab_w
             current = i == self.page
-            rect = (x, y, tab_w, TABS_H)
+            rect = (x, y, tab_w, tabs_h)
             if self._pressed == rect:
-                ctx.round_rect(x + 0.2, y, tab_w - 0.4, TABS_H,
+                ctx.round_rect(x + 0.2, y, tab_w - 0.4, tabs_h,
                                Style(bg=_pressed_face(theme, _surface(theme))), radius=CHIP_RADIUS, hints={"fill": True})
             style = Style(fg=theme.text if current else theme.muted_text,
                           attr=TextAttribute.BOLD if current else TextAttribute.NORMAL)
@@ -953,38 +1049,38 @@ class _ControlPanelView(Widget):
                 style = Style(fg=theme.accent, attr=style.attr)
             label = _elide_end(ctx, label, tab_w - 0.4, style)
             tw = ctx.measure_text(label, style)
-            ctx.draw_text(x + max(0.0, (tab_w - tw) / 2), y + 0.1, label, style)
+            ctx.draw_text(x + max(0.0, (tab_w - tw) / 2), ty, label, style)
             if current:
-                ctx.fill_rect(x + 0.5, y + 1.0, tab_w - 1.0, 0.15, Style(bg=theme.accent))
+                ctx.fill_rect(x + 0.5, y + tabs_h - 0.3, tab_w - 1.0, 0.15, Style(bg=theme.accent))
             self._hits.append((*rect, ("page", i)))
 
-    def _draw_menu_grid(self, ctx, w: float, top: float, bottom: float) -> None:
-        """The Menu page: the menu bar's menus as a grid of buttons, each
-        opening its pulldown under it (``("menu", index)``)."""
+    def _draw_menu_row(self, ctx, w: float, top: float, bottom: float) -> None:
+        """The Controls page's menus: the menu bar's entries in one row of
+        buttons, each opening its pulldown under it (``("menu", index)``)."""
         from xefm.i18n import ident
         menus = self.owner.menus()
         if not menus:
             return
         theme = ctx.theme
-        gap = 0.5
-        cols = min(len(menus), MENU_COLUMNS if w >= MENU_NARROW else MENU_COLUMNS - 1)
-        rows = -(-len(menus) // cols)
+        cols = len(menus)
+        gap = 0.3 * self._icon_aspect()   # as long on screen as the keyboard's
         bw = (w - gap * (cols + 1)) / cols
-        bh = max(1.5, (bottom - top - gap * (rows - 1)) / rows)
+        bh = bottom - top
         style = Style(fg=theme.button_text, attr=TextAttribute.BOLD)
         faces = [(item.label, self._icon("menu", ident(item.label), theme.button_text))
                  for item in menus]
+        # Labels that do not all fit beside their icons (a phone held upright)
+        # leave the icons alone, all of them.
         bare = any(icon is not None and not self._fits_beside(ctx, bw, bh, label, style)
                    for label, icon in faces)
         for i, (label, icon) in enumerate(faces):
-            x = gap + (i % cols) * (bw + gap)
-            y = top + (i // cols) * (bh + gap)
+            x = gap + i * (bw + gap)
             bg = theme.button_bg
-            if self._pressed == (x, y, bw, bh):
+            if self._pressed == (x, top, bw, bh):
                 bg = _pressed_face(theme, bg)
-            ctx.round_rect(x, y, bw, bh, Style(bg=bg), radius=BUTTON_RADIUS, hints={"fill": True})
-            self._draw_face(ctx, x, y, bw, bh, label, style, icon, bare=bare)
-            self._hits.append((x, y, bw, bh, ("menu", i)))
+            ctx.round_rect(x, top, bw, bh, Style(bg=bg), radius=BUTTON_RADIUS, hints={"fill": True})
+            self._draw_face(ctx, x, top, bw, bh, label, style, icon, bare=bare)
+            self._hits.append((x, top, bw, bh, ("menu", i)))
 
     def _draw_buttons(self, ctx, rows, w: float, top: float, bottom: float,
                       kind: str = "action") -> None:
@@ -1116,9 +1212,6 @@ class _ControlPanelView(Widget):
         row_h = (bottom - top - gap * (len(rows) - 1)) / len(rows)
         if row_h <= 0:
             return
-        if rows is _KEYBOARD_ROWS and row_h > KEY_ROW_HEIGHT:
-            row_h = KEY_ROW_HEIGHT
-            top = bottom - len(rows) * row_h - gap * (len(rows) - 1)
         shift = "shift" in self.mods
         # A base unit is about twice as tall as it is wide: the gap between
         # two keys side by side is as long on screen as the one between rows.
@@ -1301,12 +1394,12 @@ class _ControlPanelView(Widget):
         row = tuple((label, (id(first), label)) for label in first.get("buttons", ()))
         self._draw_buttons(ctx, (row,), w, bottom - buttons_h, bottom, kind="approve")
 
-    def _draw_dots(self, ctx, w: float, h: float) -> None:
+    def _draw_dots(self, ctx, w: float, h: float, rows: Layout) -> None:
         theme = ctx.theme
         dots = "  ".join("●" if i == self.page else "○" for i in range(len(self.pages)))
         style = Style(fg=theme.muted_text)
         tw = ctx.measure_text(dots, style)
-        ctx.draw_text((w - tw) / 2, h - 1.0, dots, style)
+        ctx.draw_text((w - tw) / 2, rows.bottom + (h - rows.bottom - 1) / 2, dots, style)
 
     # --- input ---------------------------------------------------------------
 
@@ -1362,22 +1455,41 @@ class _ControlPanelView(Widget):
 
     def _keyboard_event(self, event) -> bool:
         """The keyboard types on the press, for speed, and has no page swipe
-        (a fast typist's finger slides); the tabs above it still work."""
-        if event.type is EventType.MOUSE_DOWN:
+        (a fast typist's finger slides); the tabs above it still work. A menu
+        button opens on the release, as a button does: opened on the press,
+        its menu would take the finger's release."""
+        t = event.type
+        if t is EventType.MOUSE_DOWN:
+            self._armed, self._released = None, False
             hit = self._hit(event.x, event.y)
             if hit is None:
                 return False
             rect, what = hit
             self._pressed = rect
+            self._pressed_what = what if what[0] == "menu" else None
             if what[0] == "keyboard":
                 self._press_key(kind=what[1][0], value=what[1][1])
-            else:
+            elif what[0] != "menu":
                 self._activate(what)
             return True
-        if event.type is EventType.MOUSE_UP:
-            self._pressed = None
+        if t is EventType.MOUSE_DRAG:
+            if self._pressed_what is not None and not _inside(self._pressed, event.x, event.y):
+                self._pressed = self._pressed_what = None
             return True
-        return event.type in (EventType.MOUSE_CLICK, EventType.MOUSE_DRAG)
+        if t is EventType.MOUSE_UP:
+            pressed, what = self._pressed, self._pressed_what
+            self._pressed = self._pressed_what = None
+            self._released = True
+            if (what is not None and not event.hints.get("cancel")
+                    and _inside(pressed, event.x, event.y)):
+                self._armed = what
+            return True
+        if t is EventType.MOUSE_CLICK:
+            what, self._armed, self._released = self._armed, None, False
+            if what is not None:
+                self._activate(what)
+            return True
+        return False
 
     def _activate(self, what) -> None:
         kind, value = what

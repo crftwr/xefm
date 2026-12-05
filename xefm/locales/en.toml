@@ -1198,7 +1198,7 @@
 "log.files_label" = "{count} files"
 "op.verb.trash_recycle_bin" = "Recycle Bin"
 "ext_install.nothing" = "(nothing)"
-"control_panel.page.menu" = "Menu"
+"control_panel.page.controls" = "Controls"
 "control_panel.page.activity" = "Activity"
 "notify.task.done" = "Done"
 "notify.task.failed" = "Failed"

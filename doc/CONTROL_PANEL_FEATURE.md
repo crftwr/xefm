@@ -49,22 +49,19 @@ showing. Each screen keeps the page you left it on.
 
 The file manager:
 
-**Menu** — the menu bar's menus, **File**, **Edit**, **Go**, **Select**,
-**View**, **Tools** and **Help**, as a grid of buttons. Tap one and its menu
-opens on the panel: tap an item to run it, or tap outside the menu to close
-it. They are the menu bar's own menus, so they hold everything the desktop's
-do - the items your configuration and extensions add included - and an item
-that does not apply now is greyed. The menu bar's action, `menu`, opens the
-whole bar here as one menu, for a gamepad or a keyboard: the D-pad or the
-arrows move through it (right opens a menu, left goes back), confirm or
-`Enter` runs an item, and cancel, `Esc` or Android's Back closes it.
+**Controls** — the menu bar's menus along the top, and the keyboard under
+them. The menus, **File**, **Edit**, **Go**, **Select**, **View**, **Tools**
+and **Help**, are one row of buttons. Tap one and its menu opens on the panel:
+tap an item to run it, or tap outside the menu to close it. With a gamepad or
+a keyboard, up and down move through the open menu, right and left open the
+next or the previous one (or enter and leave a submenu), confirm or `Enter`
+runs an item, and cancel, `Esc` or Android's Back closes it. They are the
+menu bar's own menus, so they hold everything the desktop's do - the items
+your configuration and extensions add included - and an item that does not
+apply now is greyed. The menu bar's action, `menu`, opens the whole bar here
+as one menu: right opens a menu, left goes back.
 
-**Activity** — the [background jobs](BACKGROUND_JOBS_FEATURE.md) that are
-running (tap one to open the jobs list), and under them the log. A dot after
-the page's name means an error or a warning arrived since you last looked. When
-a job starts, this page comes forward by itself.
-
-**Keyboard** — XeFM's own keyboard, typing into whatever has focus in the main
+The keyboard is XeFM's own, typing into whatever has focus in the main
 window: a rename, a search, the terminal. It comes up by itself when something
 there starts taking typed text, and goes back to the page you were on when it
 stops; over a text field it shows what the field holds. It is laid out like a
@@ -79,7 +76,12 @@ seldom has - **Esc**, **Tab**, **Ctrl**, **Alt** and the arrows - beside **あ**
 tap **あ** again to put the system's keyboard away and bring XeFM's back. On the
 **Compose** page the system's keyboard types straight into the terminal.
 
-A terminal: **Keyboard** first, then **Compose** - build a command on the
+**Activity** — the [background jobs](BACKGROUND_JOBS_FEATURE.md) that are
+running (tap one to open the jobs list), and under them the log. A dot after
+the page's name means an error or a warning arrived since you last looked. When
+a job starts, this page comes forward by itself - unless you are typing.
+
+A terminal: **Keyboard** - the same keyboard, without the menus - first, then **Compose** - build a command on the
 keyboard and **Send** it whole (↑ and ↓ bring back the ones sent before) -
 **Hosts** - the hosts in `~/.ssh/config` (a tap opens `ssh` to one in a new
 session), tmux's common commands, and **SSH Key**, which shows your public key

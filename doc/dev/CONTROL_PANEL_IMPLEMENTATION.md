@@ -30,20 +30,35 @@ refusal) is a logged warning and no panel.
 Buttons carry Material Icons (round, Apache-2.0) from
 `xefm/assets/control_panel/`, fetched by `tools/fetch_control_panel_icons.py`
 and committed: 96 px PNGs, black on transparent. `ICONS` maps an action (or one
-of the panel's own kinds, or `("menu", <[menu] ID>)` for the Menu page's
-grid) to a name; `tinted_icon()` paints the alpha mask in
+of the panel's own kinds, or `("menu", <[menu] ID>)` for the Controls page's
+menu row) to a name; `tinted_icon()` paints the alpha mask in
 the button's text color with Pillow and caches the RasterImage per color. A
 backend without the `images` capability, or no Pillow, leaves the label alone.
 Base units are about twice as tall as wide, so an icon's `w` hint is its height
 times `base_h / base_w`, or `fit="contain"` shrinks it to half.
 
+## Rows: shares of the window
+
+`layout(h)` places the window's rows as shares of its height - `SESSION_SHARE`
+(the window's tabs), `TABS_SHARE` (the page names), `MENU_SHARE` (the Controls
+page's menu row), `KEYBOARD_SHARE` (all the keyboard's rows, anchored at the
+page's bottom), `DOTS_SHARE` - not in base units: base units grow with the
+font, so a Font Size change would otherwise change how much of the screen each
+row takes. On a screen of its own the window is the screen, so these are
+shares of the screen. Each row keeps its text whole at least (`ROW_MIN`,
+`MENU_MIN`, `DOTS_MIN`, base units), which matters only on a short window (the
+docked one, `WINDOW_HEIGHT` units, itself sized by the font): the rows grow
+past their share there, and the keyboard takes what is left.
+
 ## Pages per screen
 
-`PAGE_SETS` gives the pages for what the main window shows - `files` (Menu,
-Activity, Keyboard), `terminal`, `agent` (`ControlPanel.screen_kind()` from
+`PAGE_SETS` gives the pages for what the main window shows - `files`
+(Controls, Activity), `terminal`, `agent` (`ControlPanel.screen_kind()` from
 `app._screens.current`) - and the view keeps the page index per screen id, so each screen comes back
-on its page. `TYPING_PAGES` (Keyboard, Compose) are never switched away from by
-the panel itself. `_auto_page` brings Activity forward when the background job
+on its page. `TYPING_PAGES` (Keyboard, Compose, Controls) carry the keyboard:
+they type on the press and have no swipe. Keyboard and Compose are never
+switched away from by the panel itself; Controls only while the main window
+takes text (`_was_wanting`), since it is the file manager's menus too. `_auto_page` brings Activity forward when the background job
 count rises and Approval when a new entry for the agent on screen appears in
 `app.pending_approvals` - once each, so the user can leave. The keyboard comes
 up on the *start* of text input (`_was_wanting`), so a terminal, which always
@@ -57,7 +72,7 @@ Approval answers through the same dialog: `_agent_chat_ask` records
 runs `ssh-keygen` when there is no key. The keyboard's IME key calls
 `backend.set_soft_keyboard()` (PuiKit, guarded). While `ime_on`, both typing
 pages draw the focused field and `_IME_ROWS` (the IME key plus the keyboard's
-top row, at most `IME_ROW_HEIGHT`, at the top where a pinned keyboard does not
+top row, `IME_SHARE` of the window, at the top where a pinned keyboard does not
 cover it) instead of the full keyboard, and the Composer's keys go to the main
 window like the Keyboard page's - the platform keyboard types there, not into
 the composer. `ime_on` is XeFM's own record: a keyboard dismissed by the
@@ -77,11 +92,12 @@ which also gives `create_window` its `display` option), and hides it on one scre
 `backend.hardware_keyboard()` is true. One move is asked for at a time
 (`_reopen_pending`): the renders before it runs ask no more.
 
-## The Menu page is the menu bar
+## The Controls page: the menu bar over the keyboard
 
 The file manager's first page draws `app.menu_bar.menu` - the live bar, the
-one a config reload rebuilds - as a grid: its top-level entries, at most
-`MENU_COLUMNS` across (one fewer under `MENU_NARROW`), each button's icon
+one a config reload rebuilds - as one row of buttons right under the tabs, and the keyboard under it, as a session's Keyboard page draws it
+(`_ControlPanelView.keyboard_page` names the page the keyboard is on, for
+`_follow_text_input`). Each button's icon
 looked up by the entry's `[menu]` ID (`i18n.ident(item.label)`), so a
 translated label still finds it. There is no second table of commands to keep
 in step with the bar: an item added to a menu - by the core, a config's or an
@@ -92,12 +108,20 @@ A tap opens that entry's submenu with the control panel's own
 `Panel.popup_menu`, under the button: on Android (no `native_menus`) PuiKit
 pushes a `MenuPopup` layer onto this window, fitted to it, which takes taps,
 scrolls when cut to the window, and opens submenus beside itself.
-`ControlPanel.open_menu(None)` opens the whole bar as one `Menu` instead (the
+A menu button opens on the release, not on the press like a key: opened on
+the press, the popup would take the finger's release. `ControlPanel.open_menu(None)`
+opens the whole bar as one `Menu` instead (the
 entries as rows, each a submenu): what the `menu` action does while the panel
 holds the bar's place (`XeFMApp.open_menu`), so a gamepad reaches every menu
-with the D-pad alone. It is not a `MenuBar` pulldown - that would need the
-bar's private walking protocol - so ←/→ enter and leave submenus rather than
-hop between menus.
+with the D-pad alone.
+
+Neither is a `MenuBar` pulldown - that would need the bar's private walking
+protocol - and PuiKit's popup takes → on a row with no submenu as a context
+menu's: it runs the row. So `menu_key` steps in first (`_step_menus`), reading
+the top layer's `cursor` and `parent` (`Panel.top_layer`): → on a row with no
+submenu, or ← at the root, closes a menu-row pulldown and opens the next or
+the previous one (`_menu_index`, wrapping), as a menu bar's would; in the whole
+bar → there does nothing and ← stays PuiKit's (back, then closed).
 
 The panel's window never takes the keyboard, so keys and a gamepad's buttons
 arrive at the main window. While a menu is open here (`menu_open`: the only
