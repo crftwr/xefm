@@ -28,6 +28,7 @@ ICONS = (
     "logout", "swap_horiz", "open_in_new", "arrow_upward", "content_copy",
     "drive_file_move", "delete", "create_new_folder", "search", "close",
     "wrap_text", "translate", "article",
+    "chevron_left", "chevron_right", "list", "expand_less", "expand_more", "apps",
 )
 
 

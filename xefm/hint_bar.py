@@ -34,6 +34,7 @@ import re
 from dataclasses import dataclass
 from typing import Any, Callable, Iterable, Sequence
 
+from puikit import mix
 from puikit.backend import Style, TextAttribute
 from puikit.event import Event, EventType
 from puikit.text import elide
@@ -467,6 +468,17 @@ _BUTTON_GAP = 0.6
 _BUTTON_INSET = 0.25
 #: A button's padding left and right of what it shows.
 _BUTTON_PAD = 0.8
+#: A swipe let go faster than this (base units a second) keeps going, slowing
+#: down as Android's own lists do (most of its speed lost in a second).
+_FLING_MIN = 8.0
+_FLING_DECAY = 0.04
+#: The fade at an end the row goes on past, in base units, and how many steps
+#: it is drawn in.
+_FADE_W = 3.0
+_FADE_STEPS = 16
+#: A long row's margin at each end, where its chevron goes, in base heights
+#: (so it is as wide as an icon is).
+_MARGIN_W = 1.4
 #: A finger moved this far (base units) is a swipe, not a tap.
 _SWIPE_SLOP = 0.6
 
@@ -476,15 +488,68 @@ class HintStrip:
     part with keys is a button - its icon and its words, its key too while a
     physical keyboard is attached - pressing what a click on the hint would.
     A pair (``q/Esc``) is one button, pressing its first key; an arrow
-    cluster a button per arrow. A part without keys stays text."""
+    cluster a button per arrow. A part without keys stays text.
+
+    The buttons are drawn bare, as a menu bar's titles are; the one under the
+    finger shows pressed. A row longer than the bar keeps a margin at each
+    end, where a chevron says there is more that way, and the buttons fade
+    out toward it."""
 
     def __init__(self) -> None:
         self.offset = 0.0
         self._content_w = 0.0
+        self._inner = (0.0, 0.0)   # the scrolling part's left and width
         self._rect = (0.0, 0.0, 0.0, 0.0)
         self._hits: list[HintHit] = []
         self._down: tuple[float, float] | None = None
         self._swiped = False
+        #: The button under the finger (its index in ``_hits``), drawn pressed.
+        self._pressed: int | None = None
+        #: The panel that drew it last: ticks a fling and repaints it.
+        self._panel: Any = None
+        #: (time, x) of the swipe's last moves, for the speed it is let go at.
+        self._samples: list[tuple[float, float]] = []
+        self._fling_v = 0.0
+        self.chevrons = (False, False)
+
+    @property
+    def max_offset(self) -> float:
+        return max(0.0, self._content_w - self._inner[1])
+
+    def _scroll_to(self, offset: float) -> bool:
+        """Scroll to ``offset`` (clamped); whether it moved. The owner's
+        event handling repaints after a swipe's move; a fling repaints itself."""
+        offset = max(0.0, min(offset, self.max_offset))
+        if offset == self.offset:
+            return False
+        self.offset = offset
+        return True
+
+    def _fling(self) -> None:
+        """Keep a swipe let go fast going, slowing to a stop."""
+        import time
+        panel = self._panel
+        if panel is None or abs(self._fling_v) < _FLING_MIN:
+            self._fling_v = 0.0
+            return
+        last = [time.monotonic()]
+
+        def tick() -> bool:
+            if self._fling_v == 0.0:
+                return False
+            now = time.monotonic()
+            dt, last[0] = max(0.001, now - last[0]), now
+            moved = self._scroll_to(self.offset + self._fling_v * dt)
+            self._fling_v *= _FLING_DECAY ** dt
+            if moved:
+                panel.render()
+            if not moved or abs(self._fling_v) < 1.0:
+                self._fling_v = 0.0
+                return False
+            return True
+
+        if not panel.request_animation_ticks(tick):
+            self._fling_v = 0.0
 
     def _items(self, ctx, hints, show_keys: bool, style: Style):
         """``(kind, text, icon, target, width)`` per piece, in order."""
@@ -504,7 +569,7 @@ class HintStrip:
                     items.append(("note", hint.label, "", None, ctx.measure_text(hint.label, style)))
                 continue
             text = hint.label or hint.key_text
-            if show_keys and hint.label:
+            if show_keys and hint.label and hint.key_text:
                 text = f"{hint.key_text}  {hint.label}"
             target = _target(hint.keys[0])
             if target is None:
@@ -521,27 +586,68 @@ class HintStrip:
         hints = [note(hints)] if isinstance(hints, str) else list(hints)
         # The bar's colour goes along (``base``) rather than as a "bg" hint: a
         # hint fills the child again, which over a translucent bar shows.
-        ctx.draw_child(_StripView(self, hints, base), x, y, w, h)
+        ctx.draw_child(_StripView(self._paint, hints, base), x, y, w, h)
 
     def _paint(self, ctx, hints, base) -> None:
+        """The strip: the chevrons in its margins, the buttons in between."""
         from xefm.touch_icons import tinted_icon
+        self._panel = getattr(ctx, "panel", None)
         theme = ctx.theme
         w, h = ctx.size_units
         show_keys = bool(_touch.show_keys()) if _touch is not None else False
         on = base or getattr(ctx, "background", None) or theme.surface_bg("status")
-        face = theme.button_secondary_bg
-        label_style = Style(fg=ctx.ink(theme.text, on=face))
-        note_style = Style(fg=ctx.ink(theme.muted_text, on=on) if on is not None else theme.muted_text)
+        opacity = getattr(ctx, "surface_opacity", 1.0)
+        seen = tuple(on)[:3] if on is not None else None
+        if seen is not None and opacity < 1.0:
+            page = theme.surface_bg("content")
+            if page is not None:
+                seen = mix(page, seen, opacity)
+        # Everything is inked as the menu bar's titles are, against the bar's
+        # declared colour: the labels, the icons, the chevrons alike.
+        ink = ctx.ink(theme.text, on=on) if on is not None else theme.text
+        label_style = Style(fg=ink)
+        note_style = Style(fg=ctx.ink(theme.muted_text, on=on) if on is not None
+                           else theme.muted_text)
         items = self._items(ctx, hints, show_keys, label_style)
-        bh = max(1.0, h - 2 * _BUTTON_INSET)
-        icon_h = min(1.3, bh - 0.4)
+        icon_h = min(1.3, max(1.0, h - 2 * _BUTTON_INSET) - 0.4)
         base_w, base_h = ctx.base_pixel_size
         icon_w = icon_h * (base_h / base_w if base_w else 1.0)
         widths = [item[4] + (icon_w + 0.4 if item[0] == "button" and item[2] else 0.0)
                   for item in items]
         self._content_w = sum(widths) + _BUTTON_GAP * max(0, len(items) - 1)
-        self.offset = max(0.0, min(self.offset, self._content_w - w))
+        margin = _MARGIN_W * (base_h / base_w if base_w else 1.0) if self._content_w > w else 0.0
+        margin = min(margin, w / 4)
+        self._inner = (margin, max(0.0, w - 2 * margin))
+        self.offset = max(0.0, min(self.offset, self.max_offset))
+        #: Which ends show a chevron, as drawn last.
+        self.chevrons = (bool(margin) and self.offset > 0.01,
+                         bool(margin) and self.offset < self.max_offset - 0.01)
+        if margin:
+            for side, more in zip(("left", "right"), self.chevrons):
+                if not more:
+                    continue
+                mx = 0.0 if side == "left" else w - margin
+                icon = tinted_icon(f"chevron_{side}", tuple(ink)[:3]) if ctx.images else None
+                if icon is not None:
+                    cw = min(margin, icon_w)
+                    ctx.draw_image(mx + (margin - cw) / 2, (h - icon_h) / 2.0, icon,
+                                   hints={"w": cw, "h": icon_h, "fit": "contain", "alt": ""})
+                else:
+                    glyph = "‹" if side == "left" else "›"
+                    ctx.draw_text(mx + (margin - ctx.measure_text(glyph, label_style)) / 2,
+                                  (h - 1.0) / 2.0, glyph, label_style, ink=False)
+        content = _StripView(self._paint_buttons, (items, widths, label_style, note_style,
+                                                   icon_w, icon_h, seen), None)
         self._hits = []
+        ctx.draw_child(content, margin, 0.0, self._inner[1], h)
+
+    def _paint_buttons(self, ctx, args, _base) -> None:
+        from xefm.touch_icons import tinted_icon
+        items, widths, label_style, note_style, icon_w, icon_h, seen = args
+        theme = ctx.theme
+        w, h = ctx.size_units
+        left = self._inner[0]
+        bh = max(1.0, h - 2 * _BUTTON_INSET)
         at = -self.offset
         ty = (h - 1.0) / 2.0
         for (kind, text, icon_name, target, _tw), iw in zip(items, widths):
@@ -549,23 +655,43 @@ class HintStrip:
                 if kind == "note":
                     ctx.draw_text(at, ty, text, note_style, ink=False)
                 else:
-                    ctx.round_rect(at, _BUTTON_INSET, iw, bh, Style(bg=face), radius=10.0,
-                                   hints={"fill": True})
+                    if self._pressed == len(self._hits) and seen is not None:
+                        from xefm.tab_strip import hover_backing
+                        ctx.round_rect(at, _BUTTON_INSET, iw, bh,
+                                       Style(bg=hover_backing(theme, seen)), radius=10.0,
+                                       hints={"fill": True})
                     tx = at + _BUTTON_PAD
-                    icon = tinted_icon(icon_name, tuple(label_style.fg)[:3]) if icon_name else None
-                    if icon is not None and ctx.images:
+                    icon = (tinted_icon(icon_name, tuple(label_style.fg)[:3])
+                            if icon_name and ctx.images else None)
+                    if icon is not None:
                         ctx.draw_image(tx, (h - icon_h) / 2.0, icon,
                                        hints={"w": icon_w, "h": icon_h, "fit": "contain", "alt": ""})
                         tx += icon_w + 0.4
-                    # Inked against the face already: not again against the bar.
                     ctx.draw_text(tx, ty, text, label_style, ink=False)
-                    self._hits.append(HintHit(at, at + iw, 0.0, h, target))
+                    self._hits.append(HintHit(left + at, left + at + iw, 0.0, h, target))
             at += iw + _BUTTON_GAP
+        self._paint_fades(ctx, w, h, seen)
+
+    def _paint_fades(self, ctx, w: float, h: float, seen) -> None:
+        """The buttons fade out toward an end the row goes on past, to none
+        at all at its edge."""
+        if seen is None or not ctx.transparency or self._content_w <= w:
+            return
+        left, right = self.offset > 0.01, self.offset < self.max_offset - 0.01
+        fade = min(_FADE_W, w / 4)
+        step = fade / _FADE_STEPS
+        for i in range(_FADE_STEPS):
+            alpha = round(255 * (i + 1) / _FADE_STEPS)   # opaque at the edge
+            if left:
+                ctx.fill_rect(fade - (i + 1) * step, 0, step + 0.01, h, Style(bg=(*seen, alpha)))
+            if right:
+                ctx.fill_rect(w - fade + i * step - 0.01, 0, step + 0.01, h, Style(bg=(*seen, alpha)))
 
     def event(self, event) -> Any:
         """What a pointer ``event`` (in the coordinates the strip was drawn
         in) means: the target of a tap on a button, True for any other
         event the strip takes (a swipe, a press), None for one not on it."""
+        import time
         x, y, w, h = self._rect
         kind = event.type
         if kind is EventType.MOUSE_DOWN and event.x is not None:
@@ -573,22 +699,42 @@ class HintStrip:
                 return None
             self._down = (event.x, self.offset)
             self._swiped = False
+            self._fling_v = 0.0   # a finger on it stops a fling
+            self._samples = []
+            lx = event.x - x
+            self._pressed = next((i for i, hit in enumerate(self._hits)
+                                  if hit.x0 <= lx < hit.x1), None)
             return True
         if self._down is None:
             return None
         if kind is EventType.MOUSE_DRAG and event.x is not None:
             dx = event.x - self._down[0]
-            if abs(dx) > _SWIPE_SLOP:
+            if not self._swiped and abs(dx) > _SWIPE_SLOP:
+                # From here the row follows the finger, from where the swipe
+                # set in (no jump by the slop).
                 self._swiped = True
+                self._pressed = None
+                anchor = self._down[0] + (_SWIPE_SLOP if dx > 0 else -_SWIPE_SLOP)
+                self._down = (anchor, self.offset)
+                dx = event.x - anchor
             if self._swiped:
-                self.offset = max(0.0, min(self._down[1] - dx,
-                                           max(0.0, self._content_w - w)))
+                now = time.monotonic()
+                self._samples = [(t, sx) for t, sx in self._samples if now - t < 0.1]
+                self._samples.append((now, event.x))
+                self._scroll_to(self._down[1] - dx)
             return True
         if kind is EventType.MOUSE_UP:
+            samples = [(t, sx) for t, sx in self._samples if time.monotonic() - t < 0.1]
+            if self._swiped and len(samples) >= 2 and samples[-1][0] > samples[0][0]:
+                speed = (samples[-1][1] - samples[0][1]) / (samples[-1][0] - samples[0][0])
+                self._fling_v = -speed
+                self._fling()
+            if event.hints.get("cancel"):
+                self._pressed = None
             return True
         if kind is EventType.MOUSE_CLICK:
-            down, swiped = self._down, self._swiped
-            self._down, self._swiped = None, False
+            swiped = self._swiped
+            self._down, self._swiped, self._pressed = None, False, None
             if swiped or event.x is None or event.hints.get("cancel"):
                 return True
             lx = event.x - x
@@ -600,14 +746,15 @@ class HintStrip:
 
 
 class _StripView:
-    """The strip's clipped drawing surface (``draw_child`` clips to it)."""
+    """A clipped drawing surface (``draw_child`` clips to it) for one of the
+    strip's paint passes."""
     focusable = False
 
-    def __init__(self, strip: HintStrip, hints, base) -> None:
-        self.strip, self.hints, self.base = strip, hints, base
+    def __init__(self, paint, args, base) -> None:
+        self.paint, self.args, self.base = paint, args, base
 
     def draw(self, ctx) -> None:
-        self.strip._paint(ctx, self.hints, self.base)
+        self.paint(ctx, self.args, self.base)
 
     def handle_event(self, event) -> bool:
         return False

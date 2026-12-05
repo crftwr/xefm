@@ -107,6 +107,7 @@ from xefm.filter_list_dialog import show_filter_list
 from xefm.hint_bar import (draw_hints, draw_touch_bar, draw_touch_keyboard, hints_text, hover_part,
                            keyboard_width, note, run_target, touch_bar_event, touch_bar_height)
 from xefm.hint_bar import touch as hint_touch
+from xefm.hint_bar import Hint, Key as HintKey
 from xefm.touch_icons import ACTION_ICONS
 from xefm.hint_bar import key as hint_key
 from xefm.history_input_dialog import show_history_input
@@ -1612,6 +1613,17 @@ class StatusBar(Widget):
         ("isearch", _ids.label("hint.filer.isearch")),
     )
 
+    #: The Activity screen's buttons on a touch device (xefm.hint_bar): what
+    #: works there, shown whether or not a key is bound to it - a tap runs it.
+    _ACTIVITY_HINTS = (
+        ("help", _ids.label("hint.filer.help")),
+        ("jobs", _ids.label("hint.activity.jobs")),
+        ("scroll_log_page_up", _ids.label("hint.activity.page_up")),
+        ("scroll_log_page_down", _ids.label("hint.activity.page_down")),
+        ("copy_log_all", _ids.label("hint.activity.copy_log")),
+        ("command_palette", _ids.label("hint.activity.commands")),
+    )
+
     #: Shown in place of the hints while the footer isearch is open, so the bottom
     #: bar explains the isearch keys rather than the (now-inaccessible) global
     #: ones. ``(action, action, label)`` — a pair renders as ``k1/k2 label``, a
@@ -1666,6 +1678,17 @@ class StatusBar(Widget):
                                           icon=ACTION_ICONS.get(action, "")))
             self._hints_cache = parts
         return self._hints_cache
+
+    def _activity_hints(self) -> list:
+        """The Activity screen's buttons (a touch device only): each names its
+        key where one is bound, and runs its action when tapped."""
+        parts = []
+        for action, label in self._ACTIVITY_HINTS:
+            keys, _ = self.app.keys.get_keys_for_action(action)
+            shown = self.app.keys.format_key_for_display(keys[0]) if keys else ""
+            parts.append(Hint((HintKey(shown, run=self._runner(action)),), _tr.label(label),
+                              icon=ACTION_ICONS.get(action, "")))
+        return parts
 
     def _runner(self, action: str):
         """What a click on ``action``'s hint runs: the action, in the file
@@ -1741,8 +1764,12 @@ class StatusBar(Widget):
             if top is not session.view:
                 return []
             return self.app._session_status_parts(session)
-        if self.app.panel.has_layers or getattr(self.app, "_activity_on", lambda: False)():
+        if self.app.panel.has_layers:
             return []
+        if getattr(self.app, "_activity_on", lambda: False)():
+            # The log's own keys: buttons on a touch device; on the desktop the
+            # keys are the window's, named in the help.
+            return self._activity_hints() if hint_touch() is not None else []
         sequence = getattr(self.app, "key_sequence", None)
         if sequence is not None and sequence.pending:
             # Vim's showcmd: the keys of a sequence not finished yet (#587).
@@ -1937,8 +1964,9 @@ class StatusBar(Widget):
         target = touch_bar_event(self, event)
         if target is not None:
             if target is not True:
+                # A swipe repaints itself as it goes (HintStrip).
                 run_target(target, self.app.panel.dispatch_event)
-            self.app.panel.render()
+                self.app.panel.render()
             return True
         if event.type is not EventType.MOUSE_CLICK or event.button not in (None, "left"):
             return False
@@ -6566,7 +6594,10 @@ class XeFMApp:
         # Over the view (z 2 against its 1, dialogs come at 70): PuiKit draws a
         # screen from its topmost cover layer up, and the view is one. Not
         # interactive, so the keys and the focus stay the view's.
+        # Translucent: the chrome is the file manager's own, so over a scene it
+        # shows the scene through as there (an ordinary layer is opaque).
         self.panel.push_layer(frame, z=2, interactive=False, parent=screen.group,
+                              hints={"translucent": True},
                               reflow=lambda sw, sh: Rect(0, 0, sw, sh))
         screen.frame = frame
         view.on_strip_event = lambda event: self._chrome_event(screen, event)

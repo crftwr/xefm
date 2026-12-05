@@ -29,6 +29,12 @@ ACTION_ICONS = {
     "delete_files": "delete",
     "create_directory": "create_new_folder",
     "isearch": "search",
+    # The Activity screen's.
+    "jobs": "list",
+    "scroll_log_page_up": "expand_less",
+    "scroll_log_page_down": "expand_more",
+    "copy_log_all": "content_copy",
+    "command_palette": "apps",
 }
 
 _ICON_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "control_panel")
