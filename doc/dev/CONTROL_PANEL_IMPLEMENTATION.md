@@ -170,8 +170,9 @@ keyboard on a landscape tablet. Turning the screen round (`_relocate`, still
 one screen) keeps a shown keyboard shown, at the new screen's height.
 
 What shows it: the keyboard button (`KeyboardButton`, a small XeFM widget the
-panel owns) at the right end of the main window's menu bar, which toggles it
-(`toggle_keyboard`); a text field taking typed text (`_follow_text_input`
+panel owns) at the right end of a status bar - the main window's, a session's
+screen's, a full-window viewer's (`hint_bar.draw_touch_bar`, below) - which
+toggles it (`toggle_keyboard`); a text field taking typed text (`_follow_text_input`
 remembers it did, and puts it away after); and an agent's question waiting on
 an answer (`_follow_questions`, likewise). A physical keyboard arriving puts
 it away (`_follow_hardware_keyboard`, on the arrival only, so the button can
@@ -193,15 +194,38 @@ Activity screen (`LOG_PLACEMENT = 'auto'`) - `_panel_attached`. With a screen
 of its own the panel also takes the menu bar's and the tab strip's place
 (`_chrome_elsewhere`): the main layout (`_apply_main_layout`) is rebuilt
 without them. On one screen the panel passes its `keyboard_button` instead,
-and the bar stays, its row an `HSplit` of the bar and the button
-(`_menu_bar_item`, as tall as `_chrome_bands` says the bar is). The bar is
-made `TOUCH_MENU_HEIGHT` tall there (PuiKit's `MenuBar.height`, which
-`chrome_bands` follows) and `_build_menu` gives its entries the menu row's
-icons (`MenuItem.icon`, a callable `menu_icon` returns, tinted to the label).
-While a session's view is on, `SessionFrame` draws the chrome itself, the
-button at the bar's right end too, and a tap on the bar's row reaches the
-view first; `_chrome_event` hands the button's end of the row to the button
-and the rest to the bar.
+and the bar stays. It is made `TOUCH_MENU_HEIGHT` tall there (PuiKit's
+`MenuBar.height`, which `chrome_bands` follows) and `_build_menu` gives its
+entries the menu row's icons (`MenuItem.icon`, a callable `menu_icon`
+returns, tinted to the label).
+
+## The status bar on a touch device
+
+On any touch device (`XeFMApp._sync_touch_bars`: the backend takes touch) the
+status bars are inputs. `hint_bar.set_touch(Touch(...))` holds what they need:
+their height (`TOUCH_BAR_HEIGHT`, which `chrome_bands` and
+`text_viewer.footer_height` follow), the keyboard button on one screen, and
+whether a physical keyboard is attached (`show_keys`: a button names its key
+too). The status bar drops the "where you are" line it shows on the desktop
+with a panel attached.
+
+`hint_bar.draw_touch_bar(ctx, owner, ...)` draws a hint line as the owner's
+`HintStrip`: each part with keys a button - its icon (`Hint.icon`, from
+`touch_icons.ACTION_ICONS` for the file manager's hints, given by the viewers
+for theirs) and its words - pressing what a click on the hint would. A pair
+(`q/Esc`) is one button pressing its first key, an arrow cluster a button per
+arrow, a part without keys stays text. The strip is drawn through a child
+(`_StripView`) so `draw_child` clips it, and keeps its `offset`: a horizontal
+touch drag (PocketView sends it as a left press, moves and a release) past
+`_SWIPE_SLOP` scrolls it and swallows the click after it.
+
+Two owners: `StatusBar` (drawing the clipboard and the jobs as before, the
+keyboard button at the very right, the strip between; `pointer()` takes every
+pointer event, from its slot or from `_chrome_event` while a session's view is
+on), and the full-window viewers through `text_viewer.draw_status_bar(...,
+owner=self)`, whose `click_hint` asks `touch_bar_event` first - so a viewer
+needs no code of its own beyond passing itself and placing its footer
+`footer_height` above the bottom.
 
 ## The Activity screen (LOG_PLACEMENT)
 

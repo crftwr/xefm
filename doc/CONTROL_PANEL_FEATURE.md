@@ -116,7 +116,7 @@ The menu bar is taller there, and each menu has an icon beside its name, for
 a finger to find.
 
 The keyboard is out of sight until you need it. The keyboard button at the
-right end of the menu bar shows it and puts it away. It also comes up by
+right end of the status bar shows it and puts it away, in a viewer too. It also comes up by
 itself when something starts taking typed text, and goes away when that
 stops, and an AI agent's question waiting on an answer comes up in its place.
 When a physical keyboard is attached it steps out of the way; the keyboard
@@ -132,7 +132,9 @@ desktop), the main window keeps the panes, and:
 - the **tabs** are the panel's top row;
 - the **log** is on the Activity tab (unless `LOG_PLACEMENT = 'pane'`);
 - the **status bar** says where you are - the screen and its folder - rather
-  than listing keys, while no physical keyboard is attached.
+  than listing keys, while no physical keyboard is attached. On a touch
+  screen it is a row of buttons instead
+  ([XeFM Pocket](XEFM_POCKET_FEATURE.md#the-status-bar)).
 
 ## SSH
 

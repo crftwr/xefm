@@ -394,9 +394,50 @@ def test_the_status_line_names_keys_only_with_a_keyboard(app, monkeypatch):
     assert app.status._text() == where
 
 
+def _touch_app(tmp_path, width=120):
+    """An XeFMApp on a touch device's capabilities: a vector backend that
+    takes touch and has secondary windows (the memory backend still draws
+    to a grid, readable with snapshot())."""
+    from puikit import CapabilityProfile, PROFILE_GUI_DESKTOP
+    from puikit.backends.memory_backend import MemoryBackend
+    from xefm import app as xefm_app
+    from xefm.state_manager import XeFMStateManager
+    root = os.path.realpath(str(tmp_path))
+    for name in ("a.txt", "b.txt", "c.txt"):
+        open(os.path.join(root, name), "w").close()
+    class TouchBackend(MemoryBackend):
+        # The memory backend masks vector_shapes off (it draws to a grid);
+        # a touch screen's bars are drawn on a vector backend.
+        @property
+        def capabilities(self):
+            return CapabilityProfile({**super().capabilities, "vector_shapes": True,
+                                      "touch": True, "multi_window": True,
+                                      "pixel_layout": True, "images": True})
+
+    backend = TouchBackend(width=width, height=40)
+    backend.open()
+    a = xefm_app.XeFMApp(backend, root, root, left_provided=True, right_provided=True,
+                         state_manager=XeFMStateManager(db_path=os.path.join(root, "state.db")))
+    a.file_monitor.stop_monitoring()
+    a.file_monitor.enabled = False
+    a._settle_listings()
+    return a
+
+
 @pytest.fixture
-def single(app, monkeypatch):
+def touch_app(tmp_path):
+    a = _touch_app(tmp_path)
+    yield a
+    a._settle_listings()
+    a.backend.close()
+    from xefm.hint_bar import set_touch
+    set_touch(None)
+
+
+@pytest.fixture
+def single(touch_app, monkeypatch):
     """A touch device with one screen."""
+    app = touch_app
     monkeypatch.setattr(control_panel, "single_touch_screen", lambda backend: True)
     monkeypatch.setattr(app.backend, "screen_frames",
                         lambda: [((0, 0, 768, 432), (0, 0, 768, 432))], raising=False)
@@ -423,7 +464,8 @@ def _click_button(app):
         button.handle_event(Event(kind, x=1.0, y=0.5, button="left"))
 
 
-def test_one_screen_keeps_the_bars_at_the_top_and_puts_the_keyboard_away(single, app):
+def test_one_screen_keeps_the_bars_at_the_top_and_puts_the_keyboard_away(single, touch_app):
+    app = touch_app
     """One screen is the panes' and the controls' both, laid out as any app's:
     the menu bar (with the keyboard button at its right end) and the tabs at
     the top of the main window; no buttons under the panes."""
@@ -431,16 +473,21 @@ def test_one_screen_keeps_the_bars_at_the_top_and_puts_the_keyboard_away(single,
     assert panel.compact
     assert not app._chrome_elsewhere and app._panel_attached
     assert app._keyboard_button is panel.keyboard_button
-    top = _main_text(app).splitlines()[:3]
-    # The button at the right end (its label where no icon is drawn).
-    assert "File" in top[0] and "Ke" in top[0].split("Help", 1)[1]
-    assert any("Activity" in row for row in top)   # the log is still a tab of its own
+    top = _main_text(app).splitlines()[:5]
+    assert "File" in top[0]
+    assert app._screens.activity is not None        # the log is still a tab of its own
+    # The keyboard button is at the status bar's right end.
+    button, (bx, _by, bw, _bh) = app.status.__dict__["_touch_keyboard"]
+    assert button is panel.keyboard_button
+    sw = app.panel.backend.size_units[0]
+    assert sw * 0.85 < bx and bx + bw <= sw      # at the right end, after the hints
     panel.render()
     assert panel.view._hits == []                  # nothing drawn in the docked window
     assert "Copy" not in _window_text(panel)
 
 
-def test_one_screen_makes_the_bar_taller_with_icons(single, app):
+def test_one_screen_makes_the_bar_taller_with_icons(single, touch_app):
+    app = touch_app
     assert app.menu_bar.height == control_panel.TOUCH_MENU_HEIGHT
     assert all(callable(item.icon) for item in app.menu_bar.menu.selectable)
     panel, _sizes = single
@@ -450,7 +497,8 @@ def test_one_screen_makes_the_bar_taller_with_icons(single, app):
     assert all(item.icon is None for item in app.menu_bar.menu.selectable)
 
 
-def test_one_screen_shows_no_field_over_the_keyboard(single, app, monkeypatch):
+def test_one_screen_shows_no_field_over_the_keyboard(single, touch_app, monkeypatch):
+    app = touch_app
     """The field typed into is in sight above the keyboard on the same screen."""
     panel, _sizes = single
 
@@ -463,7 +511,8 @@ def test_one_screen_shows_no_field_over_the_keyboard(single, app, monkeypatch):
     assert panel.expanded and "report.txt" not in _window_text(panel)
 
 
-def test_the_keyboard_button_shows_the_keyboard_and_puts_it_away(single, app):
+def test_the_keyboard_button_shows_the_keyboard_and_puts_it_away(single, touch_app):
+    app = touch_app
     panel, sizes = single
     _click_button(app)
     assert panel.expanded and sizes[-1] > 0
@@ -473,20 +522,26 @@ def test_the_keyboard_button_shows_the_keyboard_and_puts_it_away(single, app):
     assert panel.compact and sizes[-1] == 0
 
 
-def test_the_keyboard_button_takes_a_tap_while_a_session_is_on(single, app):
+def test_the_keyboard_button_takes_a_tap_while_a_session_is_on(single, touch_app):
+    app = touch_app
     """A session's screen is a layer over the window: a tap on the menu bar's
     row reaches the button there, the rest of the row the bar."""
     from puikit import Event, EventType
     panel, sizes = single
-    sw, _sh = app.panel.backend.size_units
+    _main_text(app)
+    sw, sh = app.panel.backend.size_units
+    top, bottom = app._content_band(sh)
     screen = type("Screen", (), {"_chrome_held": None})()
+    # The view's own units: its top is the content band's.
+    y = (bottom + sh) / 2 - top
+    _button, (bx, _by, _bw, _bh) = app.status.__dict__["_touch_keyboard"]
     for kind in (EventType.MOUSE_DOWN, EventType.MOUSE_UP, EventType.MOUSE_CLICK):
-        app._chrome_event(screen, Event(kind, x=sw - 1, y=0.0 - app._content_band(_sh)[0],
-                                                button="left"))
+        app._chrome_event(screen, Event(kind, x=bx + 1, y=y, button="left"))
     assert panel.expanded
 
 
-def test_one_screen_leaves_the_menu_to_the_main_windows_bar(single, app):
+def test_one_screen_leaves_the_menu_to_the_main_windows_bar(single, touch_app):
+    app = touch_app
     panel, _sizes = single
     assert not panel.open_menu()
     opened = []
@@ -495,7 +550,8 @@ def test_one_screen_leaves_the_menu_to_the_main_windows_bar(single, app):
     assert opened == [0]
 
 
-def test_typing_brings_the_keyboard_up_and_puts_it_away(single, app, monkeypatch):
+def test_typing_brings_the_keyboard_up_and_puts_it_away(single, touch_app, monkeypatch):
+    app = touch_app
     panel, sizes = single
 
     class Field:
@@ -508,7 +564,8 @@ def test_typing_brings_the_keyboard_up_and_puts_it_away(single, app, monkeypatch
     assert panel.compact and sizes[-1] == 0
 
 
-def test_an_agents_question_brings_the_one_screen_panel_up(single, app, monkeypatch):
+def test_an_agents_question_brings_the_one_screen_panel_up(single, touch_app, monkeypatch):
+    app = touch_app
     panel, sizes = single
     asking = [{"view": object(), "box": None, "buttons": ("Allow",), "text": "ls", "tool": "Bash"}]
     monkeypatch.setattr(panel, "approvals", lambda: list(asking))
@@ -627,7 +684,8 @@ def test_an_agents_question_takes_the_keyboards_place_until_answered(app, monkey
     assert "keyboard" in {h[4][0] for h in view._hits}
 
 
-def test_a_physical_keyboard_puts_the_one_screen_keyboard_away(single, app, monkeypatch):
+def test_a_physical_keyboard_puts_the_one_screen_keyboard_away(single, touch_app, monkeypatch):
+    app = touch_app
     panel, sizes = single
     _click_button(app)
     monkeypatch.setattr(app.backend, "hardware_keyboard", lambda: True, raising=False)
@@ -767,25 +825,8 @@ def test_key_caps_keep_their_size_whatever_the_font_size(app):
     assert sizes == [("q", pt), ("←", pt * 1.6)] * 2, sizes
 
 
-def test_a_sessions_screen_draws_the_keyboard_button_too(single, app):
-    """A terminal's screen draws the window's chrome itself (SessionFrame):
-    the keyboard button stays at the bar's right end there."""
-    from xefm.screen_strip import SessionFrame
-    drawn = []
-
-    class Ctx:
-        size_units = (80.0, 30.0)
-
-        def draw_child(self, widget, x, y, w, h, hints=None):
-            drawn.append((widget, x, w))
-    SessionFrame(app).draw(Ctx())
-    placed = {id(widget): (x, w) for widget, x, w in drawn}
-    bx, bw = placed[id(app._keyboard_button)]
-    mx, mw = placed[id(app.menu_bar)]
-    assert bx + bw == 80.0 and mx + mw == bx
-
-
-def test_the_keyboard_is_a_share_of_the_screens_shorter_side(single, app, monkeypatch):
+def test_the_keyboard_is_a_share_of_the_screens_shorter_side(single, touch_app, monkeypatch):
+    app = touch_app
     """About as tall as a platform keyboard, held either way."""
     panel, sizes = single
     _click_button(app)

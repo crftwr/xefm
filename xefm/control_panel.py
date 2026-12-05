@@ -10,7 +10,7 @@ the desktop it is a window of its own.
 On a single touch screen the screen is the panes' and the controls' both, so
 it is laid out as any app's: the menu bar and the window's tabs stay at the
 top of the main window, and the docked window is the keyboard alone, out of
-sight until the keyboard button at the menu bar's right end
+sight until the keyboard button at the status bar's right end
 (:class:`KeyboardButton`) or a text field asks for it.
 
 Whether it opens is ``CONTROL_PANEL``: ``'auto'`` opens it where the backend
@@ -27,7 +27,6 @@ answered. Every button and menu item runs what the key bound to it would.
 
 from __future__ import annotations
 
-import os
 import time
 from typing import TYPE_CHECKING, Any, NamedTuple
 
@@ -38,6 +37,7 @@ from puikit.widgets.base import CONTROL_HEIGHT
 
 from xefm.i18n import core as _tr
 from xefm.log_manager import getLogger
+from xefm.touch_icons import tinted_icon
 
 if TYPE_CHECKING:
     from xefm.app import XeFMApp
@@ -56,11 +56,13 @@ WINDOW_WIDTH = 60
 #: it takes nothing. KEYBOARD_HEIGHT (base units) where no screen is reported.
 DOCKED_KEYBOARD_SHARE = 0.42
 KEYBOARD_HEIGHT = 10
-#: The keyboard button's width at the menu bar's right end, in base units.
+#: The keyboard button's width at a status bar's right end, in base units.
 KEYBOARD_BUTTON_WIDTH = 5.0
-#: The main window's menu bar on one touch screen, in base units: half again
-#: a control's height, for a finger.
+#: The main window's menu bar on one touch screen, and a status bar on any
+#: touch device (xefm.hint_bar), in base units: half again a control's
+#: height, for a finger.
 TOUCH_MENU_HEIGHT = 1.5 * CONTROL_HEIGHT
+TOUCH_BAR_HEIGHT = TOUCH_MENU_HEIGHT
 
 #: Corner radii (device-independent pixels): a big button, a keyboard key, and
 #: the smaller faces - tabs, the text field, a held row.
@@ -210,33 +212,6 @@ ICONS = {
     ("menu", "view"): "visibility", ("menu", "tools"): "build",
     ("menu", "help"): "help_outline",
 }
-_ICON_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "control_panel")
-#: Tinted icons, by (name, color): the PNGs are black on transparent, and an
-#: icon takes the color of the label beside it.
-_tinted: dict[tuple[str, tuple], Any] = {}
-
-
-def tinted_icon(name: str, color: tuple) -> Any:
-    """``name``'s icon in ``color``, as a RasterImage; None when there is no
-    such icon or no Pillow to tint it (the button then shows its label only)."""
-    key = (name, tuple(color[:3]))
-    if key in _tinted:
-        return _tinted[key]
-    raster = None
-    try:
-        from PIL import Image
-        from puikit.image import RasterImage
-        with Image.open(os.path.join(_ICON_DIR, f"{name}.png")) as im:
-            alpha = im.convert("RGBA").getchannel("A")
-        solid = Image.new("RGBA", alpha.size, (*key[1], 255))
-        solid.putalpha(alpha)
-        raster = RasterImage(solid.width, solid.height, solid.tobytes())
-    except ImportError:
-        pass
-    except OSError as e:
-        logger.warning(f"Control panel icon {name} unreadable: {e}")
-    _tinted[key] = raster
-    return raster
 
 
 def menu_icon(menu_id: str) -> Any:
@@ -1182,21 +1157,23 @@ class _ControlPanelView(Widget):
 
 
 class KeyboardButton(Widget):
-    """The keyboard button at the right end of the main window's menu bar, on
-    a single touch screen: a tap shows the docked keyboard or puts it away.
+    """The keyboard button at the right end of a status bar - the main
+    window's, a session's screen's, a full-window viewer's - on a single
+    touch screen: a tap shows the docked keyboard or puts it away.
     Its icon says which a tap does; without images, its label."""
 
     def __init__(self, owner: ControlPanel):
         self.owner = owner
         self._pressed = False
+        #: The colour of the bar it is drawn on (hint_bar.draw_touch_keyboard).
+        self.base = None
 
     def draw(self, ctx) -> None:
         theme = ctx.theme
         w, h = ctx.size_units
-        # The menu bar's own fill: the button reads as part of the bar.
-        ctx.fill_rect(0, 0, w, h, Style(bg=theme.popup_bg))
+        # On the bar it sits on (a status bar), whose colour it inks against.
         shown = not (self.owner.compact or self.owner.hidden)
-        bg = theme.popup_bg
+        bg = self.base or getattr(ctx, "background", None) or theme.surface_bg("status") or theme.popup_bg
         if self._pressed or shown:
             bg = theme.selection_bg if self._pressed else theme.button_secondary_bg
             ctx.round_rect(0.3, 0.1, w - 0.6, h - 0.2, Style(bg=bg), radius=CHIP_RADIUS,

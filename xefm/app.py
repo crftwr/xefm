@@ -45,7 +45,7 @@ import sysconfig
 from pathlib import Path as _StdPath
 from urllib.parse import quote, unquote, urlsplit
 
-from puikit import EventType, Font, HSplit, Item, Panel, PostEffect, Style, TextAttribute, Theme, VSplit, WindowStyle, derive_theme, mix
+from puikit import EventType, Font, Item, Panel, PostEffect, Style, TextAttribute, Theme, VSplit, WindowStyle, derive_theme, mix
 from puikit.panel import DrawContext
 
 #: Whether the Panel answers if a pointer move changed what it drew (PuiKit's
@@ -104,7 +104,10 @@ from xefm.file_list_manager import FileListManager
 from xefm.file_monitor_manager import FileMonitorManager
 from xefm.file_pane import LC_BODY, LC_LARGE, FilePane, _mix
 from xefm.filter_list_dialog import show_filter_list
-from xefm.hint_bar import draw_hints, hints_text, hover_part, note, run_target
+from xefm.hint_bar import (draw_hints, draw_touch_bar, draw_touch_keyboard, hints_text, hover_part,
+                           keyboard_width, note, run_target, touch_bar_event, touch_bar_height)
+from xefm.hint_bar import touch as hint_touch
+from xefm.touch_icons import ACTION_ICONS
 from xefm.hint_bar import key as hint_key
 from xefm.history_input_dialog import show_history_input
 from xefm.completion import FilepathCompleter
@@ -1659,7 +1662,8 @@ class StatusBar(Widget):
                 keys, _ = self.app.keys.get_keys_for_action(action)
                 if keys:
                     shown = self.app.keys.format_key_for_display(keys[0])
-                    parts.append(hint_key(shown, _tr.label(label), self._runner(action)))
+                    parts.append(hint_key(shown, _tr.label(label), self._runner(action),
+                                          icon=ACTION_ICONS.get(action, "")))
             self._hints_cache = parts
         return self._hints_cache
 
@@ -1719,7 +1723,7 @@ class StatusBar(Widget):
         if alert is not None:
             return [note(alert)]
         if (getattr(self.app, "_panel_attached", False) and not self.app._isearch_active
-                and not self.app._keyboard_in_hand()):
+                and not self.app._keyboard_in_hand() and hint_touch() is None):
             # The control panel shows what to press; this line only says
             # where you are (the concept's thin, non-interactive status line).
             # With a physical keyboard attached the keys matter again, and
@@ -1757,7 +1761,10 @@ class StatusBar(Widget):
     def draw(self, ctx) -> None:
         # Left/right inset; the bottom padding is the extra row height reserved
         # by measure(), so the text stays at the top (y=0) of the taller slot.
+        # On a touch device the bar is buttons, its text centred in it.
         pad_x, _ = _bar_pad(ctx)
+        touch_h = touch_bar_height(ctx)
+        ty = 0.0 if touch_h is None else max(0.0, (ctx.size_units[1] - 1.0) / 2.0)
         # Plus one whole cell on vector backends: the bar sits in the window's
         # bottom corners, which the OS rounds (16pt on macOS Tahoe) — deep
         # enough to shave the first/last glyph's ink at BAR_PAD_PX alone. A
@@ -1774,11 +1781,11 @@ class StatusBar(Widget):
         if carried:
             carried = elide(carried, avail, where="end", measure=ctx.measure_text)
             carried_style = Style(fg=ctx.theme.accent, attr=TextAttribute.BOLD)
-            ctx.draw_text(x, 0, carried, carried_style)
+            ctx.draw_text(x, ty, carried, carried_style)
             # A click on it shows what is held (#577 hand check).
             carried_w = ctx.measure_text(carried, carried_style)
             self._clip_hit = (x, x + carried_w)
-            _hover_part(ctx, x, carried, carried_style)
+            _hover_part(ctx, x, carried, carried_style, y=ty)
             # Measured in its own bold style: bold is wider on a proportional
             # font, and measuring it plain ate the gap before the hints.
             used = carried_w + ctx.measure_text("  ")
@@ -1786,9 +1793,16 @@ class StatusBar(Widget):
             avail = max(0.0, avail - used)
         # Background jobs (#567) take the right end, ahead of the hints: the
         # hints are always the same, a job's progress is news.
+        # On a touch device the keyboard button takes the very right end.
+        kb = keyboard_width(avail) if touch_h is not None else 0.0
+        self.__dict__["_touch_keyboard"] = None
+        if kb:
+            draw_touch_keyboard(ctx, self, x + avail - kb, 0.0, kb, ctx.size_units[1],
+                                base=getattr(ctx, "background", None))
+            avail = max(0.0, avail - kb - 0.6)
         parts = self.app._jobs_parts()
         if parts:
-            jw = self._draw_jobs(ctx, parts, x, avail)
+            jw = self._draw_jobs(ctx, parts, x, avail, y=ty)
             avail = max(0.0, avail - jw - 2.0)
         else:
             self._jobs_hit = None
@@ -1798,6 +1812,11 @@ class StatusBar(Widget):
         # bindings. A session's screen lays its own parts out the same way
         # (#1019 hand check), and the viewers and dialogs draw theirs with the
         # same draw_hints.
+        if touch_h is not None:
+            self._hits = []
+            draw_touch_bar(ctx, self, x, 0.0, avail, ctx.size_units[1], self._parts(),
+                           base=getattr(ctx, "background", None), keyboard=False)
+            return
         self._hits = draw_hints(ctx, x, 0.0, self._parts(), avail=avail,
                                 muted=Style(fg=ctx.theme.muted_text),
                                 base=getattr(ctx, "background", None))
@@ -1856,7 +1875,7 @@ class StatusBar(Widget):
         if not self._attention_ticking:
             self._attention_since -= self._ATTENTION_BLINK_S
 
-    def _draw_jobs(self, ctx, parts, x: float, avail: float) -> float:
+    def _draw_jobs(self, ctx, parts, x: float, avail: float, y: float = 0.0) -> float:
         """Draw the job segment flush right in what is left of the bar and
         return its width: each part's mark — the spinner for a running one —
         then its text. The text gives way, elided at its end, before the
@@ -1890,25 +1909,38 @@ class StatusBar(Widget):
                 # runs, the gap was only as wide as a space, which on a
                 # proportional font falls short of the cell the mark is given
                 # and left a sliver of bar between the two (#887 hand check).
-                ctx.fill_rect(cx, 0, mark_w + 1.0 + ctx.measure_text(shown, lit),
+                ctx.fill_rect(cx, y, mark_w + 1.0 + ctx.measure_text(shown, lit),
                               1.0, lit, opacity=1.0)
             if kind == "busy":
-                ctx.draw_child(self._busy, cx, 0, mark_w, 1.0)
+                ctx.draw_child(self._busy, cx, y, mark_w, 1.0)
             elif part_style is lit:
-                ctx.draw_text(cx, 0, self._JOB_MARKS[kind], lit)
+                ctx.draw_text(cx, y, self._JOB_MARKS[kind], lit)
             else:
-                ctx.draw_text(cx, 0, self._JOB_MARKS.get(kind, "•"), style)
+                ctx.draw_text(cx, y, self._JOB_MARKS.get(kind, "•"), style)
             cx += mark_w + 1.0
-            ctx.draw_text(cx, 0, shown, part_style)
+            ctx.draw_text(cx, y, shown, part_style)
             cx += ctx.measure_text(shown, part_style)
         # A click on it opens the jobs list (#599 hand check).
         self._jobs_hit = (jx, jx + width)
         return width
 
     def handle_event(self, event) -> bool:
-        if event.type is not EventType.MOUSE_CLICK or event.button != "left":
-            return False
         if self.app.panel.has_layers:
+            return False
+        return self.pointer(event)
+
+    def pointer(self, event) -> bool:
+        """A pointer event on the bar, in its own units - from its layout
+        slot, or from a session's screen, which draws this bar too (#1019).
+        On a touch device the touch bar takes it first (a swipe, a button,
+        the keyboard button)."""
+        target = touch_bar_event(self, event)
+        if target is not None:
+            if target is not True:
+                run_target(target, self.app.panel.dispatch_event)
+            self.app.panel.render()
+            return True
+        if event.type is not EventType.MOUSE_CLICK or event.button not in (None, "left"):
             return False
         return self.click_at(event.x or 0.0)
 
@@ -1935,7 +1967,13 @@ class StatusBar(Widget):
     def measure(self, ctx, axis, available) -> SizeRequest:
         # Reserve a strip of bottom padding below the hints (vector backends);
         # placed with size="content" so this height wins. See _bar_height.
-        return _bar_height(ctx) if axis == "y" else SizeRequest()
+        # A touch device's bar is taller: buttons for a finger.
+        if axis != "y":
+            return SizeRequest()
+        touch_h = touch_bar_height(ctx)
+        if touch_h is not None:
+            return SizeRequest(min=touch_h, preferred=touch_h, max=touch_h)
+        return _bar_height(ctx)
 
 
 class _StreamToLog:
@@ -2490,6 +2528,7 @@ class XeFMApp:
         self._chrome_elsewhere = False
         self._panel_attached = False
         self._keyboard_button = None
+        self._sync_touch_bars()
         self._stacked = False
         self._arrange_panes()
         self._apply_main_layout()
@@ -6550,8 +6589,10 @@ class XeFMApp:
         (none where the OS has it), the tab strip (none without a session),
         the status bar."""
         from xefm.screen_strip import chrome_bands
+        touch = hint_touch()
         return chrome_bands(self.panel.backend,
                             menu_height=getattr(self.menu_bar, "height", None),
+                            status_height=touch.height if touch is not None else None,
                             menu_in_window=(self.menu_bar.takes_activation_key
                                             and not getattr(self, "_chrome_elsewhere", False)),
                             strip=(len(self._screens.tabs()) > 1
@@ -7552,20 +7593,11 @@ class XeFMApp:
             if kind is EventType.MOUSE_DOWN:
                 screen._chrome_held = part
         if part == "menu":
-            # One touch screen: the control panel's keyboard button is at the
-            # bar's right end.
-            button = getattr(self, "_keyboard_button", None)
-            from xefm.control_panel import KEYBOARD_BUTTON_WIDTH
-            left = sw - KEYBOARD_BUTTON_WIDTH
-            if button is not None and event.x is not None and event.x >= left:
-                button.handle_event(replace(event, x=event.x - left, y=gy))
-            else:
-                self.menu_bar.handle_event(replace(event, y=gy))
+            self.menu_bar.handle_event(replace(event, y=gy))
         elif part == "strip":
             self._tab_event(event, event.x, gy - menu_h)
         else:
-            if kind is EventType.MOUSE_CLICK:
-                self.status.click_at(event.x)
+            self.status.pointer(replace(event, y=gy - (sh - status_h)))
         self.panel.render()
         return True
 
@@ -15767,7 +15799,8 @@ class XeFMApp:
                 # collapses to 0 height (macOS), a divider here would float at the
                 # very top — so the subtle divider lives on the nested split below,
                 # only between the content and the status bar.
-                *([self._menu_bar_item()] if not self._chrome_elsewhere else []),
+                *([Item(self.menu_bar, size="content", hints={"surface": "header"})]
+                  if not self._chrome_elsewhere else []),
                 # Zero high without a session: no row branch here either. With
                 # a control panel the session tabs are on it instead.
                 *([Item(self.window_tabs, size="content")]
@@ -15790,18 +15823,6 @@ class XeFMApp:
                 ),
             ),
         )
-
-    def _menu_bar_item(self) -> Item:
-        """The menu bar's row: the bar, and on one touch screen the control
-        panel's keyboard button at its right end."""
-        button = self._keyboard_button
-        if button is None:
-            return Item(self.menu_bar, size="content", hints={"surface": "header"})
-        from xefm.control_panel import KEYBOARD_BUTTON_WIDTH
-        menu_h, _strip_h, _status_h = self._chrome_bands()
-        return Item(HSplit(Item(self.menu_bar, weight=1, hints={"surface": "header"}),
-                           Item(button, size=KEYBOARD_BUTTON_WIDTH, hints={"surface": "header"})),
-                    size=menu_h)
 
     def _wants_stacked_panes(self) -> bool:
         """Whether the panes go one above the other (PANE_ARRANGEMENT):
@@ -15857,9 +15878,23 @@ class XeFMApp:
             from xefm.control_panel import TOUCH_MENU_HEIGHT
             self.menu_bar.height = TOUCH_MENU_HEIGHT if button is not None else None
             self.menu_bar.set_menu(self._build_menu())
+        self._sync_touch_bars()
         self.status.invalidate()
         self._sync_activity_screen()
         self.panel.render()
+
+    def _sync_touch_bars(self) -> None:
+        """On a touch device the status bars are inputs (xefm.hint_bar): taller,
+        their hints buttons, and on one touch screen the control panel's
+        keyboard button at their right end."""
+        from xefm.hint_bar import Touch, set_touch
+        caps = getattr(self.backend, "capabilities", None)
+        if caps is None or not caps.supports("touch"):
+            set_touch(None)
+            return
+        from xefm.control_panel import TOUCH_BAR_HEIGHT
+        set_touch(Touch(height=TOUCH_BAR_HEIGHT, keyboard=self._keyboard_button,
+                        show_keys=self._keyboard_in_hand))
 
     #: Whether a control panel holds the menu bar's and the tab strip's place.
     _chrome_elsewhere = False

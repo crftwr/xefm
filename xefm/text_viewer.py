@@ -40,7 +40,7 @@ from xefm import key_sequence
 from xefm.config import (config_manager, find_action_for_event, format_key_for_display,
                          get_config, get_keys_for_action)
 from xefm.dialog_geometry import animate_viewer_open, close_viewer
-from xefm.hint_bar import click_hint, draw_hints, key
+from xefm.hint_bar import click_hint, draw_hints, draw_touch_bar, key, touch_bar_height
 from xefm.isearch_bar import ViewerISearch, match_scroll_top
 from xefm import lexer_registry
 from xefm.lexer_registry import PYGMENTS as _PYGMENTS
@@ -131,7 +131,7 @@ def search_hint(context: str) -> list:
     that types ahead."""
     bound, _ = get_keys_for_action("isearch", context)
     shown = "/".join(format_key_for_display(k) for k in bound)
-    return [key(shown, _tr.label("hint.text_viewer.search"))] if shown else []
+    return [key(shown, _tr.label("hint.text_viewer.search"), icon="search")] if shown else []
 
 
 def footer_pair(first: str, second: str, context: str, keys=None) -> str:
@@ -221,7 +221,7 @@ def _header_bg(theme) -> tuple[int, int, int] | None:
 
 
 def draw_status_bar(ctx, y: float, hints, *, font=None, pad_x: float = 0.0,
-                    bottom_pad: float = 0.0) -> list:
+                    bottom_pad: float = 0.0, owner=None) -> list:
     """Paint a viewer's bottom status bar, exactly like the main window's
     ``StatusBar``: the ``status`` surface fills the **full** window width (edge to
     edge) and reaches the bottom edge (``bottom_pad`` extra height below the row),
@@ -230,14 +230,30 @@ def draw_status_bar(ctx, y: float, hints, *, font=None, pad_x: float = 0.0,
     drawn and clicked as every hint line is (:func:`~xefm.hint_bar.draw_hints`);
     the click targets drawn are returned, for the viewer's mouse handling to
     hand to :func:`~xefm.hint_bar.click_hint`. ``font`` pins a fixed advance
-    where the caller needs columns to line up (the search field)."""
+    where the caller needs columns to line up (the search field). On a touch
+    device the bar is ``owner``'s touch bar (:func:`~xefm.hint_bar.draw_touch_bar`),
+    ``footer_height`` tall."""
     wu, _hu = ctx.size_units
     theme = ctx.theme
     bar_bg = _status_bg(theme)
     fg = theme.muted_text if theme is not None else (150, 150, 150)
+    touch_h = touch_bar_height(ctx)
+    if touch_h is not None and owner is not None:
+        # A touch device: the bar is buttons (and the keyboard button), which
+        # the owner's click_hint answers; no hint targets of its own.
+        ctx.fill_rect(0, y, wu, touch_h + bottom_pad, Style(bg=bar_bg))
+        draw_touch_bar(ctx, owner, pad_x, y, max(0.0, wu - 2 * pad_x), touch_h, hints,
+                       base=bar_bg)
+        return []
     ctx.fill_rect(0, y, wu, 1.0 + bottom_pad, Style(bg=bar_bg))
     return draw_hints(ctx, pad_x, y, hints, avail=max(0.0, wu - 2 * pad_x),
                       muted=Style(fg=fg, bg=bar_bg, font=font), base=bar_bg)
+
+
+def footer_height(ctx) -> float:
+    """A full-window viewer's status bar row, in base units: one text row,
+    or a touch bar's height on a touch device (:func:`draw_status_bar`)."""
+    return touch_bar_height(ctx) or 1.0
 
 
 #: Content inset for the full-window modal viewers (text / diff / directory diff),
@@ -1087,7 +1103,7 @@ class TextViewer(Widget):
         # The footer takes one row plus its bottom pad (its status surface reaches
         # the bottom edge). A horizontal scrollbar (no-wrap only) steals a row when
         # a line overruns the width. (``head_h`` was set with the header above.)
-        fy = hu - 1.0 - pad_y                     # footer text row (surface below)
+        fy = hu - footer_height(ctx) - pad_y      # footer row (surface below)
         show_hbar = not self.wrap and self._max_line > self._content_w
         hbar_y = fy - 1.0                          # h-scrollbar, just above footer
         body_h = (hbar_y if show_hbar else fy) - head_h
@@ -1131,20 +1147,20 @@ class TextViewer(Widget):
         hint = self._scroll_hint_segment()
         if self._rich is None:
             hint += self._pan_hint_segment()
-        hint.append(key(wrap_k, _tr.label("hint.text_viewer.wrap")))
+        hint.append(key(wrap_k, _tr.label("hint.text_viewer.wrap"), icon="wrap_text"))
         hint += self._search_hint_segment()
         if self._rich is not None:
             hint.append(key(footer_key("toggle_view_mode", _CONTEXT, "M"),
-                            self._rich.name.lower()))
+                            self._rich.name.lower(), icon="article"))
         hint += self._encoding_hint_segment() + self._edit_hint_segment()
         hint.append(self._close_hint())
-        self._hint_hits = draw_status_bar(ctx, fy, hint, pad_x=pad_x, bottom_pad=pad_y)
+        self._hint_hits = draw_status_bar(ctx, fy, hint, pad_x=pad_x, bottom_pad=pad_y, owner=self)
 
     def _draw_rich(self, ctx, wu, hu, pad_x, pad_y, iw, head_h) -> None:
         """Draw the rich (formatted) body: the embedded renderer fills the area
         between the header and footer, inset by the l/r pad like the raw body, and
         scrolls itself. Only the footer chrome (toggle-back hint) is XeFM's."""
-        fy = hu - 1.0 - pad_y                     # footer text row (surface below)
+        fy = hu - footer_height(ctx) - pad_y      # footer row (surface below)
         body_h = max(1.0, fy - head_h)
         # The embedded renderer's rect, so a mouse event forwarded to it (for its
         # own text selection / link clicks) translates into its coordinate space.
@@ -1159,12 +1175,13 @@ class TextViewer(Widget):
         # A renderer with its own line wrap (JsonView) gets the wrap key in its
         # hint too; Markdown reflows by itself and advertises nothing.
         if hasattr(self._rich_widget, "toggle_wrap"):
-            hint.append(key(footer_key("toggle_wrap", _CONTEXT, "w"), _tr.label("hint.text_viewer.wrap")))
+            hint.append(key(footer_key("toggle_wrap", _CONTEXT, "w"), _tr.label("hint.text_viewer.wrap"), icon="wrap_text"))
         hint += self._search_hint_segment()
-        hint.append(key(footer_key("toggle_view_mode", _CONTEXT, "M"), _tr.label("hint.text_viewer.raw_text")))
+        hint.append(key(footer_key("toggle_view_mode", _CONTEXT, "M"), _tr.label("hint.text_viewer.raw_text"),
+                        icon="article"))
         hint += self._encoding_hint_segment() + self._edit_hint_segment()
         hint.append(self._close_hint())
-        self._hint_hits = draw_status_bar(ctx, fy, hint, pad_x=pad_x, bottom_pad=pad_y)
+        self._hint_hits = draw_status_bar(ctx, fy, hint, pad_x=pad_x, bottom_pad=pad_y, owner=self)
 
     def _draw_rows(self, ctx) -> None:
         """Render the visible rows into the clipped body. ``self.top``'s fractional
@@ -1774,7 +1791,7 @@ class TextViewer(Widget):
         without editor machinery."""
         if self._on_edit is None:
             return []
-        return [key(footer_key("edit_files", _CONTEXT, "E"), _tr.label("hint.text_viewer.edit"))]
+        return [key(footer_key("edit_files", _CONTEXT, "E"), _tr.label("hint.text_viewer.edit"), icon="edit")]
 
     def _search_hint_segment(self) -> list:
         """The footer's ``search`` part - none where ``isearch`` is unbound,
@@ -1786,11 +1803,12 @@ class TextViewer(Widget):
         a converter, which has no encoding to change."""
         if self._document is not None:
             return []
-        return [key(footer_key("change_encoding", _CONTEXT, "Shift-E"), _tr.label("hint.text_viewer.encoding"))]
+        return [key(footer_key("change_encoding", _CONTEXT, "Shift-E"), _tr.label("hint.text_viewer.encoding"),
+                    icon="translate")]
 
     def _close_hint(self):
         """The footer's close part: the ``quit`` key and Esc, each its own."""
-        return key(f"{footer_key('quit', _CONTEXT, 'q')}/Esc", _tr.label("hint.text_viewer.close"))
+        return key(f"{footer_key('quit', _CONTEXT, 'q')}/Esc", _tr.label("hint.text_viewer.close"), icon="close")
 
     def _scroll_hint_segment(self) -> list:
         """The footer's vertical-scroll part, named from the live bindings;

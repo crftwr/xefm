@@ -748,7 +748,7 @@ class ChatView(FocusContainer, Widget):
     # --- drawing ----------------------------------------------------------------
 
     def draw(self, ctx) -> None:
-        from xefm.text_viewer import _content_bg, _header_bg, draw_status_bar, viewer_pad
+        from xefm.text_viewer import _content_bg, _header_bg, draw_status_bar, footer_height, viewer_pad
         self._panel = ctx.panel
         theme = ctx.theme
         wu, hu = ctx.size_units
@@ -798,9 +798,9 @@ class ChatView(FocusContainer, Widget):
         if self.chrome_status:
             fy = hu - pad_y
         else:
-            fy = hu - 1.0 - pad_y
+            fy = hu - footer_height(ctx) - pad_y
             self._hint_hits = draw_status_bar(ctx, fy, self.status_parts, pad_x=pad_x + 1,
-                                              bottom_pad=pad_y)
+                                              bottom_pad=pad_y, owner=self)
 
         # The message field, as tall as what is typed (up to its max).
         lc = ctx.layout_context()

@@ -49,7 +49,7 @@ from xefm.text_dialog import keys_markdown, show_markdown
 from xefm.hint_bar import click_hint, key, note
 from xefm.text_viewer import (MONO, _ScrollBody, _content_bg, _header_bg, _highlight,
                              _is_light, _match_bg, _read_lines, _search_help_rows,
-                             _syntax_palette, draw_hscrollbar, draw_status_bar,
+                             _syntax_palette, draw_hscrollbar, draw_status_bar, footer_height,
                              footer_key, footer_pair, search_hint, span_x, viewer_layer_hints, viewer_pad)
 from puikit.text import display_width
 
@@ -615,7 +615,7 @@ class DiffViewer(Widget):
         mx = CONTENT_PAD_CELLS if ctx.vector_shapes else 0.0  # per-pane content inset
         lx, lcw, rx, rcw = self._pane_columns(iw, gutter, mx)
         show_hbar = self._max_line > lcw or self._max_line > rcw
-        fy = hu - 1.0 - pad_y                     # footer text row (surface below)
+        fy = hu - footer_height(ctx) - pad_y      # footer row (surface below)
         hbar_y = fy - 1.0
         content_bottom = hbar_y if show_hbar else fy
         splitter_h = max(1.0, content_bottom - pad_y)  # splitter spans pad_y..content
@@ -664,7 +664,7 @@ class DiffViewer(Widget):
         if pan_k:
             hint.append(key(pan_k, _tr.label("hint.diff_viewer.pan")))
         hint.append(key(f"{quit_k}/Esc", _tr.label("hint.diff_viewer.close")))
-        self._hint_hits = draw_status_bar(ctx, fy, hint, pad_x=pad_x, bottom_pad=pad_y)
+        self._hint_hits = draw_status_bar(ctx, fy, hint, pad_x=pad_x, bottom_pad=pad_y, owner=self)
 
     # --- events --------------------------------------------------------------
 

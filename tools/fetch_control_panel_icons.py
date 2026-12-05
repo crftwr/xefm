@@ -1,4 +1,4 @@
-"""Fetch the control panel's icons: Google's Material Icons (Apache-2.0), the
+"""Fetch the touch controls' icons: Google's Material Icons (Apache-2.0), the
 "round" style, 48 dp at 2x (96 px), black on transparent - XeFM tints them to
 the theme. Writes xefm/assets/control_panel/<name>.png and the license.
 
@@ -23,6 +23,11 @@ CATEGORIES = ("action", "alert", "av", "communication", "content", "device", "ed
 ICONS = (
     "folder_open", "edit", "explore", "check_box", "visibility", "build", "help_outline",
     "keyboard", "keyboard_hide",
+    # A status bar's buttons on a touch device (xefm/touch_icons.py ACTION_ICONS,
+    # and the viewers' hints).
+    "logout", "swap_horiz", "open_in_new", "arrow_upward", "content_copy",
+    "drive_file_move", "delete", "create_new_folder", "search", "close",
+    "wrap_text", "translate", "article",
 )
 
 
