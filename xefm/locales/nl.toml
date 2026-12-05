@@ -685,8 +685,8 @@
 "help.choose_screens" = "Welk scherm de bestanden toont, op een apparaat met twee schermen (menu Weergave)"
 "help.help" = "Deze help tonen"
 "help.quit" = "XeFM afsluiten"
-"filer.control_panel_prev_page" = "Vorige pagina van het bedieningspaneel tonen"
-"filer.control_panel_next_page" = "Volgende pagina van het bedieningspaneel tonen"
+"common.control_panel_prev_page" = "Vorige pagina van het bedieningspaneel tonen"
+"common.control_panel_next_page" = "Volgende pagina van het bedieningspaneel tonen"
 
 [label]
 "help.version" = "Versie {version}"

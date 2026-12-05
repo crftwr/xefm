@@ -25,6 +25,8 @@ APP_WIDE = frozenset({
     # last (#1019).
     "screens", "switch_screen", "next_screen", "prev_screen",
     "move_screen_left", "move_screen_right", "resume_agent",
+    # The control panel (XeFM Pocket) sits beside whatever is on screen.
+    "control_panel_prev_page", "control_panel_next_page",
 })
 
 _run: Callable[[str], None] | None = None

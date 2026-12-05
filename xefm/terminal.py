@@ -23,6 +23,7 @@ from xefm.log_manager import getLogger
 
 logger = getLogger("Terminal")
 
+from puikit import gamepad as _gamepad
 from puikit.event import Event, EventType
 
 from puikit.widgets.terminal_view import TerminalView as _PuiKitTerminalView
@@ -51,10 +52,15 @@ def no_program_receives(event) -> bool:
     a session may take it for an action it merely inherits: Command (a
     terminal sends nothing for it), Ctrl+Shift, and Ctrl+Tab - which the
     terminal's encoding sends as a plain Tab, so a program cannot tell it
-    apart (#1019: the window's tabs, as a browser's)."""
+    apart (#1019: the window's tabs, as a browser's). And a gamepad's own
+    buttons (L1 tapped, L2, ``L1-NORTH``): a terminal has no encoding for
+    them at all - only those PuiKit turns into keyboard keys (the D-pad's
+    arrows, confirm and cancel) reach the program."""
     mods = event.modifiers or frozenset()
     return ("cmd" in mods or {"ctrl", "shift"} <= mods
-            or (event.key == "tab" and "ctrl" in mods))
+            or (event.key == "tab" and "ctrl" in mods)
+            or event.key in _gamepad.POSITIONS
+            or not mods.isdisjoint(_gamepad.MODIFIER_CHOICES))
 
 
 def screen_action_handlers(run: "Callable[[str], bool] | None",

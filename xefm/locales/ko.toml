@@ -685,8 +685,8 @@
 "help.choose_screens" = "화면이 두 개인 기기에서 파일을 표시할 화면 (보기 메뉴)"
 "help.help" = "이 도움말 표시"
 "help.quit" = "XeFM 종료"
-"filer.control_panel_prev_page" = "조작 패널의 이전 페이지 표시"
-"filer.control_panel_next_page" = "조작 패널의 다음 페이지 표시"
+"common.control_panel_prev_page" = "조작 패널의 이전 페이지 표시"
+"common.control_panel_next_page" = "조작 패널의 다음 페이지 표시"
 
 [label]
 "help.version" = "버전 {version}"

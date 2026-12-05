@@ -685,8 +685,8 @@
 "help.choose_screens" = "Qué pantalla muestra los archivos, en un dispositivo de dos pantallas (menú Ver)"
 "help.help" = "Mostrar esta ayuda"
 "help.quit" = "Salir de XeFM"
-"filer.control_panel_prev_page" = "Mostrar la página anterior del panel de control"
-"filer.control_panel_next_page" = "Mostrar la página siguiente del panel de control"
+"common.control_panel_prev_page" = "Mostrar la página anterior del panel de control"
+"common.control_panel_next_page" = "Mostrar la página siguiente del panel de control"
 
 [label]
 "help.version" = "Versión {version}"

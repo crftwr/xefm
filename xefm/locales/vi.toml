@@ -685,8 +685,8 @@
 "help.choose_screens" = "Màn hình hiển thị tệp, trên thiết bị hai màn hình (trình đơn Xem)"
 "help.help" = "Hiện trợ giúp này"
 "help.quit" = "Thoát XeFM"
-"filer.control_panel_prev_page" = "Hiện trang trước của bảng điều khiển"
-"filer.control_panel_next_page" = "Hiện trang sau của bảng điều khiển"
+"common.control_panel_prev_page" = "Hiện trang trước của bảng điều khiển"
+"common.control_panel_next_page" = "Hiện trang sau của bảng điều khiển"
 
 [label]
 "help.version" = "Phiên bản {version}"

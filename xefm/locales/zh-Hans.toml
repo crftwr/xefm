@@ -685,8 +685,8 @@
 "help.choose_screens" = "双屏设备上显示文件的屏幕（显示菜单）"
 "help.help" = "显示此帮助"
 "help.quit" = "退出 XeFM"
-"filer.control_panel_prev_page" = "显示控制面板的上一页"
-"filer.control_panel_next_page" = "显示控制面板的下一页"
+"common.control_panel_prev_page" = "显示控制面板的上一页"
+"common.control_panel_next_page" = "显示控制面板的下一页"
 
 [label]
 "help.version" = "版本 {version}"

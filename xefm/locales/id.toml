@@ -685,8 +685,8 @@
 "help.choose_screens" = "Layar yang menampilkan berkas, pada perangkat dua layar (menu Tampilan)"
 "help.help" = "Tampilkan bantuan ini"
 "help.quit" = "Keluar dari XeFM"
-"filer.control_panel_prev_page" = "Tampilkan halaman sebelumnya di panel kontrol"
-"filer.control_panel_next_page" = "Tampilkan halaman berikutnya di panel kontrol"
+"common.control_panel_prev_page" = "Tampilkan halaman sebelumnya di panel kontrol"
+"common.control_panel_next_page" = "Tampilkan halaman berikutnya di panel kontrol"
 
 [label]
 "help.version" = "Versi {version}"
