@@ -50,7 +50,11 @@ WINDOW_HEIGHT = 13
 WINDOW_WIDTH = 60
 
 #: On a single touch screen the window is the keyboard alone, docked under the
-#: panes and this tall while it is shown; put away, it takes nothing.
+#: panes while it is shown - this share of the screen's shorter side tall, as
+#: a platform keyboard is about as tall held either way (Fire OS's takes 46%
+#: of a landscape tablet's height, with its suggestion strip) - and put away
+#: it takes nothing. KEYBOARD_HEIGHT (base units) where no screen is reported.
+DOCKED_KEYBOARD_SHARE = 0.42
 KEYBOARD_HEIGHT = 10
 #: The keyboard button's width at the menu bar's right end, in base units.
 KEYBOARD_BUTTON_WIDTH = 5.0
@@ -368,13 +372,17 @@ class ControlPanel:
             logger.warning(f"Control panel not moved ({e}); opening it again")
             self._reopen()
             return
+        # Turned round (still one screen): a shown keyboard stays shown, at
+        # its height for the screen as it is now.
+        kept = single and self.single and self.expanded and not self.hidden
         self.single = single
-        self.expanded = not single
-        self._expanded_for_text = self._expanded_for_question = False
+        self.expanded = not single or kept
+        if not kept:
+            self._expanded_for_text = self._expanded_for_question = False
         self.hidden = False
         self._screens_seen = touch_screens(backend)
         if single:
-            self._resize(0)
+            self._show_keyboard(kept)
         self._place_chrome()
         self._fit()
         logger.info("Control panel moved: %s", "one screen" if single else "a screen of its own")
@@ -468,6 +476,20 @@ class ControlPanel:
         width = frames[0][0][2] if frames else WINDOW_WIDTH * base_w
         self.window.resize_to_px(width, units * base_h)
 
+    def _show_keyboard(self, on: bool) -> None:
+        """Dock the keyboard at its height (DOCKED_KEYBOARD_SHARE of the screen), or
+        put it away (0 tall)."""
+        if not on:
+            self._resize(0)
+            return
+        backend = self.app.backend
+        frames = getattr(backend, "screen_frames", lambda: [])()
+        if not frames:
+            self._resize(KEYBOARD_HEIGHT)
+            return
+        _x, _y, w, h = frames[0][0]
+        self.window.resize_to_px(w, DOCKED_KEYBOARD_SHARE * min(w, h))
+
     def set_expanded(self, on: bool) -> None:
         """Show the docked keyboard, or put it away."""
         if not self.single or self.window is None:
@@ -478,7 +500,7 @@ class ControlPanel:
             return
         self.expanded = on
         self._expanded_for_text = self._expanded_for_question = False
-        self._resize(KEYBOARD_HEIGHT if on else 0)
+        self._show_keyboard(on)
         self.app.panel.render()   # the button's face, then this window
 
     def toggle_keyboard(self) -> None:

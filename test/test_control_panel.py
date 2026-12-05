@@ -783,3 +783,15 @@ def test_a_sessions_screen_draws_the_keyboard_button_too(single, app):
     bx, bw = placed[id(app._keyboard_button)]
     mx, mw = placed[id(app.menu_bar)]
     assert bx + bw == 80.0 and mx + mw == bx
+
+
+def test_the_keyboard_is_a_share_of_the_screens_shorter_side(single, app, monkeypatch):
+    """About as tall as a platform keyboard, held either way."""
+    panel, sizes = single
+    _click_button(app)
+    assert sizes[-1] == pytest.approx(control_panel.DOCKED_KEYBOARD_SHARE * 432)
+    # Turned upright: still shown, its height the shorter side's share again.
+    monkeypatch.setattr(app.backend, "screen_frames",
+                        lambda: [((0, 0, 432, 768), (0, 0, 432, 768))], raising=False)
+    panel._relocate()
+    assert panel.expanded and sizes[-1] == pytest.approx(control_panel.DOCKED_KEYBOARD_SHARE * 432)

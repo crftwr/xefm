@@ -162,8 +162,12 @@ window does, and the docked window is the keyboard alone: no tabs row, no menu
 row (`_ControlPanelView.draw`), and `ControlPanel.open_menu` refuses, so the
 `menu` action opens the main window's bar. The window is docked under the
 panes and put away (`resize_to_px` to 0); `ControlPanel.set_expanded()` shows
-it `KEYBOARD_HEIGHT` tall and puts it away again with the existing
-`WindowHandle.resize_to_px()`.
+it and puts it away again with the existing `WindowHandle.resize_to_px()`.
+Shown, it is `DOCKED_KEYBOARD_SHARE` of the screen's shorter side tall (from
+`screen_frames()`, in dp): a platform keyboard is about as tall held either
+way, and a fixed number of base units came out lower than Fire OS's own
+keyboard on a landscape tablet. Turning the screen round (`_relocate`, still
+one screen) keeps a shown keyboard shown, at the new screen's height.
 
 What shows it: the keyboard button (`KeyboardButton`, a small XeFM widget the
 panel owns) at the right end of the main window's menu bar, which toggles it
