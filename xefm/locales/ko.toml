@@ -169,6 +169,8 @@
 "context.dir.programs_using_it" = "사용 중인 프로그램…"
 "context.dir.new_from_template" = "템플릿에서 새로 만들기…"
 "custom" = "사용자 지정"
+"tools.ssh_session" = "SSH 세션…"
+"tools.advanced.ssh_key" = "SSH 공개 키…"
 
 [title]
 "command_palette" = "명령 팔레트"
@@ -302,7 +304,7 @@
 "tips_dialog.title" = "오늘의 팁"
 "ext_install.cannot_install" = "{name}을(를) 설치할 수 없습니다"
 "control_panel.title" = "제어판"
-"control_panel.ssh_key" = "SSH 키"
+"dlg.ssh_key" = "SSH 키"
 "xefmctl.ask.reading" = "읽기를 허용할까요?"
 "xefmctl.ask.fetch" = "가져오기를 허용할까요?"
 "xefmctl.ask.action" = "{name}을(를) 허용할까요?"
@@ -310,6 +312,7 @@
 "xefmctl.ask.session" = "터미널 세션을 허용할까요?"
 "xefmctl.ask.end_session" = "세션을 종료할까요?"
 "xefmctl.confirm" = "확인"
+"dlg.ssh_session" = "SSH 세션"
 
 [action]
 "common.quit" = "XeFM 종료 (뷰어가 열려 있으면 뷰어 닫기)"
@@ -685,8 +688,8 @@
 "help.choose_screens" = "화면이 두 개인 기기에서 파일을 표시할 화면 (보기 메뉴)"
 "help.help" = "이 도움말 표시"
 "help.quit" = "XeFM 종료"
-"common.control_panel_prev_page" = "조작 패널의 이전 페이지 표시"
-"common.control_panel_next_page" = "조작 패널의 다음 페이지 표시"
+"filer.ssh_session" = "~/.ssh/config의 호스트로 SSH 세션 열기"
+"filer.show_ssh_key" = "SSH 공개 키를 표시하고 클립보드에 복사 (없으면 먼저 생성)"
 
 [label]
 "help.version" = "버전 {version}"
@@ -1177,18 +1180,11 @@
 "log.files_label" = "파일 {count}개"
 "op.verb.trash_recycle_bin" = "휴지통"
 "ext_install.nothing" = "(없음)"
-"control_panel.no_jobs" = "백그라운드 작업 없음"
-"control_panel.page.controls" = "조작"
-"control_panel.page.activity" = "활동"
+"activity.no_jobs" = "백그라운드 작업 없음"
+"screens.activity_tab" = "활동"
 "notify.task.done" = "완료"
 "notify.task.failed" = "실패"
 "notify.task.cancelled" = "취소됨"
-"control_panel.page.keyboard" = "키보드"
-"control_panel.page.composer" = "작성"
-"control_panel.page.hosts" = "호스트"
-"control_panel.page.approval" = "승인"
-"control_panel.no_hosts" = "~/.ssh/config에 호스트 없음"
-"control_panel.no_approvals" = "응답 대기 없음"
 "control_panel.more_approvals" = "{count}개 더 대기 중"
 "xefmctl.asker.agent" = "AI 에이전트"
 "xefmctl.asker.shell" = "셸"
@@ -1666,7 +1662,7 @@
 "ext_list.none" = "{path}에 확장 기능 패키지가 없습니다"
 "ext_list.check_updates" = "{item}({menu})에서 새 버전을 확인할 수 있습니다."
 "ext_list.manage" = "셸에서 `xefm ext list | install | uninstall | enable | disable | outdated | upgrade`로 관리합니다."
-"control_panel.ssh_key" = "공개 키를 클립보드에 복사했습니다. 서버의 ~/.ssh/authorized_keys에 추가하세요:\n\n`{key}`\n\n({path})"
+"dlg.ssh_key" = "공개 키를 클립보드에 복사했습니다. 서버의 ~/.ssh/authorized_keys에 추가하세요:\n\n`{key}`\n\n({path})"
 "xefmctl.ask.read_folder" = "{asker}이(가) {path}을(를) 읽으려고 합니다.\n\n남은 세션 동안 {folder} 및 그 아래의 파일 읽기를 허용할까요?"
 "xefmctl.ask.read_remote" = "{asker}이(가) {place}에서 읽으려고 합니다.\n\n남은 세션 동안 이 컴퓨터의 디스크 밖의 위치(서버, 클라우드 저장소, 압축 파일) 읽기를 허용할까요?"
 "xefmctl.ask.fetch" = "{asker}이(가) {src}을(를) {dest}(으)로 복사하려고 합니다."
@@ -1683,6 +1679,7 @@
 "xefmctl.ask.session_shell" = "{asker}이(가) 새 터미널 세션에서 셸을 시작하려고 합니다."
 "xefmctl.ask.session_shell_in" = "{asker}이(가) 새 터미널 세션에서 셸을 시작하려고 합니다.\n\n위치: {cwd}"
 "xefmctl.ask.end_session" = "{asker}이(가) 터미널 세션 {name}을(를) 종료하려고 합니다."
+"log.ssh_session.no_hosts" = "~/.ssh/config에 호스트 없음"
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "업그레이드"
@@ -1755,14 +1752,7 @@
 "control_panel.commands" = "명령"
 "control_panel.more" = "더 보기"
 "control_panel.less" = "▼"
-"control_panel.ok" = "확인"
-"control_panel.send" = "보내기"
-"control_panel.tmux_new" = "tmux 새로"
-"control_panel.tmux_prev" = "◀ 창"
-"control_panel.tmux_next" = "창 ▶"
-"control_panel.tmux_split" = "분할"
-"control_panel.tmux_detach" = "분리"
-"control_panel.ssh_key" = "SSH 키"
+"dlg.ssh_key.ok" = "확인"
 
 [prompt]
 "dlg.agent_chat_close_request.message" = "{name}이(가) 작업 중입니다. 중지하고 세션을 닫을까요?"

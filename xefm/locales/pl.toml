@@ -169,6 +169,8 @@
 "context.dir.programs_using_it" = "Programy, które go używają…"
 "context.dir.new_from_template" = "Nowy z szablonu…"
 "custom" = "Własne"
+"tools.ssh_session" = "Sesja SSH…"
+"tools.advanced.ssh_key" = "Klucz publiczny SSH…"
 
 [title]
 "command_palette" = "Paleta poleceń"
@@ -302,7 +304,7 @@
 "tips_dialog.title" = "Wskazówka dnia"
 "ext_install.cannot_install" = "Nie można zainstalować {name}"
 "control_panel.title" = "Panel sterowania"
-"control_panel.ssh_key" = "Klucz SSH"
+"dlg.ssh_key" = "Klucz SSH"
 "xefmctl.ask.reading" = "Zezwolić na odczyt?"
 "xefmctl.ask.fetch" = "Zezwolić na pobranie?"
 "xefmctl.ask.action" = "Zezwolić na {name}?"
@@ -310,6 +312,7 @@
 "xefmctl.ask.session" = "Zezwolić na sesję terminala?"
 "xefmctl.ask.end_session" = "Zakończyć sesję?"
 "xefmctl.confirm" = "Potwierdź"
+"dlg.ssh_session" = "Sesja SSH"
 
 [action]
 "common.quit" = "Zakończ XeFM lub zamknij otwartą przeglądarkę"
@@ -685,8 +688,8 @@
 "help.choose_screens" = "Który ekran pokazuje pliki, na urządzeniu z dwoma ekranami (menu Widok)"
 "help.help" = "Pokaż tę pomoc"
 "help.quit" = "Zakończ XeFM"
-"common.control_panel_prev_page" = "Pokaż poprzednią stronę panelu sterowania"
-"common.control_panel_next_page" = "Pokaż następną stronę panelu sterowania"
+"filer.ssh_session" = "Otwórz sesję SSH z hostem z ~/.ssh/config"
+"filer.show_ssh_key" = "Pokaż swój klucz publiczny SSH (najpierw utworzony, jeśli go nie ma) i skopiuj go do schowka"
 
 [label]
 "help.version" = "Wersja {version}"
@@ -1177,18 +1180,11 @@
 "log.files_label" = "pliki: {count}"
 "op.verb.trash_recycle_bin" = "Kosz"
 "ext_install.nothing" = "(nic)"
-"control_panel.no_jobs" = "Brak zadań w tle"
-"control_panel.page.controls" = "Sterowanie"
-"control_panel.page.activity" = "Aktywność"
+"activity.no_jobs" = "Brak zadań w tle"
+"screens.activity_tab" = "Aktywność"
 "notify.task.done" = "Gotowe"
 "notify.task.failed" = "Niepowodzenie"
 "notify.task.cancelled" = "Anulowano"
-"control_panel.page.keyboard" = "Klawiatura"
-"control_panel.page.composer" = "Redaguj"
-"control_panel.page.hosts" = "Hosty"
-"control_panel.page.approval" = "Zatwierdzanie"
-"control_panel.no_hosts" = "Brak hostów w ~/.ssh/config"
-"control_panel.no_approvals" = "Nic nie czeka na odpowiedź"
 "control_panel.more_approvals" = "jeszcze {count} oczekuje"
 "xefmctl.asker.agent" = "Agent AI"
 "xefmctl.asker.shell" = "Powłoka"
@@ -1666,7 +1662,7 @@
 "ext_list.none" = "Brak pakietów rozszerzeń w {path}"
 "ext_list.check_updates" = "{item} ({menu}) szuka nowszych wersji."
 "ext_list.manage" = "Zarządzaj nimi z powłoki poleceniem `xefm ext list | install | uninstall | enable | disable | outdated | upgrade`."
-"control_panel.ssh_key" = "Klucz publiczny jest teraz w schowku. Dodaj go do ~/.ssh/authorized_keys na serwerze:\n\n`{key}`\n\n({path})"
+"dlg.ssh_key" = "Klucz publiczny jest teraz w schowku. Dodaj go do ~/.ssh/authorized_keys na serwerze:\n\n`{key}`\n\n({path})"
 "xefmctl.ask.read_folder" = "{asker} chce odczytać {path}.\n\nZezwolić na odczyt plików w {folder} i podfolderach do końca sesji?"
 "xefmctl.ask.read_remote" = "{asker} chce czytać z {place}.\n\nZezwolić na odczyt miejsc poza dyskiem tego komputera (serwery, chmura, archiwa) do końca sesji?"
 "xefmctl.ask.fetch" = "{asker} chce skopiować {src} do {dest}."
@@ -1683,6 +1679,7 @@
 "xefmctl.ask.session_shell" = "{asker} chce uruchomić powłokę w nowej sesji terminala."
 "xefmctl.ask.session_shell_in" = "{asker} chce uruchomić powłokę w nowej sesji terminala.\n\nw {cwd}"
 "xefmctl.ask.end_session" = "{asker} chce zakończyć sesję terminala {name}."
+"log.ssh_session.no_hosts" = "Brak hostów w ~/.ssh/config"
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "Aktualizuj"
@@ -1755,14 +1752,7 @@
 "control_panel.commands" = "Polecenia"
 "control_panel.more" = "Więcej"
 "control_panel.less" = "▼"
-"control_panel.ok" = "OK"
-"control_panel.send" = "Wyślij"
-"control_panel.tmux_new" = "tmux Nowe"
-"control_panel.tmux_prev" = "◀ Okno"
-"control_panel.tmux_next" = "Okno ▶"
-"control_panel.tmux_split" = "Podziel"
-"control_panel.tmux_detach" = "Odłącz"
-"control_panel.ssh_key" = "Klucz SSH"
+"dlg.ssh_key.ok" = "OK"
 
 [prompt]
 "dlg.agent_chat_close_request.message" = "{name} pracuje. Zatrzymać i zamknąć sesję?"

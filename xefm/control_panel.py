@@ -11,18 +11,17 @@ Whether it opens is ``CONTROL_PANEL``: ``'auto'`` opens it where the backend
 has both touch input and secondary windows - a capability test, not a platform
 one - and ``True`` / ``False`` force it.
 
-Along its top, the window's tabs (the file manager and each session) choose
-what the main window shows; under them, the pages for what is on screen -
-the file manager's, a terminal's, an agent's - swiped or tapped. The file
-manager's Controls page holds the menu bar laid out for a finger - its menus
-as one row of buttons, each opening its pulldown here - over the keyboard.
-Every button and menu item runs what the key bound to it would.
+Along its top, the window's tabs (the file manager, the Activity screen and
+each session) choose what the main window shows. Under them, whatever is on
+screen, the menu bar laid out for a finger - its menus as one row of
+buttons, each opening its pulldown here - over the keyboard; an AI agent's
+question waiting on an answer takes the keyboard's place until it is
+answered. Every button and menu item runs what the key bound to it would.
 """
 
 from __future__ import annotations
 
 import os
-import subprocess
 import time
 from typing import TYPE_CHECKING, Any, NamedTuple
 
@@ -45,7 +44,7 @@ WINDOW_HEIGHT = 13
 WINDOW_WIDTH = 60
 
 #: On a single touch screen the panel docks under the panes and is this tall
-#: until opened up (``More``, a page key, or typing): one row of the buttons
+#: until opened up (``More``, or typing): one row of the buttons
 #: used most, so the panes lose no more than the menu bar and the log gave
 #: back.
 COMPACT_HEIGHT = 3
@@ -64,31 +63,28 @@ CHIP_RADIUS = 10.0
 
 #: The window's rows, as shares of its height - the screen's, where the panel
 #: has a screen of its own - so the font size changes the text in them, not
-#: how much of the screen each takes: the window's tabs, the page names, the
-#: Controls page's menu row, the keyboard (all its rows, at the bottom) and
-#: the page dots under it. Each keeps the text it holds whole at least
-#: (``*_MIN``, base units), so a big font on a small window grows a row
-#: rather than cutting its text; the keyboard takes what is left then.
-SESSION_SHARE = 0.05
-TABS_SHARE = 0.05
+#: how much of the screen each takes: the window's tabs, the menu row, the
+#: keyboard (all its rows, at the bottom) and the margin under it. Each keeps
+#: the text it holds whole at least (``*_MIN``, base units), so a big font on
+#: a small window grows a row rather than cutting its text; the keyboard takes
+#: what is left then.
+SESSION_SHARE = 0.06
 MENU_SHARE = 0.10
-KEYBOARD_SHARE = 0.70
-DOTS_SHARE = 0.04
+KEYBOARD_SHARE = 0.72
+MARGIN_SHARE = 0.02
 #: What stays of the keyboard while the platform's own is up (_IME_ROWS).
 IME_SHARE = 0.12
 ROW_MIN = 1.3
 MENU_MIN = 1.5
-DOTS_MIN = 1.0
+MARGIN_MIN = 0.3
 IME_MIN = 1.5
 
 
 class Layout(NamedTuple):
     """Where the window's rows go, in base units, for a window ``h`` tall."""
     session_h: float
-    tabs_y: float
-    tabs_h: float
-    content_top: float
-    bottom: float        # the page's bottom: the dots are under it
+    content_top: float   # the menu row's top
+    bottom: float        # the keyboard's bottom: the margin is under it
     menu_h: float
     keyboard_h: float
     ime_h: float
@@ -96,12 +92,9 @@ class Layout(NamedTuple):
 
 def layout(h: float) -> Layout:
     session_h = max(ROW_MIN, h * SESSION_SHARE)
-    tabs_h = max(ROW_MIN, h * TABS_SHARE)
     gap = max(0.2, h * 0.01)
-    content_top = session_h + tabs_h + gap
-    bottom = h - max(DOTS_MIN, h * DOTS_SHARE)
-    return Layout(session_h=session_h, tabs_y=session_h, tabs_h=tabs_h,
-                  content_top=content_top, bottom=bottom,
+    return Layout(session_h=session_h, content_top=session_h + gap,
+                  bottom=h - max(MARGIN_MIN, h * MARGIN_SHARE),
                   menu_h=max(MENU_MIN, h * MENU_SHARE),
                   keyboard_h=h * KEYBOARD_SHARE,
                   ime_h=max(IME_MIN, h * IME_SHARE))
@@ -131,33 +124,7 @@ def touch_screens(backend: Any) -> tuple:
     return tuple(frames()) if frames is not None else ()
 
 
-# --- pages ---------------------------------------------------------------------
-
-#: Each page's tab label ID. The IDs are marked with ``ids`` so the catalog
-#: checks see them.
-PAGE_LABELS = {
-    "controls": _ids.label("control_panel.page.controls"),
-    "activity": _ids.label("control_panel.page.activity"),
-    "keyboard": _ids.label("control_panel.page.keyboard"),
-    "composer": _ids.label("control_panel.page.composer"),
-    "hosts": _ids.label("control_panel.page.hosts"),
-    "approval": _ids.label("control_panel.page.approval"),
-}
-
-#: The pages for what is on the main screen (concept section 6).
-PAGE_SETS = {
-    "files": ("controls", "activity"),
-    "terminal": ("keyboard", "composer", "hosts", "activity"),
-    "agent": ("approval", "keyboard", "activity"),
-}
-
-#: Pages with the keyboard on them: they type on the press and have no swipe.
-#: The Controls page is the file manager's keyboard page, under its menu row.
-TYPING_PAGES = ("keyboard", "composer", "controls")
-
-#: The file manager's page order, by index (tests, the docs).
-CONTROLS_PAGE = PAGE_SETS["files"].index("controls")
-ACTIVITY_PAGE = PAGE_SETS["files"].index("activity")
+# --- the keyboard --------------------------------------------------------------
 
 #: The keyboard (concept section 7): XeFM's own, typing into whatever holds
 #: focus in the main window. Each key is (cap, kind, value, width): kind
@@ -195,7 +162,7 @@ _KEYBOARD_ROWS: tuple[tuple[tuple[str, str, str, float], ...], ...] = (
 MOD_LOCK_TAP = 0.35
 #: What stays of the keyboard while the platform's own is up: that one types
 #: the text, so only the keys it seldom has are left - and "あ", to put it
-#: away and bring this keyboard back. One row, at the top of the page, where
+#: away and bring this keyboard back. One row, under the menu row, where
 #: a keyboard pinned to the bottom of the screen does not cover it.
 _IME_ROWS: tuple[tuple[tuple[str, str, str, float], ...], ...] = (
     (("あ", "ime", "", 1.2), ("Esc", "key", "escape", 1), ("Tab", "key", "tab", 1),
@@ -212,15 +179,6 @@ _SHIFTED = {"1": "!", "2": "@", "3": "#", "4": "$", "5": "%", "6": "^", "7": "&"
             "8": "*", "9": "(", "0": ")", "-": "_", "=": "+", "\\": "|", "`": "~",
             "[": "{", "]": "}", ";": ":", "'": '"', ",": "<", ".": ">", "/": "?"}
 
-#: tmux, from the Hosts page: (button label ID, the key after the prefix).
-_TMUX = (
-    (_ids.button("control_panel.tmux_new"), "c"),
-    (_ids.button("control_panel.tmux_prev"), "p"),
-    (_ids.button("control_panel.tmux_next"), "n"),
-    (_ids.button("control_panel.tmux_split"), "%"),
-    (_ids.button("control_panel.tmux_detach"), "d"),
-)
-
 #: A button's icon (xefm/assets/control_panel/<name>.png: Material Icons,
 #: Apache-2.0, fetched by tools/fetch_control_panel_icons.py), by what the
 #: button runs - an action, or one of the panel's own kinds.
@@ -228,8 +186,7 @@ ICONS = {
     "copy_files": "content_copy", "move_files": "drive_file_move",
     "subshell": "terminal", "command_palette": "apps",
     None: "expand_less",   # the folded panel's More
-    ("host", None): "dns", ("ssh_key", None): "key",
-    # The menu bar's menus, by their [menu] ID (the Controls page's row).
+    # The menu bar's menus, by their [menu] ID (the menu row).
     ("menu", "file"): "folder_open", ("menu", "edit"): "edit",
     ("menu", "go"): "explore", ("menu", "select"): "check_box",
     ("menu", "view"): "visibility", ("menu", "tools"): "build",
@@ -264,16 +221,6 @@ def tinted_icon(name: str, color: tuple) -> Any:
     return raster
 
 
-#: Hosts listed on the Hosts page, at most.
-HOST_BUTTONS = 6
-
-#: Background jobs the Activity page lists above the log, at most.
-ACTIVITY_JOB_ROWS = 3
-
-#: A horizontal drag at least this long (base units) turns the page.
-SWIPE_UNITS = 6.0
-
-
 def wanted(config: Any, capabilities: Any) -> bool:
     """Whether the control panel should open for this config and backend."""
     setting = getattr(config, "CONTROL_PANEL", "auto")
@@ -290,8 +237,6 @@ class ControlPanel:
         self.window = None
         self.panel: Panel | None = None
         self.view: _ControlPanelView | None = None
-        #: Where the app's log sits on this panel, None while it is off it.
-        self._log_rect: tuple[float, float, float, float] | None = None
         #: One touch screen shared with the panes (see single_touch_screen).
         self.single = False
         #: Opened up to full height; always so with a screen of its own.
@@ -300,11 +245,8 @@ class ControlPanel:
         self._expanded_for_text = False
         #: Out of the way while a physical keyboard is attached (one screen).
         self.hidden = False
-        #: The screen the pages were last drawn for, the background jobs then,
-        #: and the agents' questions already brought forward once.
+        #: The screen on in the main window at the last look.
         self._last_screen: Any = None
-        self._jobs_seen = 0
-        self._approvals_seen: set[int] = set()
         self._reopening = False
         #: One screen chosen on a two-screen device, when the window was opened.
         self._chosen_single = False
@@ -352,7 +294,6 @@ class ControlPanel:
         if self.view is None:
             self.view = _ControlPanelView(self)
         self.panel.add(self.view, x=0, y=0, w=1, h=1)
-        self._log_rect = None
         self._fit()
         self.window.on_event = self._on_event
         self.window.on_close = self._on_close
@@ -366,10 +307,9 @@ class ControlPanel:
                 self.render()
 
             self.app.panel.render = render_both
-            # The menu bar's and the log's place is here now (the Activity
-            # page); errors and warnings mark that page while it is not showing.
+            # The menu bar's and the window's tabs' place is here now, and the
+            # log goes on the Activity screen (LOG_PLACEMENT 'auto').
             self.app.move_chrome_to_control_panel(True)
-            self.app.log_alert_hooks.append(self._on_alert)
             logger.info("Control panel opened")
         self.render()
         return True
@@ -415,9 +355,6 @@ class ControlPanel:
             return
         self._reopening = True
         try:
-            if self._log_rect is not None and self.panel is not None:
-                self.panel.remove(self.app.log)
-            self._log_rect = None
             window, self.window = self.window, None
             window.on_close = None
             window.close()
@@ -430,9 +367,6 @@ class ControlPanel:
         w, h = self.window.size_units
         self.panel.remove(self.view)
         self.panel.add(self.view, x=0, y=0, w=max(1.0, w), h=max(1.0, h))
-        if self._log_rect is not None:
-            self.panel.remove(self.app.log)   # re-placed at the new size
-            self._log_rect = None
 
     def render(self) -> None:
         if self.panel is None or self.window is None or self.window.closed:
@@ -448,8 +382,6 @@ class ControlPanel:
         self._follow_hardware_keyboard()
         self._follow_screen()
         self._follow_text_input()
-        self._auto_page()
-        self._place_log()
         # The theme is the main window's: a switch replaces app.panel.theme, and
         # this window repaints with the main one (render_both), so it follows here.
         self.panel.theme = self.app.panel.theme
@@ -462,10 +394,10 @@ class ControlPanel:
         return screens.current if screens is not None else None
 
     def screen_kind(self) -> str:
-        """``files``, ``terminal`` or ``agent``: which pages show."""
-        from xefm.screens import FILES
+        """``files`` (the file manager or the Activity screen), ``terminal``
+        or ``agent``: an agent's questions are answered here."""
         screen = self.screen()
-        if screen is None or screen.kind == FILES:
+        if screen is None or screen.session is None:
             return "files"
         from xefm.terminal_sessions import GROUP_AGENT
         return "agent" if screen.session.group == GROUP_AGENT else "terminal"
@@ -473,43 +405,11 @@ class ControlPanel:
     def _follow_screen(self) -> None:
         screen = self.screen()
         if screen is not self._last_screen:
-            # A screen of its own pages: what it takes text in is no change
-            # (a terminal always does - its page set starts with the keyboard,
-            # and a page chosen there stays).
+            # Another screen: what it takes text in is no change (a terminal
+            # always does - the panel does not open up for it).
             self._last_screen = screen
-            self.view.page_before_text = None
             leaf = self.app.panel.focused_leaf()
             self._was_wanting = bool(getattr(leaf, "wants_text_input", False))
-
-    def _place_log(self) -> None:
-        """The app's log view lives on the Activity page, under the jobs; on
-        any other page it is off the panel."""
-        view = self.view
-        rect = (self.activity_log_rect()
-                if view.page_id == "activity" and not self.compact else None)
-        if rect == self._log_rect:
-            return
-        if self._log_rect is not None:
-            self.panel.remove(self.app.log)
-        if rect is not None:
-            x, y, w, h = rect
-            self.panel.add(self.app.log, x=x, y=y, w=w, h=h)
-            view.unread = 0
-        self._log_rect = rect
-
-    def activity_log_rect(self) -> tuple[float, float, float, float]:
-        """Where the log goes on the Activity page: under the job rows, above
-        the page dots."""
-        w, h = self.window.size_units
-        jobs = len(self.app.tasks.background_tasks())
-        rows = min(max(jobs, 1), ACTIVITY_JOB_ROWS)
-        rows_at = layout(h)
-        top = rows_at.content_top + rows + 0.5
-        return (0.0, top, max(1.0, w), max(1.0, rows_at.bottom - top))
-
-    def _on_alert(self, line: str) -> None:
-        if self.view is not None and self.view.page_id != "activity":
-            self.view.unread += 1
 
     def approvals(self) -> list:
         """The agent on screen's questions waiting on an answer."""
@@ -518,27 +418,6 @@ class ControlPanel:
         view = getattr(session, "view", None)
         return [p for p in getattr(self.app, "pending_approvals", [])
                 if view is not None and p.get("view") is view]
-
-    def _auto_page(self) -> None:
-        """Bring forward what just started (concept section 6): a job to the
-        Activity page, an agent's question to the Approval page - never while
-        a finger is typing, and each only once, so the user can leave it."""
-        view = self.view
-        if self.menu_open:
-            return   # not from under an open menu: it would cover the new page
-        # The Controls page is the file manager's menus as much as its
-        # keyboard: typed on only while the main window takes text.
-        typing = (view.page_id in ("keyboard", "composer") or view.page_before_text is not None
-                  or (view.page_id == "controls" and self._was_wanting))
-        jobs = len(self.app.tasks.background_tasks())
-        if jobs > self._jobs_seen and not typing and "activity" in view.pages:
-            view.show("activity")
-        self._jobs_seen = jobs
-        pending = self.approvals()
-        new = [p for p in pending if id(p) not in self._approvals_seen]
-        if new and not typing and "approval" in view.pages:
-            view.show("approval")
-        self._approvals_seen = {id(p) for p in getattr(self.app, "pending_approvals", [])}
 
     # --- folding (one screen) ------------------------------------------------
 
@@ -568,7 +447,7 @@ class ControlPanel:
 
     def _follow_hardware_keyboard(self) -> None:
         """One screen and a physical keyboard: the panel steps out of the way
-        (a page key or typing brings it back)."""
+        (More or typing brings it back)."""
         if not self.single:
             return
         probe = getattr(self.app.backend, "hardware_keyboard", None)
@@ -582,55 +461,32 @@ class ControlPanel:
             self._resize(COMPACT_HEIGHT)
 
     def _follow_text_input(self) -> None:
-        """Show the keyboard while the main window's focus takes typed text (a
-        rename field, a search bar, a terminal), and go back to the page that
-        was showing when it stops. A page that is typed on already stays."""
+        """While the main window's focus takes typed text (a rename field, a
+        search bar), a folded panel opens up to show the keyboard, and folds
+        back when that stops - unless a physical keyboard types it."""
         leaf = self.app.panel.focused_leaf()
         wants = bool(getattr(leaf, "wants_text_input", False))
-        view = self.view
         was, self._was_wanting = self._was_wanting, wants
-        # The Controls page is as good as away from the keyboard: the panel
-        # still opens up for the text and folds back after.
-        if (wants and not was and view.page_before_text is None
-                and (view.page_id not in TYPING_PAGES or view.page_id == "controls")):
-            view.page_before_text = view.page
-            view.show(view.keyboard_page)
+        if wants and not was:
             if self.compact or self.hidden:
                 probe = getattr(self.app.backend, "hardware_keyboard", None)
                 if not (probe is not None and probe()):
                     self.set_expanded(True)
                     self._expanded_for_text = True
-        elif not wants and was and view.page_before_text is not None:
-            if view.page_id == view.keyboard_page:
-                view.page = view.page_before_text
-            view.page_before_text = None
+        elif not wants and was:
             if self._expanded_for_text:
                 self.set_expanded(False)
             if self.ime_on:
                 self.toggle_ime()   # the system keyboard goes with the field
 
-    # --- what the pages do ------------------------------------------------------
+    # --- what the buttons do -----------------------------------------------------
 
     def type_key(self, event) -> None:
-        """Deliver a key from the keyboard page to the main window, as the
+        """Deliver a key from the keyboard to the main window, as the
         physical key would arrive. From the main loop rather than from inside
         this window's event handler, so everything it reaches sees the main
         window as the current one."""
         self.app.panel.call_later(0, lambda: self.app.on_event(event))
-
-    def type_text(self, text: str, enter: bool = False) -> None:
-        """Type ``text`` (and Enter) into the main window, key by key."""
-        from puikit.event import Event, char_key_event
-        for ch in text:
-            self.type_key(char_key_event(ch, frozenset()))
-        if enter:
-            self.type_key(Event(type=EventType.KEY, key="enter"))
-
-    def tmux(self, key: str) -> None:
-        """tmux's prefix (Ctrl-B), then ``key``, into the terminal on screen."""
-        from puikit.event import Event, char_key_event
-        self.type_key(Event(type=EventType.KEY, key="b", modifiers=frozenset({"ctrl"})))
-        self.type_key(char_key_event(key, frozenset()))
 
     def toggle_ime(self) -> None:
         """The platform's own keyboard (its IME) on or off - for what XeFM's
@@ -658,50 +514,9 @@ class ControlPanel:
             self.ime_closing = False
             self.render()
 
-    def hosts(self) -> list[str]:
-        """Hosts from ``~/.ssh/config``, as written there."""
-        try:
-            from xefm.ssh_config import SSHConfigParser
-            return [h for h in SSHConfigParser().parse() if not any(c in h for c in "*?!")]
-        except Exception as e:
-            logger.warning(f"Reading ~/.ssh/config failed: {e}")
-            return []
-
-    def open_host(self, host: str) -> None:
-        self.app.open_ssh_session(host)
-        self.app.panel.render()
-
-    def show_ssh_key(self) -> None:
-        """The public key a server needs (made first, if there is none), shown
-        and put on the clipboard."""
-        from puikit.widgets import show_message_box
-        home = os.path.expanduser("~")
-        key = os.path.join(home, ".ssh", "id_ed25519")
-        if not os.path.exists(key + ".pub"):
-            try:
-                os.makedirs(os.path.dirname(key), mode=0o700, exist_ok=True)
-                subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", key],
-                               check=True, capture_output=True, timeout=30)
-                logger.info(f"Made an SSH key: {key}")
-            except (OSError, subprocess.SubprocessError) as e:
-                logger.error(f"Making an SSH key failed: {e}")
-                return
-        try:
-            with open(key + ".pub", encoding="utf-8") as f:
-                public = f.read().strip()
-        except OSError as e:
-            logger.error(f"Reading the SSH key failed: {e}")
-            return
-        self.app.backend.set_clipboard(public)
-        show_message_box(self.app.panel,
-                         _tr.message("control_panel.ssh_key", path=key + ".pub", key=public),
-                         title=_tr.title("control_panel.ssh_key"), buttons=(_tr.button("control_panel.ok"),),
-                         markdown=True)
-        self.app.panel.render()
-
     def answer(self, pending: dict, label: str) -> None:
-        """Answer an agent's question from the Approval page, as its dialog's
-        button would."""
+        """Answer an agent's question from the panel, as its dialog's button
+        would."""
         box = pending.get("box")
         if box is not None:
             box.press(label)  # MessageBox.press
@@ -713,22 +528,12 @@ class ControlPanel:
             self.app._show_screen(screens[index])
             self.app.panel.render()
 
-    def turn(self, step: int) -> None:
-        """Show the page ``step`` pages on (wrapping), and repaint. A folded
-        panel opens up instead, on the page it was on."""
-        if self.compact or self.hidden:
-            self.set_expanded(True)
-            return
-        if self.view is not None:
-            self.view.turn(step)
-            self.render()
-
     def run(self, action: str) -> None:
         """Run ``action`` as its key would, then repaint both windows."""
         self.app._menu(action)
         self.render()
 
-    # --- the menu bar, on the Controls page ---------------------------------
+    # --- the menu bar, on the menu row ----------------------------------------
 
     @property
     def menu_open(self) -> bool:
@@ -744,7 +549,7 @@ class ControlPanel:
     def open_menu(self, index: int | None = None,
                   rect: tuple[float, float, float, float] | None = None) -> bool:
         """Open a menu on this window: menu ``index``'s pulldown under its
-        button ``rect`` (a tap on the Controls page), or with ``index`` None the
+        button ``rect`` (a tap on the menu row), or with ``index`` None the
         whole bar as one menu - the menus as its rows, each opening to the
         side - which a gamepad walks with the D-pad (the ``menu`` action).
         False when the panel is not there to hold it."""
@@ -762,8 +567,7 @@ class ControlPanel:
             return False
         if self.compact or self.hidden:
             self.set_expanded(True)
-        self.view.show("controls")
-        self.render()   # the page under the menu, before the menu covers it
+            self.render()   # the menu row, before the menu covers it
         if rect is None and index is not None:
             rect = self.view.menu_rect(index)
         self._menu_index = index
@@ -835,43 +639,28 @@ class ControlPanel:
             self.render()
 
     def _on_close(self) -> None:
-        if self._on_alert in self.app.log_alert_hooks:
-            self.app.log_alert_hooks.remove(self._on_alert)
-        if self._log_rect is not None and self.panel is not None:
-            self.panel.remove(self.app.log)
-        self._log_rect = None
         self.app.move_chrome_to_control_panel(False)
         self.window = None
         self.panel = None
 
 
 class _ControlPanelView(Widget):
-    """The window's tabs, the page names, the page, dots at the bottom."""
+    """The window's tabs, the menu row, and the keyboard - or an agent's
+    question in the keyboard's place."""
 
     def __init__(self, owner: ControlPanel):
         self.owner = owner
-        #: The page showing on each screen (by screen id), so coming back to a
-        #: session finds the page it was left on.
-        self._page_of: dict[Any, int] = {}
         self._hits: list[tuple[float, float, float, float, Any]] = []
-        self._drag_start: tuple[float, float] | None = None
-        #: The page to return to when the main window stops taking text.
-        self.page_before_text: int | None = None
         #: The keyboard's modifiers that are on: one-shot ones, cleared after
         #: a key, and the locked ones (double-tapped), which stay on.
         self.mods: set[str] = set()
         self.locked_mods: set[str] = set()
         #: The last modifier tapped and when, to tell a double tap.
         self._mod_tap: tuple[str, float] | None = None
-        #: Errors and warnings logged since the Activity page last showed.
-        self.unread = 0
-        #: The Composer page: the command being built, and those sent.
-        self.composer = ""
-        self.history: list[str] = []
-        self._history_at: int | None = None
         #: The target under the finger while it is down: its rectangle, drawn
-        #: pressed, and what it does. Cleared when the finger slides off it,
-        #: when the touch turns into a swipe, or when the platform cancels.
+        #: pressed, and what it does (None for a key, which types on the
+        #: press). Cleared when the finger slides off it or the platform
+        #: cancels.
         self._pressed: tuple[float, float, float, float] | None = None
         self._pressed_what: Any = None
         #: What the coming MOUSE_CLICK runs: the pressed target, if the finger
@@ -881,44 +670,9 @@ class _ControlPanelView(Widget):
         self._armed: Any = None
         self._released = False
 
-    # --- pages -------------------------------------------------------------------
-
-    @property
-    def pages(self) -> tuple[str, ...]:
-        return PAGE_SETS[self.owner.screen_kind()]
-
-    def _screen_key(self) -> Any:
-        screen = self.owner.screen()
-        return getattr(screen, "id", None)
-
-    @property
-    def page(self) -> int:
-        return min(self._page_of.get(self._screen_key(), 0), len(self.pages) - 1)
-
-    @page.setter
-    def page(self, index: int) -> None:
-        self._page_of[self._screen_key()] = index % len(self.pages)
-
-    @property
-    def page_id(self) -> str:
-        return self.pages[self.page]
-
-    @property
-    def keyboard_page(self) -> str:
-        """The page the keyboard is on for what is on screen: the file
-        manager's Controls page, or a session's Keyboard page."""
-        return "controls" if "controls" in self.pages else "keyboard"
-
     def menu_rect(self, index: int) -> tuple[float, float, float, float] | None:
         """Where menu ``index``'s button was drawn last, or None."""
         return next((h[:4] for h in self._hits if h[4] == ("menu", index)), None)
-
-    def show(self, page_id: str) -> None:
-        if page_id in self.pages:
-            self.page = self.pages.index(page_id)
-
-    def turn(self, step: int) -> None:
-        self.page = self.page + step
 
     # --- drawing -------------------------------------------------------------
 
@@ -933,40 +687,30 @@ class _ControlPanelView(Widget):
             return
         rows = layout(h)
         self._draw_sessions(ctx, w, rows)
-        self._draw_tabs(ctx, w, rows)
-        page_id = self.page_id
         top = rows.content_top
         bottom = rows.bottom
-        if page_id == "controls":
-            # The menus along the top, the keyboard under them.
-            self._draw_menu_row(ctx, w, top, top + rows.menu_h)
-            top += rows.menu_h + max(0.4, h * 0.015)
-        if page_id in TYPING_PAGES and (self.owner.ime_on or self.owner.ime_closing):
-            # The platform's keyboard types into the main window, the
-            # Composer's page included: the field shown is the one it fills.
+        # The menus along the top, whatever is on screen: the menu bar is
+        # every screen's, its items' ``when`` saying what each can do there.
+        self._draw_menu_row(ctx, w, top, top + rows.menu_h)
+        top += rows.menu_h + max(0.4, h * 0.015)
+        if self.owner.approvals():
+            # An agent's question takes the keyboard's place until answered.
+            self._draw_approval(ctx, w, top, bottom)
+        elif self.owner.ime_on or self.owner.ime_closing:
+            # The platform's keyboard types into the main window: the field
+            # shown is the one it fills.
             text = self._field_text()
             if text is not None:
                 top = self._draw_field(ctx, w, top, text[0], text[1])
             self._draw_keyboard(ctx, w, top, min(bottom, top + rows.ime_h),
                                 rows=_IME_ROWS)
-        elif page_id in ("keyboard", "controls", "composer"):
-            if page_id == "composer":
-                top = self._draw_field(ctx, w, top, self.composer, len(self.composer))
-            else:
-                text = self._field_text()
-                if text is not None:
-                    top = self._draw_field(ctx, w, top, text[0], text[1])
+        else:
+            text = self._field_text()
+            if text is not None:
+                top = self._draw_field(ctx, w, top, text[0], text[1])
             # Its share of the window, at the bottom under the thumbs; less
             # when the rows above leave less.
-            self._draw_keyboard(ctx, w, max(top, bottom - rows.keyboard_h), bottom,
-                                send=page_id == "composer")
-        elif page_id == "activity":
-            self._draw_jobs(ctx, w, top, top + ACTIVITY_JOB_ROWS)
-        elif page_id == "hosts":
-            self._draw_hosts(ctx, w, top, bottom)
-        elif page_id == "approval":
-            self._draw_approval(ctx, w, top, bottom)
-        self._draw_dots(ctx, w, h, rows)
+            self._draw_keyboard(ctx, w, max(top, bottom - rows.keyboard_h), bottom)
 
     def _draw_compact(self, ctx, w: float, h: float) -> None:
         """The folded panel: the buttons used most and More, in one row."""
@@ -988,6 +732,20 @@ class _ControlPanelView(Widget):
         plus_w = 2.6
         row_h = rows.session_h
         ty = (row_h - 1) / 2
+        if self.owner.single:
+            # The fold button at the right end, after +.
+            fold_w = 3.0
+            label = _tr.button("control_panel.less")
+            rect = (w - fold_w, 0.0, fold_w, row_h)
+            if self._pressed == rect:
+                ctx.round_rect(w - fold_w + 0.15, 0.05, fold_w - 0.3, row_h - 0.1,
+                               Style(bg=_pressed_face(theme, _surface(theme))), radius=CHIP_RADIUS,
+                               hints={"fill": True})
+            style = Style(fg=theme.muted_text)
+            ctx.draw_text(w - fold_w + (fold_w - ctx.measure_text(label, style)) / 2, ty,
+                          label, style)
+            self._hits.append((*rect, ("collapse", None)))
+            w -= fold_w
         n = max(1, len(chips))
         chip_w = min(14.0, (w - plus_w) / n)
         for i, chip in enumerate(chips):
@@ -1014,48 +772,8 @@ class _ControlPanelView(Widget):
         ctx.draw_text(x + (plus_w - ctx.measure_text("+", style)) / 2, ty, "+", style)
         self._hits.append((*rect, ("new_session", None)))
 
-    def _draw_tabs(self, ctx, w: float, rows: Layout) -> None:
-        theme = ctx.theme
-        pages = self.pages
-        y = rows.tabs_y
-        tabs_h = rows.tabs_h
-        ty = y + (tabs_h - 1) / 2
-        if self.owner.single:
-            # The fold button at the right end of the page names.
-            fold_w = 3.0
-            label = _tr.button("control_panel.less")
-            style = Style(fg=theme.muted_text)
-            rect = (w - fold_w, y, fold_w, tabs_h)
-            if self._pressed == rect:
-                ctx.round_rect(w - fold_w + 0.2, y, fold_w - 0.4, tabs_h,
-                               Style(bg=_pressed_face(theme, _surface(theme))), radius=CHIP_RADIUS, hints={"fill": True})
-            ctx.draw_text(w - fold_w + (fold_w - ctx.measure_text(label, style)) / 2, ty,
-                          label, style)
-            self._hits.append((*rect, ("collapse", None)))
-            w -= fold_w
-        tab_w = w / len(pages)
-        for i, page_id in enumerate(pages):
-            x = i * tab_w
-            current = i == self.page
-            rect = (x, y, tab_w, tabs_h)
-            if self._pressed == rect:
-                ctx.round_rect(x + 0.2, y, tab_w - 0.4, tabs_h,
-                               Style(bg=_pressed_face(theme, _surface(theme))), radius=CHIP_RADIUS, hints={"fill": True})
-            style = Style(fg=theme.text if current else theme.muted_text,
-                          attr=TextAttribute.BOLD if current else TextAttribute.NORMAL)
-            label = _tr.label(PAGE_LABELS[page_id])
-            if page_id == "activity" and self.unread or page_id == "approval" and self.owner.approvals():
-                label = f"{label} ●"
-                style = Style(fg=theme.accent, attr=style.attr)
-            label = _elide_end(ctx, label, tab_w - 0.4, style)
-            tw = ctx.measure_text(label, style)
-            ctx.draw_text(x + max(0.0, (tab_w - tw) / 2), ty, label, style)
-            if current:
-                ctx.fill_rect(x + 0.5, y + tabs_h - 0.3, tab_w - 1.0, 0.15, Style(bg=theme.accent))
-            self._hits.append((*rect, ("page", i)))
-
     def _draw_menu_row(self, ctx, w: float, top: float, bottom: float) -> None:
-        """The Controls page's menus: the menu bar's entries in one row of
+        """The menu row: the menu bar's entries in one row of
         buttons, each opening its pulldown under it (``("menu", index)``)."""
         from xefm.i18n import ident
         menus = self.owner.menus()
@@ -1205,7 +923,7 @@ class _ControlPanelView(Widget):
                        on=theme.button_secondary_bg)
         return top + 1.6
 
-    def _draw_keyboard(self, ctx, w: float, top: float, bottom: float, send: bool = False,
+    def _draw_keyboard(self, ctx, w: float, top: float, bottom: float,
                        rows: tuple = _KEYBOARD_ROWS) -> None:
         theme = ctx.theme
         gap = 0.3
@@ -1245,8 +963,6 @@ class _ControlPanelView(Widget):
                 label = cap
                 if kind == "char":
                     label = _glyph(value, shift) if value != " " else ""
-                elif send and value == "enter":
-                    label = _tr.button("control_panel.send")
                 style = Style(fg=fg, attr=TextAttribute.BOLD)
                 label = _elide_end(ctx, label, kw - 0.2, style)
                 tw = ctx.measure_text(label, style)
@@ -1255,8 +971,7 @@ class _ControlPanelView(Widget):
                 x += kw + hgap
 
     def _press_key(self, kind: str, value: str) -> None:
-        """A key of the keyboard went down: into the main window, or into the
-        command being built on the Composer page."""
+        """A key of the keyboard went down: into the main window."""
         from puikit.event import Event, char_key_event
 
         if kind == "mod":
@@ -1268,9 +983,6 @@ class _ControlPanelView(Widget):
         mods = frozenset(m for m in self.mods if m != "shift")
         shift = "shift" in self.mods
         self.mods = set(self.locked_mods)
-        if self.page_id == "composer" and not mods and not self.owner.ime_on:
-            self._compose(kind, value, shift)
-            return
         # Shift goes with the key, as from a physical keyboard: Shift+A is
         # "a" with Shift (a binding of its own), while a symbol's glyph has
         # Shift in it already and char_key_event drops it (Shift+1 is "!").
@@ -1301,79 +1013,13 @@ class _ControlPanelView(Widget):
         else:
             self.mods.add(value)
 
-    def _compose(self, kind: str, value: str, shift: bool) -> None:
-        """The Composer page: build a command, then send it whole - easy to
-        fix before it goes, and kind to a slow connection."""
-        if kind == "char":
-            self.composer += _glyph(value, shift)
-            self._history_at = None
-        elif value == "backspace":
-            self.composer = self.composer[:-1]
-        elif value == "escape":
-            self.composer = ""
-            self._history_at = None
-        elif value == "enter":
-            text, self.composer = self.composer, ""
-            self._history_at = None
-            if text and (not self.history or self.history[-1] != text):
-                self.history.append(text)
-            self.owner.type_text(text, enter=True)
-        elif value in ("up", "down") and self.history:
-            at = len(self.history) if self._history_at is None else self._history_at
-            at = max(0, min(len(self.history), at + (-1 if value == "up" else 1)))
-            self._history_at = at
-            self.composer = self.history[at] if at < len(self.history) else ""
-
-    def _draw_jobs(self, ctx, w: float, top: float, bottom: float) -> None:
-        app = self.owner.app
-        theme = ctx.theme
-        jobs = app.tasks.background_tasks()
-        if not jobs:
-            ctx.draw_text(0.5, top, _tr.label("control_panel.no_jobs"), Style(fg=theme.muted_text))
-            return
-        y = top
-        for task in jobs:
-            if y > bottom - 1:
-                break
-            if self._pressed == (0.0, y, w, 1.0):
-                ctx.round_rect(0.2, y, w - 0.4, 1.0, Style(bg=_pressed_face(theme, _surface(theme))),
-                               radius=CHIP_RADIUS, hints={"fill": True})
-            text = task.title.rstrip("… ")
-            if task.detail:
-                text = f"{text} {task.detail}"
-            ctx.draw_text(0.5, y, _elide_start(ctx, text, w - 1.0, Style(fg=theme.text)),
-                          Style(fg=theme.text))
-            self._hits.append((0.0, y, w, 1.0, ("action", "jobs")))
-            y += 1
-
-    def _draw_hosts(self, ctx, w: float, top: float, bottom: float) -> None:
-        """Saved hosts (a tap opens ``ssh host``), tmux's common commands, and
-        the SSH key a server needs."""
-        theme = ctx.theme
-        hosts = self.owner.hosts()[:HOST_BUTTONS]
-        tmux_h, key_h, gap = 2.0, 2.0, 0.5
-        hosts_bottom = bottom - tmux_h - key_h - gap * 2
-        if hosts:
-            rows = [tuple((h, h) for h in hosts[i:i + 3]) for i in range(0, len(hosts), 3)]
-            self._draw_buttons(ctx, rows, w, top, hosts_bottom, kind="host")
-        else:
-            ctx.draw_text(0.5, top, _tr.label("control_panel.no_hosts"), Style(fg=theme.muted_text))
-        y = hosts_bottom + gap
-        self._draw_buttons(ctx, (tuple((label, key) for label, key in _TMUX),), w, y, y + tmux_h,
-                           kind="tmux")
-        y += tmux_h + gap
-        self._draw_buttons(ctx, (((_ids.button("control_panel.ssh_key"), None),),), w, y, y + key_h,
-                           kind="ssh_key")
-
     def _draw_approval(self, ctx, w: float, top: float, bottom: float) -> None:
         """The agent's question waiting on an answer, and its answers as
-        buttons (concept section 6: approve with A, reject with B also works,
-        on the dialog above)."""
+        buttons, in the keyboard's place (concept section 6: approve with A,
+        reject with B also works, on the dialog above)."""
         theme = ctx.theme
         pending = self.owner.approvals()
         if not pending:
-            ctx.draw_text(0.5, top, _tr.label("control_panel.no_approvals"),
-                          Style(fg=theme.muted_text))
             return
         first = pending[0]
         style = Style(fg=theme.text, attr=TextAttribute.BOLD)
@@ -1394,83 +1040,25 @@ class _ControlPanelView(Widget):
         row = tuple((label, (id(first), label)) for label in first.get("buttons", ()))
         self._draw_buttons(ctx, (row,), w, bottom - buttons_h, bottom, kind="approve")
 
-    def _draw_dots(self, ctx, w: float, h: float, rows: Layout) -> None:
-        theme = ctx.theme
-        dots = "  ".join("●" if i == self.page else "○" for i in range(len(self.pages)))
-        style = Style(fg=theme.muted_text)
-        tw = ctx.measure_text(dots, style)
-        ctx.draw_text((w - tw) / 2, rows.bottom + (h - rows.bottom - 1) / 2, dots, style)
-
     # --- input ---------------------------------------------------------------
 
     def handle_event(self, event) -> bool:
-        if self.page_id in TYPING_PAGES and not (self.owner.compact or self.owner.hidden):
-            return self._keyboard_event(event)
-        t = event.type
-        if t is EventType.MOUSE_DOWN:
-            self._drag_start = (event.x, event.y)
-            self._released = False
-            self._armed = None
-            hit = self._hit(event.x, event.y)
-            self._pressed, self._pressed_what = hit if hit else (None, None)
-            return True
-        if t is EventType.MOUSE_DRAG and self._drag_start is not None:
-            # Feedback follows the finger: off the target, or far enough
-            # sideways to be a swipe, it is no longer a press.
-            if self._pressed is not None and (
-                    not _inside(self._pressed, event.x, event.y)
-                    or abs(event.x - self._drag_start[0]) >= SWIPE_UNITS / 2):
-                self._pressed = self._pressed_what = None
-            return True
-        if t is EventType.MOUSE_UP:
-            start, self._drag_start = self._drag_start, None
-            pressed, what = self._pressed, self._pressed_what
-            self._pressed = self._pressed_what = None
-            self._released = True
-            if event.hints.get("cancel") or start is None:
-                return True
-            dx = event.x - start[0]
-            if abs(dx) >= SWIPE_UNITS:
-                self.turn(-1 if dx > 0 else 1)
-            elif pressed is not None and _inside(pressed, event.x, event.y):
-                self._armed = what
-            return True
-        if t is EventType.MOUSE_CLICK:
-            if self._released:  # the click that ends this widget's own press
-                what, self._armed, self._released = self._armed, None, False
-            else:               # a backend that sends bare clicks
-                hit = self._hit(event.x, event.y)
-                what = hit[1] if hit else None
-            if what is not None:
-                self._activate(what)
-            return True
-        return False
-
-    def _hit(self, x: float, y: float):
-        """``(rectangle, what)`` of the target at ``x, y``, or None."""
-        for hx, hy, hw, hh, what in self._hits:
-            if hx <= x < hx + hw and hy <= y < hy + hh:
-                return (hx, hy, hw, hh), what
-        return None
-
-    def _keyboard_event(self, event) -> bool:
-        """The keyboard types on the press, for speed, and has no page swipe
-        (a fast typist's finger slides); the tabs above it still work. A menu
-        button opens on the release, as a button does: opened on the press,
-        its menu would take the finger's release."""
+        """A key types on the press, for speed, and lights until the release.
+        Everything else - a tab, a menu, an answer, More - shows pressed while
+        the finger is on it and runs on the release, as a button does (a menu
+        opened on the press would take the finger's release)."""
         t = event.type
         if t is EventType.MOUSE_DOWN:
             self._armed, self._released = None, False
             hit = self._hit(event.x, event.y)
             if hit is None:
+                self._pressed = self._pressed_what = None
                 return False
             rect, what = hit
             self._pressed = rect
-            self._pressed_what = what if what[0] == "menu" else None
+            self._pressed_what = None if what[0] == "keyboard" else what
             if what[0] == "keyboard":
                 self._press_key(kind=what[1][0], value=what[1][1])
-            elif what[0] != "menu":
-                self._activate(what)
             return True
         if t is EventType.MOUSE_DRAG:
             if self._pressed_what is not None and not _inside(self._pressed, event.x, event.y):
@@ -1485,11 +1073,22 @@ class _ControlPanelView(Widget):
                 self._armed = what
             return True
         if t is EventType.MOUSE_CLICK:
-            what, self._armed, self._released = self._armed, None, False
+            if self._released:  # the click that ends this widget's own press
+                what, self._armed, self._released = self._armed, None, False
+            else:               # a backend that sends bare clicks
+                hit = self._hit(event.x, event.y)
+                what = hit[1] if hit and hit[1][0] != "keyboard" else None
             if what is not None:
                 self._activate(what)
             return True
         return False
+
+    def _hit(self, x: float, y: float):
+        """``(rectangle, what)`` of the target at ``x, y``, or None."""
+        for hx, hy, hw, hh, what in self._hits:
+            if hx <= x < hx + hw and hy <= y < hy + hh:
+                return (hx, hy, hw, hh), what
+        return None
 
     def _activate(self, what) -> None:
         kind, value = what
@@ -1498,8 +1097,6 @@ class _ControlPanelView(Widget):
             owner.set_expanded(True)
         elif kind == "collapse":
             owner.set_expanded(False)
-        elif kind == "page":
-            self.page = value
         elif kind == "screen":
             owner.show_screen(value)
         elif kind == "new_session":
@@ -1509,12 +1106,6 @@ class _ControlPanelView(Widget):
             owner.open_menu(value, rect)
         elif kind == "action":
             owner.run(value)
-        elif kind == "host":
-            owner.open_host(value)
-        elif kind == "tmux":
-            owner.tmux(value)
-        elif kind == "ssh_key":
-            owner.show_ssh_key()
         elif kind == "approve":
             target, label = value
             for pending in owner.approvals():

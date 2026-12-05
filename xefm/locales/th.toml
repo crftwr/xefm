@@ -169,6 +169,8 @@
 "context.dir.programs_using_it" = "โปรแกรมที่ใช้งานอยู่…"
 "context.dir.new_from_template" = "สร้างใหม่จากแม่แบบ…"
 "custom" = "กำหนดเอง"
+"tools.ssh_session" = "เซสชัน SSH…"
+"tools.advanced.ssh_key" = "คีย์สาธารณะ SSH…"
 
 [title]
 "command_palette" = "จานคำสั่ง"
@@ -302,7 +304,7 @@
 "tips_dialog.title" = "เคล็ดลับประจำวัน"
 "ext_install.cannot_install" = "ติดตั้ง {name} ไม่ได้"
 "control_panel.title" = "แผงควบคุม"
-"control_panel.ssh_key" = "คีย์ SSH"
+"dlg.ssh_key" = "คีย์ SSH"
 "xefmctl.ask.reading" = "อนุญาตให้อ่านไหม"
 "xefmctl.ask.fetch" = "อนุญาตให้ดึงไฟล์ไหม"
 "xefmctl.ask.action" = "อนุญาต {name} ไหม"
@@ -310,6 +312,7 @@
 "xefmctl.ask.session" = "อนุญาตเซสชันเทอร์มินัลไหม"
 "xefmctl.ask.end_session" = "จบเซสชันไหม"
 "xefmctl.confirm" = "ยืนยัน"
+"dlg.ssh_session" = "เซสชัน SSH"
 
 [action]
 "common.quit" = "ออกจาก XeFM หรือปิดโปรแกรมดูที่เปิดอยู่"
@@ -685,8 +688,8 @@
 "help.choose_screens" = "หน้าจอที่แสดงไฟล์ บนอุปกรณ์สองหน้าจอ (เมนูมุมมอง)"
 "help.help" = "แสดงวิธีใช้นี้"
 "help.quit" = "ออกจาก XeFM"
-"common.control_panel_prev_page" = "แสดงหน้าก่อนหน้าของแผงควบคุม"
-"common.control_panel_next_page" = "แสดงหน้าถัดไปของแผงควบคุม"
+"filer.ssh_session" = "เปิดเซสชัน SSH ไปยังโฮสต์ใน ~/.ssh/config"
+"filer.show_ssh_key" = "แสดงคีย์สาธารณะ SSH (สร้างก่อนหากยังไม่มี) และคัดลอกไปยังคลิปบอร์ด"
 
 [label]
 "help.version" = "รุ่น {version}"
@@ -1177,18 +1180,11 @@
 "log.files_label" = "{count} ไฟล์"
 "op.verb.trash_recycle_bin" = "ถังรีไซเคิล"
 "ext_install.nothing" = "(ไม่มี)"
-"control_panel.no_jobs" = "ไม่มีงานเบื้องหลัง"
-"control_panel.page.controls" = "การควบคุม"
-"control_panel.page.activity" = "กิจกรรม"
+"activity.no_jobs" = "ไม่มีงานเบื้องหลัง"
+"screens.activity_tab" = "กิจกรรม"
 "notify.task.done" = "เสร็จแล้ว"
 "notify.task.failed" = "ล้มเหลว"
 "notify.task.cancelled" = "ยกเลิกแล้ว"
-"control_panel.page.keyboard" = "แป้นพิมพ์"
-"control_panel.page.composer" = "เรียบเรียง"
-"control_panel.page.hosts" = "โฮสต์"
-"control_panel.page.approval" = "การอนุมัติ"
-"control_panel.no_hosts" = "ไม่มีโฮสต์ใน ~/.ssh/config"
-"control_panel.no_approvals" = "ไม่มีรายการรอคำตอบ"
 "control_panel.more_approvals" = "รออีก {count} รายการ"
 "xefmctl.asker.agent" = "เอเจนต์ AI"
 "xefmctl.asker.shell" = "เชลล์"
@@ -1666,7 +1662,7 @@
 "ext_list.none" = "ไม่มีแพ็กเกจส่วนขยายใน {path}"
 "ext_list.check_updates" = "{item} ({menu}) ค้นหารุ่นที่ใหม่กว่า"
 "ext_list.manage" = "จัดการจากเชลล์ด้วย `xefm ext list | install | uninstall | enable | disable | outdated | upgrade`"
-"control_panel.ssh_key" = "คัดลอกคีย์สาธารณะไปยังคลิปบอร์ดแล้ว เพิ่มลงใน ~/.ssh/authorized_keys บนเซิร์ฟเวอร์:\n\n`{key}`\n\n({path})"
+"dlg.ssh_key" = "คัดลอกคีย์สาธารณะไปยังคลิปบอร์ดแล้ว เพิ่มลงใน ~/.ssh/authorized_keys บนเซิร์ฟเวอร์:\n\n`{key}`\n\n({path})"
 "xefmctl.ask.read_folder" = "{asker} ต้องการอ่าน {path}\n\nอนุญาตให้อ่านไฟล์ใน {folder} และโฟลเดอร์ย่อยตลอดเซสชันนี้ไหม"
 "xefmctl.ask.read_remote" = "{asker} ต้องการอ่านจาก {place}\n\nอนุญาตให้อ่านตำแหน่งนอกดิสก์ของคอมพิวเตอร์นี้ (เซิร์ฟเวอร์ คลาวด์ ไฟล์บีบอัด) ตลอดเซสชันนี้ไหม"
 "xefmctl.ask.fetch" = "{asker} ต้องการคัดลอก {src} ไปยัง {dest}"
@@ -1683,6 +1679,7 @@
 "xefmctl.ask.session_shell" = "{asker} ต้องการเริ่มเชลล์ในเซสชันเทอร์มินัลใหม่"
 "xefmctl.ask.session_shell_in" = "{asker} ต้องการเริ่มเชลล์ในเซสชันเทอร์มินัลใหม่\n\nใน {cwd}"
 "xefmctl.ask.end_session" = "{asker} ต้องการจบเซสชันเทอร์มินัล {name}"
+"log.ssh_session.no_hosts" = "ไม่มีโฮสต์ใน ~/.ssh/config"
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "อัปเดต"
@@ -1755,14 +1752,7 @@
 "control_panel.commands" = "คำสั่ง"
 "control_panel.more" = "เพิ่มเติม"
 "control_panel.less" = "▼"
-"control_panel.ok" = "ตกลง"
-"control_panel.send" = "ส่ง"
-"control_panel.tmux_new" = "tmux ใหม่"
-"control_panel.tmux_prev" = "◀ หน้าต่าง"
-"control_panel.tmux_next" = "หน้าต่าง ▶"
-"control_panel.tmux_split" = "แบ่ง"
-"control_panel.tmux_detach" = "แยกออก"
-"control_panel.ssh_key" = "คีย์ SSH"
+"dlg.ssh_key.ok" = "ตกลง"
 
 [prompt]
 "dlg.agent_chat_close_request.message" = "{name} กำลังทำงาน หยุดและปิดเซสชัน?"

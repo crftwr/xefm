@@ -4,8 +4,7 @@ English \| [日本語](CONTROL_PANEL_FEATURE.ja.md)
 
 The control panel is a second window of touch controls for the file manager.
 The two panes keep their screen, and the control panel holds what a finger
-needs: the menu bar's menus as buttons, a keyboard, and the background jobs
-and the log.
+needs: the window's tabs, the menu bar's menus as buttons, and a keyboard.
 
 It is made for touch devices, above all handhelds with two screens, where the
 panes stay on the top screen and the control panel takes the bottom one. On a
@@ -29,71 +28,109 @@ class Config:
 
 The setting is read at start.
 
-## Buttons
+## What it shows
 
-Each button shows an icon over its name (beside it on a short button, as on
-the folded row). A screen that cannot draw pictures shows the name alone.
+From the top: the window's tabs, the menus, and the keyboard. It is the same
+whatever is on the main screen - the panes, the Activity tab, a terminal or
+an AI agent.
 
-## The window's tabs
-
-Along the top: the file manager and each session (a shell, a program, an AI
+**The window's tabs** — the file manager, the
+[Activity tab](#the-activity-tab) and each session (a shell, a program, an AI
 agent), the one on screen highlighted. Tap one to show it on the main screen;
 **+** starts a shell. On a gamepad, L1 and R1 pressed on their own step through
 them.
 
-## Pages
+**The menus** — the menu bar's menus, **File**, **Edit**, **Go**, **Select**,
+**View**, **Tools** and **Help**, as one row of buttons. Tap one and its menu
+opens on the panel: tap an item to run it, or tap outside the menu to close
+it. With a gamepad or a keyboard, up and down move through the open menu,
+right and left open the next or the previous one (or enter and leave a
+submenu), confirm or `Enter` runs an item, and cancel, `Esc` or Android's Back
+closes it. They are the menu bar's own menus, so they hold everything the
+desktop's do - the items your configuration and extensions add included - and
+an item that does not apply on the screen showing now is greyed. The menu
+bar's action, `menu`, opens the whole bar here as one menu: right opens a
+menu, left goes back.
 
-Under the tabs, the pages for what is on screen. Swipe left or right to turn
-the page, or tap a page's name. The dots along the bottom show which page is
-showing. Each screen keeps the page you left it on.
+**The keyboard** — XeFM's own, typing into whatever has focus in the main
+window: a rename, a search, the terminal. Over a text field it shows what the
+field holds. It is laid out like a physical US keyboard, with every symbol key
+where you expect it (but `` ` ``, which ends the number row), **Esc**,
+**Tab**, **Home**, **End**, **PgUp**, **PgDn**, **Del** and **Backspace**
+above the numbers, and the arrows at the bottom right. **Shift**, **Ctrl** and
+**Alt** apply to the next key only; double-tap one to lock it on (a bar shows
+under it) and tap it again to release it. **あ** brings up the system's own
+keyboard, for kana-kanji conversion and other input methods. While it is up,
+XeFM's keyboard shrinks to one row of the keys it seldom has - **Esc**,
+**Tab**, **Ctrl**, **Alt** and the arrows - beside **あ**; tap **あ** again to
+put the system's keyboard away and bring XeFM's back.
 
-The file manager:
-
-**Controls** — the menu bar's menus along the top, and the keyboard under
-them. The menus, **File**, **Edit**, **Go**, **Select**, **View**, **Tools**
-and **Help**, are one row of buttons. Tap one and its menu opens on the panel:
-tap an item to run it, or tap outside the menu to close it. With a gamepad or
-a keyboard, up and down move through the open menu, right and left open the
-next or the previous one (or enter and leave a submenu), confirm or `Enter`
-runs an item, and cancel, `Esc` or Android's Back closes it. They are the
-menu bar's own menus, so they hold everything the desktop's do - the items
-your configuration and extensions add included - and an item that does not
-apply now is greyed. The menu bar's action, `menu`, opens the whole bar here
-as one menu: right opens a menu, left goes back.
-
-The keyboard is XeFM's own, typing into whatever has focus in the main
-window: a rename, a search, the terminal. It comes up by itself when something
-there starts taking typed text, and goes back to the page you were on when it
-stops; over a text field it shows what the field holds. It is laid out like a
-physical US keyboard, with every symbol key where you expect it (but `` ` ``,
-which ends the number row), **Esc**, **Tab**, **Home**, **End**, **PgUp**,
-**PgDn**, **Del** and **Backspace** above the numbers, and the arrows at the
-bottom right. **Shift**, **Ctrl** and **Alt** apply to the next key only;
-double-tap one to lock it on (a bar shows under it) and tap it again to
-release it. **あ** brings up the system's own keyboard, for kana-kanji conversion and other input
-methods. While it is up, XeFM's keyboard shrinks to one row of the keys it
-seldom has - **Esc**, **Tab**, **Ctrl**, **Alt** and the arrows - beside **あ**;
-tap **あ** again to put the system's keyboard away and bring XeFM's back. On the
-**Compose** page the system's keyboard types straight into the terminal.
-
-**Activity** — the [background jobs](BACKGROUND_JOBS_FEATURE.md) that are
-running (tap one to open the jobs list), and under them the log. A dot after
-the page's name means an error or a warning arrived since you last looked. When
-a job starts, this page comes forward by itself - unless you are typing.
-
-A terminal: **Keyboard** - the same keyboard, without the menus - first, then **Compose** - build a command on the
-keyboard and **Send** it whole (↑ and ↓ bring back the ones sent before) -
-**Hosts** - the hosts in `~/.ssh/config` (a tap opens `ssh` to one in a new
-session), tmux's common commands, and **SSH Key**, which shows your public key
-(making one first if there is none) and puts it on the clipboard - and
-**Activity**.
-
-An AI agent: **Approval** - what the agent asks to do, with its answers as
-buttons (the same as the dialog's); it comes forward when a question arrives -
-then **Keyboard** and **Activity**.
+**An AI agent's question** — when an agent asks to do something, what it asks
+and its answers as buttons (the same as the dialog's) take the keyboard's
+place until you answer.
 
 Each button and menu item runs the same action as its key: **File → Copy to
 Other Pane** is `copy_files`, **File → Move to Trash…** is `delete_files`, and
 so on, so it acts on the selection when there is one, asks what the key asks,
 and follows your configuration. The keys for each
 action are listed in [Keymap Presets](KEYMAP_PRESETS_FEATURE.md).
+
+Each button shows an icon over its name (beside it on a short button, as on
+the folded row). A screen that cannot draw pictures shows the name alone.
+
+## The Activity tab
+
+While the control panel is open, the log is not under the panes: it is on the
+**Activity** tab, with the [background jobs](BACKGROUND_JOBS_FEATURE.md) that
+are running over it (tap one to open the jobs list). The tab stays beside the
+file manager's and cannot be closed. While another tab is showing, an error or
+a warning shows on the status line for a few seconds and marks the tab with
+**⚠** until you look; a job running marks it with **…**.
+
+On the Activity tab the keys act on the log and the window, never on the
+panes behind it: the arrows, Page Up and Page Down scroll the log, and the
+keys for the window's tabs, the menu bar and the command palette work as
+anywhere. The command palette offers only what works there.
+
+The Activity tab is not only for touch devices: `LOG_PLACEMENT` in the
+[configuration](CONFIGURATION_FEATURE.md) puts the log on it on the desktop
+and in a terminal too.
+
+```python
+class Config:
+    LOG_PLACEMENT = 'auto'   # the default
+```
+
+- **`'auto'`** — on the Activity tab while the control panel is open, else
+  under the panes.
+- **`'tab'`** — always on the Activity tab, so the panes have the window to
+  themselves.
+- **`'pane'`** — always under the panes.
+
+## One screen: folding
+
+On a single touch screen the control panel sits under the panes, folded to
+one row: **Copy**, **Move**, **Terminal**, **Commands** (the command palette)
+and **More**. **More** opens it up, and **▼** at the right end of the tabs
+folds it again. When something starts taking typed text it opens up for the
+keyboard and folds back when that stops. While a physical keyboard is
+attached it steps out of the way; **More** or typing brings it back.
+
+## What moves to the control panel
+
+While the control panel is open, the main window keeps the panes, and:
+
+- the **menu bar** is the panel's row of menus (and every command is in the
+  [command palette](COMMAND_PALETTE_FEATURE.md) too);
+- the **tabs** are the panel's top row;
+- the **log** is on the Activity tab (unless `LOG_PLACEMENT = 'pane'`);
+- the **status bar** says where you are - the screen and its folder - rather
+  than listing keys, while no physical keyboard is attached.
+
+## SSH
+
+What a terminal needs for SSH is on the **Tools** menu: **SSH Session…**
+(`ssh_session`) opens `ssh` to a host in `~/.ssh/config` in a session of its
+own, and **Tools → Advanced → SSH Public Key…** (`show_ssh_key`) shows your
+public key - making one first if there is none - and puts it on the clipboard,
+to add to a server's `~/.ssh/authorized_keys`.

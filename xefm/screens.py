@@ -1,7 +1,9 @@
 """Screens: what fills the window, and what the screen switcher switches between
 (discussions #900, #951).
 
-A screen is the file manager or a terminal session. Each is a group in
+A screen is the file manager, the Activity screen (the background jobs and
+the log, where ``LOG_PLACEMENT`` puts the log on a tab of its own) or a
+terminal session. Each is a group in
 PuiKit's layer tree (:class:`puikit.LayerGroup`): what is opened on a screen -
 a viewer, a dialog, the palette - is pushed under its group, so it hides and
 comes back with it. Only the screen on now is shown; the others stay stacked,
@@ -20,7 +22,8 @@ gone. The two point at each other (:attr:`Screen.session`,
 ``Session.screen``).
 
 The window's screens are its tabs (discussion #1019): the file manager's,
-pinned first, then every session's - shells, terminal programs, AI agents -
+pinned first, the Activity screen's, pinned beside it when there is one, then
+every session's - shells, terminal programs, AI agents -
 in one strip, in the order they were made as the user left it; closing one
 shows the screen shown before it. A session's kind (its group: the terminal's or the
 AI agents') is what a key like ``subshell`` or ``agent`` goes back to.
@@ -37,13 +40,14 @@ from typing import Any
 
 #: Screen kinds.
 FILES = "files"
+ACTIVITY = "activity"
 TERMINAL = "terminal"
 
 #: Screen groups (#1019): the file manager's (named as its kind), and the
 #: two a session's screen falls in.
 from xefm.terminal_sessions import GROUP_AGENT, GROUP_TERMINAL  # noqa: E402
 
-GROUPS = (FILES, GROUP_TERMINAL, GROUP_AGENT)
+GROUPS = (FILES, ACTIVITY, GROUP_TERMINAL, GROUP_AGENT)
 
 #: z of the screens' groups at the top level of the layer tree. Terminal
 #: screens sit above the file manager's, so a terminal coming up over the
@@ -57,8 +61,9 @@ VIEW_Z = 1
 
 
 class Screen:
-    """One screen: the file manager (``kind == FILES``) or a terminal
-    session's (``kind == TERMINAL``, :attr:`session` set)."""
+    """One screen: the file manager (``kind == FILES``), the Activity screen
+    (``kind == ACTIVITY``) or a terminal session's (``kind == TERMINAL``,
+    :attr:`session` set)."""
 
     def __init__(self, sid: str, kind: str, group: Any, session: Any = None) -> None:
         self.id = sid
@@ -73,13 +78,16 @@ class Screen:
 
     @property
     def name(self) -> str:
-        return "File manager" if self.kind == FILES else self.session.name
+        if self.session is None:
+            return "File manager" if self.kind == FILES else "Activity"
+        return self.session.name
 
     @property
     def screen_group(self) -> str:
-        """Which group of screens it is in (#1019): :data:`FILES`, or its
-        session's group. (``group`` is its layer group.)"""
-        return FILES if self.kind == FILES else self.session.group
+        """Which group of screens it is in (#1019): :data:`FILES`,
+        :data:`ACTIVITY`, or its session's group. (``group`` is its layer
+        group.)"""
+        return self.kind if self.session is None else self.session.group
 
     def __repr__(self) -> str:
         return f"Screen({self.id!r})"
@@ -99,6 +107,8 @@ class ScreenManager:
         #: Every screen in tab order: the order they were made until the user
         #: moves a tab (#1019).
         self._tabs: list[Screen] = [self.files]
+        #: The Activity screen, while the log is on a tab of its own.
+        self.activity: Screen | None = None
         panel.set_default_layer_parent(group)
 
     # --- reading ---------------------------------------------------------------
@@ -111,6 +121,11 @@ class ScreenManager:
         """Every screen in the order it was made (the file manager first)."""
         return sorted(self._recent, key=lambda s: (s.kind != FILES, s.created_at))
 
+    def pinned(self) -> int:
+        """How many tabs at the front stay where they are: the file
+        manager's, and the Activity screen's beside it when there is one."""
+        return 1 if self.activity is None else 2
+
     def by_id(self, sid: str) -> Screen | None:
         return next((s for s in self._recent if s.id == sid), None)
 
@@ -118,8 +133,9 @@ class ScreenManager:
         return next((s for s in self._recent if s.session is session), None)
 
     def tabs(self) -> list[Screen]:
-        """The window's tabs (#1019): the file manager first, pinned, then
-        every session's screen in tab order - the order they were made, as
+        """The window's tabs (#1019): the file manager first, pinned, the
+        Activity screen's next (pinned too) when there is one, then every
+        session's screen in tab order - the order they were made, as
         the user left it. One strip for all of them, whatever their kind."""
         return [s for s in self._tabs if not s.closing]
 
@@ -145,11 +161,12 @@ class ScreenManager:
                     self.files)
 
     def move_tab(self, screen: Screen, to: int) -> bool:
-        """Put ``screen`` at place ``to`` among the tabs (#1019). The file
-        manager's stays first: it does not move, and nothing goes before it.
-        Whether it moved."""
+        """Put ``screen`` at place ``to`` among the tabs (#1019). The pinned
+        ones (:meth:`pinned`) stay first: they do not move, and nothing goes
+        before them. Whether it moved."""
         tabs = self.tabs()
-        if screen.kind == FILES or screen not in tabs or not 1 <= to < len(tabs) \
+        pinned = self.pinned()
+        if screen.session is None or screen not in tabs or not pinned <= to < len(tabs) \
                 or tabs.index(screen) == to:
             return False
         moved = [s for s in tabs if s is not screen]
@@ -195,6 +212,36 @@ class ScreenManager:
         self._tabs.append(screen)
         return screen
 
+    def add_activity(self) -> Screen:
+        """The Activity screen, hidden, pinned beside the file manager's: what
+        is opened while it is on (a dialog) goes in its group. What it shows -
+        the jobs and the log - is the Panel's base, as the panes are the file
+        manager's; the app swaps one for the other (``XeFMApp._apply_main_layout``)."""
+        if self.activity is not None:
+            return self.activity
+        group = self.panel.push_layer_group(z=_FILES_Z, parent=_top_level(), name=ACTIVITY)
+        self.panel.set_layer_hidden(group, True)
+        screen = Screen(ACTIVITY, ACTIVITY, group)
+        self.activity = screen
+        self._recent.append(screen)
+        self._tabs.insert(1, screen)
+        return screen
+
+    def remove_activity(self) -> None:
+        """Take the Activity screen away (the log goes back under the panes);
+        the file manager's comes on when it was the one on."""
+        screen = self.activity
+        if screen is None:
+            return
+        self.activity = None
+        if screen is self.current:
+            self.make_current(self.files)
+        if screen in self._recent:
+            self._recent.remove(screen)
+        if screen in self._tabs:
+            self._tabs.remove(screen)
+        self.panel.remove_layer(screen.group)
+
     def reveal(self, screen: Screen) -> None:
         """Show ``screen``'s group, without making it current: the moment a
         transition starts, when both screens draw."""
@@ -233,8 +280,8 @@ class ScreenManager:
         """Take a terminal screen away, with everything on it. When it was the
         current one, the screen shown before it becomes current (shown at
         once): :meth:`after_close`."""
-        if screen.kind == FILES:
-            raise ValueError("the file manager's screen cannot be removed")
+        if screen.session is None:
+            raise ValueError(f"the {screen.kind} screen is not a session's")
         was_current = screen is self.current
         after = self.after_close(screen)
         if screen in self._recent:

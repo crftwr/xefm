@@ -1,0 +1,120 @@
+"""The Activity screen: the background jobs and the log, on a tab of its own.
+
+``LOG_PLACEMENT`` decides where the log goes: under the panes (``'pane'``),
+or on the Activity screen (``'tab'``), a tab of the window pinned beside the
+file manager's that cannot be closed - and ``'auto'`` puts it there while
+the control panel is open (XeFM Pocket), whose screen has no room for a log
+under the panes. The screen is :data:`xefm.screens.ACTIVITY`; what it shows
+is the Panel's base, swapped for the panes while it is on
+(``XeFMApp._apply_main_layout``): :class:`JobRows` over the app's log view.
+
+On the Activity screen the keys act on the log and the window, never on the
+panes hidden behind it (:data:`ACTIONS`); the command palette offers the
+same (:class:`ActivitySurface`).
+"""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
+
+from puikit import EventType, Style
+from puikit.widgets import Widget
+
+from xefm.i18n import core as _tr
+from xefm import surface_actions
+
+if TYPE_CHECKING:
+    from xefm.app import XeFMApp
+
+#: Background jobs listed over the log, at most.
+JOB_ROWS = 3
+
+#: The file list's actions that still mean something on the Activity screen:
+#: the app-wide ones, the log's, the jobs list, the palette and the menu bar.
+ACTIONS = frozenset(surface_actions.APP_WIDE | {
+    "command_palette", "menu", "jobs",
+    "scroll_log_up", "scroll_log_down", "scroll_log_page_up", "scroll_log_page_down",
+    "copy_log_selection", "copy_log_all",
+})
+
+
+def wanted(config: Any, control_panel_open: bool) -> bool:
+    """Whether the log goes on the Activity screen (``LOG_PLACEMENT``)."""
+    setting = getattr(config, "LOG_PLACEMENT", "auto")
+    if setting == "tab":
+        return True
+    if setting == "pane":
+        return False
+    return control_panel_open
+
+
+class JobRows(Widget):
+    """The running background jobs, one row each (a tap opens the jobs
+    list), over the log; one row saying there are none when none run."""
+
+    focusable = False
+
+    def __init__(self, app: "XeFMApp") -> None:
+        self.app = app
+
+    def _rows(self) -> int:
+        return min(max(len(self.app.tasks.background_tasks()), 1), JOB_ROWS)
+
+    def measure(self, ctx, axis, available):
+        from puikit.layout import SizeRequest
+        if axis != "y":
+            return SizeRequest()
+        h = float(self._rows())
+        return SizeRequest(min=h, preferred=h, max=h)
+
+    def draw(self, ctx) -> None:
+        theme = ctx.theme
+        w, _h = ctx.size_units
+        jobs = self.app.tasks.background_tasks()
+        if not jobs:
+            ctx.draw_text(0.5, 0, _tr.label("activity.no_jobs"), Style(fg=theme.muted_text))
+            return
+        style = Style(fg=theme.text)
+        for y, task in enumerate(jobs[:JOB_ROWS]):
+            text = task.title.rstrip("… ")
+            if task.detail:
+                text = f"{text} {task.detail}"
+            ctx.draw_text(0.5, y, elide_start(ctx, text, w - 1.0, style), style)
+
+    def handle_event(self, event) -> bool:
+        if event.type is EventType.MOUSE_CLICK and self.app.tasks.background_tasks():
+            self.app.show_jobs()
+            self.app.panel.render()
+            return True
+        return False
+
+
+class ActivitySurface:
+    """What the command palette asks of the screen it opens over
+    (``XeFMApp._palette_surface``): on the Activity screen, the actions in
+    :data:`ACTIONS` the app can run - never one that acts on the panes."""
+
+    def __init__(self, app: "XeFMApp") -> None:
+        self.app = app
+
+    @property
+    def palette_context(self) -> str:
+        from xefm.actions import FILER
+        return FILER
+
+    def palette_actions(self) -> set[str]:
+        handlers = self.app._filer_handlers()
+        return {name for name in ACTIONS if name in handlers}
+
+    def run_action(self, name: str) -> None:
+        self.app.dispatch(name)
+
+
+def elide_start(ctx, text: str, avail: float, style: Style) -> str:
+    """``text`` cut from the start with "…" to fit ``avail`` - a path's end is
+    the part worth keeping."""
+    if ctx.measure_text(text, style) <= avail:
+        return text
+    while text and ctx.measure_text("…" + text, style) > avail:
+        text = text[1:]
+    return "…" + text

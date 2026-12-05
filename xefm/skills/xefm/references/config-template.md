@@ -1176,22 +1176,29 @@ class Config:
     # than it is wide (a phone held upright).
     PANE_ARRANGEMENT = 'side_by_side'
 
-    # A second window of touch controls for the file manager: what each pane
-    # is on, the common operations as buttons, the background jobs. On a
-    # dual-screen device it takes the other screen; on a single touch screen
-    # it sits under the panes; on the desktop it is a window of its own.
+    # A second window of touch controls for the file manager: the window's
+    # tabs, the menu bar's menus as buttons, a keyboard. On a dual-screen
+    # device it takes the other screen; on a single touch screen it sits
+    # under the panes; on the desktop it is a window of its own.
     # 'auto': open it where the screen takes touch and the app can open a
     # second window (a touch device - not the desktop or a terminal).
     # True: always open it (where a second window can be opened at all).
     # False: never.
     CONTROL_PANEL = 'auto'
 
+    # Where the log goes.
+    # 'pane': under the file panes.
+    # 'tab': on the Activity tab, with the background jobs - a tab of the
+    # window that stays beside the file manager's and cannot be closed - so
+    # the panes have the window to themselves.
+    # 'auto': 'tab' while the control panel is open, else 'pane'.
+    LOG_PLACEMENT = 'auto'
+
     # A gamepad's buttons that act as modifiers: held, they change what the
     # next button does; tapped alone, each is a button of its own. Any of
     # 'L1', 'R1', 'L2', 'R2', 'THUMB_L', 'THUMB_R'. The gamepad's keys follow:
     # the first takes L1's part ('L1-DPAD_LEFT' is go_back) and the second
-    # R1's, and the buttons they replace take the parts they left
-    # (['L2', 'R2'] puts the control panel's pages on L1 / R1).
+    # R1's, and the buttons they replace take the parts they left.
     GAMEPAD_MODIFIERS = ['L1', 'R1']
 
     # Where a gamepad's lettered face buttons sit, for a pad that reports its

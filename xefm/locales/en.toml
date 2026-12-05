@@ -180,6 +180,8 @@
 "context.item.programs_using_it" = "Programs Using It…"
 "context.dir.programs_using_it" = "Programs Using It…"
 "context.dir.new_from_template" = "New from Template…"
+"tools.ssh_session" = "SSH Session…"
+"tools.advanced.ssh_key" = "SSH Public Key…"
 
 [title]
 "command_palette" = "Command Palette"
@@ -313,7 +315,7 @@
 "drives.eject" = "Eject"
 "ext_install.cannot_install" = "{name} cannot be installed"
 "control_panel.title" = "Control Panel"
-"control_panel.ssh_key" = "SSH Key"
+"dlg.ssh_key" = "SSH Key"
 "xefmctl.ask.reading" = "Allow reading?"
 "xefmctl.ask.fetch" = "Allow fetch?"
 "xefmctl.ask.action" = "Allow {name}?"
@@ -321,6 +323,7 @@
 "xefmctl.ask.session" = "Allow terminal session?"
 "xefmctl.ask.end_session" = "End session?"
 "xefmctl.confirm" = "Confirm"
+"dlg.ssh_session" = "SSH Session"
 
 [action]
 "common.quit" = "Quit XeFM — or close the open viewer"
@@ -432,8 +435,6 @@
 "filer.clipboard_show" = "Show what the file clipboard holds"
 "filer.quick_view" = "Preview the item under the cursor in the other pane"
 "filer.jobs" = "List background jobs"
-"common.control_panel_prev_page" = "Show the control panel's previous page"
-"common.control_panel_next_page" = "Show the control panel's next page"
 "filer.find_similar" = "Find identical files, or similar images, videos or audio"
 "filer.new_tab" = "Open a new folder tab in this pane, at the same place"
 "filer.open_in_new_tab" = "Open the directory under the cursor in a new folder tab"
@@ -708,6 +709,8 @@
 "help.choose_screens" = "Which screen holds the files, on a dual-screen device (View menu)"
 "help.help" = "Show this help"
 "help.quit" = "Quit XeFM"
+"filer.ssh_session" = "Open an SSH session to a host in ~/.ssh/config"
+"filer.show_ssh_key" = "Show your SSH public key (made first if there is none) and copy it to the clipboard"
 
 [label]
 "help.version" = "Version {version}"
@@ -1198,26 +1201,19 @@
 "log.files_label" = "{count} files"
 "op.verb.trash_recycle_bin" = "Recycle Bin"
 "ext_install.nothing" = "(nothing)"
-"control_panel.page.controls" = "Controls"
-"control_panel.page.activity" = "Activity"
+"screens.activity_tab" = "Activity"
 "notify.task.done" = "Done"
 "notify.task.failed" = "Failed"
 "notify.task.cancelled" = "Cancelled"
-"control_panel.page.keyboard" = "Keyboard"
-"control_panel.page.composer" = "Compose"
-"control_panel.page.hosts" = "Hosts"
-"control_panel.page.approval" = "Approval"
-"control_panel.no_hosts" = "No hosts in ~/.ssh/config"
-"control_panel.no_approvals" = "Nothing waiting on an answer"
 "control_panel.more_approvals" = "{count} more waiting"
-"control_panel.no_jobs" = "No background jobs"
+"activity.no_jobs" = "No background jobs"
 "xefmctl.asker.agent" = "The AI agent"
 "xefmctl.asker.shell" = "A shell"
 "task.busy.searching" = "Searching…"
 "task.busy.working" = "Working..."
 
 [message]
-"control_panel.ssh_key" = "The public key, now on the clipboard - add it to the server's ~/.ssh/authorized_keys:\n\n`{key}`\n\n({path})"
+"dlg.ssh_key" = "The public key, now on the clipboard - add it to the server's ~/.ssh/authorized_keys:\n\n`{key}`\n\n({path})"
 "help.libarchive_missing" = "7z, RAR, ISO, CAB, cpio and RPM come from **libarchive**, which is not available here ({reason})."
 "help.libarchive_using" = "Using {details} — `{path}`."
 "action_page.no_keys" = "**Keys:** none — bind one under `KEY_BINDINGS` in config.py"
@@ -1704,6 +1700,7 @@
 "xefmctl.ask.session_shell" = "{asker} wants to start a shell in a new terminal session."
 "xefmctl.ask.session_shell_in" = "{asker} wants to start a shell in a new terminal session.\n\nin {cwd}"
 "xefmctl.ask.end_session" = "{asker} wants to end the terminal session {name}."
+"log.ssh_session.no_hosts" = "No hosts in ~/.ssh/config"
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "Upgrade"
@@ -1776,14 +1773,7 @@
 "control_panel.commands" = "Commands"
 "control_panel.more" = "More"
 "control_panel.less" = "▼"
-"control_panel.send" = "Send"
-"control_panel.tmux_new" = "tmux New"
-"control_panel.tmux_prev" = "◀ Window"
-"control_panel.tmux_next" = "Window ▶"
-"control_panel.tmux_split" = "Split"
-"control_panel.tmux_detach" = "Detach"
-"control_panel.ssh_key" = "SSH Key"
-"control_panel.ok" = "OK"
+"dlg.ssh_key.ok" = "OK"
 
 [prompt]
 "dlg.agent_chat_close_request.message" = "{name} is working. Stop it and close the session?"

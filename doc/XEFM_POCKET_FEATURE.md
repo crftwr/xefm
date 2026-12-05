@@ -14,9 +14,10 @@ It is in development: there is no published app yet.
 
 One screen shows what you are working on - the two panes, a terminal, an
 agent's conversation - with a thin status line: the screen and its folder. The
-other is the control panel: the window's tabs (the file manager and each
-session), and under them the pages for what is on the main screen, swiped or
-tapped. At first the panes take the larger screen.
+other is the control panel: the window's tabs (the file manager, the
+Activity tab with the background jobs and the log, and each session), the
+menu bar's menus as buttons, and a keyboard. At first the panes take the
+larger screen.
 
 **View > Screens…** (`choose_screens`) changes that. It puts the same
 buttons on both screens, so the screen you press one on is the one you mean:
@@ -59,8 +60,7 @@ on the right works the same way.
 ## Touch
 
 On either screen: tap to click, press and hold for the context menu, drag
-up or down to scroll (flick to keep it going), drag sideways to turn the
-control panel's pages. A button shows that it is held while your finger is on
+up or down to scroll (flick to keep it going). A button shows that it is held while your finger is on
 it, and a touch that turns into a scroll runs nothing.
 
 ## Typing
@@ -105,8 +105,9 @@ background, and a notification says when it is done.
 
 `ssh://host/path` panes and `ssh` in the terminal work as on the desktop,
 with the OpenSSH that comes with the app and your keys and hosts in its own
-`~/.ssh`. The control panel's **Hosts** page lists your hosts and shows your
-public key (**SSH Key**, made for you if there is none) to add to a server.
+`~/.ssh`. **Tools → SSH Session…** opens `ssh` to one of your hosts, and
+**Tools → Advanced → SSH Public Key…** shows your public key (made for you if
+there is none) to add to a server.
 One connection per host is shared by the pane and the terminal, so a shell on a
 server you are browsing opens at once.
 

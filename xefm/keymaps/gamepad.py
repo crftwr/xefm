@@ -18,8 +18,8 @@ device.
 Which buttons are the modifiers is ``GAMEPAD_MODIFIERS`` (L1 and R1 unless it
 says otherwise). The table below is written for L1 and R1; with others the
 buttons trade roles (:func:`bindings`), so ``['L2', 'R2']`` makes L2 the
-modifier ``go_back`` is held with and the tap for ``prev_screen``, and L1 the
-control panel's page button that L2 was.
+modifier ``go_back`` is held with and the tap for ``prev_screen``, and L1 a
+button with no part of its own, as L2 was.
 """
 
 from xefm.log_manager import getLogger
@@ -129,6 +129,4 @@ def _table() -> dict:
         # manager and each session); held, they are modifiers.
         'prev_screen': ['L1'],
         'next_screen': ['R1'],
-        'control_panel_prev_page': ['L2'],
-        'control_panel_next_page': ['R2'],
     }

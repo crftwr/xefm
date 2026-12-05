@@ -150,14 +150,14 @@ the user picked in **Tools ▸ Advanced ▸ Keymap…**; ask which if `KEY_PRESE
 | `check_for_updates` | Look for a newer version of XeFM | — | — | — | — |
 | `about` | Show XeFM's version and the Python it runs on | — | — | — | — |
 | `choose_screens` | Choose which screen holds the files and whether the other is used (dual-screen devices) | — | — | — | — |
+| `ssh_session` | Open an SSH session to a host in ~/.ssh/config | — | — | — | — |
+| `show_ssh_key` | Show your SSH public key (made first if there is none) and copy it to the clipboard | — | — | — | — |
 | `quit` | Quit XeFM — or close the open viewer | `Q` | `Alt-F4` | `Ctrl-Q` | `Shift-Z Shift-Z`, `Shift-Z Shift-Q` |
 | `quit_app` | Quit XeFM from anywhere, asking first only while a task is running | — | — | — | — |
 | `help` | Show the key bindings for what is on screen | `F1` | `F1` | `F1` | `F1` |
 | `isearch` | Incremental search | `F` | — | — | `/` |
 | `edit_file` | Edit the focused file in the configured text editor | — | — | — | — |
 | `edit_files` | Edit the selected files in the configured text editor | `E` | `F4` | `F4` | `F4` |
-| `control_panel_prev_page` | Show the control panel's previous page | `L2` | `L2` | `L2` | `L2` |
-| `control_panel_next_page` | Show the control panel's next page | `R2` | `R2` | `R2` | `R2` |
 | `toggle_color_scheme` | Cycle to the next color theme | — | — | — | — |
 | `increase_font_size` | Make the text larger until XeFM quits | — | — | — | — |
 | `decrease_font_size` | Make the text smaller until XeFM quits | — | — | — | — |
@@ -299,8 +299,6 @@ viewer only.
 | `isearch` | Incremental search | `F` |
 | `edit_file` | Edit the focused file in the configured text editor | — |
 | `edit_files` | Edit the selected files in the configured text editor | `E` |
-| `control_panel_prev_page` | Show the control panel's previous page | `L2` |
-| `control_panel_next_page` | Show the control panel's next page | `R2` |
 | `toggle_color_scheme` | Cycle to the next color theme | — |
 | `increase_font_size` | Make the text larger until XeFM quits | — |
 | `decrease_font_size` | Make the text smaller until XeFM quits | — |
@@ -338,8 +336,6 @@ viewer only.
 | `isearch` | Incremental search | `F` |
 | `edit_file` | Edit the focused file in the configured text editor | — |
 | `edit_files` | Edit the selected files in the configured text editor | `E` |
-| `control_panel_prev_page` | Show the control panel's previous page | `L2` |
-| `control_panel_next_page` | Show the control panel's next page | `R2` |
 | `toggle_color_scheme` | Cycle to the next color theme | — |
 | `increase_font_size` | Make the text larger until XeFM quits | — |
 | `decrease_font_size` | Make the text smaller until XeFM quits | — |
@@ -378,8 +374,6 @@ viewer only.
 | `isearch` | Incremental search | `F` |
 | `edit_file` | Edit the focused file in the configured text editor | — |
 | `edit_files` | Edit the selected files in the configured text editor | `E` |
-| `control_panel_prev_page` | Show the control panel's previous page | `L2` |
-| `control_panel_next_page` | Show the control panel's next page | `R2` |
 | `toggle_color_scheme` | Cycle to the next color theme | — |
 | `increase_font_size` | Make the text larger until XeFM quits | — |
 | `decrease_font_size` | Make the text smaller until XeFM quits | — |
@@ -428,8 +422,6 @@ viewer only.
 | `isearch` | Incremental search | `F` |
 | `edit_file` | Edit the focused file in the configured text editor | — |
 | `edit_files` | Edit the selected files in the configured text editor | `E` |
-| `control_panel_prev_page` | Show the control panel's previous page | `L2` |
-| `control_panel_next_page` | Show the control panel's next page | `R2` |
 | `toggle_color_scheme` | Cycle to the next color theme | — |
 | `increase_font_size` | Make the text larger until XeFM quits | — |
 | `decrease_font_size` | Make the text smaller until XeFM quits | — |
@@ -463,8 +455,6 @@ viewer only.
 | `isearch` | Incremental search | `F` |
 | `edit_file` | Edit the focused file in the configured text editor | — |
 | `edit_files` | Edit the selected files in the configured text editor | `E` |
-| `control_panel_prev_page` | Show the control panel's previous page | `L2` |
-| `control_panel_next_page` | Show the control panel's next page | `R2` |
 | `toggle_color_scheme` | Cycle to the next color theme | — |
 | `increase_font_size` | Make the text larger until XeFM quits | — |
 | `decrease_font_size` | Make the text smaller until XeFM quits | — |
@@ -494,8 +484,6 @@ viewer only.
 | `isearch` | Incremental search | `F` |
 | `edit_file` | Edit the focused file in the configured text editor | — |
 | `edit_files` | Edit the selected files in the configured text editor | `E` |
-| `control_panel_prev_page` | Show the control panel's previous page | `L2` |
-| `control_panel_next_page` | Show the control panel's next page | `R2` |
 | `toggle_color_scheme` | Cycle to the next color theme | — |
 | `increase_font_size` | Make the text larger until XeFM quits | — |
 | `decrease_font_size` | Make the text smaller until XeFM quits | — |
@@ -530,8 +518,6 @@ viewer only.
 | `isearch` | Incremental search | `F` |
 | `edit_file` | Edit the focused file in the configured text editor | — |
 | `edit_files` | Edit the selected files in the configured text editor | `E` |
-| `control_panel_prev_page` | Show the control panel's previous page | `L2` |
-| `control_panel_next_page` | Show the control panel's next page | `R2` |
 | `toggle_color_scheme` | Cycle to the next color theme | — |
 | `increase_font_size` | Make the text larger until XeFM quits | — |
 | `decrease_font_size` | Make the text smaller until XeFM quits | — |
@@ -562,8 +548,6 @@ viewer only.
 | `isearch` | Incremental search | `F` |
 | `edit_file` | Edit the focused file in the configured text editor | — |
 | `edit_files` | Edit the selected files in the configured text editor | `E` |
-| `control_panel_prev_page` | Show the control panel's previous page | `L2` |
-| `control_panel_next_page` | Show the control panel's next page | `R2` |
 | `toggle_color_scheme` | Cycle to the next color theme | — |
 | `increase_font_size` | Make the text larger until XeFM quits | — |
 | `decrease_font_size` | Make the text smaller until XeFM quits | — |
@@ -594,8 +578,6 @@ viewer only.
 | `isearch` | Incremental search | `F` |
 | `edit_file` | Edit the focused file in the configured text editor | — |
 | `edit_files` | Edit the selected files in the configured text editor | `E` |
-| `control_panel_prev_page` | Show the control panel's previous page | `L2` |
-| `control_panel_next_page` | Show the control panel's next page | `R2` |
 | `toggle_color_scheme` | Cycle to the next color theme | — |
 | `increase_font_size` | Make the text larger until XeFM quits | — |
 | `decrease_font_size` | Make the text smaller until XeFM quits | — |
@@ -622,8 +604,6 @@ viewer only.
 | `isearch` | Incremental search | `F` |
 | `edit_file` | Edit the focused file in the configured text editor | — |
 | `edit_files` | Edit the selected files in the configured text editor | `E` |
-| `control_panel_prev_page` | Show the control panel's previous page | `L2` |
-| `control_panel_next_page` | Show the control panel's next page | `R2` |
 | `toggle_color_scheme` | Cycle to the next color theme | — |
 | `increase_font_size` | Make the text larger until XeFM quits | — |
 | `decrease_font_size` | Make the text smaller until XeFM quits | — |

@@ -59,10 +59,11 @@ def _opened(app):
     return panel
 
 
-def test_opens_a_secondary_window_with_the_pages(app):
+def test_opens_a_secondary_window_headed_by_the_window_tabs(app):
     panel = _opened(app)
     text = _window_text(panel)
-    assert "Controls" in text and "Activity" in text
+    # The Activity screen comes with the panel (LOG_PLACEMENT 'auto').
+    assert "Files" in text and "Activity" in text
     assert "a.txt" not in text                # the panes are above, not here
 
 
@@ -74,9 +75,8 @@ def test_the_panel_follows_a_theme_switch(app):
     assert panel.panel.theme is app.themes[app._theme_index][1]
 
 
-def test_the_controls_page_is_the_menu_bar_over_the_keyboard(app):
+def test_the_panel_is_the_menu_bar_over_the_keyboard(app):
     panel = _opened(app)
-    assert panel.view.page_id == "controls"
     titles = [str(item.label) for item in app.menu_bar.menu.items]
     assert titles[:2] == ["File", "Edit"]
     cells = [h for h in panel.view._hits if h[4][0] == "menu"]
@@ -84,7 +84,7 @@ def test_the_controls_page_is_the_menu_bar_over_the_keyboard(app):
     assert len({h[1] for h in cells}) == 1    # one row, across
     assert all(a[0] < b[0] for a, b in zip(cells, cells[1:]))
     rows = control_panel.layout(panel.window.size_units[1])
-    assert cells[0][1] == pytest.approx(rows.content_top)   # right under the tabs
+    assert cells[0][1] == pytest.approx(rows.content_top)   # right under the window tabs
     keys = [h for h in panel.view._hits if h[4][0] == "keyboard"]
     assert keys and min(k[1] for k in keys) >= cells[0][1] + cells[0][3]
 
@@ -93,17 +93,17 @@ def test_the_controls_page_is_the_menu_bar_over_the_keyboard(app):
 def test_the_rows_are_shares_of_the_window_not_of_the_font(h):
     rows = control_panel.layout(h)
     assert rows.session_h / h == pytest.approx(control_panel.SESSION_SHARE)
-    assert rows.tabs_h / h == pytest.approx(control_panel.TABS_SHARE)
     assert rows.menu_h / h == pytest.approx(control_panel.MENU_SHARE)
     assert rows.keyboard_h / h == pytest.approx(control_panel.KEYBOARD_SHARE)
-    assert rows.tabs_y == rows.session_h and rows.content_top > rows.tabs_y + rows.tabs_h
+    assert (h - rows.bottom) / h == pytest.approx(control_panel.MARGIN_SHARE)
+    assert rows.content_top > rows.session_h
 
 
 def test_a_short_window_keeps_the_text_whole():
     rows = control_panel.layout(control_panel.WINDOW_HEIGHT)   # docked on one screen
-    assert rows.session_h >= control_panel.ROW_MIN and rows.tabs_h >= control_panel.ROW_MIN
+    assert rows.session_h >= control_panel.ROW_MIN
     assert rows.menu_h >= control_panel.MENU_MIN
-    assert control_panel.WINDOW_HEIGHT - rows.bottom >= control_panel.DOTS_MIN
+    assert control_panel.WINDOW_HEIGHT - rows.bottom >= control_panel.MARGIN_MIN
 
 
 def test_the_keyboard_takes_its_share_at_the_bottom(app, monkeypatch):
@@ -213,9 +213,8 @@ def test_a_menu_button_opens_on_the_release(app):
 def test_the_menu_action_opens_the_whole_bar_on_the_panel(app):
     from puikit import Event, EventType
     panel = _opened(app)
-    panel.view.show("activity")
     app.dispatch("menu")
-    assert panel.view.page_id == "controls" and panel.menu_open
+    assert panel.menu_open
     popup = _popup(panel)
     hints = panel.panel._layers[-1].hints
     assert hints["y"] + hints["h"] <= panel.window.size_units[1]
@@ -225,22 +224,6 @@ def test_the_menu_action_opens_the_whole_bar_on_the_panel(app):
     app.on_event(Event(EventType.KEY, key="escape"))
     app.on_event(Event(EventType.KEY, key="escape"))
     assert not panel.menu_open
-
-
-def test_a_swipe_turns_the_page(app):
-    from puikit import Event, EventType
-
-    panel = _opened(app)
-    panel.view.show("activity")
-    panel.render()
-    panel._on_event(Event(EventType.MOUSE_DOWN, x=30, y=3.5, button="left"))
-    panel._on_event(Event(EventType.MOUSE_UP, x=10, y=3.5, button="left"))
-    assert panel.view.page_id == "controls"
-    panel.view.show("activity")
-    panel.render()
-    panel._on_event(Event(EventType.MOUSE_DOWN, x=10, y=3.5, button="left"))
-    panel._on_event(Event(EventType.MOUSE_UP, x=30, y=3.5, button="left"))
-    assert panel.view.page_id == "controls"   # two pages: either way wraps to it
 
 
 def _tap_key(panel, value):
@@ -256,7 +239,6 @@ def test_the_keyboard_types_into_the_main_window(app, monkeypatch):
     panel = _opened(app)
     sent = []
     monkeypatch.setattr(panel, "type_key", sent.append)
-    panel.view.page = control_panel.CONTROLS_PAGE
     panel.render()
     _tap_key(panel, "a")
     _tap_key(panel, "shift")
@@ -276,7 +258,6 @@ def test_the_keyboard_is_laid_out_like_a_physical_one(app):
     letter rows are staggered as on a physical keyboard, the modifiers sit at
     the bottom left and the arrows make an inverted T at the bottom right."""
     panel = _opened(app)
-    panel.view.page = control_panel.CONTROLS_PAGE
     panel.render()
     keys = {h[4][1][1]: h for h in panel.view._hits if h[4][0] == "keyboard"}
     assert keys["escape"][1] == keys["tab"][1] == keys["backspace"][1] < keys["1"][1]
@@ -303,7 +284,6 @@ def test_a_double_tapped_modifier_stays_on_until_tapped_again(app, monkeypatch):
     monkeypatch.setattr(panel, "type_key", sent.append)
     clock = {"now": 100.0}
     monkeypatch.setattr(control_panel.time, "monotonic", lambda: clock["now"])
-    panel.view.page = control_panel.CONTROLS_PAGE
     panel.render()
     _tap_key(panel, "ctrl")
     clock["now"] += 0.2
@@ -326,19 +306,6 @@ def test_a_double_tapped_modifier_stays_on_until_tapped_again(app, monkeypatch):
         ("c", frozenset({"ctrl"})), ("v", frozenset({"ctrl"})),
         ("a", frozenset({"ctrl", "shift"})), ("a", frozenset({"ctrl"})),
         ("a", frozenset()), ("a", frozenset())]
-
-
-def test_the_keyboard_comes_up_while_the_main_window_takes_text(app, monkeypatch):
-    import types as _types
-    panel = _opened(app)
-    panel.view.page = 1
-    field = _types.SimpleNamespace(wants_text_input=True)
-    monkeypatch.setattr(app.panel, "focused_leaf", lambda: field)
-    panel.render()
-    assert panel.view.page == control_panel.CONTROLS_PAGE
-    monkeypatch.setattr(app.panel, "focused_leaf", lambda: None)
-    panel.render()
-    assert panel.view.page == 1     # back where it was
 
 
 def _centre(view, what):
@@ -369,7 +336,7 @@ def test_a_cancelled_press_runs_nothing(app):
     panel._on_event(Event(EventType.MOUSE_UP, x=-1e6, y=-1e6, button="left",
                           hints={"cancel": True}))
     assert not panel.menu_open
-    assert panel.view._pressed is None and panel.view.page == 0
+    assert panel.view._pressed is None
 
 
 def test_sliding_off_a_button_runs_neither(app):
@@ -385,20 +352,23 @@ def test_sliding_off_a_button_runs_neither(app):
     assert not panel.menu_open
 
 
-def test_the_log_and_menu_bar_move_to_the_panel(app):
+def test_the_menu_bar_moves_to_the_panel_and_the_log_to_the_activity_tab(app):
     from xefm.app import LOG_ERROR_SOURCE
     panel = _opened(app)
     assert app._chrome_elsewhere
-    # An error while another page shows marks the Activity tab and the status line
+    activity = app._screens.activity
+    assert activity is not None and app._screens.tabs()[1] is activity
+    # An error while another screen is on marks the Activity tab - here and
+    # on the panel's tabs - and shows on the status line for a while.
     app._log_queue.put((LOG_ERROR_SOURCE, "12:00:00 [Test] ERROR: it broke"))
     app._drain_captured_output()
-    assert panel.view.unread == 1
+    assert app.activity_unread == 1
     assert "it broke" in app.status._text()
-    # Opening the Activity page puts the log there and clears the mark
-    panel.view.page = control_panel.ACTIVITY_PAGE
     panel.render()
-    assert panel._log_rect is not None and panel.view.unread == 0
-    assert "it broke" in _window_text(panel)
+    assert "⚠ Activity" in _window_text(panel)
+    # Tapping the tab on the panel shows the log on the main screen.
+    _tap(panel, ("screen", 1))
+    assert app._screens.current is activity and app.activity_unread == 0
 
 
 def test_closing_the_panel_gives_the_chrome_back(app):
@@ -406,6 +376,7 @@ def test_closing_the_panel_gives_the_chrome_back(app):
     panel.window.close()
     panel._on_close()
     assert not app._chrome_elsewhere
+    assert app._screens.activity is None         # the log is under the panes again
 
 
 def test_the_status_line_names_keys_only_with_a_keyboard(app, monkeypatch):
@@ -464,7 +435,7 @@ def test_typing_opens_it_up_and_folds_it_back(single, app, monkeypatch):
         wants_text_input = True
     monkeypatch.setattr(app.panel, "focused_leaf", lambda: Field())
     panel.render()
-    assert panel.expanded and panel.view.page == control_panel.CONTROLS_PAGE
+    assert panel.expanded
     monkeypatch.setattr(app.panel, "focused_leaf", lambda: None)
     panel.render()
     assert panel.compact
@@ -475,7 +446,7 @@ def test_two_screens_never_fold(app):
     assert not panel.single and not panel.compact
 
 
-# --- the window's tabs, per-screen pages, the terminal's and agent's pages ---
+# --- the window's tabs, what each screen shows -----------------------------------
 
 def _tap(panel, what):
     from puikit import Event, EventType
@@ -493,43 +464,20 @@ def test_the_window_tabs_head_the_panel_and_plus_starts_a_shell(app, monkeypatch
     assert ran == ["new_shell"]
 
 
-def test_each_kind_of_screen_has_its_pages_and_keeps_its_page(app, monkeypatch):
+def test_every_screen_shows_the_menu_row_over_the_keyboard(app, monkeypatch):
+    # No pages: a terminal's screen shows what the file manager's does.
     panel = _opened(app)
-    view = panel.view
-    view.show("activity")
-    assert view.page_id == "activity"
-    files_key = view._screen_key()
     monkeypatch.setattr(panel, "screen_kind", lambda: "terminal")
-    monkeypatch.setattr(view, "_screen_key", lambda: "term-1")
-    assert view.pages[0] == "keyboard" and "composer" in view.pages and "hosts" in view.pages
-    monkeypatch.setattr(panel, "screen_kind", lambda: "files")
-    monkeypatch.setattr(view, "_screen_key", lambda: files_key)
-    assert view.page_id == "activity"          # the file manager's page, kept
-
-
-def test_the_composer_builds_a_command_and_sends_it_whole(app, monkeypatch):
-    panel = _opened(app)
-    view = panel.view
-    monkeypatch.setattr(panel, "screen_kind", lambda: "terminal")
-    monkeypatch.setattr(view, "_screen_key", lambda: "term-1")
-    sent = []
-    monkeypatch.setattr(panel, "type_text", lambda text, enter=False: sent.append((text, enter)))
-    view.show("composer")
     panel.render()
-    for value in ("l", "s"):
-        _tap_key(panel, value)
-    assert view.composer == "ls"
-    _tap_key(panel, "enter")
-    assert sent == [("ls", True)] and view.composer == ""
-    _tap_key(panel, "up")                        # history
-    assert view.composer == "ls"
+    kinds = {h[4][0] for h in panel.view._hits}
+    assert {"screen", "menu", "keyboard"} <= kinds
+    assert "page" not in kinds
 
 
 def test_shift_reaches_every_symbol_of_a_us_keyboard(app, monkeypatch):
     panel = _opened(app)
     sent = []
     monkeypatch.setattr(panel, "type_key", sent.append)
-    panel.view.page = control_panel.CONTROLS_PAGE
     panel.render()
     for key in "`\\[]":
         _tap_key(panel, "shift")
@@ -548,7 +496,6 @@ def test_the_platform_keyboard_puts_ours_away_but_for_one_row(app, monkeypatch):
     monkeypatch.setattr(app.backend, "set_soft_keyboard", shown.append, raising=False)
     sent = []
     monkeypatch.setattr(panel, "type_key", sent.append)
-    panel.view.page = control_panel.CONTROLS_PAGE
     panel.render()
     assert "a" in _keyboard_values(panel.view)
     _tap_key(panel, "")                          # the IME key
@@ -573,7 +520,6 @@ def test_the_row_outlasts_the_platform_keyboard_only_so_long(app, monkeypatch):
     later = []
     monkeypatch.setattr(app.panel, "call_later", lambda delay, fn: later.append(fn) or (lambda: None))
     monkeypatch.setattr(app.backend, "set_soft_keyboard", lambda visible: None, raising=False)
-    panel.view.page = control_panel.CONTROLS_PAGE
     panel.toggle_ime()
     panel.toggle_ime()
     panel.render()
@@ -582,23 +528,7 @@ def test_the_row_outlasts_the_platform_keyboard_only_so_long(app, monkeypatch):
     assert "a" in _keyboard_values(panel.view)
 
 
-def test_with_the_platform_keyboard_the_composer_types_into_the_terminal(app, monkeypatch):
-    panel = _opened(app)
-    view = panel.view
-    monkeypatch.setattr(panel, "screen_kind", lambda: "terminal")
-    monkeypatch.setattr(view, "_screen_key", lambda: "term-1")
-    monkeypatch.setattr(app.backend, "set_soft_keyboard", lambda visible: None, raising=False)
-    sent = []
-    monkeypatch.setattr(panel, "type_key", sent.append)
-    view.show("composer")
-    panel.render()
-    _tap_key(panel, "")
-    panel.render()
-    _tap_key(panel, "up")
-    assert sent[-1].key == "up" and view.composer == ""
-
-
-def test_an_agents_question_is_answered_from_the_approval_page(app, monkeypatch):
+def test_an_agents_question_takes_the_keyboards_place_until_answered(app, monkeypatch):
     panel = _opened(app)
     view = panel.view
     pressed = []
@@ -606,28 +536,16 @@ def test_an_agents_question_is_answered_from_the_approval_page(app, monkeypatch)
     agent_view = object()
     app.pending_approvals.append({"view": agent_view, "box": box, "buttons": ("Allow", "Deny"),
                                   "text": "rm -rf build", "tool": "Bash"})
-    monkeypatch.setattr(panel, "screen_kind", lambda: "agent")
-    monkeypatch.setattr(view, "_screen_key", lambda: "agent-1")
     monkeypatch.setattr(panel, "approvals", lambda: list(app.pending_approvals))
     panel.render()
-    assert view.page_id == "approval"            # brought forward
     assert "rm -rf build" in _window_text(panel)
+    assert "keyboard" not in {h[4][0] for h in view._hits}
     target = id(app.pending_approvals[0])
     _tap(panel, ("approve", (target, "Deny")))
     assert pressed == ["Deny"]
-
-
-def test_a_job_that_starts_brings_the_activity_page_forward(app, monkeypatch):
-    panel = _opened(app)
-    view = panel.view
-    view.show("controls")
-    monkeypatch.setattr(app.tasks, "background_tasks",
-                        lambda: [type("T", (), {"title": "Copying", "detail": ""})()])
+    app.pending_approvals.clear()                # the dialog closed
     panel.render()
-    assert view.page_id == "activity"
-    view.show("controls")
-    panel.render()                               # the same job: not again
-    assert view.page_id == "controls"
+    assert "keyboard" in {h[4][0] for h in view._hits}
 
 
 def test_a_physical_keyboard_puts_the_one_screen_panel_away(single, app, monkeypatch):
@@ -638,21 +556,6 @@ def test_a_physical_keyboard_puts_the_one_screen_panel_away(single, app, monkeyp
     monkeypatch.setattr(app.backend, "hardware_keyboard", lambda: False, raising=False)
     panel.render()
     assert not panel.hidden and sizes[-1] > 0
-
-
-def test_a_page_chosen_while_text_is_wanted_stays(app, monkeypatch):
-    # A terminal always takes text: the keyboard comes up when that starts,
-    # and another page chosen afterwards is not taken away again.
-    panel = _opened(app)
-
-    class Field:
-        wants_text_input = True
-    monkeypatch.setattr(app.panel, "focused_leaf", lambda: Field())
-    panel.render()
-    assert panel.view.page_id == "controls"
-    panel.view.show("activity")
-    panel.render()
-    assert panel.view.page_id == "activity"
 
 
 def test_every_icon_is_there_and_tints():
@@ -676,7 +579,6 @@ def test_buttons_draw_their_icons_where_images_are_drawn(app, monkeypatch):
     view = panel.view
     assert view._icon("action", "copy_files", (255, 255, 255)) is not None
     assert view._icon("action", "no_such_action", (255, 255, 255)) is None
-    assert view._icon("host", "nas", (255, 255, 255)) is not None
     assert view._icon("menu", "file", (255, 255, 255)) is not None
 
 
@@ -765,7 +667,6 @@ def test_key_caps_read_on_a_light_key_face(app):
 
     type(panel.view)._draw_keyboard = recording
     try:
-        panel.view.show("keyboard")
         app.panel.render()
     finally:
         type(panel.view)._draw_keyboard = real_draw

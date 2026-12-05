@@ -394,8 +394,8 @@ switching themes at runtime turns the capture on and off.
   decided once the finger passes the touch slop: a tap is a left press and
   release (two quick taps are the app's double click), a long press a right
   click (XeFM's context menu), a vertical drag wheel scrolling that follows the
-  finger and ends in a fling, a horizontal drag a left drag (the control
-  panel's page swipe).
+  finger and ends in a fling, a horizontal drag a left drag (a tab dragged
+  along the strip, a text selection).
 - **Focus.** The control panel opens with `WindowStyle(activates=False)`;
   the Android backend makes that Presentation `FLAG_NOT_FOCUSABLE`, so a tap on
   the bottom screen does not move key focus there and the gamepad keeps driving
@@ -582,8 +582,9 @@ tags and took that for an error (now "no tags", as ENOTSUP is), and
 `shutil.copystat` re-raises it (metadata after a finished copy is now
 best-effort, `file_operations.copy_metadata`).
 
-The demo also shows the control panel's keyboard: a Rename brings it up by
-itself, the name is typed on it, and Enter returns the panel to its page.
+The demo also showed the control panel's keyboard (then a page of its own): a
+Rename brought it up by itself, the name was typed on it, and Enter returned
+the panel to the page it was on.
 
 ## 7. Next steps
 
@@ -604,11 +605,12 @@ itself, the name is typed on it, and Enter returns the panel to its page.
    `ssh host` works in the terminal. Unchanged XeFM; the ssh binary is the
    app's.
 6. ~~Top screen and control panel~~ — done: the menu bar, log and tab strip
-   move to the panel (log on Activity, tabs as its top row), the status line
-   says where you are; per-screen page sets (files / terminal / agent) with
-   Compose, Hosts (+ tmux, SSH key) and Approval; automatic page switching;
-   Back; L1 / R1 taps; one-screen folding and the physical-keyboard hide;
-   pressed feedback. See CONTROL_PANEL_IMPLEMENTATION.md.
+   move to the panel (tabs as its top row; the log on the Activity tab of
+   the main window), the status line says where you are; one layout for
+   every screen - the menu row over the keyboard, an agent's question in the
+   keyboard's place - with SSH on the Tools menu; Back; L1 / R1 taps;
+   one-screen folding and the physical-keyboard hide; pressed feedback. See
+   CONTROL_PANEL_IMPLEMENTATION.md.
 7. ~~Android integration~~ — done: other apps (open / edit), clipboard,
    notifications, the system IME, a foreground service for jobs, shared SSH
    connections, arm64-v8a + x86_64 builds (`stage_native.sh`), the notices

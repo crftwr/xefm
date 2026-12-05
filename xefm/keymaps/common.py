@@ -55,9 +55,6 @@ def bindings() -> dict:
         # The background jobs list. The status bar's right end shows what is
         # running; this brings a job forward (its prompt, or Esc to cancel).
         'jobs': ['Ctrl-G'],                    # List background jobs
-        # The control panel's pages: a gamepad's L2 / R2 (keymaps/gamepad.py).
-        'control_panel_prev_page': [],         # Show the control panel's previous page
-        'control_panel_next_page': [],         # Show the control panel's next page
         
         # === Navigation ===
         'cursor_up': ['UP'],                   # Move cursor up one item

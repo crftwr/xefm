@@ -67,12 +67,14 @@ class ScreenStrip(Widget):
     :class:`SessionFrame` draws the same one at the same place."""
 
     focusable = False
-    #: The tabs before this one stay where they are (the file manager's).
-    PINNED = 1
 
     def __init__(self, tabs: Callable[[], tuple[list, int]],
-                 on_event: Callable[[Any, float, float], bool] | None = None) -> None:
+                 on_event: Callable[[Any, float, float], bool] | None = None,
+                 pinned: Callable[[], int] = lambda: 1) -> None:
         self._tabs = tabs
+        #: How many tabs at the front stay where they are: the file
+        #: manager's, and the Activity screen's when there is one.
+        self._pinned = pinned
         self._strip = TabStrip()
         self._count = 0
         #: Where the app handles a pointer event on the strip:
@@ -127,11 +129,11 @@ class ScreenStrip(Widget):
         return NEW_TAB if index == self._count else index
 
     # Dragging a tab to another place (the strip's own units), as
-    # :class:`~xefm.tab_strip.TabStrip` keeps it; the pinned tab and the
+    # :class:`~xefm.tab_strip.TabStrip` keeps it; the pinned tabs and the
     # ``+`` never move.
 
     def press(self, x: float, y: float) -> bool:
-        return self._strip.press(x, y, self._count, self.PINNED)
+        return self._strip.press(x, y, self._count, self._pinned())
 
     def drag(self, x: float) -> bool:
         return self._strip.drag(x, self._count)

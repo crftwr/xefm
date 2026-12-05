@@ -792,18 +792,6 @@ def test_a_gamepads_own_buttons_are_keys_no_program_receives():
     assert not no_program_receives(key("confirm"))
 
 
-def test_the_control_panels_pages_turn_from_a_session(monkeypatch):
-    # L2 / R2 are common actions a surface runs for the app.
-    from xefm import surface_actions
-    from xefm.config import KeyBindings
-    from xefm.keymap_presets import table
-    assert {"control_panel_prev_page", "control_panel_next_page"} <= surface_actions.APP_WIDE
-    keys = KeyBindings(table(None))
-    l2 = Event(type=EventType.KEY, key="l2", modifiers=frozenset())
-    for context in ("terminal", "agent_chat"):
-        assert keys.find_action_for_event(l2, context=context) == "control_panel_prev_page"
-
-
 def test_next_screen_walks_every_tab(monkeypatch):
     app = _app(monkeypatch)
     app.new_shell()
@@ -954,3 +942,20 @@ def test_on_every_theme_the_strips_and_their_tabs_can_be_told_apart():
             seen = _mix(page, colors.ground, colors.ground_opacity)
             assert abs(L(colors.current) - L(seen)) >= CURRENT_SEPARATION - 0.01, name
             assert colors.ground_opacity >= min(1.0, max(0.8, opacity)), name
+
+
+def test_closing_a_session_back_to_the_activity_screen_lays_its_log_out(monkeypatch):
+    # The Activity screen's jobs and log are the base, swapped in for the
+    # panes: coming back to it by a close lays the window out as a tab does.
+    app = _app(monkeypatch)
+    activity = app._screens.add_activity()
+    laid = []
+    app._apply_main_layout = lambda: laid.append(app._screens.current.kind)
+    app._show_screen(activity)
+    app.new_shell()
+    shell = app._sessions.for_view(app.made[0])
+    assert app._screens.current is shell.screen
+    laid.clear()
+    app._close_session(shell)
+    assert app._screens.current is activity and laid == ["activity"]
+    assert app._screens.tabs()[:2] == [app._screens.files, activity]

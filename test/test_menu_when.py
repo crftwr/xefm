@@ -95,9 +95,10 @@ def test_an_unknown_condition_is_refused():
 #: here only by saying so.
 _ON_A_SESSION = {
     "Tools > Command Palette…", "Tools > Resume AI Conversation…",
-    "Tools > Switch Screen", "Tools > Screens…",
+    "Tools > SSH Session…", "Tools > Switch Screen", "Tools > Screens…",
     "Tools > Edit Configuration…", "Tools > Reload Configuration",
-    "Tools > Advanced", "Tools > Advanced > Keymap…", "Tools > Advanced > Extensions…",
+    "Tools > Advanced", "Tools > Advanced > Keymap…", "Tools > Advanced > SSH Public Key…",
+    "Tools > Advanced > Extensions…",
     "Tools > Advanced > Check for Extension Updates…",
     "Tools > Advanced > Sync Python Packages",
     "View > Theme", "View > Font Size",
@@ -156,7 +157,7 @@ def test_a_sessions_screen_offers_only_what_serves_every_screen(app, monkeypatch
     on_files = {p for p, item in _paths(bar) if item.is_enabled()}
     assert "File > Copy to Other Pane" in on_files and "Tools > New Shell Here" in on_files
     screens = app._screens
-    monkeypatch.setattr(screens, "current", SimpleNamespace(session=object()))
+    monkeypatch.setattr(screens, "current", SimpleNamespace(session=object(), kind="terminal"))
     on_a_session = {p for p, item in _paths(bar) if item.is_enabled() and " > " in p}
     assert on_a_session == _ON_A_SESSION
     tops = {p for p, item in _paths(bar) if item.is_enabled() and " > " not in p}

@@ -179,6 +179,8 @@
 "context.item.programs_using_it" = "使用中のプログラム…"
 "context.dir.programs_using_it" = "使用中のプログラム…"
 "context.dir.new_from_template" = "テンプレートから新規作成…"
+"tools.ssh_session" = "SSH セッション…"
+"tools.advanced.ssh_key" = "SSH 公開鍵…"
 
 [title]
 "command_palette" = "コマンドパレット"
@@ -312,7 +314,7 @@
 "tips_dialog.title" = "今日のヒント"
 "ext_install.cannot_install" = "{name} はインストールできません"
 "control_panel.title" = "操作パネル"
-"control_panel.ssh_key" = "SSH 鍵"
+"dlg.ssh_key" = "SSH 鍵"
 "xefmctl.ask.reading" = "読み取りの許可"
 "xefmctl.ask.fetch" = "取得の許可"
 "xefmctl.ask.action" = "{name} の許可"
@@ -320,6 +322,7 @@
 "xefmctl.ask.session" = "ターミナルセッションの許可"
 "xefmctl.ask.end_session" = "セッションの終了"
 "xefmctl.confirm" = "確認"
+"dlg.ssh_session" = "SSH セッション"
 
 [action]
 "common.quit" = "XeFM を終了（ビューアーを開いているときはビューアーを閉じる）"
@@ -705,8 +708,8 @@
 "help.choose_screens" = "2 画面の端末で、ファイル一覧をどちらの画面に出すか（表示メニュー）"
 "help.help" = "このヘルプを表示"
 "help.quit" = "XeFM を終了"
-"common.control_panel_prev_page" = "操作パネルの前のページを表示"
-"common.control_panel_next_page" = "操作パネルの次のページを表示"
+"filer.ssh_session" = "~/.ssh/config のホストに SSH で接続するセッションを開く"
+"filer.show_ssh_key" = "SSH 公開鍵を表示してクリップボードにコピーする（なければ先に作成）"
 
 [label]
 "help.version" = "バージョン {version}"
@@ -1197,18 +1200,11 @@
 "log.files_label" = "ファイル {count} 件"
 "op.verb.trash_recycle_bin" = "ごみ箱"
 "ext_install.nothing" = "（なし）"
-"control_panel.no_jobs" = "バックグラウンドジョブなし"
-"control_panel.page.controls" = "操作"
-"control_panel.page.activity" = "アクティビティ"
+"activity.no_jobs" = "バックグラウンドジョブなし"
+"screens.activity_tab" = "アクティビティ"
 "notify.task.done" = "完了"
 "notify.task.failed" = "失敗"
 "notify.task.cancelled" = "キャンセル済み"
-"control_panel.page.keyboard" = "キーボード"
-"control_panel.page.composer" = "入力"
-"control_panel.page.hosts" = "ホスト"
-"control_panel.page.approval" = "承認"
-"control_panel.no_hosts" = "~/.ssh/config にホストなし"
-"control_panel.no_approvals" = "回答待ちなし"
 "control_panel.more_approvals" = "ほかに {count} 件待機中"
 "xefmctl.asker.agent" = "AI エージェント"
 "xefmctl.asker.shell" = "シェル"
@@ -1686,7 +1682,7 @@
 "ext_list.none" = "{path} に拡張機能パッケージはありません"
 "ext_list.check_updates" = "{item}（{menu}）で新しいバージョンを確認できます。"
 "ext_list.manage" = "管理はシェルから `xefm ext list | install | uninstall | enable | disable | outdated | upgrade` で行います。"
-"control_panel.ssh_key" = "公開鍵をクリップボードにコピーしました。サーバーの ~/.ssh/authorized_keys に追加してください:\n\n`{key}`\n\n({path})"
+"dlg.ssh_key" = "公開鍵をクリップボードにコピーしました。サーバーの ~/.ssh/authorized_keys に追加してください:\n\n`{key}`\n\n({path})"
 "xefmctl.ask.read_folder" = "{asker} が {path} を読み取ろうとしています。\n\nこのセッションの間、{folder} とその下のファイルの読み取りを許可しますか？"
 "xefmctl.ask.read_remote" = "{asker} が {place} から読み取ろうとしています。\n\nこのセッションの間、このコンピューターのディスク以外の場所（サーバー、クラウドストレージ、アーカイブ）の読み取りを許可しますか？"
 "xefmctl.ask.fetch" = "{asker} が {src} を {dest} にコピーしようとしています。"
@@ -1703,6 +1699,7 @@
 "xefmctl.ask.session_shell" = "{asker} が新しいターミナルセッションでシェルを開こうとしています。"
 "xefmctl.ask.session_shell_in" = "{asker} が新しいターミナルセッションでシェルを開こうとしています。\n\n場所: {cwd}"
 "xefmctl.ask.end_session" = "{asker} がターミナルセッション {name} を終了しようとしています。"
+"log.ssh_session.no_hosts" = "~/.ssh/config にホストなし"
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "更新"
@@ -1775,14 +1772,7 @@
 "control_panel.commands" = "コマンド"
 "control_panel.more" = "その他"
 "control_panel.less" = "▼"
-"control_panel.ok" = "OK"
-"control_panel.send" = "送信"
-"control_panel.tmux_new" = "tmux 新規"
-"control_panel.tmux_prev" = "◀ ウィンドウ"
-"control_panel.tmux_next" = "ウィンドウ ▶"
-"control_panel.tmux_split" = "分割"
-"control_panel.tmux_detach" = "デタッチ"
-"control_panel.ssh_key" = "SSH 鍵"
+"dlg.ssh_key.ok" = "OK"
 
 [prompt]
 "dlg.agent_chat_close_request.message" = "{name} は作業中です。停止してセッションを閉じますか？"

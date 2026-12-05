@@ -1737,7 +1737,7 @@ class StatusBar(Widget):
             if top is not session.view:
                 return []
             return self.app._session_status_parts(session)
-        if self.app.panel.has_layers:
+        if self.app.panel.has_layers or getattr(self.app, "_activity_on", lambda: False)():
             return []
         sequence = getattr(self.app, "key_sequence", None)
         if sequence is not None and sequence.pending:
@@ -2440,9 +2440,6 @@ class XeFMApp:
         # Same chrome inset as the bars: the log's surface fills its slot, its
         # text breathes in from the frame (BAR_PAD_PX on GUI, flush on the grid).
         self.log = LogView(max_lines=2000, auto_scroll=True, wrap=True, padding_px=BAR_PAD_PX)
-        #: Called with each error / warning line the log takes (the control
-        #: panel marks its Activity page).
-        self.log_alert_hooks: list = []
         self.status = StatusBar(self)
         # One Menu model drives the OS-native menu bar on macOS (an NSMenu) and an
         # in-window strip in the terminal — the Panel resolves which, so we never branch.
@@ -2451,7 +2448,15 @@ class XeFMApp:
         # under the menu bar while there is a session - here, and drawn at the
         # same place by each session's screen (SessionFrame).
         from xefm.screen_strip import ScreenStrip
-        self.window_tabs = ScreenStrip(self._window_tabs, on_event=self._tab_event)
+        self.window_tabs = ScreenStrip(self._window_tabs, on_event=self._tab_event,
+                                       pinned=lambda: self._screens.pinned())
+        # The Activity screen (LOG_PLACEMENT): the jobs over the log, on a tab
+        # of its own pinned beside the file manager's.
+        from xefm.activity_view import ActivitySurface, JobRows
+        self.activity_jobs = JobRows(self)
+        self._activity_surface = ActivitySurface(self)
+        #: Errors and warnings logged since the Activity screen was last on.
+        self.activity_unread = 0
         self._sync_active()
 
         # Two draggable splitters: the file panes side-by-side (vertical handle),
@@ -2561,6 +2566,7 @@ class XeFMApp:
         from xefm.screens import ScreenManager
         #: The file manager's screen and one per terminal session (#951).
         self._screens = ScreenManager(self.panel)
+        self._sync_activity_screen()
         # The viewers launch TEXT_DIFF through the same path as TEXT_EDITOR.
         from xefm.external_programs import set_configured_runner
         set_configured_runner(self._run_configured)
@@ -4506,8 +4512,6 @@ class XeFMApp:
                 "command_palette": (self.show_command_palette, False),
                 "quick_view": (self.quick_view, True),
                 "jobs": (self.show_jobs, False),
-                "control_panel_prev_page": (lambda: self._turn_control_panel(-1), False),
-                "control_panel_next_page": (lambda: self._turn_control_panel(1), False),
                 "find_similar": (self.find_similar, False),
                 "menu": (self.open_menu, None),
                 "redraw": (lambda: None, True),
@@ -4649,6 +4653,8 @@ class XeFMApp:
                 "check_for_updates": (self.check_for_updates, False),
                 "about": (self.show_about, False),
                 "choose_screens": (self.choose_screens, False),
+                "ssh_session": (self.ssh_session, False),
+                "show_ssh_key": (self.show_ssh_key, False),
                 # --- file operations ---
                 "create_directory": (self.create_directory, False),
                 "create_file": (self.create_file, False),
@@ -4746,13 +4752,6 @@ class XeFMApp:
         if panel is not None and self._chrome_elsewhere and panel.open_menu():
             return
         self.menu_bar.open_menu()
-
-    def _turn_control_panel(self, step: int) -> None:
-        """Turn the control panel's page (L2 / R2 on a gamepad); nothing when
-        it is not open."""
-        panel = getattr(self, "_control_panel", None)
-        if panel is not None:
-            panel.turn(step)
 
     def _act_cursor_up(self) -> None:
         pane = self.active_pane()
@@ -5689,6 +5688,9 @@ class XeFMApp:
                 # each one does.
                 MenuItem(_tr.menu("tools.advanced.keymap"), on_select=self.choose_keymap,
                          shortcut=sc("choose_keymap")),
+                # The public key a server asks for: set up once per server.
+                MenuItem(_tr.menu("tools.advanced.ssh_key"), on_select=lambda: self._menu("show_ssh_key"),
+                         shortcut=sc("show_ssh_key")),
                 SEPARATOR,
                 MenuItem(_tr.menu("tools.advanced.extensions"), on_select=self.show_extensions,
                          shortcut=sc("extensions")),
@@ -5820,8 +5822,9 @@ class XeFMApp:
         (:mod:`xefm.menu_when`): the file manager on screen, an entry under
         its cursor, a selection in its active pane."""
         def on_files() -> bool:
+            from xefm.screens import FILES
             screens = self.__dict__.get("_screens")
-            return screens is None or screens.current.session is None
+            return screens is None or screens.current.kind == FILES
 
         return {
             "files": on_files,
@@ -6678,6 +6681,8 @@ class XeFMApp:
         return [
             MenuItem(_tr.menu("tools.go_to_terminal"), on_select=self.subshell, shortcut=sc("subshell")),
             MenuItem(_tr.menu("tools.new_shell_here"), on_select=self.new_shell, shortcut=sc("new_shell")),
+            MenuItem(_tr.menu("tools.ssh_session"), on_select=lambda: self._menu("ssh_session"),
+                     shortcut=sc("ssh_session"), when="always"),
         ]
 
     def _agent_menu(self, sc) -> list:
@@ -7233,6 +7238,11 @@ class XeFMApp:
             screen.session.attention = None  # seen
             screen.session.view.closing = False
         screens.make_current(screen)
+        if screens.activity is not None and screens.activity in (screen, current):
+            # The Activity screen's jobs and log, or the panes, in the base.
+            if screen is screens.activity:
+                self.activity_unread = 0
+            self._apply_main_layout()
         session = screen.session
         if session is not None and session.pending_start is not None:
             begin, session.pending_start = session.pending_start, None
@@ -7374,19 +7384,31 @@ class XeFMApp:
     def _window_tabs(self) -> tuple[list, int]:
         """The window's tab strip (#1019): the file manager's tab, pinned,
         then each session's, and the index of the one on screen."""
-        from xefm.screens import FILES
+        from xefm.screens import ACTIVITY, FILES
         if "_screens" not in self.__dict__:
             return [], 0  # measured before the screens exist
         tabs = self._screens.tabs()
-        chips = [Tab(_tr.label("screens.files_tab"), icon=XeFMApp._TAB_ICONS["files"]) if s.kind == FILES else
-                 Tab(s.session.tab_label, self._tab_mark(s.session),
-                     icon=self._tab_icon(s.session), closable=True) for s in tabs]
+
+        def chip(s):
+            if s.kind == FILES:
+                return Tab(_tr.label("screens.files_tab"), icon=XeFMApp._TAB_ICONS["files"])
+            if s.kind == ACTIVITY:
+                # Marked while an error or a warning waits unseen, as a
+                # session's tab is while it waits on you; a job running shows
+                # as a busy session's does.
+                mark = StatusBar._JOB_MARKS["attention"] if self.activity_unread else (
+                    "…" if self.tasks.background_tasks() else "")
+                return Tab(_tr.label("screens.activity_tab"), mark,
+                           icon=XeFMApp._TAB_ICONS["activity"])
+            return Tab(s.session.tab_label, self._tab_mark(s.session),
+                       icon=self._tab_icon(s.session), closable=True)
+        chips = [chip(s) for s in tabs]
         current = self._screens.current
         return chips, tabs.index(current) if current in tabs else 0
 
-    #: A tab's icon by what it shows: the file manager, a shell, a terminal
-    #: program, an AI agent. Glyphs every terminal font has.
-    _TAB_ICONS = {"files": "▤", "shell": "$", "program": ">", "agent": "✦"}
+    #: A tab's icon by what it shows: the file manager, the Activity screen, a
+    #: shell, a terminal program, an AI agent. Glyphs every terminal font has.
+    _TAB_ICONS = {"files": "▤", "activity": "≡", "shell": "$", "program": ">", "agent": "✦"}
 
     def _tab_icon(self, session) -> str:
         from xefm.terminal_sessions import GROUP_AGENT, SHELL
@@ -7771,6 +7793,9 @@ class XeFMApp:
         def finish() -> None:
             if screen is not None and self.panel.has_layer(screen.group):
                 self._screens.remove(screen)
+                activity = self._screens.activity
+                if activity is not None and self._screens.current is activity:
+                    self._apply_main_layout()   # back to the jobs and the log
             view.shown = False
             view.closing = True
             code = view.exit_code
@@ -7876,9 +7901,11 @@ class XeFMApp:
         (what runs in it, where), then what is open on top of it. ``full``
         puts the session's name first, to tell apart rows that read the
         same."""
-        from xefm.screens import FILES
+        from xefm.screens import ACTIVITY, FILES
         if screen.kind == FILES:
             base = _tr.label("screens.file_manager")
+        elif screen.kind == ACTIVITY:
+            base = _tr.label("screens.activity_tab")
         else:
             base = screen.session.full_label if full else screen.session.label
         on_top = self._screen_top_text(screen)
@@ -8485,8 +8512,8 @@ class XeFMApp:
                        self.left_view, self.right_view):
             holder.config = new_config
 
-        if self._arrange_panes():
-            self._apply_main_layout()
+        self._arrange_panes()
+        self._sync_activity_screen()   # lays the window out
         self.log_info(_tr.message("log.reload_config.configuration_reloaded_key_bindings_them"))
         self.panel.render()
 
@@ -15516,8 +15543,6 @@ class XeFMApp:
         "move_screen_left": lambda self: self._has_screens(),
         "move_screen_right": lambda self: self._has_screens(),
         "new_shell": lambda self: not in_terminal(),
-        "control_panel_prev_page": lambda self: self.__dict__.get("_control_panel") is not None,
-        "control_panel_next_page": lambda self: self.__dict__.get("_control_panel") is not None,
     }
 
     def _help_entries(self, entries):
@@ -15696,9 +15721,20 @@ class XeFMApp:
     def _apply_main_layout(self) -> None:
         """Lay the main window out: the menu bar, the tab strip, the panes
         over the log, the status bar. While a control panel holds the chrome
-        (:meth:`move_chrome_to_control_panel`), the menu bar and the log are
-        left out: the log is on the panel's Activity page and the commands are
-        its buttons and the palette."""
+        (:meth:`move_chrome_to_control_panel`), the menu bar and the tab strip
+        are left out: they are on the panel. While the log is on the Activity
+        screen (``LOG_PLACEMENT``), the panes have the window to themselves,
+        and that screen, while it is on, shows the jobs over the log in their
+        place."""
+        screens = self.__dict__.get("_screens")
+        if screens is not None and screens.activity is not None:
+            if screens.current is screens.activity:
+                content = VSplit(Item(self.activity_jobs, size="content"),
+                                 Item(self.log, weight=1), divider="subtle")
+            else:
+                content = self.pane_splitter
+        else:
+            content = self.content_splitter
         self.panel.set_layout(
             VSplit(
                 # The MenuBar self-sizes via "content": a 1-row strip in the terminal,
@@ -15721,7 +15757,7 @@ class XeFMApp:
                         # file / log panes show it at full strength at any ``opacity``,
                         # even 1 — while the chrome bars (header / footer / status)
                         # keep their opacity-dissolved fill (``opacity`` tunes those).
-                        Item(self.pane_splitter if self._chrome_elsewhere else self.content_splitter, weight=1,
+                        Item(content, weight=1,
                              hints={"surface": "content", "reveal_mode": "transparent"}),
                         # "content" (not size=1): the status bar measures itself a
                         # touch taller to pad its hints up from the window's bottom.
@@ -15768,43 +15804,114 @@ class XeFMApp:
 
     def move_chrome_to_control_panel(self, on: bool = True) -> None:
         """A control panel (XeFM Pocket's bottom screen) takes the menu bar's
-        and the log's place; the status bar keeps only what is happening, not
-        keyboard hints. ``on=False`` puts them back."""
+        and the tab strip's place, and with ``LOG_PLACEMENT = 'auto'`` the log
+        goes on the Activity screen; the status bar keeps only what is
+        happening, not keyboard hints. ``on=False`` puts them back."""
         if self._chrome_elsewhere == on:
             return
         self._chrome_elsewhere = on
         self.status.invalidate()
-        self._apply_main_layout()
+        self._sync_activity_screen()
         self.panel.render()
 
-    #: Whether a control panel holds the menu bar's and the log's place.
+    #: Whether a control panel holds the menu bar's and the tab strip's place.
     _chrome_elsewhere = False
-    log_alert_hooks: list = []   # replaced per instance in __init__
+
+    def _sync_activity_screen(self) -> None:
+        """Open or close the Activity screen as ``LOG_PLACEMENT`` now says
+        (at start, when the control panel opens or closes, on a config
+        reload), and lay the window out for it."""
+        from xefm import activity_view
+        screens = self.__dict__.get("_screens")
+        if screens is None:
+            return
+        if activity_view.wanted(self.config, self._chrome_elsewhere):
+            screens.add_activity()
+        elif screens.activity is not None:
+            screens.remove_activity()
+            self.activity_unread = 0
+        self._apply_main_layout()
+
+    def _activity_on(self) -> bool:
+        """Whether the Activity screen is the one on."""
+        screens = self.__dict__.get("_screens")
+        return screens is not None and screens.activity is not None \
+            and screens.current is screens.activity
 
     #: Seconds an error or warning stays on the status line while the log is
-    #: on the control panel.
+    #: out of view on the Activity screen.
     _ALERT_SECONDS = 5.0
 
     def _log_alert(self, line: str) -> None:
-        """An error or warning reached the log. While the log is not on the
-        main window, the status line shows it for a while and the control
-        panel marks its Activity page."""
-        if not self._chrome_elsewhere:
+        """An error or warning reached the log. While the log is on the
+        Activity screen and another screen is on, the status line shows it for
+        a while and the Activity tab is marked until that screen comes on."""
+        screens = self.__dict__.get("_screens")
+        if screens is None or screens.activity is None or self._activity_on():
             return
         self._alert_text = line.strip()
         self._alert_until = time.monotonic() + self._ALERT_SECONDS
-        for hook in list(self.log_alert_hooks):
-            hook(line)
+        self.activity_unread += 1
         self.panel.call_later(self._ALERT_SECONDS + 0.1, self.panel.render)
 
     def open_ssh_session(self, host: str):
         """``ssh host`` in a terminal session of its own (a host from
-        ``~/.ssh/config``, picked on the control panel's Hosts page)."""
+        ``~/.ssh/config``, picked by ``ssh_session``)."""
         if not self._terminal_ready():
             return None
         _command, env = self._shell_launch()
         return self._start_session(["ssh", host], cwd=None, env=env, name=host,
                                    named=True, shell=False)
+
+    def ssh_session(self) -> None:
+        """``ssh_session``: a host from ``~/.ssh/config``, picked, opened with
+        ``ssh`` in a terminal session of its own."""
+        from xefm.ssh_config import SSHConfigParser
+        if not self._terminal_ready():
+            return
+        try:
+            hosts = [h for h in SSHConfigParser().parse() if not any(c in h for c in "*?!")]
+        except Exception as e:
+            getLogger("SSH").warning(f"Reading ~/.ssh/config failed: {e}")
+            hosts = []
+        if not hosts:
+            self.log_info(_tr.message("log.ssh_session.no_hosts"))
+            self.panel.render()
+            return
+
+        def picked(index) -> None:
+            if index is not None:
+                self.open_ssh_session(hosts[index])
+            self.panel.render()
+        self._user_ctx.choose(_tr.title("dlg.ssh_session"), hosts, on_result=picked)
+        self.panel.render()
+
+    def show_ssh_key(self) -> None:
+        """``show_ssh_key``: the public key a server needs (made first, with
+        ``ssh-keygen``, when there is none), shown and put on the clipboard."""
+        home = os.path.expanduser("~")
+        key = os.path.join(home, ".ssh", "id_ed25519")
+        if not os.path.exists(key + ".pub"):
+            try:
+                os.makedirs(os.path.dirname(key), mode=0o700, exist_ok=True)
+                subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", key],
+                               check=True, capture_output=True, timeout=30)
+                getLogger("SSH").info(f"Made an SSH key: {key}")
+            except (OSError, subprocess.SubprocessError) as e:
+                getLogger("SSH").error(f"Making an SSH key failed: {e}")
+                return
+        try:
+            with open(key + ".pub", encoding="utf-8") as f:
+                public = f.read().strip()
+        except OSError as e:
+            getLogger("SSH").error(f"Reading the SSH key failed: {e}")
+            return
+        self.backend.set_clipboard(public)
+        show_message_box(self.panel,
+                         _tr.message("dlg.ssh_key", path=key + ".pub", key=public),
+                         title=_tr.title("dlg.ssh_key"), buttons=(_tr.button("dlg.ssh_key.ok"),),
+                         markdown=True)
+        self.panel.render()
 
     def _on_task_event(self, event: str, task) -> None:
         """A job started on a thread or ended. While one runs the platform is
@@ -15832,6 +15939,8 @@ class XeFMApp:
         session = self.status._session_on_screen()
         if session is not None:
             return session.full_label
+        if self._activity_on():
+            return _tr.label("screens.activity_tab")
         path = self.active_pane()["path"]
         return f"{_tr.label('screens.files_tab')} · {path}"
 
@@ -15846,7 +15955,9 @@ class XeFMApp:
         the chrome a session's screen draws over its view (#1019)."""
         from xefm.screen_strip import top_surface
         if not self.panel.has_layers:
-            return None
+            # The Activity screen's base: the log and the window's actions,
+            # never the panes' hidden behind it.
+            return self._activity_surface if self._activity_on() else None
         top = top_surface(self.panel)
         return top if hasattr(top, "palette_actions") else None
 
@@ -16768,6 +16879,9 @@ class XeFMApp:
             if self.panel.dispatch_event(event):
                 self.panel.render()
             return
+        if event.type is EventType.KEY and self._activity_on():
+            self._activity_key(event)
+            return
         if event.type is EventType.KEY:
             if self._pick_key(event):
                 self.key_sequence.cancel()
@@ -16816,6 +16930,20 @@ class XeFMApp:
         if self.dispatch(action):
             self.panel.render()
         self._quick_view_follow()
+
+    def _activity_key(self, event) -> None:
+        """A key on the Activity screen: an action that means something there
+        (:data:`xefm.activity_view.ACTIONS` - the window's, the log's), else
+        the log's own keys (the arrows scroll it). Nothing reaches the panes
+        hidden behind it."""
+        from xefm.activity_view import ACTIONS
+        self.key_sequence.cancel()
+        action = self.keys.find_action_for_event(event, False, _ctx.FILER)
+        if action in ACTIONS:
+            self.dispatch(action)
+        else:
+            self.log.handle_event(event)
+        self.panel.render()
 
     def run(self) -> None:
         self.panel.render()

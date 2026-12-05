@@ -169,6 +169,8 @@
 "context.dir.programs_using_it" = "Chương trình đang dùng…"
 "context.dir.new_from_template" = "Tạo mới từ mẫu…"
 "custom" = "Tùy chỉnh"
+"tools.ssh_session" = "Phiên SSH…"
+"tools.advanced.ssh_key" = "Khóa công khai SSH…"
 
 [title]
 "command_palette" = "Bảng lệnh"
@@ -302,7 +304,7 @@
 "tips_dialog.title" = "Mẹo trong ngày"
 "ext_install.cannot_install" = "Không cài được {name}"
 "control_panel.title" = "Bảng điều khiển"
-"control_panel.ssh_key" = "Khóa SSH"
+"dlg.ssh_key" = "Khóa SSH"
 "xefmctl.ask.reading" = "Cho phép đọc?"
 "xefmctl.ask.fetch" = "Cho phép tải về?"
 "xefmctl.ask.action" = "Cho phép {name}?"
@@ -310,6 +312,7 @@
 "xefmctl.ask.session" = "Cho phép phiên terminal?"
 "xefmctl.ask.end_session" = "Kết thúc phiên?"
 "xefmctl.confirm" = "Xác nhận"
+"dlg.ssh_session" = "Phiên SSH"
 
 [action]
 "common.quit" = "Thoát XeFM, hoặc đóng trình xem đang mở"
@@ -685,8 +688,8 @@
 "help.choose_screens" = "Màn hình hiển thị tệp, trên thiết bị hai màn hình (trình đơn Xem)"
 "help.help" = "Hiện trợ giúp này"
 "help.quit" = "Thoát XeFM"
-"common.control_panel_prev_page" = "Hiện trang trước của bảng điều khiển"
-"common.control_panel_next_page" = "Hiện trang sau của bảng điều khiển"
+"filer.ssh_session" = "Mở phiên SSH tới một máy chủ trong ~/.ssh/config"
+"filer.show_ssh_key" = "Hiển thị khóa công khai SSH (tạo trước nếu chưa có) và sao chép vào bảng nhớ tạm"
 
 [label]
 "help.version" = "Phiên bản {version}"
@@ -1177,18 +1180,11 @@
 "log.files_label" = "{count} tệp"
 "op.verb.trash_recycle_bin" = "Thùng rác"
 "ext_install.nothing" = "(không có)"
-"control_panel.no_jobs" = "Không có tác vụ nền"
-"control_panel.page.controls" = "Điều khiển"
-"control_panel.page.activity" = "Hoạt động"
+"activity.no_jobs" = "Không có tác vụ nền"
+"screens.activity_tab" = "Hoạt động"
 "notify.task.done" = "Xong"
 "notify.task.failed" = "Thất bại"
 "notify.task.cancelled" = "Đã hủy"
-"control_panel.page.keyboard" = "Bàn phím"
-"control_panel.page.composer" = "Soạn"
-"control_panel.page.hosts" = "Máy chủ"
-"control_panel.page.approval" = "Phê duyệt"
-"control_panel.no_hosts" = "Không có máy chủ trong ~/.ssh/config"
-"control_panel.no_approvals" = "Không có gì đang chờ trả lời"
 "control_panel.more_approvals" = "còn {count} đang chờ"
 "xefmctl.asker.agent" = "Tác tử AI"
 "xefmctl.asker.shell" = "Một shell"
@@ -1666,7 +1662,7 @@
 "ext_list.none" = "Không có gói tiện ích mở rộng trong {path}"
 "ext_list.check_updates" = "{item} ({menu}) tìm phiên bản mới hơn."
 "ext_list.manage" = "Quản lý chúng từ shell bằng `xefm ext list | install | uninstall | enable | disable | outdated | upgrade`."
-"control_panel.ssh_key" = "Khóa công khai đã được chép vào bảng nhớ tạm. Hãy thêm nó vào ~/.ssh/authorized_keys trên máy chủ:\n\n`{key}`\n\n({path})"
+"dlg.ssh_key" = "Khóa công khai đã được chép vào bảng nhớ tạm. Hãy thêm nó vào ~/.ssh/authorized_keys trên máy chủ:\n\n`{key}`\n\n({path})"
 "xefmctl.ask.read_folder" = "{asker} muốn đọc {path}.\n\nCho phép đọc các tệp trong {folder} và bên dưới trong suốt phần còn lại của phiên?"
 "xefmctl.ask.read_remote" = "{asker} muốn đọc từ {place}.\n\nCho phép đọc các vị trí ngoài ổ đĩa của máy này (máy chủ, lưu trữ đám mây, tệp nén) trong suốt phần còn lại của phiên?"
 "xefmctl.ask.fetch" = "{asker} muốn chép {src} sang {dest}."
@@ -1683,6 +1679,7 @@
 "xefmctl.ask.session_shell" = "{asker} muốn mở một shell trong phiên terminal mới."
 "xefmctl.ask.session_shell_in" = "{asker} muốn mở một shell trong phiên terminal mới.\n\ntại {cwd}"
 "xefmctl.ask.end_session" = "{asker} muốn kết thúc phiên terminal {name}."
+"log.ssh_session.no_hosts" = "Không có máy chủ trong ~/.ssh/config"
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "Cập nhật"
@@ -1755,14 +1752,7 @@
 "control_panel.commands" = "Lệnh"
 "control_panel.more" = "Thêm"
 "control_panel.less" = "▼"
-"control_panel.ok" = "OK"
-"control_panel.send" = "Gửi"
-"control_panel.tmux_new" = "tmux Mới"
-"control_panel.tmux_prev" = "◀ Cửa sổ"
-"control_panel.tmux_next" = "Cửa sổ ▶"
-"control_panel.tmux_split" = "Chia"
-"control_panel.tmux_detach" = "Tách"
-"control_panel.ssh_key" = "Khóa SSH"
+"dlg.ssh_key.ok" = "OK"
 
 [prompt]
 "dlg.agent_chat_close_request.message" = "{name} đang làm việc. Dừng và đóng phiên?"
