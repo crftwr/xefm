@@ -61,7 +61,11 @@ cover it) instead of the full keyboard, and the Composer's keys go to the main
 window like the Keyboard page's - the platform keyboard types there, not into
 the composer. `ime_on` is XeFM's own record: a keyboard dismissed by the
 platform (Back, Gboard's hide key) is not reported yet, so the row stays until
-**あ** is tapped or the field stops taking text.
+**あ** is tapped or the field stops taking text. Put away, `ime_closing` keeps
+the row drawn until the next RESIZE (the panel getting back the rows the
+keyboard covered) or `IME_CLOSE_WAIT`: drawn at once, the whole keyboard showed
+squeezed into the rows left for a moment. A pinned keyboard reports no rows, so
+there the wait runs out.
 
 A screen or a physical keyboard coming or going is a RESIZE from PuiKit:
 `render()` moves the window (`_relocate`: its platform options updated) when `single_touch_screen()` changed or, on a

@@ -337,6 +337,7 @@ def _keyboard_values(view):
 
 
 def test_the_platform_keyboard_puts_ours_away_but_for_one_row(app, monkeypatch):
+    from puikit import Event, EventType
     panel = _opened(app)
     shown = []
     monkeypatch.setattr(app.backend, "set_soft_keyboard", shown.append, raising=False)
@@ -354,7 +355,26 @@ def test_the_platform_keyboard_puts_ours_away_but_for_one_row(app, monkeypatch):
     assert sent[-1].key == "escape"
     _tap_key(panel, "")                          # and back
     panel.render()
-    assert shown == [True, False] and "a" in _keyboard_values(panel.view)
+    assert shown == [True, False]
+    # Not the whole keyboard squeezed into the rows the platform's covered:
+    # the row stays until the window has them back.
+    assert "a" not in _keyboard_values(panel.view)
+    panel._on_event(Event(type=EventType.RESIZE))
+    assert "a" in _keyboard_values(panel.view)
+
+
+def test_the_row_outlasts_the_platform_keyboard_only_so_long(app, monkeypatch):
+    panel = _opened(app)
+    later = []
+    monkeypatch.setattr(app.panel, "call_later", lambda delay, fn: later.append(fn) or (lambda: None))
+    monkeypatch.setattr(app.backend, "set_soft_keyboard", lambda visible: None, raising=False)
+    panel.view.page = control_panel.KEYBOARD_PAGE
+    panel.toggle_ime()
+    panel.toggle_ime()
+    panel.render()
+    assert "a" not in _keyboard_values(panel.view)
+    later[-1]()                                  # no RESIZE came (one screen)
+    assert "a" in _keyboard_values(panel.view)
 
 
 def test_with_the_platform_keyboard_the_composer_types_into_the_terminal(app, monkeypatch):

@@ -20,7 +20,7 @@ import java.util.concurrent.atomic.AtomicInteger
  * activity of its own (its own task, out of Recents). Not focusable unless
  * asked: keys and the gamepad stay with the panes, as with a Presentation.
  */
-class SurfaceActivity : Activity() {
+open class SurfaceActivity : Activity() {
     companion object {
         private val next = AtomicInteger()
         private val pending = ConcurrentHashMap<String, (SurfaceActivity) -> View>()
@@ -44,15 +44,16 @@ class SurfaceActivity : Activity() {
         /** Open `content(activity)` on `display`; returns a closer. */
         fun open(from: Activity, display: Display, focusable: Boolean,
                  onShown: (() -> Unit)? = null,
+                 cls: Class<out SurfaceActivity> = SurfaceActivity::class.java,
                  content: (SurfaceActivity) -> View): () -> Unit {
             val key = "s${next.incrementAndGet()}"
             pending[key] = content
             onShown?.let { shown[key] = it }
             val options = ActivityOptions.makeBasic().setLaunchDisplayId(display.displayId)
-            from.startActivity(Intent(from, SurfaceActivity::class.java)
+            from.startActivity(Intent(from, cls)
                 .putExtra("key", key).putExtra("focusable", focusable)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK
-                    or Intent.FLAG_ACTIVITY_NO_ANIMATION),
+                    or (if (cls == SurfaceActivity::class.java) Intent.FLAG_ACTIVITY_NO_ANIMATION else 0)),
                 options.toBundle())
             return {
                 pending.remove(key)
@@ -102,3 +103,11 @@ class SurfaceActivity : Activity() {
         super.onDestroy()
     }
 }
+
+/**
+ * The window that hosts the platform keyboard on the control panel's screen
+ * (MainActivity.setSoftKeyboard). Transparent, with no starting window and no
+ * animation (the ImeHost theme): it comes up over the panel, and a white
+ * preview or a dark background there flashed before the panel moved in.
+ */
+class ImeHostActivity : SurfaceActivity()

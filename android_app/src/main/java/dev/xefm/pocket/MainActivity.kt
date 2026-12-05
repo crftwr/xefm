@@ -378,34 +378,98 @@ class MainActivity : Activity() {
             return
         }
         val wasFocusable = view.isFocusable
-        (view.parent as? android.view.ViewGroup)?.removeView(view)
-        panel.hide()
-        view.typingTo = main.deliver
-        view.isFocusable = true
-        view.isFocusableInTouchMode = true
         val frame = android.widget.FrameLayout(createDisplayContext(panel.display))
-        frame.addView(view, android.widget.FrameLayout.LayoutParams(
-            android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT))
         frame.setOnApplyWindowInsetsListener { _, insets ->
             val ime = insets.getInsets(android.view.WindowInsets.Type.ime()).bottom
-            val lp = view.layoutParams as android.widget.FrameLayout.LayoutParams
-            if (lp.bottomMargin != ime) { lp.bottomMargin = ime; view.layoutParams = lp }
+            (view.layoutParams as? android.widget.FrameLayout.LayoutParams)?.let { lp ->
+                if (view.parent === frame && lp.bottomMargin != ime) { lp.bottomMargin = ime; view.layoutParams = lp }
+            }
             insets
         }
-        val close = SurfaceActivity.open(this, panel.display, focusable = true) {
-            view.setSoftKeyboard(true)
-            frame
-        }
+        var moved = false
+        var closed = false
+        var close: (() -> Unit)? = null
         imeHostClose = {
-            view.setSoftKeyboard(false)
-            view.typingTo = null
-            frame.removeView(view)
-            close()
-            view.isFocusable = wasFocusable
-            view.isFocusableInTouchMode = wasFocusable
-            panel.setContentView(view)
-            panel.show()
+            closed = true
+            if (moved) {
+                view.setSoftKeyboard(false)
+                view.typingTo = null
+                view.snapshot { bmp ->
+                    // The keyboard's window keeps a picture of the panel
+                    // until the Presentation has drawn it again.
+                    val hand = {
+                        frame.removeView(view)
+                        view.isFocusable = wasFocusable
+                        view.isFocusableInTouchMode = wasFocusable
+                        panel.setContentView(view)
+                        panel.show()
+                        frame.postDelayed({ close?.invoke() }, HANDOVER_MS)
+                        Unit
+                    }
+                    if (bmp == null) hand()
+                    else {
+                        frame.addView(still(frame.context, bmp))
+                        // The view goes once the picture is on screen.
+                        afterFrame(frame, hand)
+                    }
+                }
+            } else {
+                close?.invoke()
+            }
         }
+        // The new window is transparent (ImeHostActivity): the panel shows
+        // through it until the view moves in, and then the Presentation keeps
+        // a picture of the panel until the view has drawn in its new window -
+        // a SurfaceView gets a new surface there, blank meanwhile. Hidden at
+        // once, the screen showed what lay under both for a moment, a flash.
+        close = SurfaceActivity.open(this, panel.display, focusable = true, cls = ImeHostActivity::class.java,
+            onShown = {
+                if (!closed && !moved) {
+                    moved = true
+                    view.snapshot { bmp ->
+                        if (closed) return@snapshot
+                        val hand = {
+                            view.typingTo = main.deliver
+                            view.isFocusable = true
+                            view.isFocusableInTouchMode = true
+                            (view.parent as? android.view.ViewGroup)?.removeView(view)
+                            frame.addView(view, android.widget.FrameLayout.LayoutParams(
+                                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                                android.view.ViewGroup.LayoutParams.MATCH_PARENT))
+                            view.setSoftKeyboard(true)
+                            frame.postDelayed({ if (!closed) panel.hide() }, HANDOVER_MS)
+                            Unit
+                        }
+                        val host = view.parent as? android.view.ViewGroup
+                        if (bmp == null || host == null) hand()
+                        else {
+                            // The picture goes over the view, and the view
+                            // leaves once it is on screen.
+                            host.addView(still(panel.context, bmp))
+                            afterFrame(host) { if (!closed) hand() }
+                        }
+                    }
+                }
+            }) { frame }
+    }
+
+    /** `then` once the frame `view`'s window draws next is on screen. */
+    private fun afterFrame(view: android.view.View, then: () -> Unit) {
+        var done = false
+        val once = { if (!done) { done = true; then() } }
+        view.viewTreeObserver.registerFrameCommitCallback { view.post(once) }
+        view.invalidate()
+        view.postDelayed(once, 100)   // no frame drawn after all
+    }
+
+    /** A picture of the panel, drawn as it was: it stands in for the view
+     *  in the window it is leaving. */
+    private fun still(ctx: android.content.Context, bmp: android.graphics.Bitmap) = android.widget.ImageView(ctx).apply {
+        bmp.density = android.graphics.Bitmap.DENSITY_NONE   // pixel for pixel
+        setImageBitmap(bmp)
+        scaleType = android.widget.ImageView.ScaleType.MATRIX
+        layoutParams = android.widget.FrameLayout.LayoutParams(
+            android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
     }
 
     private fun takeFocusBack() {
@@ -603,5 +667,10 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
-    companion object { const val TAG = "PocketMain" }
+    companion object {
+        const val TAG = "PocketMain"
+        /** How long (ms) the window the panel left keeps its picture: long
+         *  enough for the view to have drawn in the other. */
+        const val HANDOVER_MS = 300L
+    }
 }

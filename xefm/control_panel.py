@@ -189,6 +189,9 @@ _IME_ROWS: tuple[tuple[tuple[str, str, str, float], ...], ...] = (
 )
 #: The height (units) of that row's keys, at most.
 IME_ROW_HEIGHT = 2.6
+#: How long (seconds) the row outlasts the platform keyboard at most, waiting
+#: for the window to get back the rows that keyboard covered.
+IME_CLOSE_WAIT = 0.3
 
 #: What Shift makes of a non-letter key (a US layout, as the config's key
 #: names assume).
@@ -308,6 +311,11 @@ class ControlPanel:
         self._reopen_pending = False
         #: The platform's own keyboard asked for (the keyboard's IME key).
         self.ime_on = False
+        #: Put away, and the window not yet given back the rows it covered:
+        #: the one row is drawn meanwhile, not the whole keyboard squeezed
+        #: into them. Cleared by the next RESIZE, or IME_CLOSE_WAIT.
+        self.ime_closing = False
+        self._ime_close_cancel: Any = None
         #: Whether the main window's focus took typed text at the last look:
         #: the keyboard comes up when that starts, not while it lasts.
         self._was_wanting = False
@@ -614,7 +622,24 @@ class ControlPanel:
         if show is None:
             return
         self.ime_on = not self.ime_on
+        self._end_ime_closing()
+        if not self.ime_on:
+            self.ime_closing = True
+            self._ime_close_cancel = self.app.panel.call_later(IME_CLOSE_WAIT, self._ime_closed)
         show(self.ime_on)
+
+    def _end_ime_closing(self) -> None:
+        if self._ime_close_cancel is not None:
+            self._ime_close_cancel()
+            self._ime_close_cancel = None
+        self.ime_closing = False
+
+    def _ime_closed(self) -> None:
+        """The wait for the rows ran out (one screen: none to give back)."""
+        self._ime_close_cancel = None
+        if self.ime_closing:
+            self.ime_closing = False
+            self.render()
 
     def hosts(self) -> list[str]:
         """Hosts from ``~/.ssh/config``, as written there."""
@@ -688,6 +713,7 @@ class ControlPanel:
 
     def _on_event(self, event) -> None:
         if event.type is EventType.RESIZE:
+            self._end_ime_closing()
             self._fit()
         self.panel.dispatch_event(event)
         self.render()
@@ -784,7 +810,7 @@ class _ControlPanelView(Widget):
             top = self._draw_pane_info(ctx, w, top)
         if page_id in BUTTON_PAGES:
             self._draw_buttons(ctx, self._rows(page_id), w, top, bottom)
-        elif page_id in TYPING_PAGES and self.owner.ime_on:
+        elif page_id in TYPING_PAGES and (self.owner.ime_on or self.owner.ime_closing):
             # The platform's keyboard types into the main window, the
             # Composer's page included: the field shown is the one it fills.
             text = self._field_text()
