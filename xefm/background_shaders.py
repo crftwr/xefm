@@ -4099,9 +4099,12 @@ def _with_points(source: str, dialect: str) -> str:
 
 
 SHADER_KINDS: dict[str, dict] = {
+    # The wave keeps its scale: its sparkles are tuned at one render pixel per
+    # point, and the GPU budget's softening (PuiKit's adaptive scale) made every
+    # dot a larger, dimmer blob - grain instead of glitter.
     "wave": {"source": WAVE_MSL, "source_hlsl": WAVE_HLSL, "source_glsl": WAVE_GLSL,
              "resolution_scale": 0.5, "idle": "fade",
-             "pixel_density": 1.0},
+             "pixel_density": 1.0, "adaptive_scale": False},
     # Rain renders at full resolution: it is thin bright lines, and at half scale the
     # upscale makes them crawl and shimmer. It can afford to — a pixel tests three
     # columns and most exit before touching a drop.
