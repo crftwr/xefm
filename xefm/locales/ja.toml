@@ -1758,12 +1758,7 @@
 "similar.scan" = "走査"
 "similar.scan_both" = "両方のペインを走査"
 "similar.scan_this" = "このペインを走査"
-"control_panel.copy" = "コピー"
-"control_panel.move" = "移動"
-"control_panel.terminal" = "ターミナル"
-"control_panel.commands" = "コマンド"
-"control_panel.more" = "その他"
-"control_panel.less" = "▼"
+"control_panel.keyboard" = "キーボード"
 "dlg.ssh_key.ok" = "OK"
 
 [prompt]

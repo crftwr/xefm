@@ -1738,12 +1738,7 @@
 "similar.scan" = "Durchsuchen"
 "similar.scan_both" = "Beide Bereiche durchsuchen"
 "similar.scan_this" = "Diesen Bereich durchsuchen"
-"control_panel.copy" = "Kopieren"
-"control_panel.move" = "Verschieben"
-"control_panel.terminal" = "Terminal"
-"control_panel.commands" = "Befehle"
-"control_panel.more" = "Mehr"
-"control_panel.less" = "▼"
+"control_panel.keyboard" = "Tastatur"
 "dlg.ssh_key.ok" = "OK"
 
 [prompt]

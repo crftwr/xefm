@@ -1759,12 +1759,7 @@
 "similar.scan" = "Scan"
 "similar.scan_both" = "Scan Both Panes"
 "similar.scan_this" = "Scan This Pane"
-"control_panel.copy" = "Copy"
-"control_panel.move" = "Move"
-"control_panel.terminal" = "Terminal"
-"control_panel.commands" = "Commands"
-"control_panel.more" = "More"
-"control_panel.less" = "▼"
+"control_panel.keyboard" = "Keyboard"
 "dlg.ssh_key.ok" = "OK"
 
 [prompt]

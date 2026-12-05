@@ -1738,12 +1738,7 @@
 "similar.scan" = "Сканировать"
 "similar.scan_both" = "Сканировать обе панели"
 "similar.scan_this" = "Сканировать эту панель"
-"control_panel.copy" = "Копировать"
-"control_panel.move" = "Переместить"
-"control_panel.terminal" = "Терминал"
-"control_panel.commands" = "Команды"
-"control_panel.more" = "Ещё"
-"control_panel.less" = "▼"
+"control_panel.keyboard" = "Клавиатура"
 "dlg.ssh_key.ok" = "ОК"
 
 [prompt]

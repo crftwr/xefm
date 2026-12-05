@@ -1738,12 +1738,7 @@
 "similar.scan" = "Pindai"
 "similar.scan_both" = "Pindai kedua panel"
 "similar.scan_this" = "Pindai panel ini"
-"control_panel.copy" = "Salin"
-"control_panel.move" = "Pindahkan"
-"control_panel.terminal" = "Terminal"
-"control_panel.commands" = "Perintah"
-"control_panel.more" = "Lainnya"
-"control_panel.less" = "▼"
+"control_panel.keyboard" = "Papan ketik"
 "dlg.ssh_key.ok" = "OK"
 
 [prompt]

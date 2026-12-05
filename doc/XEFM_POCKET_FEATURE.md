@@ -36,10 +36,12 @@ panel on the flat half, as on a dual-screen handheld.
 
 ## One screen
 
-On a phone or a tablet the control panel sits under the panes, folded to one
-row of the buttons used most. **More** opens it up; it opens up by itself
-for typing and folds back after. With a physical keyboard attached it steps
-out of the way.
+On a phone or a tablet the screen is laid out as any app is: the menu bar and
+the tabs at the top, the panes under them. The keyboard button at the right
+end of the menu bar shows the control panel's keyboard under the panes and
+puts it away; it also comes up by itself for typing and goes away after. With
+a physical keyboard attached it steps out of the way. See
+[Control Panel](CONTROL_PANEL_FEATURE.md#one-screen-the-keyboard).
 
 ## The gamepad
 

@@ -1738,12 +1738,7 @@
 "similar.scan" = "Analyser"
 "similar.scan_both" = "Analyser les deux panneaux"
 "similar.scan_this" = "Analyser ce panneau"
-"control_panel.copy" = "Copier"
-"control_panel.move" = "Déplacer"
-"control_panel.terminal" = "Terminal"
-"control_panel.commands" = "Commandes"
-"control_panel.more" = "Plus"
-"control_panel.less" = "▼"
+"control_panel.keyboard" = "Clavier"
 "dlg.ssh_key.ok" = "OK"
 
 [prompt]

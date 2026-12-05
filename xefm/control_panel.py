@@ -7,6 +7,12 @@ finger or a gamepad needs. It is an ordinary PuiKit secondary window
 it on the other screen, on a single screen it docks it under the panes, and on
 the desktop it is a window of its own.
 
+On a single touch screen the screen is the panes' and the controls' both, so
+it is laid out as any app's: the menu bar and the window's tabs stay at the
+top of the main window, and the docked window is the keyboard alone, out of
+sight until the keyboard button at the menu bar's right end
+(:class:`KeyboardButton`) or a text field asks for it.
+
 Whether it opens is ``CONTROL_PANEL``: ``'auto'`` opens it where the backend
 has both touch input and secondary windows - a capability test, not a platform
 one - and ``True`` / ``False`` force it.
@@ -28,8 +34,9 @@ from typing import TYPE_CHECKING, Any, NamedTuple
 from puikit import EventType, Panel, Style, TextAttribute, WindowStyle
 from puikit.font import Font, FontWeight
 from puikit.widgets import Widget
+from puikit.widgets.base import CONTROL_HEIGHT
 
-from xefm.i18n import core as _tr, ids as _ids
+from xefm.i18n import core as _tr
 from xefm.log_manager import getLogger
 
 if TYPE_CHECKING:
@@ -37,23 +44,19 @@ if TYPE_CHECKING:
 
 logger = getLogger("CtrlPanel")
 
-#: Height asked for the window, in base units. Where the window docks under
-#: the panes this is what it takes from them; on a screen of its own the
-#: backend gives it the whole screen.
+#: Height asked for the window, in base units, on a screen of its own (the
+#: backend gives it the whole screen) and on the desktop.
 WINDOW_HEIGHT = 13
 WINDOW_WIDTH = 60
 
-#: On a single touch screen the panel docks under the panes and is this tall
-#: until opened up (``More``, or typing): one row of the buttons
-#: used most, so the panes lose no more than the menu bar and the log gave
-#: back.
-COMPACT_HEIGHT = 3
-COMPACT_BUTTONS = (
-    (_ids.button("control_panel.copy"), "copy_files"),
-    (_ids.button("control_panel.move"), "move_files"),
-    (_ids.button("control_panel.terminal"), "subshell"),
-    (_ids.button("control_panel.commands"), "command_palette"),
-)
+#: On a single touch screen the window is the keyboard alone, docked under the
+#: panes and this tall while it is shown; put away, it takes nothing.
+KEYBOARD_HEIGHT = 10
+#: The keyboard button's width at the menu bar's right end, in base units.
+KEYBOARD_BUTTON_WIDTH = 5.0
+#: The main window's menu bar on one touch screen, in base units: half again
+#: a control's height, for a finger.
+TOUCH_MENU_HEIGHT = 1.5 * CONTROL_HEIGHT
 
 #: Corner radii (device-independent pixels): a big button, a keyboard key, and
 #: the smaller faces - tabs, the text field, a held row.
@@ -114,7 +117,7 @@ def layout(h: float) -> Layout:
 
 def single_touch_screen(backend: Any) -> bool:
     """A touch device with one screen: the panel shares it with the panes and
-    folds down. Two screens give it one of its own; the desktop (no touch)
+    is the keyboard alone. Two screens give it one of its own; the desktop (no touch)
     gives it a window, so neither folds."""
     caps = getattr(backend, "capabilities", None)
     if caps is None or not caps.supports("touch"):
@@ -195,9 +198,8 @@ _SHIFTED = {"1": "!", "2": "@", "3": "#", "4": "$", "5": "%", "6": "^", "7": "&"
 #: Apache-2.0, fetched by tools/fetch_control_panel_icons.py), by what the
 #: button runs - an action, or one of the panel's own kinds.
 ICONS = {
-    "copy_files": "content_copy", "move_files": "drive_file_move",
-    "subshell": "terminal", "command_palette": "apps",
-    None: "expand_less",   # the folded panel's More
+    # The keyboard button: shown, and put away.
+    ("keyboard", False): "keyboard", ("keyboard", True): "keyboard_hide",
     # The menu bar's menus, by their [menu] ID (the menu row).
     ("menu", "file"): "folder_open", ("menu", "edit"): "edit",
     ("menu", "go"): "explore", ("menu", "select"): "check_box",
@@ -233,6 +235,16 @@ def tinted_icon(name: str, color: tuple) -> Any:
     return raster
 
 
+def menu_icon(menu_id: str) -> Any:
+    """A menu bar entry's icon (``MenuItem.icon``) for the menu ``menu_id``
+    (its ``[menu]`` ID): a callable tinting it to the label's color, or None
+    when ICONS has none."""
+    name = ICONS.get(("menu", menu_id))
+    if name is None:
+        return None
+    return lambda color: tinted_icon(name, color)
+
+
 def wanted(config: Any, capabilities: Any) -> bool:
     """Whether the control panel should open for this config and backend."""
     setting = getattr(config, "CONTROL_PANEL", "auto")
@@ -251,12 +263,19 @@ class ControlPanel:
         self.view: _ControlPanelView | None = None
         #: One touch screen shared with the panes (see single_touch_screen).
         self.single = False
-        #: Opened up to full height; always so with a screen of its own.
+        #: Shown; always so with a screen of its own. On one screen the
+        #: keyboard, put away until the keyboard button or a text field asks.
         self.expanded = True
-        #: Opened up because the main window took typed text: folds back after.
+        #: Shown because the main window took typed text, or an agent asked a
+        #: question: put away again after.
         self._expanded_for_text = False
+        self._expanded_for_question = False
+        #: The keyboard button at the main window's menu bar (one screen).
+        self.keyboard_button = KeyboardButton(self)
         #: Out of the way while a physical keyboard is attached (one screen).
         self.hidden = False
+        #: A physical keyboard was attached at the last look.
+        self._keyboard_attached = False
         #: The screen on in the main window at the last look.
         self._last_screen: Any = None
         self._reopening = False
@@ -285,13 +304,13 @@ class ControlPanel:
         try:
             # It is driven by touch and never takes the keyboard: keys - and a
             # gamepad's buttons - stay with the panes.
-            # One screen: docked under the panes and folded.
+            # One screen: docked under the panes, the keyboard put away.
             self.single = single_touch_screen(backend)
             self._screens_seen = touch_screens(backend)
             self.expanded = not self.single
             self.hidden = False
             self.window = backend.create_window(WINDOW_WIDTH,
-                                                COMPACT_HEIGHT if self.single else WINDOW_HEIGHT,
+                                                KEYBOARD_HEIGHT if self.single else WINDOW_HEIGHT,
                                                 title=_tr.title("control_panel.title"),
                                                 style=WindowStyle(activates=False))
         except Exception as e:  # CapabilityNotSupported, or a platform refusal
@@ -301,6 +320,8 @@ class ControlPanel:
         if self.view is None:
             self.view = _ControlPanelView(self)
         self.panel.add(self.view, x=0, y=0, w=1, h=1)
+        if self.single:
+            self._resize(0)
         self._fit()
         self.window.on_event = self._on_event
         self.window.on_close = self._on_close
@@ -314,12 +335,22 @@ class ControlPanel:
                 self.render()
 
             self.app.panel.render = render_both
-            # The menu bar's and the window's tabs' place is here now, and the
-            # log goes on the Activity screen (LOG_PLACEMENT 'auto').
-            self.app.move_chrome_to_control_panel(True)
+            # The menu bar's and the window's tabs' place is here now - on one
+            # screen they stay at the top, the keyboard button beside the bar -
+            # and the log goes on the Activity screen (LOG_PLACEMENT 'auto').
+            self._place_chrome()
             logger.info("Control panel opened")
+        else:
+            self._place_chrome()
         self.render()
         return True
+
+    def _place_chrome(self) -> None:
+        """The menu bar and the window's tabs: here with a screen of our own,
+        at the top of the main window on one screen (the keyboard button at
+        the bar's right end)."""
+        self.app.move_chrome_to_control_panel(
+            True, keyboard_button=self.keyboard_button if self.single else None)
 
     def _relocate(self) -> None:
         """A screen came or went, or the panes moved to the other display
@@ -339,10 +370,12 @@ class ControlPanel:
             return
         self.single = single
         self.expanded = not single
+        self._expanded_for_text = self._expanded_for_question = False
         self.hidden = False
         self._screens_seen = touch_screens(backend)
         if single:
-            self._resize(COMPACT_HEIGHT)
+            self._resize(0)
+        self._place_chrome()
         self._fit()
         logger.info("Control panel moved: %s", "one screen" if single else "a screen of its own")
         self.render()
@@ -383,6 +416,7 @@ class ControlPanel:
         self._follow_hardware_keyboard()
         self._follow_screen()
         self._follow_text_input()
+        self._follow_questions()
         # The theme is the main window's: a switch replaces app.panel.theme, and
         # this window repaints with the main one (render_both), so it follows here.
         self.panel.theme = self.app.panel.theme
@@ -420,10 +454,11 @@ class ControlPanel:
         return [p for p in getattr(self.app, "pending_approvals", [])
                 if view is not None and p.get("view") is view]
 
-    # --- folding (one screen) ------------------------------------------------
+    # --- the keyboard shown or put away (one screen) ---------------------------
 
     @property
     def compact(self) -> bool:
+        """Put away (one screen): the window takes nothing from the panes."""
         return self.single and not self.expanded
 
     def _resize(self, units: float) -> None:
@@ -434,7 +469,7 @@ class ControlPanel:
         self.window.resize_to_px(width, units * base_h)
 
     def set_expanded(self, on: bool) -> None:
-        """Open the docked panel up to full height, or fold it to its row."""
+        """Show the docked keyboard, or put it away."""
         if not self.single or self.window is None:
             return
         if self.hidden:
@@ -442,29 +477,35 @@ class ControlPanel:
         elif self.expanded == on:
             return
         self.expanded = on
-        self._expanded_for_text = False
-        self._resize(WINDOW_HEIGHT if on else COMPACT_HEIGHT)
-        self.render()
+        self._expanded_for_text = self._expanded_for_question = False
+        self._resize(KEYBOARD_HEIGHT if on else 0)
+        self.app.panel.render()   # the button's face, then this window
+
+    def toggle_keyboard(self) -> None:
+        """The keyboard button: show the keyboard, or put it away."""
+        self.set_expanded(self.compact or self.hidden)
 
     def _follow_hardware_keyboard(self) -> None:
-        """One screen and a physical keyboard: the panel steps out of the way
-        (More or typing brings it back)."""
+        """One screen and a physical keyboard: the keyboard steps out of the
+        way (the keyboard button brings it back)."""
         if not self.single:
             return
         probe = getattr(self.app.backend, "hardware_keyboard", None)
         attached = bool(probe()) if probe is not None else False
-        if attached and not self.hidden and not self._expanded_for_text:
+        came, self._keyboard_attached = attached and not self._keyboard_attached, attached
+        if came and not self.hidden and not self._expanded_for_text \
+                and not self._expanded_for_question:
+            # When it comes: the button shows ours again over it.
             self.hidden = True
             self.expanded = False
             self._resize(0)
         elif not attached and self.hidden:
             self.hidden = False
-            self._resize(COMPACT_HEIGHT)
 
     def _follow_text_input(self) -> None:
         """While the main window's focus takes typed text (a rename field, a
-        search bar), a folded panel opens up to show the keyboard, and folds
-        back when that stops - unless a physical keyboard types it."""
+        search bar), a put-away keyboard comes up, and goes away again when
+        that stops - unless a physical keyboard types it."""
         leaf = self.app.panel.focused_leaf()
         wants = bool(getattr(leaf, "wants_text_input", False))
         was, self._was_wanting = self._was_wanting, wants
@@ -479,6 +520,19 @@ class ControlPanel:
                 self.set_expanded(False)
             if self.ime_on:
                 self.toggle_ime()   # the system keyboard goes with the field
+
+    def _follow_questions(self) -> None:
+        """An AI agent's question waiting on an answer comes up in the
+        keyboard's place, put away or not (one screen), and goes away again
+        once answered."""
+        if not self.single:
+            return
+        asking = bool(self.approvals())
+        if asking and (self.compact or self.hidden):
+            self.set_expanded(True)
+            self._expanded_for_question = True
+        elif not asking and self._expanded_for_question:
+            self.set_expanded(False)
 
     # --- what the buttons do -----------------------------------------------------
 
@@ -554,8 +608,8 @@ class ControlPanel:
         whole bar as one menu - the menus as its rows, each opening to the
         side - which a gamepad walks with the D-pad (the ``menu`` action).
         False when the panel is not there to hold it."""
-        if self.panel is None or self.window is None or self.window.closed:
-            return False
+        if self.panel is None or self.window is None or self.window.closed or self.single:
+            return False   # one screen: the bar is the main window's
         if self.menu_open:
             return True
         menus = self.menus()
@@ -566,9 +620,6 @@ class ControlPanel:
             menu = menus[index].submenu
         else:
             return False
-        if self.compact or self.hidden:
-            self.set_expanded(True)
-            self.render()   # the menu row, before the menu covers it
         if rect is None and index is not None:
             rect = self.view.menu_rect(index)
         self._menu_index = index
@@ -685,17 +736,21 @@ class _ControlPanelView(Widget):
         self._hits = []
         ctx.fill_rect(0, 0, w, h, Style(bg=_surface(theme)))
         if self.owner.compact or self.owner.hidden:
-            if h >= 1.5:
-                self._draw_compact(ctx, w, h)
             return
         rows = layout(h)
-        self._draw_sessions(ctx, w, rows)
-        top = rows.content_top
         bottom = rows.bottom
-        # The menus along the top, whatever is on screen: the menu bar is
-        # every screen's, its items' ``when`` saying what each can do there.
-        self._draw_menu_row(ctx, w, top, top + rows.menu_h)
-        top += rows.menu_h + max(0.4, h * 0.015)
+        if self.owner.single:
+            # One screen: the menu bar and the tabs are at the top of the
+            # main window; this is the keyboard alone, filling the window.
+            top = max(0.3, h * 0.03)
+            rows = rows._replace(keyboard_h=bottom - top)
+        else:
+            self._draw_sessions(ctx, w, rows)
+            top = rows.content_top
+            # The menus along the top, whatever is on screen: the menu bar is
+            # every screen's, its items' ``when`` saying what each can do there.
+            self._draw_menu_row(ctx, w, top, top + rows.menu_h)
+            top += rows.menu_h + max(0.4, h * 0.015)
         if self.owner.approvals():
             # An agent's question takes the keyboard's place until answered.
             self._draw_approval(ctx, w, top, bottom)
@@ -715,14 +770,6 @@ class _ControlPanelView(Widget):
             # when the rows above leave less.
             self._draw_keyboard(ctx, w, max(top, bottom - rows.keyboard_h), bottom)
 
-    def _draw_compact(self, ctx, w: float, h: float) -> None:
-        """The folded panel: the buttons used most and More, in one row."""
-        row = [*COMPACT_BUTTONS, (_ids.button("control_panel.more"), None)]
-        self._draw_buttons(ctx, (row,), w, 0.4, h - 0.4)
-        # More opens the panel up rather than running an action.
-        self._hits = [(*h_[:4], ("expand", None)) if h_[4] == ("action", None) else h_
-                      for h_ in self._hits]
-
     def _draw_sessions(self, ctx, w: float, rows: Layout) -> None:
         """The window's tabs (concept 5.3): the file manager and each session;
         a tap shows one on the main screen, + starts a shell."""
@@ -735,20 +782,6 @@ class _ControlPanelView(Widget):
         plus_w = 2.6
         row_h = rows.session_h
         ty = (row_h - 1) / 2
-        if self.owner.single:
-            # The fold button at the right end, after +.
-            fold_w = 3.0
-            label = _tr.button("control_panel.less")
-            rect = (w - fold_w, 0.0, fold_w, row_h)
-            if self._pressed == rect:
-                ctx.round_rect(w - fold_w + 0.15, 0.05, fold_w - 0.3, row_h - 0.1,
-                               Style(bg=_pressed_face(theme, _surface(theme))), radius=CHIP_RADIUS,
-                               hints={"fill": True})
-            style = Style(fg=theme.muted_text)
-            ctx.draw_text(w - fold_w + (fold_w - ctx.measure_text(label, style)) / 2, ty,
-                          label, style)
-            self._hits.append((*rect, ("collapse", None)))
-            w -= fold_w
         n = max(1, len(chips))
         chip_w = min(14.0, (w - plus_w) / n)
         for i, chip in enumerate(chips):
@@ -804,8 +837,8 @@ class _ControlPanelView(Widget):
             self._hits.append((x, top, bw, bh, ("menu", i)))
 
     def _draw_buttons(self, ctx, rows, w: float, top: float, bottom: float,
-                      kind: str = "action") -> None:
-        """Rows of (label ID or text, value) as buttons; a tap is (kind, value)."""
+                      kind: str) -> None:
+        """Rows of (label, value) as buttons; a tap is (kind, value)."""
         if not rows:
             return
         theme = ctx.theme
@@ -816,15 +849,14 @@ class _ControlPanelView(Widget):
             cols = len(row)
             bw = (w - gap * (cols + 1)) / cols
             y = top + r * (row_h + gap)
-            faces = [(_tr.button(label_id) if kind == "action" or label_id.startswith("control_panel.")
-                      else label_id, self._icon(kind, value, theme.button_text))
-                     for label_id, value in row]
+            faces = [(label, self._icon(kind, value, theme.button_text))
+                     for label, value in row]
             # A row whose labels do not all fit beside their icons (a phone
             # held upright) shows icons alone - all of them, so the row reads
             # as one kind of button rather than one label among pictures.
             bare = any(icon is not None and not self._fits_beside(ctx, bw, row_h, label, style)
                        for label, icon in faces)
-            for c, ((label_id, value), (label, icon)) in enumerate(zip(row, faces)):
+            for c, ((_label, value), (label, icon)) in enumerate(zip(row, faces)):
                 x = gap + c * (bw + gap)
                 bg = theme.button_bg
                 if self._pressed == (x, y, bw, row_h):
@@ -835,15 +867,12 @@ class _ControlPanelView(Widget):
                 self._hits.append((x, y, bw, row_h, (kind, value)))
 
     def _icon(self, kind: str, value: Any, color: tuple) -> Any:
-        """The icon of a button running ``value`` (an action) or of one of the
-        panel's own kinds; None where the backend draws no images."""
+        """The icon of a button of ``kind`` (a menu's, by its ID), from ICONS;
+        None where the backend draws no images, or ICONS has none."""
         caps = getattr(self.owner.app.backend, "capabilities", None)
         if caps is None or not caps.supports("images"):
             return None
-        if kind == "action":
-            name = ICONS.get(value)
-        else:
-            name = ICONS.get((kind, value if kind == "menu" else None))
+        name = ICONS.get((kind, value if kind == "menu" else None))
         return tinted_icon(name, color) if name else None
 
     def _icon_aspect(self) -> float:
@@ -897,7 +926,10 @@ class _ControlPanelView(Widget):
     def _field_text(self) -> tuple[str, int] | None:
         """What the focused text field in the main window holds, and where its
         cursor is - shown over the keyboard (input mode, concept section 7).
-        None for a terminal, whose line is on the main screen."""
+        None for a terminal, whose line is on the main screen, and on one
+        screen, where the field itself is in sight above the keyboard."""
+        if self.owner.single:
+            return None
         leaf = self.owner.app.panel.focused_leaf()
         text = getattr(leaf, "text", None)
         if not isinstance(text, str) or getattr(leaf, "palette_context", None):
@@ -1112,25 +1144,73 @@ class _ControlPanelView(Widget):
     def _activate(self, what) -> None:
         kind, value = what
         owner = self.owner
-        if kind == "expand":
-            owner.set_expanded(True)
-        elif kind == "collapse":
-            owner.set_expanded(False)
-        elif kind == "screen":
+        if kind == "screen":
             owner.show_screen(value)
         elif kind == "new_session":
             owner.run("new_shell")
         elif kind == "menu":
             rect = next((h[:4] for h in self._hits if h[4] == what), None)
             owner.open_menu(value, rect)
-        elif kind == "action":
-            owner.run(value)
         elif kind == "approve":
             target, label = value
             for pending in owner.approvals():
                 if id(pending) == target:
                     owner.answer(pending, label)
                     break
+
+
+class KeyboardButton(Widget):
+    """The keyboard button at the right end of the main window's menu bar, on
+    a single touch screen: a tap shows the docked keyboard or puts it away.
+    Its icon says which a tap does; without images, its label."""
+
+    def __init__(self, owner: ControlPanel):
+        self.owner = owner
+        self._pressed = False
+
+    def draw(self, ctx) -> None:
+        theme = ctx.theme
+        w, h = ctx.size_units
+        # The menu bar's own fill: the button reads as part of the bar.
+        ctx.fill_rect(0, 0, w, h, Style(bg=theme.popup_bg))
+        shown = not (self.owner.compact or self.owner.hidden)
+        bg = theme.popup_bg
+        if self._pressed or shown:
+            bg = theme.selection_bg if self._pressed else theme.button_secondary_bg
+            ctx.round_rect(0.3, 0.1, w - 0.6, h - 0.2, Style(bg=bg), radius=CHIP_RADIUS,
+                           hints={"fill": True})
+        # Inked as the bar's labels are, against what is under it.
+        fg = ctx.ink(theme.text, on=bg)
+        icon = None
+        caps = getattr(self.owner.app.backend, "capabilities", None)
+        if caps is not None and caps.supports("images"):
+            icon = tinted_icon(ICONS[("keyboard", shown)], fg)
+        if icon is not None:
+            base_w, base_h = self.owner.app.backend.base_pixel_size
+            size = min(h - 0.4, 1.4)
+            width = size * (base_h / base_w if base_w else 1.0)
+            ctx.draw_image((w - width) / 2, (h - size) / 2, icon,
+                           hints={"w": width, "h": size, "fit": "contain",
+                                  "alt": _tr.button("control_panel.keyboard")})
+            return
+        style = Style(fg=fg)
+        label = _elide_end(ctx, _tr.button("control_panel.keyboard"), w - 0.4, style)
+        ctx.draw_text(max(0.0, (w - ctx.measure_text(label, style)) / 2), (h - 1) / 2, label, style)
+
+    def handle_event(self, event) -> bool:
+        """Pressed while the finger is on it; toggles on the release."""
+        t = event.type
+        if t is EventType.MOUSE_DOWN:
+            self._pressed = True
+            return True
+        if t is EventType.MOUSE_UP:
+            self._pressed = False
+            return True
+        if t is EventType.MOUSE_CLICK:
+            self._pressed = False
+            self.owner.toggle_keyboard()
+            return True
+        return False
 
 
 def _glyph(value: str, shift: bool) -> str:

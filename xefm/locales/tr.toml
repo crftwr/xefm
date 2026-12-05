@@ -1738,12 +1738,7 @@
 "similar.scan" = "Tara"
 "similar.scan_both" = "İki bölmeyi de tara"
 "similar.scan_this" = "Bu bölmeyi tara"
-"control_panel.copy" = "Kopyala"
-"control_panel.move" = "Taşı"
-"control_panel.terminal" = "Terminal"
-"control_panel.commands" = "Komutlar"
-"control_panel.more" = "Daha fazla"
-"control_panel.less" = "▼"
+"control_panel.keyboard" = "Klavye"
 "dlg.ssh_key.ok" = "OK"
 
 [prompt]

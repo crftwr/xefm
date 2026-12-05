@@ -21,8 +21,8 @@ CATEGORIES = ("action", "alert", "av", "communication", "content", "device", "ed
 
 #: The icons the control panel draws (xefm/control_panel.py ICONS).
 ICONS = (
-    "content_copy", "drive_file_move", "terminal", "apps", "expand_less",
     "folder_open", "edit", "explore", "check_box", "visibility", "build", "help_outline",
+    "keyboard", "keyboard_hide",
 )
 
 

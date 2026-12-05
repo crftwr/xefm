@@ -1738,12 +1738,7 @@
 "similar.scan" = "Quét"
 "similar.scan_both" = "Quét cả hai ngăn"
 "similar.scan_this" = "Quét ngăn này"
-"control_panel.copy" = "Sao chép"
-"control_panel.move" = "Di chuyển"
-"control_panel.terminal" = "Terminal"
-"control_panel.commands" = "Lệnh"
-"control_panel.more" = "Thêm"
-"control_panel.less" = "▼"
+"control_panel.keyboard" = "Bàn phím"
 "dlg.ssh_key.ok" = "OK"
 
 [prompt]

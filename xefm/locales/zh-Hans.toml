@@ -1738,12 +1738,7 @@
 "similar.scan" = "扫描"
 "similar.scan_both" = "扫描两个窗格"
 "similar.scan_this" = "扫描此窗格"
-"control_panel.copy" = "复制"
-"control_panel.move" = "移动"
-"control_panel.terminal" = "终端"
-"control_panel.commands" = "命令"
-"control_panel.more" = "更多"
-"control_panel.less" = "▼"
+"control_panel.keyboard" = "键盘"
 "dlg.ssh_key.ok" = "确定"
 
 [prompt]

@@ -1738,12 +1738,7 @@
 "similar.scan" = "สแกน"
 "similar.scan_both" = "สแกนทั้งสองบาน"
 "similar.scan_this" = "สแกนบานนี้"
-"control_panel.copy" = "คัดลอก"
-"control_panel.move" = "ย้าย"
-"control_panel.terminal" = "เทอร์มินัล"
-"control_panel.commands" = "คำสั่ง"
-"control_panel.more" = "เพิ่มเติม"
-"control_panel.less" = "▼"
+"control_panel.keyboard" = "แป้นพิมพ์"
 "dlg.ssh_key.ok" = "ตกลง"
 
 [prompt]

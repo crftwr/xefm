@@ -152,37 +152,52 @@ which only matters for a menu taller or wider than the main window allows -
 the bar's seven rows at the panel's top-left are neither. PuiKit could enter
 the Panel's window scope in `popup_menu` as `render` and `dispatch_event` do.
 
-The folded row's buttons (`COMPACT_BUTTONS`) are `(label ID, action name)`; a
-tap runs the action through `XeFMApp._menu` - `dispatch` + render - so a
-button behaves exactly like the key bound to the same action. The label IDs are
-written literally inside `ids.button(...)` / `ids.label(...)` so `test_i18n`'s
-source scan finds them (an f-string ID is invisible to it).
-
-## One screen: folding
+## One screen: the keyboard alone
 
 `single_touch_screen(backend)` is the test: the backend takes touch and
 `screen_frames()` (an existing PuiKit API; Android reports its displays)
-lists one screen. Then the window is created `COMPACT_HEIGHT` tall - one row
-of `COMPACT_BUTTONS` and More - docked under the panes, and
-`ControlPanel.set_expanded()` grows it to `WINDOW_HEIGHT` and back with the
-existing `WindowHandle.resize_to_px()`; the fold button (**▼**) is at the right
-end of the tabs row. Typing opens it up (`_follow_text_input` remembers it
-did, and folds back after); so does a menu opened by the `menu` action. Two
-screens or the desktop (no touch) never fold. A screen change resets
+lists one screen. One screen is the panes' and the controls' both, so the
+main window keeps the menu bar and the tab strip at its top, as any app's
+window does, and the docked window is the keyboard alone: no tabs row, no menu
+row (`_ControlPanelView.draw`), and `ControlPanel.open_menu` refuses, so the
+`menu` action opens the main window's bar. The window is docked under the
+panes and put away (`resize_to_px` to 0); `ControlPanel.set_expanded()` shows
+it `KEYBOARD_HEIGHT` tall and puts it away again with the existing
+`WindowHandle.resize_to_px()`.
+
+What shows it: the keyboard button (`KeyboardButton`, a small XeFM widget the
+panel owns) at the right end of the main window's menu bar, which toggles it
+(`toggle_keyboard`); a text field taking typed text (`_follow_text_input`
+remembers it did, and puts it away after); and an agent's question waiting on
+an answer (`_follow_questions`, likewise). A physical keyboard arriving puts
+it away (`_follow_hardware_keyboard`, on the arrival only, so the button can
+show it again over the attached keyboard). A screen change resets
 `_was_wanting` (`_follow_screen`), so a terminal, which always takes text,
-does not open the panel up by being shown.
+does not bring the keyboard up by being shown. Two screens or the desktop (no
+touch) always show the whole panel.
 
 Where the policy lives: in XeFM, not in a PuiKit layout preset. PuiKit only
-answers the two questions (how many screens, resize this window); what folds,
+answers the two questions (how many screens, resize this window); what shows,
 how tall, and when are the app's. A preset can come later if a second app
 needs the same.
 
 ## What the main window gives up
 
-While the panel is open, `XeFMApp.move_chrome_to_control_panel()` rebuilds the
-main layout (`_apply_main_layout`) without the menu bar and the tab strip, the
-status bar drops its keyboard hints, and `_sync_activity_screen()` opens the
-Activity screen (`LOG_PLACEMENT = 'auto'`).
+While the panel is open, `XeFMApp.move_chrome_to_control_panel()` makes the
+status bar drop its keyboard hints and `_sync_activity_screen()` opens the
+Activity screen (`LOG_PLACEMENT = 'auto'`) - `_panel_attached`. With a screen
+of its own the panel also takes the menu bar's and the tab strip's place
+(`_chrome_elsewhere`): the main layout (`_apply_main_layout`) is rebuilt
+without them. On one screen the panel passes its `keyboard_button` instead,
+and the bar stays, its row an `HSplit` of the bar and the button
+(`_menu_bar_item`, as tall as `_chrome_bands` says the bar is). The bar is
+made `TOUCH_MENU_HEIGHT` tall there (PuiKit's `MenuBar.height`, which
+`chrome_bands` follows) and `_build_menu` gives its entries the menu row's
+icons (`MenuItem.icon`, a callable `menu_icon` returns, tinted to the label).
+While a session's view is on, `SessionFrame` draws the chrome itself, the
+button at the bar's right end too, and a tap on the bar's row reaches the
+view first; `_chrome_event` hands the button's end of the row to the button
+and the rest to the bar.
 
 ## The Activity screen (LOG_PLACEMENT)
 

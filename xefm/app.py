@@ -45,7 +45,7 @@ import sysconfig
 from pathlib import Path as _StdPath
 from urllib.parse import quote, unquote, urlsplit
 
-from puikit import EventType, Font, Item, Panel, PostEffect, Style, TextAttribute, Theme, VSplit, WindowStyle, derive_theme, mix
+from puikit import EventType, Font, HSplit, Item, Panel, PostEffect, Style, TextAttribute, Theme, VSplit, WindowStyle, derive_theme, mix
 from puikit.panel import DrawContext
 
 #: Whether the Panel answers if a pointer move changed what it drew (PuiKit's
@@ -1718,7 +1718,7 @@ class StatusBar(Widget):
         alert = alert_fn() if alert_fn is not None else None
         if alert is not None:
             return [note(alert)]
-        if (getattr(self.app, "_chrome_elsewhere", False) and not self.app._isearch_active
+        if (getattr(self.app, "_panel_attached", False) and not self.app._isearch_active
                 and not self.app._keyboard_in_hand()):
             # The control panel shows what to press; this line only says
             # where you are (the concept's thin, non-interactive status line).
@@ -2488,6 +2488,8 @@ class XeFMApp:
             grab_first=1.0,
         )
         self._chrome_elsewhere = False
+        self._panel_attached = False
+        self._keyboard_button = None
         self._stacked = False
         self._arrange_panes()
         self._apply_main_layout()
@@ -5815,7 +5817,19 @@ class XeFMApp:
             MenuItem(_tr.menu("help"), submenu=help_menu),
         )
         menu_when.apply_bar(bar, self._menu_presets())
+        self._menu_bar_icons(bar)
         return bar
+
+    def _menu_bar_icons(self, bar: Menu) -> None:
+        """On one touch screen (the control panel's keyboard button beside the
+        bar) the bar's entries carry the control panel's menu icons, tinted to
+        their labels, for a finger to find."""
+        if getattr(self, "_keyboard_button", None) is None:
+            return
+        from xefm.control_panel import menu_icon
+        from xefm.i18n import ident
+        for item in bar.selectable:
+            item.icon = menu_icon(ident(item.label))
 
     def _menu_presets(self) -> dict:
         """What the menu bar's ``when`` presets mean now
@@ -6537,6 +6551,7 @@ class XeFMApp:
         the status bar."""
         from xefm.screen_strip import chrome_bands
         return chrome_bands(self.panel.backend,
+                            menu_height=getattr(self.menu_bar, "height", None),
                             menu_in_window=(self.menu_bar.takes_activation_key
                                             and not getattr(self, "_chrome_elsewhere", False)),
                             strip=(len(self._screens.tabs()) > 1
@@ -7537,7 +7552,15 @@ class XeFMApp:
             if kind is EventType.MOUSE_DOWN:
                 screen._chrome_held = part
         if part == "menu":
-            self.menu_bar.handle_event(replace(event, y=gy))
+            # One touch screen: the control panel's keyboard button is at the
+            # bar's right end.
+            button = getattr(self, "_keyboard_button", None)
+            from xefm.control_panel import KEYBOARD_BUTTON_WIDTH
+            left = sw - KEYBOARD_BUTTON_WIDTH
+            if button is not None and event.x is not None and event.x >= left:
+                button.handle_event(replace(event, x=event.x - left, y=gy))
+            else:
+                self.menu_bar.handle_event(replace(event, y=gy))
         elif part == "strip":
             self._tab_event(event, event.x, gy - menu_h)
         else:
@@ -15744,8 +15767,7 @@ class XeFMApp:
                 # collapses to 0 height (macOS), a divider here would float at the
                 # very top — so the subtle divider lives on the nested split below,
                 # only between the content and the status bar.
-                *([Item(self.menu_bar, size="content", hints={"surface": "header"})]
-                  if not self._chrome_elsewhere else []),
+                *([self._menu_bar_item()] if not self._chrome_elsewhere else []),
                 # Zero high without a session: no row branch here either. With
                 # a control panel the session tabs are on it instead.
                 *([Item(self.window_tabs, size="content")]
@@ -15768,6 +15790,18 @@ class XeFMApp:
                 ),
             ),
         )
+
+    def _menu_bar_item(self) -> Item:
+        """The menu bar's row: the bar, and on one touch screen the control
+        panel's keyboard button at its right end."""
+        button = self._keyboard_button
+        if button is None:
+            return Item(self.menu_bar, size="content", hints={"surface": "header"})
+        from xefm.control_panel import KEYBOARD_BUTTON_WIDTH
+        menu_h, _strip_h, _status_h = self._chrome_bands()
+        return Item(HSplit(Item(self.menu_bar, weight=1, hints={"surface": "header"}),
+                           Item(button, size=KEYBOARD_BUTTON_WIDTH, hints={"surface": "header"})),
+                    size=menu_h)
 
     def _wants_stacked_panes(self) -> bool:
         """Whether the panes go one above the other (PANE_ARRANGEMENT):
@@ -15802,20 +15836,38 @@ class XeFMApp:
         self.content_splitter.first = self.pane_splitter
         return True
 
-    def move_chrome_to_control_panel(self, on: bool = True) -> None:
+    def move_chrome_to_control_panel(self, on: bool = True, keyboard_button=None) -> None:
         """A control panel (XeFM Pocket's bottom screen) takes the menu bar's
         and the tab strip's place, and with ``LOG_PLACEMENT = 'auto'`` the log
         goes on the Activity screen; the status bar keeps only what is
-        happening, not keyboard hints. ``on=False`` puts them back."""
-        if self._chrome_elsewhere == on:
+        happening, not keyboard hints. ``on=False`` puts them back.
+
+        With a ``keyboard_button`` (one touch screen, shared with the panes)
+        the menu bar and the tab strip stay at the top of this window, the
+        button at the bar's right end showing the panel's keyboard."""
+        button = keyboard_button if on else None
+        if self._panel_attached == on and self._keyboard_button is button:
             return
-        self._chrome_elsewhere = on
+        self._panel_attached = on
+        self._chrome_elsewhere = on and button is None
+        changed = self._keyboard_button is not button
+        self._keyboard_button = button
+        if changed:
+            # One touch screen: the bar taller and its entries with icons.
+            from xefm.control_panel import TOUCH_MENU_HEIGHT
+            self.menu_bar.height = TOUCH_MENU_HEIGHT if button is not None else None
+            self.menu_bar.set_menu(self._build_menu())
         self.status.invalidate()
         self._sync_activity_screen()
         self.panel.render()
 
     #: Whether a control panel holds the menu bar's and the tab strip's place.
     _chrome_elsewhere = False
+    #: Whether a control panel is open (touch: the log on the Activity screen,
+    #: the status line without key hints) - holding the bars or not.
+    _panel_attached = False
+    #: The control panel's keyboard button, beside the menu bar (one screen).
+    _keyboard_button = None
 
     def _sync_activity_screen(self) -> None:
         """Open or close the Activity screen as ``LOG_PLACEMENT`` now says
@@ -15825,7 +15877,7 @@ class XeFMApp:
         screens = self.__dict__.get("_screens")
         if screens is None:
             return
-        if activity_view.wanted(self.config, self._chrome_elsewhere):
+        if activity_view.wanted(self.config, self._panel_attached):
             screens.add_activity()
         elif screens.activity is not None:
             screens.remove_activity()

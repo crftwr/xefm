@@ -1738,12 +1738,7 @@
 "similar.scan" = "검사"
 "similar.scan_both" = "양쪽 창 검사"
 "similar.scan_this" = "이 창 검사"
-"control_panel.copy" = "복사"
-"control_panel.move" = "이동"
-"control_panel.terminal" = "터미널"
-"control_panel.commands" = "명령"
-"control_panel.more" = "더 보기"
-"control_panel.less" = "▼"
+"control_panel.keyboard" = "키보드"
 "dlg.ssh_key.ok" = "확인"
 
 [prompt]
