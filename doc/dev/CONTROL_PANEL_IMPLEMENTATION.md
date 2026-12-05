@@ -152,37 +152,96 @@ which only matters for a menu taller or wider than the main window allows -
 the bar's seven rows at the panel's top-left are neither. PuiKit could enter
 the Panel's window scope in `popup_menu` as `render` and `dispatch_event` do.
 
-The folded row's buttons (`COMPACT_BUTTONS`) are `(label ID, action name)`; a
-tap runs the action through `XeFMApp._menu` - `dispatch` + render - so a
-button behaves exactly like the key bound to the same action. The label IDs are
-written literally inside `ids.button(...)` / `ids.label(...)` so `test_i18n`'s
-source scan finds them (an f-string ID is invisible to it).
-
-## One screen: folding
+## One screen: the keyboard alone
 
 `single_touch_screen(backend)` is the test: the backend takes touch and
 `screen_frames()` (an existing PuiKit API; Android reports its displays)
-lists one screen. Then the window is created `COMPACT_HEIGHT` tall - one row
-of `COMPACT_BUTTONS` and More - docked under the panes, and
-`ControlPanel.set_expanded()` grows it to `WINDOW_HEIGHT` and back with the
-existing `WindowHandle.resize_to_px()`; the fold button (**▼**) is at the right
-end of the tabs row. Typing opens it up (`_follow_text_input` remembers it
-did, and folds back after); so does a menu opened by the `menu` action. Two
-screens or the desktop (no touch) never fold. A screen change resets
+lists one screen. One screen is the panes' and the controls' both, so the
+main window keeps the menu bar and the tab strip at its top, as any app's
+window does, and the docked window is the keyboard alone: no tabs row, no menu
+row (`_ControlPanelView.draw`), and `ControlPanel.open_menu` refuses, so the
+`menu` action opens the main window's bar. The window is docked under the
+panes and put away (`resize_to_px` to 0); `ControlPanel.set_expanded()` shows
+it and puts it away again with the existing `WindowHandle.resize_to_px()`.
+Shown, it is `DOCKED_KEYBOARD_SHARE` of the screen's shorter side tall (from
+`screen_frames()`, in dp): a platform keyboard is about as tall held either
+way, and a fixed number of base units came out lower than Fire OS's own
+keyboard on a landscape tablet. Turning the screen round (`_relocate`, still
+one screen) keeps a shown keyboard shown, at the new screen's height.
+
+What shows it: the keyboard button (`KeyboardButton`, a small XeFM widget the
+panel owns) at the right end of a status bar - the main window's, a session's
+screen's, a full-window viewer's (`hint_bar.draw_touch_bar`, below) - which
+toggles it (`toggle_keyboard`); a text field taking typed text (`_follow_text_input`
+remembers it did, and puts it away after); and an agent's question waiting on
+an answer (`_follow_questions`, likewise). A physical keyboard arriving puts
+it away (`_follow_hardware_keyboard`, on the arrival only, so the button can
+show it again over the attached keyboard). A screen change resets
 `_was_wanting` (`_follow_screen`), so a terminal, which always takes text,
-does not open the panel up by being shown.
+does not bring the keyboard up by being shown. Two screens or the desktop (no
+touch) always show the whole panel.
 
 Where the policy lives: in XeFM, not in a PuiKit layout preset. PuiKit only
-answers the two questions (how many screens, resize this window); what folds,
+answers the two questions (how many screens, resize this window); what shows,
 how tall, and when are the app's. A preset can come later if a second app
 needs the same.
 
 ## What the main window gives up
 
-While the panel is open, `XeFMApp.move_chrome_to_control_panel()` rebuilds the
-main layout (`_apply_main_layout`) without the menu bar and the tab strip, the
-status bar drops its keyboard hints, and `_sync_activity_screen()` opens the
-Activity screen (`LOG_PLACEMENT = 'auto'`).
+While the panel is open, `XeFMApp.move_chrome_to_control_panel()` makes the
+status bar drop its keyboard hints and `_sync_activity_screen()` opens the
+Activity screen (`LOG_PLACEMENT = 'auto'`) - `_panel_attached`. With a screen
+of its own the panel also takes the menu bar's and the tab strip's place
+(`_chrome_elsewhere`): the main layout (`_apply_main_layout`) is rebuilt
+without them. On one screen the panel passes its `keyboard_button` instead,
+and the bar stays. It is made `TOUCH_MENU_HEIGHT` tall there (PuiKit's
+`MenuBar.height`, which `chrome_bands` follows) and `_build_menu` gives its
+entries the menu row's icons (`MenuItem.icon`, a callable `menu_icon`
+returns, tinted to the label).
+
+## The status bar on a touch device
+
+On any touch device (`XeFMApp._sync_touch_bars`: the backend takes touch) the
+status bars are inputs. `hint_bar.set_touch(Touch(...))` holds what they need:
+their height (`TOUCH_BAR_HEIGHT`, which `chrome_bands` and
+`text_viewer.footer_height` follow), the keyboard button on one screen, and
+whether a physical keyboard is attached (`show_keys`: a button names its key
+too). The status bar drops the "where you are" line it shows on the desktop
+with a panel attached.
+
+`hint_bar.draw_touch_bar(ctx, owner, ...)` draws a hint line as the owner's
+`HintStrip`: each part with keys a button - its icon (`Hint.icon`, from
+`touch_icons.ACTION_ICONS` for the file manager's hints, given by the viewers
+for theirs) and its words - pressing what a click on the hint would. A pair
+(`q/Esc`) is one button pressing its first key, an arrow cluster a button per
+arrow, a part without keys stays text. The strip is drawn through a child
+(`_StripView`) so `draw_child` clips it, and keeps its `offset`: a horizontal
+touch drag (PocketView sends it as a left press, moves and a release) past
+`_SWIPE_SLOP` scrolls it and swallows the click after it.
+
+Three kinds of owner: `StatusBar` (drawing the clipboard and the jobs as
+before, the keyboard button at the very right - not while a dialog is up
+(`_modal_up`), which takes every tap and has its own - the strip between;
+`pointer()` takes every pointer event, from its slot or from `_chrome_event`
+while a session's view is on), the full-window viewers through
+`text_viewer.draw_status_bar(..., owner=self)`, and the dialogs through
+`dialog_geometry.draw_hint_row(..., owner=self)`, whose band takes the touch
+bar's height (`gui_hint_bar_height`, inside the `HINT_ROWS` every dialog
+reserves). The viewers' and dialogs' `click_hint` asks `touch_bar_event`
+first, so they need no code of their own beyond passing themselves (and a
+viewer placing its footer `footer_height` above the bottom).
+
+A button's icon is its hint's (`Hint.icon`), a key's own for a part split into
+a button per key (`Key.icon`, `hint_bar.split`: the isearch's prev / next),
+else the key it presses (`hint_bar.key_icon`: Enter, Esc, Tab, the arrows...),
+so a dialog's buttons have pictures without each choosing one. A terminal's
+buttons show on a touch device whether or not a key reaching XeFM is bound:
+a tap runs the action.
+
+The search bars over a footer (the file manager's `ISearchBar`, a viewer's
+`ViewerISearch`) are placed by a `reflow` reading the footer's rect as just
+drawn - PuiKit places layers after the base and lower layers - so they follow
+the footer when the keyboard comes up under them as they open.
 
 ## The Activity screen (LOG_PLACEMENT)
 

@@ -13,7 +13,7 @@ It is in development: there is no published app yet.
 ## Two screens
 
 One screen shows what you are working on - the two panes, a terminal, an
-agent's conversation - with a thin status line: the screen and its folder. The
+agent's conversation - with the status bar's buttons under it. The
 other is the control panel: the window's tabs (the file manager, the
 Activity tab with the background jobs and the log, and each session), the
 menu bar's menus as buttons, and a keyboard. At first the panes take the
@@ -36,10 +36,24 @@ panel on the flat half, as on a dual-screen handheld.
 
 ## One screen
 
-On a phone or a tablet the control panel sits under the panes, folded to one
-row of the buttons used most. **More** opens it up; it opens up by itself
-for typing and folds back after. With a physical keyboard attached it steps
-out of the way.
+On a phone or a tablet the screen is laid out as any app is: the menu bar and
+the tabs at the top, the panes under them, the status bar at the bottom. The
+keyboard button at the right end of the status bar shows the control panel's
+keyboard under the panes and puts it away - in a viewer too; it also comes up
+by itself for typing and goes away after. With a physical keyboard attached
+it steps out of the way. See
+[Control Panel](CONTROL_PANEL_FEATURE.md#one-screen-the-keyboard).
+
+## The status bar
+
+On a touch screen the status bar at the bottom - the file manager's, a
+terminal's, a viewer's - is a row of buttons, taller than on the desktop:
+what the keys there do, each with an icon and its name (**copy**, **search**,
+**close**). A tap does what the key does. Swipe the row sideways to reach the
+buttons the screen is too narrow to show at once. An error or a warning, the
+file clipboard and a running job still show there as they do on the desktop.
+A dialog's keys along its bottom edge are buttons the same way, with the
+keyboard button there while the dialog is open.
 
 ## The gamepad
 
@@ -72,8 +86,7 @@ the same under every preset. The first time you attach a physical keyboard,
 it asks which [keymap preset](KEYMAP_PRESETS_FEATURE.md) to use, as the
 desktop version does at its first launch. If a viewer, a dialog or a
 terminal is open at that moment, it asks once you are back on the file list.
-While a keyboard is attached, the status line names the keys, as on the
-desktop; without one it shows where you are.
+While a keyboard is attached, the status bar's buttons name their keys too.
 
 Android keeps some keys for itself (the Meta key's shortcuts, switching apps
 and input methods), and many tablet keyboards have no function keys or no

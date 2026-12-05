@@ -252,7 +252,7 @@ class SortDialog(Widget):
 
         # Key hint as the bottom band, mirroring the title bar.
         self._hint_hits = draw_hint_row(ctx, self._HINT, surface_bg=surface_bg,
-                                        border=theme.popup_border)
+                                        border=theme.popup_border, owner=self)
 
     def explanation(self) -> str:
         """The explanation line for the selected key and order."""

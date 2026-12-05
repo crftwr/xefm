@@ -365,8 +365,14 @@ class ViewerISearch:
     def open(self, panel, footer_rect, z: int, text: str = "") -> None:
         """Open the search bar over ``footer_rect`` (``(x, y, w, h)`` in the
         panel's size units, e.g. the viewer's footer row), holding ``text``.
+        ``footer_rect`` may be a callable returning it instead, read again
+        every frame, so the bar follows the footer when the window changes
+        height under it (a touch screen's keyboard coming up as it opens).
         No-op when already open or the footer hasn't been captured yet (nothing
         to anchor to)."""
+        get_rect = footer_rect if callable(footer_rect) else None
+        if get_rect is not None:
+            footer_rect = get_rect()
         if self.active or panel is None or footer_rect is None:
             return
         self.active = True
@@ -388,8 +394,18 @@ class ViewerISearch:
         # Pinned over the footer with the "status" surface so it reads as the
         # viewer's bottom bar; z sits above the viewer's own layer so it becomes
         # the focus root (its TextEdit engages the IME and blinks a caret).
+        reflow = None
+        if get_rect is not None:
+            from puikit.panel import Rect
+
+            def reflow(_sw, _sh, last=[footer_rect]):
+                rect = get_rect()
+                if rect is not None:
+                    last[0] = rect
+                return Rect(*last[0])
         panel.push_layer(self._bar, z=z,
-                         hints={"surface": "status", "x": x, "y": y, "w": w, "h": h})
+                         hints={"surface": "status", "x": x, "y": y, "w": w, "h": h},
+                         reflow=reflow)
         panel.render()
 
     def reopen(self, panel, footer_rect, z: int, delta: int) -> None:

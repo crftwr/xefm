@@ -62,7 +62,7 @@ from xefm.i18n import core as _tr
 from xefm.log_manager import getLogger
 from xefm.text_dialog import keys_markdown, show_markdown
 from xefm.hint_bar import click_hint, key
-from xefm.text_viewer import (_content_bg, _header_bg, draw_status_bar,
+from xefm.text_viewer import (_content_bg, _header_bg, draw_status_bar, footer_height,
                              footer_key, footer_pair, viewer_layer_hints, viewer_pad)
 
 logger = getLogger("ImageViewer")
@@ -685,7 +685,7 @@ class ImageViewer(Widget):
                       Style(fg=muted, bg=header_bg))
 
         # Body — the picture, or the metadata card where it cannot be drawn.
-        fy = hu - 1.0 - pad_y
+        fy = hu - footer_height(ctx) - pad_y
         body_h = max(1.0, fy - head_h)
         self._body_rect = (pad_x, head_h, iw, body_h)
         # The *physical* pixel size of a base unit, not base_size: on a character
@@ -700,7 +700,7 @@ class ImageViewer(Widget):
             self._draw_card(ctx, pad_x, head_h, iw, body_h, text_fg, muted, bg)
 
         self._hint_hits = draw_status_bar(ctx, fy, self._hint(ctx), pad_x=pad_x,
-                                          bottom_pad=pad_y)
+                                          bottom_pad=pad_y, owner=self)
 
     def _draw_image(self, ctx, x: float, y: float, body_w: float, body_h: float,
                     base_w: float, base_h: float) -> None:

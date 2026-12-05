@@ -51,7 +51,7 @@ from xefm.dir_scan import is_hidden_path
 from xefm.external_programs import command_argv, resolve_command
 from xefm.path import Path
 from xefm.str_format import abbreviate_path, format_size, format_timestamp
-from xefm.text_viewer import (MONO, _ScrollBody, _header_bg, draw_status_bar,
+from xefm.text_viewer import (MONO, _ScrollBody, _header_bg, draw_status_bar, footer_height,
                              footer_key, footer_pair, looks_binary,
                              viewer_layer_hints, viewer_pad)
 from xefm.binary_compare import ByteComparison, compare_bytes, show_byte_comparison
@@ -1327,7 +1327,7 @@ class DirectoryDiffView(Widget):
         pad_x, pad_y = viewer_pad(ctx)
         self._pad = (pad_x, pad_y)
         head_h = 1.0 + pad_y      # header bar height (reaches the top; text at pad_y)
-        foot_y = hu - 1.0 - pad_y  # footer text row; its status surface reaches hu
+        foot_y = hu - footer_height(ctx) - pad_y  # footer row; its status surface reaches hu
         det_y = foot_y - 1.0       # details line, just above the footer
         accent = theme.accent if theme is not None else (0, 122, 204)
         muted = theme.muted_text if theme is not None else (150, 150, 150)
@@ -1432,7 +1432,7 @@ class DirectoryDiffView(Widget):
         # Bottom status bar — full-width 'status' surface reaching the bottom edge,
         # its text inset, matching the main window (and the text / diff viewers).
         self._hint_hits = draw_status_bar(ctx, foot_y, self._footer(), pad_x=pad_x,
-                                          bottom_pad=pad_y)
+                                          bottom_pad=pad_y, owner=self)
 
         # Gutter feedback. The cursor is immediate on hover/drag; the neutral band
         # brighten dwells (DragBar) so a pointer merely sweeping across does not

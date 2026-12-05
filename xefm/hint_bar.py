@@ -20,6 +20,12 @@ close``. They are built here as :class:`Hint` parts and drawn by
 
 :func:`click_hint` is what a widget calls first in ``handle_event`` with the
 targets :func:`draw_hints` returned.
+
+**On a touch device** (:func:`set_touch`) a status bar - the file manager's,
+a session's screen's, a full-window viewer's - is an input of its own: taller,
+its parts buttons with an icon and a name (:class:`HintStrip`), which a
+sideways swipe scrolls whatever the window's width, and on one touch screen
+the control panel's keyboard button at its right end (:func:`draw_touch_bar`).
 """
 
 from __future__ import annotations
@@ -28,6 +34,7 @@ import re
 from dataclasses import dataclass
 from typing import Any, Callable, Iterable, Sequence
 
+from puikit import mix
 from puikit.backend import Style, TextAttribute
 from puikit.event import Event, EventType
 from puikit.text import elide
@@ -68,6 +75,10 @@ class Key:
     text: str
     press: str = ""
     run: Callable[[], Any] | None = None
+    #: Its own button's icon on a touch device, where a part's keys are each
+    #: a button (an arrow cluster, or :func:`split`); drawn in place of the
+    #: key's name.
+    icon: str = ""
 
 
 @dataclass(frozen=True)
@@ -77,6 +88,8 @@ class Hint:
     label: str = ""
     #: Between the keys as shown: ``/`` for a pair, nothing for a cluster.
     joiner: str = "/"
+    #: Its button's icon on a touch device (:mod:`xefm.touch_icons`), or "".
+    icon: str = ""
 
     @property
     def key_text(self) -> str:
@@ -92,28 +105,39 @@ def _nothing() -> None:
     return None
 
 
-def key(display: str, label: str = "", run: Callable[[], Any] | None = None) -> Hint:
+def key(display: str, label: str = "", run: Callable[[], Any] | None = None,
+        icon: str = "") -> Hint:
     """The part naming ``display`` - one key (``"Enter"``, ``"Shift-Tab"``),
     a pair (``"q/Esc"``) or an arrow cluster (``"↑↓"``, ``"Shift-↑↓←→"``) -
     and saying ``label``. ``run`` is what a click on the part does instead of
-    pressing its key (a part of one key)."""
+    pressing its key (a part of one key). ``icon`` is its button's on a touch
+    device."""
     if not display:
         return note(label)
     if _is_key(display):
-        return Hint((Key(display, run=run),), label)
+        return Hint((Key(display, run=run),), label, icon=icon)
     if "/" in display[1:-1]:
         pieces = display.split("/")
         if all(p and _is_key(p) for p in pieces):
-            return Hint(tuple(Key(p) for p in pieces), label, "/")
+            return Hint(tuple(Key(p) for p in pieces), label, "/", icon)
     _mods, rest = _split_mods(display)
     if len(rest) > 1 and all(c in _ARROWS for c in rest):
         prefix = display[:len(display) - len(rest)]
         keys = tuple(Key(prefix + c if i == 0 else c, press=prefix + c)
                      for i, c in enumerate(rest))
-        return Hint(keys, label, "")
+        return Hint(keys, label, "", icon)
     # Not a key this module can read (a sequence such as "g g", a phrase):
     # shown as a key, run only where the caller said what it runs.
-    return Hint((Key(display, run=run or _nothing),), label)
+    return Hint((Key(display, run=run or _nothing),), label, icon=icon)
+
+
+def split(*keys: Key, label: str = "") -> Hint:
+    """A part whose keys do different things (``↑/↓ prev/next``): named as a
+    pair, and on a touch device a button for each key - its icon where it has
+    one - then the words."""
+    if not keys:
+        return note(label)
+    return Hint(tuple(keys), label, "")
 
 
 def note(text: str) -> Hint:
@@ -180,6 +204,26 @@ def _base_expr(base: str) -> str | None:
     if _FKEY.match(base):
         return base.upper()
     return None
+
+
+#: A button's icon on a touch device where its hint names none, by the key it
+#: presses (a key expression's base, no modifier): the keys every dialog and
+#: viewer names, so their buttons have pictures without each choosing one.
+_KEY_ICONS = {
+    "ENTER": "keyboard_return", "ESCAPE": "close", "TAB": "keyboard_tab",
+    "SPACE": "space_bar", "DELETE": "delete", "BACKSPACE": "backspace",
+    "UP": "arrow_upward", "DOWN": "arrow_downward",
+    "LEFT": "arrow_back", "RIGHT": "arrow_forward",
+}
+
+
+def key_icon(display: str) -> str:
+    """The icon of a button pressing ``display`` (``"Enter"``, ``"Esc"``,
+    ``"↓"``), or "" for one with a modifier or another key."""
+    mods, base = _split_mods(display)
+    if mods:
+        return ""
+    return _KEY_ICONS.get(_base_expr(base) or "", "")
 
 
 def _is_key(display: str) -> bool:
@@ -397,8 +441,12 @@ def run_target(target, press: Callable[[Event], Any]) -> None:
 def click_hint(widget, hits, event) -> bool:
     """Handle ``event`` if it is on one of ``hits``: a left click runs the
     target - a key is handed to ``widget.handle_event`` as though it were
-    pressed. Whether the event was the hint's."""
-    target = hint_target(hits, event)
+    pressed. Whether the event was the hint's. A touch bar the widget drew
+    (:func:`draw_touch_bar`) answers first: its swipe, its buttons, the
+    keyboard button."""
+    target = touch_bar_event(widget, event)
+    if target is None:
+        target = hint_target(hits, event)
     if target is None:
         return False
     if target is not True:
@@ -407,3 +455,406 @@ def click_hint(widget, hits, event) -> bool:
         if panel is not None and hasattr(panel, "render"):
             panel.render()
     return True
+
+
+# --- a touch device: the bar as buttons ---------------------------------------------
+
+
+@dataclass
+class Touch:
+    """How hint bars are drawn on a touch device (:func:`set_touch`)."""
+    #: A status bar's height, in base units on a pixel layout.
+    height: float
+    #: The control panel's keyboard button, on one touch screen (else None):
+    #: drawn at a status bar's right end.
+    keyboard: Any = None
+    #: Whether a button names its key too - a physical keyboard attached.
+    show_keys: Callable[[], bool] = lambda: False
+
+
+_touch: Touch | None = None
+
+
+def set_touch(touch: Touch | None) -> None:
+    """Draw the status bars as touch bars (``None``: as key hints). The app
+    sets it when it finds a touch screen, and again when the control panel's
+    keyboard button comes or goes."""
+    global _touch
+    _touch = touch
+
+
+def touch() -> Touch | None:
+    return _touch
+
+
+def touch_bar_height(ctx) -> float | None:
+    """A status bar's height on a touch device, or None where the bar is a
+    line of key hints (no touch, or a character grid)."""
+    if _touch is None or not getattr(ctx, "vector_shapes", False):
+        return None
+    return _touch.height
+
+
+#: Between two buttons, and their inset from the bar's top and bottom, in
+#: base units.
+_BUTTON_GAP = 0.6
+_BUTTON_INSET = 0.25
+#: A button's padding left and right of what it shows.
+_BUTTON_PAD = 0.8
+#: A swipe let go faster than this (base units a second) keeps going, slowing
+#: down as Android's own lists do (most of its speed lost in a second).
+_FLING_MIN = 8.0
+_FLING_DECAY = 0.04
+#: The fade at an end the row goes on past, in base units, and how many steps
+#: it is drawn in.
+_FADE_W = 3.0
+_FADE_STEPS = 16
+#: A long row's margin at each end, where its chevron goes, in base heights
+#: (so it is as wide as an icon is).
+_MARGIN_W = 1.4
+#: A finger moved this far (base units) is a swipe, not a tap.
+_SWIPE_SLOP = 0.6
+
+
+class HintStrip:
+    """A hint line as a row of buttons, scrolled sideways by a swipe: each
+    part with keys is a button - its icon and its words, its key too while a
+    physical keyboard is attached - pressing what a click on the hint would.
+    A pair (``q/Esc``) is one button, pressing its first key; an arrow
+    cluster a button per arrow. A part without keys stays text.
+
+    The buttons are drawn bare, as a menu bar's titles are; the one under the
+    finger shows pressed. A row longer than the bar keeps a margin at each
+    end, where a chevron says there is more that way, and the buttons fade
+    out toward it."""
+
+    def __init__(self) -> None:
+        self.offset = 0.0
+        self._content_w = 0.0
+        self._inner = (0.0, 0.0)   # the scrolling part's left and width
+        self._rect = (0.0, 0.0, 0.0, 0.0)
+        self._hits: list[HintHit] = []
+        self._down: tuple[float, float] | None = None
+        self._swiped = False
+        #: The button under the finger (its index in ``_hits``), drawn pressed.
+        self._pressed: int | None = None
+        #: The panel that drew it last: ticks a fling and repaints it.
+        self._panel: Any = None
+        #: (time, x) of the swipe's last moves, for the speed it is let go at.
+        self._samples: list[tuple[float, float]] = []
+        self._fling_v = 0.0
+        self.chevrons = (False, False)
+
+    @property
+    def max_offset(self) -> float:
+        return max(0.0, self._content_w - self._inner[1])
+
+    def _scroll_to(self, offset: float) -> bool:
+        """Scroll to ``offset`` (clamped); whether it moved. The owner's
+        event handling repaints after a swipe's move; a fling repaints itself."""
+        offset = max(0.0, min(offset, self.max_offset))
+        if offset == self.offset:
+            return False
+        self.offset = offset
+        return True
+
+    def _fling(self) -> None:
+        """Keep a swipe let go fast going, slowing to a stop."""
+        import time
+        panel = self._panel
+        if panel is None or abs(self._fling_v) < _FLING_MIN:
+            self._fling_v = 0.0
+            return
+        last = [time.monotonic()]
+
+        def tick() -> bool:
+            if self._fling_v == 0.0:
+                return False
+            now = time.monotonic()
+            dt, last[0] = max(0.001, now - last[0]), now
+            moved = self._scroll_to(self.offset + self._fling_v * dt)
+            self._fling_v *= _FLING_DECAY ** dt
+            if moved:
+                panel.render()
+            if not moved or abs(self._fling_v) < 1.0:
+                self._fling_v = 0.0
+                return False
+            return True
+
+        if not panel.request_animation_ticks(tick):
+            self._fling_v = 0.0
+
+    def _items(self, ctx, hints, show_keys: bool, style: Style):
+        """``(kind, text, icon, target, width)`` per piece, in order."""
+        items = []
+        for hint in hints:
+            if isinstance(hint, str) or not hint.text:
+                continue
+            if not hint.keys:
+                items.append(("note", hint.label, "", None, ctx.measure_text(hint.label, style)))
+                continue
+            if not hint.joiner and len(hint.keys) > 1:
+                for k in hint.keys:
+                    # Its icon alone where one is drawn; else its name.
+                    icon = k.icon or key_icon(k.press or k.text)
+                    text = "" if icon and ctx.images and not show_keys else k.text
+                    items.append(("button", text, icon, _target(k),
+                                  ctx.measure_text(text, style) + 2 * _BUTTON_PAD))
+                if hint.label:
+                    items.append(("note", hint.label, "", None, ctx.measure_text(hint.label, style)))
+                continue
+            text = hint.label or hint.key_text
+            if show_keys and hint.label and hint.key_text:
+                text = f"{hint.key_text}  {hint.label}"
+            target = _target(hint.keys[0])
+            if target is None:
+                items.append(("note", text, "", None, ctx.measure_text(text, style)))
+                continue
+            icon = hint.icon or key_icon(hint.keys[0].text)
+            items.append(("button", text, icon, target,
+                          ctx.measure_text(text, style) + 2 * _BUTTON_PAD))
+        return items
+
+    def draw(self, ctx, x: float, y: float, w: float, h: float, hints, *,
+             base=None) -> None:
+        """Draw the strip in ``(x, y, w, h)`` of ``ctx``, clipped to it."""
+        self._rect = (x, y, w, h)
+        hints = [note(hints)] if isinstance(hints, str) else list(hints)
+        # The bar's colour goes along (``base``) rather than as a "bg" hint: a
+        # hint fills the child again, which over a translucent bar shows.
+        ctx.draw_child(_StripView(self._paint, hints, base), x, y, w, h)
+
+    def _paint(self, ctx, hints, base) -> None:
+        """The strip: the chevrons in its margins, the buttons in between."""
+        from xefm.touch_icons import tinted_icon
+        self._panel = getattr(ctx, "panel", None)
+        theme = ctx.theme
+        w, h = ctx.size_units
+        show_keys = bool(_touch.show_keys()) if _touch is not None else False
+        on = base or getattr(ctx, "background", None) or theme.surface_bg("status")
+        opacity = getattr(ctx, "surface_opacity", 1.0)
+        seen = tuple(on)[:3] if on is not None else None
+        if seen is not None and opacity < 1.0:
+            page = theme.surface_bg("content")
+            if page is not None:
+                seen = mix(page, seen, opacity)
+        # Everything is inked as the menu bar's titles are, against the bar's
+        # declared colour: the labels, the icons, the chevrons alike.
+        ink = ctx.ink(theme.text, on=on) if on is not None else theme.text
+        label_style = Style(fg=ink)
+        note_style = Style(fg=ctx.ink(theme.muted_text, on=on) if on is not None
+                           else theme.muted_text)
+        items = self._items(ctx, hints, show_keys, label_style)
+        icon_h = min(1.3, max(1.0, h - 2 * _BUTTON_INSET) - 0.4)
+        base_w, base_h = ctx.base_pixel_size
+        icon_w = icon_h * (base_h / base_w if base_w else 1.0)
+        widths = [item[4] + (icon_w + (0.4 if item[1] else 0.0)
+                             if item[0] == "button" and item[2] else 0.0)
+                  for item in items]
+        self._content_w = sum(widths) + _BUTTON_GAP * max(0, len(items) - 1)
+        margin = _MARGIN_W * (base_h / base_w if base_w else 1.0) if self._content_w > w else 0.0
+        margin = min(margin, w / 4)
+        self._inner = (margin, max(0.0, w - 2 * margin))
+        self.offset = max(0.0, min(self.offset, self.max_offset))
+        #: Which ends show a chevron, as drawn last.
+        self.chevrons = (bool(margin) and self.offset > 0.01,
+                         bool(margin) and self.offset < self.max_offset - 0.01)
+        if margin:
+            for side, more in zip(("left", "right"), self.chevrons):
+                if not more:
+                    continue
+                mx = 0.0 if side == "left" else w - margin
+                icon = tinted_icon(f"chevron_{side}", tuple(ink)[:3]) if ctx.images else None
+                if icon is not None:
+                    cw = min(margin, icon_w)
+                    ctx.draw_image(mx + (margin - cw) / 2, (h - icon_h) / 2.0, icon,
+                                   hints={"w": cw, "h": icon_h, "fit": "contain", "alt": ""})
+                else:
+                    glyph = "‹" if side == "left" else "›"
+                    ctx.draw_text(mx + (margin - ctx.measure_text(glyph, label_style)) / 2,
+                                  (h - 1.0) / 2.0, glyph, label_style, ink=False)
+        content = _StripView(self._paint_buttons, (items, widths, label_style, note_style,
+                                                   icon_w, icon_h, seen), None)
+        self._hits = []
+        ctx.draw_child(content, margin, 0.0, self._inner[1], h)
+
+    def _paint_buttons(self, ctx, args, _base) -> None:
+        from xefm.touch_icons import tinted_icon
+        items, widths, label_style, note_style, icon_w, icon_h, seen = args
+        theme = ctx.theme
+        w, h = ctx.size_units
+        left = self._inner[0]
+        bh = max(1.0, h - 2 * _BUTTON_INSET)
+        at = -self.offset
+        ty = (h - 1.0) / 2.0
+        for (kind, text, icon_name, target, _tw), iw in zip(items, widths):
+            if at + iw > 0 and at < w:
+                if kind == "note":
+                    ctx.draw_text(at, ty, text, note_style, ink=False)
+                else:
+                    if self._pressed == len(self._hits) and seen is not None:
+                        from xefm.tab_strip import hover_backing
+                        ctx.round_rect(at, _BUTTON_INSET, iw, bh,
+                                       Style(bg=hover_backing(theme, seen)), radius=10.0,
+                                       hints={"fill": True})
+                    tx = at + _BUTTON_PAD
+                    icon = (tinted_icon(icon_name, tuple(label_style.fg)[:3])
+                            if icon_name and ctx.images else None)
+                    if icon is not None:
+                        ctx.draw_image(tx, (h - icon_h) / 2.0, icon,
+                                       hints={"w": icon_w, "h": icon_h, "fit": "contain", "alt": ""})
+                        tx += icon_w + 0.4
+                    if text:
+                        ctx.draw_text(tx, ty, text, label_style, ink=False)
+                    self._hits.append(HintHit(left + at, left + at + iw, 0.0, h, target))
+            at += iw + _BUTTON_GAP
+        self._paint_fades(ctx, w, h, seen)
+
+    def _paint_fades(self, ctx, w: float, h: float, seen) -> None:
+        """The buttons fade out toward an end the row goes on past, to none
+        at all at its edge."""
+        if seen is None or not ctx.transparency or self._content_w <= w:
+            return
+        left, right = self.offset > 0.01, self.offset < self.max_offset - 0.01
+        fade = min(_FADE_W, w / 4)
+        step = fade / _FADE_STEPS
+        for i in range(_FADE_STEPS):
+            alpha = round(255 * (i + 1) / _FADE_STEPS)   # opaque at the edge
+            if left:
+                ctx.fill_rect(fade - (i + 1) * step, 0, step + 0.01, h, Style(bg=(*seen, alpha)))
+            if right:
+                ctx.fill_rect(w - fade + i * step - 0.01, 0, step + 0.01, h, Style(bg=(*seen, alpha)))
+
+    def event(self, event) -> Any:
+        """What a pointer ``event`` (in the coordinates the strip was drawn
+        in) means: the target of a tap on a button, True for any other
+        event the strip takes (a swipe, a press), None for one not on it."""
+        import time
+        x, y, w, h = self._rect
+        kind = event.type
+        if kind is EventType.MOUSE_DOWN and event.x is not None:
+            if not (x <= event.x < x + w and y <= (event.y or 0.0) < y + h):
+                return None
+            self._down = (event.x, self.offset)
+            self._swiped = False
+            self._fling_v = 0.0   # a finger on it stops a fling
+            self._samples = []
+            lx = event.x - x
+            self._pressed = next((i for i, hit in enumerate(self._hits)
+                                  if hit.x0 <= lx < hit.x1), None)
+            return True
+        if self._down is None:
+            return None
+        if kind is EventType.MOUSE_DRAG and event.x is not None:
+            dx = event.x - self._down[0]
+            if not self._swiped and abs(dx) > _SWIPE_SLOP:
+                # From here the row follows the finger, from where the swipe
+                # set in (no jump by the slop).
+                self._swiped = True
+                self._pressed = None
+                anchor = self._down[0] + (_SWIPE_SLOP if dx > 0 else -_SWIPE_SLOP)
+                self._down = (anchor, self.offset)
+                dx = event.x - anchor
+            if self._swiped:
+                now = time.monotonic()
+                self._samples = [(t, sx) for t, sx in self._samples if now - t < 0.1]
+                self._samples.append((now, event.x))
+                self._scroll_to(self._down[1] - dx)
+            return True
+        if kind is EventType.MOUSE_UP:
+            samples = [(t, sx) for t, sx in self._samples if time.monotonic() - t < 0.1]
+            if self._swiped and len(samples) >= 2 and samples[-1][0] > samples[0][0]:
+                speed = (samples[-1][1] - samples[0][1]) / (samples[-1][0] - samples[0][0])
+                self._fling_v = -speed
+                self._fling()
+            if event.hints.get("cancel"):
+                self._pressed = None
+            return True
+        if kind is EventType.MOUSE_CLICK:
+            swiped = self._swiped
+            self._down, self._swiped, self._pressed = None, False, None
+            if swiped or event.x is None or event.hints.get("cancel"):
+                return True
+            lx = event.x - x
+            for hit in self._hits:
+                if hit.x0 <= lx < hit.x1:
+                    return hit.target
+            return True
+        return None
+
+
+class _StripView:
+    """A clipped drawing surface (``draw_child`` clips to it) for one of the
+    strip's paint passes."""
+    focusable = False
+
+    def __init__(self, paint, args, base) -> None:
+        self.paint, self.args, self.base = paint, args, base
+
+    def draw(self, ctx) -> None:
+        self.paint(ctx, self.args, self.base)
+
+    def handle_event(self, event) -> bool:
+        return False
+
+
+def keyboard_width(w: float) -> float:
+    """The keyboard button's width at a touch bar's right end (0 without
+    one), for a bar ``w`` wide."""
+    if _touch is None or _touch.keyboard is None:
+        return 0.0
+    from xefm.control_panel import KEYBOARD_BUTTON_WIDTH
+    return min(KEYBOARD_BUTTON_WIDTH, w)
+
+
+def draw_touch_keyboard(ctx, owner, x: float, y: float, w: float, h: float,
+                        base=None) -> None:
+    """The control panel's keyboard button in ``(x, y, w, h)`` of ``ctx`` -
+    on a bar of colour ``base`` - its taps answered through ``owner``'s
+    :func:`touch_bar_event`."""
+    button = _touch.keyboard if _touch is not None else None
+    if button is None or w <= 0:
+        return
+    button.base = base   # what it inks against (not filled again: see HintStrip.draw)
+    ctx.draw_child(button, x, y, w, h)
+    owner.__dict__["_touch_keyboard"] = (button, (x, y, w, h))
+
+
+def draw_touch_bar(ctx, owner, x: float, y: float, w: float, h: float, hints, *,
+                   base=None, keyboard: bool = True) -> None:
+    """A status bar on a touch device, in ``(x, y, w, h)`` of ``ctx``: the
+    hints as ``owner``'s :class:`HintStrip`, and on one touch screen the
+    control panel's keyboard button at the right end (``keyboard=False``:
+    the caller places it, :func:`draw_touch_keyboard`). ``owner`` - the widget
+    that draws the bar - keeps the strip's scroll, and hands its pointer
+    events to :func:`touch_bar_event` (:func:`click_hint` does)."""
+    strip = owner.__dict__.get("_hint_strip")
+    if strip is None:
+        strip = owner.__dict__["_hint_strip"] = HintStrip()
+    if keyboard:
+        owner.__dict__["_touch_keyboard"] = None
+        bw = keyboard_width(w)
+        if bw:
+            draw_touch_keyboard(ctx, owner, x + w - bw, y, bw, h, base=base)
+            w = max(0.0, w - bw - _BUTTON_GAP)
+    strip.draw(ctx, x, y, w, h, hints, base=base)
+
+
+def touch_bar_event(owner, event) -> Any:
+    """What a pointer ``event`` on ``owner``'s touch bar means - the target of
+    a tapped button, True for anything else the bar takes - or None (no
+    touch bar drawn, or not on it). A tap on the keyboard button toggles the
+    keyboard."""
+    if not hasattr(owner, "__dict__"):
+        return None
+    strip = owner.__dict__.get("_hint_strip")
+    if strip is None or _touch is None:
+        return None
+    pressed = owner.__dict__.get("_touch_keyboard")
+    if pressed is not None and event.x is not None and event.y is not None:
+        button, (bx, by, bw, bh) = pressed
+        if bx <= event.x < bx + bw and by <= event.y < by + bh:
+            from dataclasses import replace
+            button.handle_event(replace(event, x=event.x - bx, y=event.y - by))
+            return True
+    return strip.event(event)

@@ -429,7 +429,7 @@ class StatusBarGoesQuiet(unittest.TestCase):
         from xefm.app import StatusBar
         bar = StatusBar(self.FakeApp(**kw))
         bar._hints_cache = "Q quit  Tab switch"
-        bar._isearch_cache = "I-Search  Enter stop"
+        bar._isearch_cache = (False, "I-Search  Enter stop")   # (touch, parts)
         return bar
 
     def test_the_file_list_keys_show_when_nothing_is_over_them(self):

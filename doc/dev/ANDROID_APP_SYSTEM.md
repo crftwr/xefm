@@ -269,7 +269,7 @@ on screen (a frame-commit callback), and that window is hidden or closed
 UI is drawn into a child layer, not the view's own surface.
 
 **XeFM's control panel follows.** It moves (`ControlPanel._relocate`:
-`update_platform_options`, then folded or not) when the screens in use change
+`update_platform_options`, then the whole panel or the keyboard alone) when the screens in use change
 (`control_panel.touch_screens`, touch devices only) - the same two in the
 other order after a move. One move is asked for at a time: before that, the
 renders before it ran each reopened the window (five times on a move).
@@ -305,7 +305,8 @@ two panes already split at the fold.
 
 Checked on a Pixel 9 Pro Fold AVD (API 36): `cmd device_state state 1` with the
 screen turned to landscape put the panes above and the whole panel below the
-fold; `state 2` brought back one screen with the folded panel row; `state 0`
+fold; `state 2` brought back one screen with the folded panel row (since then
+one screen keeps the menu bar at the top and docks the keyboard alone); `state 0`
 moved the app to the outer display without a new activity.
 
 ### Shader backgrounds and post effects
@@ -617,7 +618,8 @@ the panel to the page it was on.
    the main window), the status line says where you are; one layout for
    every screen - the menu row over the keyboard, an agent's question in the
    keyboard's place - with SSH on the Tools menu; Back; L1 / R1 taps;
-   one-screen folding and the physical-keyboard hide; pressed feedback. See
+   one-screen folding (now the keyboard alone, behind a button at the menu
+   bar's right end) and the physical-keyboard hide; pressed feedback. See
    CONTROL_PANEL_IMPLEMENTATION.md.
 7. ~~Android integration~~ — done: other apps (open / edit), clipboard,
    notifications, the system IME, a foreground service for jobs, shared SSH

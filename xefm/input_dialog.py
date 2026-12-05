@@ -327,7 +327,7 @@ class InputDialog(FocusContainer, Widget):
                           Style(bg=surface_bg, fg=(229, 110, 110), attr=TextAttribute.DIM))
 
         # Key hint as the bottom band, mirroring the title bar.
-        self._hint_hits = draw_hint_row(ctx, self.hint(), surface_bg=surface_bg, border=border)
+        self._hint_hits = draw_hint_row(ctx, self.hint(), surface_bg=surface_bg, border=border, owner=self)
 
     def hint(self) -> list:
         """The keys named in the bottom band. Enter and Esc are what every prompt

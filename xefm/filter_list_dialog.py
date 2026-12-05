@@ -680,7 +680,7 @@ class FilterListDialog(FocusContainer, Widget):
 
         # Key hint as the bottom band, mirroring the title bar — the list's own
         # left inset, so the three line up down the left edge.
-        self._hint_hits = draw_hint_row(ctx, self.hint(), surface_bg=surface_bg, border=border)
+        self._hint_hits = draw_hint_row(ctx, self.hint(), surface_bg=surface_bg, border=border, owner=self)
 
     # --- events --------------------------------------------------------------
 

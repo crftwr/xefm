@@ -8,8 +8,8 @@ needs: the window's tabs, the menu bar's menus as buttons, and a keyboard.
 
 It is made for touch devices, above all handhelds with two screens, where the
 panes stay on the top screen and the control panel takes the bottom one. On a
-single touch screen it sits under the panes. On the desktop it is a window of
-its own, which you can turn on to try it.
+single touch screen it is the keyboard alone, under the panes when you ask for
+it. On the desktop it is a window of its own, which you can turn on to try it.
 
 ## When it opens
 
@@ -75,8 +75,8 @@ so on, so it acts on the selection when there is one, asks what the key asks,
 and follows your configuration. The keys for each
 action are listed in [Keymap Presets](KEYMAP_PRESETS_FEATURE.md).
 
-Each button shows an icon over its name (beside it on a short button, as on
-the folded row). A screen that cannot draw pictures shows the name alone.
+Each button shows an icon over its name (beside it on a short button). A
+screen that cannot draw pictures shows the name alone.
 
 ## The Activity tab
 
@@ -107,25 +107,34 @@ class Config:
   themselves.
 - **`'pane'`** — always under the panes.
 
-## One screen: folding
+## One screen: the keyboard
 
-On a single touch screen the control panel sits under the panes, folded to
-one row: **Copy**, **Move**, **Terminal**, **Commands** (the command palette)
-and **More**. **More** opens it up, and **▼** at the right end of the tabs
-folds it again. When something starts taking typed text it opens up for the
-keyboard and folds back when that stops. While a physical keyboard is
-attached it steps out of the way; **More** or typing brings it back.
+On a single touch screen (a phone, a tablet) the screen is the panes' and the
+controls' both, so it is laid out as any app is: the menu bar and the tabs
+stay at the top, and the control panel is the keyboard alone, under the panes.
+The menu bar is taller there, and each menu has an icon beside its name, for
+a finger to find.
+
+The keyboard is out of sight until you need it. The keyboard button at the
+right end of the status bar shows it and puts it away, in a viewer too. It also comes up by
+itself when something starts taking typed text, and goes away when that
+stops, and an AI agent's question waiting on an answer comes up in its place.
+When a physical keyboard is attached it steps out of the way; the keyboard
+button brings it back.
 
 ## What moves to the control panel
 
-While the control panel is open, the main window keeps the panes, and:
+While the control panel is open on a screen of its own (two screens, or the
+desktop), the main window keeps the panes, and:
 
 - the **menu bar** is the panel's row of menus (and every command is in the
   [command palette](COMMAND_PALETTE_FEATURE.md) too);
 - the **tabs** are the panel's top row;
 - the **log** is on the Activity tab (unless `LOG_PLACEMENT = 'pane'`);
 - the **status bar** says where you are - the screen and its folder - rather
-  than listing keys, while no physical keyboard is attached.
+  than listing keys, while no physical keyboard is attached. On a touch
+  screen it is a row of buttons instead
+  ([XeFM Pocket](XEFM_POCKET_FEATURE.md#the-status-bar)).
 
 ## SSH
 

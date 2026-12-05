@@ -204,7 +204,7 @@ class ConnectFormDialog(FocusContainer, Widget):
                           Style(bg=surface_bg, fg=(229, 110, 110),
                                 attr=TextAttribute.DIM))
 
-        self._hint_hits = draw_hint_row(ctx, self.hint(), surface_bg=surface_bg, border=border)
+        self._hint_hits = draw_hint_row(ctx, self.hint(), surface_bg=surface_bg, border=border, owner=self)
 
     def hint(self) -> list:
         # Tab is not named, though it works: this box is narrower than the
@@ -419,7 +419,7 @@ class _BusyDialog(Widget):
         ctx.draw_child(self.busy, 2.0, y, 2.0, 1.0, hints={"bg": surface_bg})
         ctx.draw_text(4.5, y, self.message, Style(bg=surface_bg, fg=theme.text))
         self._hint_hits = draw_hint_row(ctx, [key("Esc", _tr.label("hint.connect_dialog.stop_waiting"))], surface_bg=surface_bg,
-                                        border=theme.popup_border)
+                                        border=theme.popup_border, owner=self)
 
     #: The keys the hint band names, as drawn: a click on one presses it
     #: (:mod:`xefm.hint_bar`).

@@ -183,6 +183,12 @@ class _Chrome:
         self.clicks.append(x)
         return True
 
+    def pointer(self, event):
+        # The status bar's: every pointer event; a click is a click at x.
+        if event.type.name == "MOUSE_CLICK":
+            return self.click_at(event.x)
+        return True
+
 
 class _Switcher:
     """show_filter_list's stand-in: what the list offers, and Enter."""

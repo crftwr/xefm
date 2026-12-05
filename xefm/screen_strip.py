@@ -182,15 +182,20 @@ class SessionFrame(Widget):
         return False
 
 
-def chrome_bands(backend: Any, *, menu_in_window: bool, strip: bool) -> tuple[float, float, float]:
+def chrome_bands(backend: Any, *, menu_in_window: bool, strip: bool,
+                 menu_height: float | None = None,
+                 status_height: float | None = None) -> tuple[float, float, float]:
     """The heights of a screen's chrome on ``backend``, in base units, as the
     file manager's layout measures them: the menu bar (none where the OS
-    has it), the tab strip (none without a session), the status bar."""
+    has it; ``menu_height`` on a pixel layout when the bar was given one),
+    the tab strip (none without a session), the status bar."""
     caps = getattr(backend, "capabilities", None)
     pixel = caps is not None and caps.supports("pixel_layout")
     base_h = backend.base_size[1] if pixel else 0
-    menu_h = (CONTROL_HEIGHT if pixel else 1.0) if menu_in_window else 0.0
+    menu_h = ((menu_height or CONTROL_HEIGHT) if pixel else 1.0) if menu_in_window else 0.0
     strip_h = strip_height(backend) if strip else 0.0
     from xefm.app import BAR_PAD_PX
     status_h = 1.0 + (BAR_PAD_PX / base_h if base_h else 0.0)
+    if pixel and status_height:
+        status_h = status_height   # a touch device's bar (xefm.hint_bar)
     return menu_h, strip_h, status_h
