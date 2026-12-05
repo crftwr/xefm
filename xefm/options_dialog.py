@@ -204,7 +204,7 @@ class OptionsDialog(Widget):
 
     def _on_key(self, event: Event) -> None:
         key = event.key
-        if key in ("escape", "enter"):
+        if (event.means("escape") or event.means("enter")):
             # Nothing to accept — every change already applied — so both keys
             # mean the same thing, and neither is an undo.
             self.close()

@@ -183,7 +183,7 @@ class TipsDialog(FocusContainer, Widget):
 
     def _on_key(self, event: Event) -> None:
         key = event.key
-        if key in ("escape", "enter"):
+        if (event.means("escape") or event.means("enter")):
             self._finish()
         elif key in ("left", "right"):
             self._show_tip(self.index + (1 if key == "right" else -1))

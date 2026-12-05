@@ -1492,7 +1492,7 @@ class TextViewer(Widget):
         sequence (``event`` is then its last key, or None when a timeout ran
         it)."""
         key = event.key if event is not None else None
-        if key == "escape":
+        if event is not None and event.means("escape"):
             self._close()
             return True
         # The actions that mean the same in raw and rich mode (_mode_free):

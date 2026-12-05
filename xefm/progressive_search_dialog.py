@@ -420,14 +420,14 @@ class ProgressiveSearchDialog(FocusContainer, Widget):
         popup = self._popup
         key = event.key
         n = len(self._popup_values)
-        if key == "escape":
+        if event.means("escape"):
             self._close_popup()
         elif key in ("up", "down"):
             step = -1 if key == "up" else 1
             i = popup.focused_index
             i = (i + step) % n if i >= 0 else (n - 1 if step < 0 else 0)
             popup.set_state(popup.candidates, i)
-        elif key == "enter":
+        elif event.means("enter"):
             self._popup_pick(max(0, popup.focused_index))
         elif (self._popup_for == "history" and self._on_history_remove is not None
               and is_action_for_event(event, "remove_list_item", context=FILTER_LIST)):
@@ -823,9 +823,9 @@ class ProgressiveSearchDialog(FocusContainer, Widget):
             key = event.key
             if self._popup is not None and self._popup_key(event):
                 return True
-            if key == "escape":
+            if event.means("escape"):
                 self._cancel_dialog()
-            elif key == "enter":
+            elif event.means("enter"):
                 self._accept_index(self.list.selected)
             elif key == "tab":
                 self._switch_mode()

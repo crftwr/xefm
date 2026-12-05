@@ -225,9 +225,9 @@ class QuestionDialog(FocusContainer, Widget):
     def _key(self, event: Event) -> None:
         key = event.key
         n = len(self.options) + 1
-        if key == "escape":
+        if event.means("escape"):
             self._finish(None)
-        elif key == "enter":
+        elif event.means("enter"):
             self._answer()
         elif key == "up":
             self.index = (self.index - 1) % n

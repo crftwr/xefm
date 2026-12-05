@@ -1,10 +1,13 @@
 """The keys a gamepad adds to every keymap preset (XeFM Pocket, #1059).
 
-A gamepad's confirm button (SOUTH), cancel button (EAST) and plain D-pad
-already arrive as ENTER, ESCAPE and the arrows (PuiKit ``puikit.gamepad``),
-so every preset answers them. What is left arrives under the button's own
-name - the face buttons by compass point, the rest by name, with L1 / R1 held
-as modifiers (``L1-DPAD_LEFT``) - and is bound here.
+A gamepad's plain D-pad arrives as the arrows (PuiKit ``puikit.gamepad``).
+Its confirm button (SOUTH) and cancel button (EAST) arrive as CONFIRM and
+CANCEL, which stand for ENTER and ESCAPE: where nothing binds them, the ENTER
+or ESCAPE binding answers them (``config._KEY_EQUIVALENTS``), so every preset
+and dialog answers them, and this table can still give them a meaning of
+their own. What is left arrives under the button's own name - the face buttons
+by compass point, the rest by name, with L1 / R1 held as modifiers
+(``L1-DPAD_LEFT``) - and is bound here.
 
 These are *added* to whatever the preset binds (``keymap_presets.apply``), not
 laid over it: a preset never names a gamepad key, and a pad should work the
@@ -117,7 +120,9 @@ def _table() -> dict:
         'terminal.switch_screen': ['SELECT'],
         'agent_chat.switch_screen': ['SELECT'],
         'menu': ['L1-SELECT'],
-        'go_parent': ['L1-EAST'],                  # L1 + cancel: one level up
+        # Cancel in the file list goes up a level; a dialog still closes on
+        # it, being Escape there. An open quick view closes first (app.py).
+        'go_parent': ['CANCEL'],
         'go_back': ['L1-DPAD_LEFT'],
         'go_forward': ['L1-DPAD_RIGHT'],
         # L1 / R1 tapped alone step through the window's tabs (the file

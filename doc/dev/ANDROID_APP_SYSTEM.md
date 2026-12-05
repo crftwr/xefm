@@ -362,9 +362,15 @@ switching themes at runtime turns the capture on and off.
      `DEFAULT_LAYOUT` (A at the bottom, Android's own assumption) unless
      XeFM's `GAMEPAD_LAYOUT` is `'a-right'` (`keymaps/gamepad.py`'s
      `LAYOUTS`).
-  2. *Keys*: position, with the gamepad modifiers held -> keyboard key.
-     South is confirm (`enter`) and east cancel (`escape`), so every PuiKit
-     widget and XeFM dialog answers them with no binding; any other
+  2. *Keys*: position, with the gamepad modifiers held -> key. South alone
+     is `confirm` and east alone `cancel`, keys of their own that stand for
+     `enter` and `escape` (PuiKit's `event.KEY_EQUIVALENTS`). PuiKit widgets
+     and XeFM's dialogs test `event.means("escape")`, so they answer the pad
+     with no binding; XeFM's key lookup (`config.KeyBindings`) tries a
+     `CANCEL` binding first and falls back to the context's `ESCAPE` one, so
+     the file list can bind `CANCEL` to `go_parent` while Escape keeps its
+     meaning there (an open quick view still closes first, in
+     `XeFMApp.on_event`). The D-pad becomes the arrows; any other
      combination arrives under its own name for XeFM's keymap
      (`L1-DPAD_LEFT`, `NORTH`).
   The backend holds a `GamepadMap`; `Backend.set_gamepad(modifiers=,

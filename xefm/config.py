@@ -70,9 +70,13 @@ _NAMED_KEYS = {
 _NAMED_KEYS.update({f"F{n}": f"f{n}" for n in range(1, 13)})
 # A gamepad's buttons, by where they sit (PuiKit puikit.gamepad): the four face
 # buttons by compass point - which letter is where differs between pads - and
-# the rest by name. Confirm (SOUTH), cancel (EAST) and the plain D-pad arrive as
-# ENTER, ESCAPE and the arrows; these names are what is left to bind.
+# the rest by name. The plain D-pad arrives as the arrows. Confirm (SOUTH) and
+# cancel (EAST) pressed alone arrive as CONFIRM and CANCEL, keys of their own
+# that stand for ENTER and ESCAPE: where nothing binds them, the ENTER or
+# ESCAPE binding answers them (_KEY_EQUIVALENTS), so a dialog closes on cancel
+# while the file list can give it a meaning of its own.
 _NAMED_KEYS.update({name.upper(): name for name in (
+    "confirm", "cancel",
     "south", "east", "west", "north",
     "dpad_up", "dpad_down", "dpad_left", "dpad_right",
     "l1", "r1",   # a shoulder pressed and released alone (held, a modifier)
@@ -99,6 +103,21 @@ _SHIFT_SYMBOL = {
 
 # Identity aliases for key names that differ from the contract vocabulary.
 _KEY_ALIASES = {"page_up": "pageup", "page_down": "pagedown"}
+
+# Keys that stand for another where nothing binds them (PuiKit
+# event.KEY_EQUIVALENTS): a gamepad's confirm and cancel.
+_KEY_EQUIVALENTS = {"confirm": "enter", "cancel": "escape"}
+
+
+def _as_equivalent(event):
+    """``event`` as the keyboard key it stands for (CANCEL as ESCAPE), or None
+    when it stands for no other key."""
+    import dataclasses
+
+    stands_for = _KEY_EQUIVALENTS.get(getattr(event, "key", None) or "")
+    if stands_for is None:
+        return None
+    return dataclasses.replace(event, key=stands_for)
 
 
 def _punct_binding(glyph: str, mods: set) -> tuple:
@@ -481,7 +500,16 @@ class KeyBindings:
         """
         if not event:
             return None
+        action = self._find_action(event, has_selection, context)
+        if action is None:
+            # CANCEL unbound here: whatever ESCAPE does.
+            equivalent = _as_equivalent(event)
+            if equivalent is not None:
+                action = self._find_action(equivalent, has_selection, context)
+        return action
 
+    def _find_action(self, event, has_selection: bool, context: str | None):
+        """:meth:`find_action_for_event` for the event's own key alone."""
         key, char, mods = self._event_identity(event)
 
         if context is not None:
@@ -514,7 +542,16 @@ class KeyBindings:
         longer)``, where ``action`` is the action bound to exactly these keys
         (None if none) and ``longer`` says whether some longer sequence begins
         with them. One key alone is matched against single-key bindings too,
-        in the order :meth:`find_action_for_event` tries them."""
+        in the order :meth:`find_action_for_event` tries them, CANCEL falling
+        back to ESCAPE the same way."""
+        found = self._sequence_lookup(events, has_selection, context)
+        if found == (None, False) and len(events) == 1:
+            equivalent = _as_equivalent(events[0])
+            if equivalent is not None:
+                return self._sequence_lookup([equivalent], has_selection, context)
+        return found
+
+    def _sequence_lookup(self, events, has_selection: bool, context: str) -> tuple:
         ids = [self._event_identity(event) for event in events]
         count = len(ids)
         exact = None
@@ -570,9 +607,16 @@ class KeyBindings:
         keys, selection_req = self.get_keys_for_action(action, context)
         if not keys or not self._check_selection_requirement(selection_req, has_selection):
             return False
+        parsed = [self._parse_key_expression(k) for k in keys]
         key, char, mods = self._event_identity(event)
-        return any(self._matches(self._parse_key_expression(k), key, char, mods)
-                   for k in keys)
+        if any(self._matches(p, key, char, mods) for p in parsed):
+            return True
+        # CANCEL triggers an ESCAPE action unless something binds CANCEL itself.
+        equivalent = _as_equivalent(event)
+        if equivalent is None or self._find_action(event, has_selection, context):
+            return False
+        key, char, mods = self._event_identity(equivalent)
+        return any(self._matches(p, key, char, mods) for p in parsed)
 
     def get_keys_for_action(self, action: str, context: str | None = None) -> tuple:
         """

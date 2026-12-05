@@ -699,9 +699,9 @@ class FilterListDialog(FocusContainer, Widget):
             return True
         if event.type is EventType.KEY:
             key = event.key
-            if key == "escape":
+            if event.means("escape"):
                 self._cancel()
-            elif key == "enter":
+            elif event.means("enter"):
                 # A row matched the query -> take it; otherwise fall back to the
                 # raw typed text (so a brand-new value still applies), if a
                 # free-text handler was given.

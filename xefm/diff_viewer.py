@@ -716,7 +716,7 @@ class DiffViewer(Widget):
         # stays hardcoded. While a search is open the ISearchBar is the top
         # layer and receives keys, so this isn't reached.
         action = find_action_for_event(event, context=_CONTEXT)
-        if event.key == "escape" or action == "quit":
+        if event.means("escape") or action == "quit":
             self._close()
         else:
             handler = self._handlers_table().get(action)

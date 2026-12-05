@@ -28,7 +28,7 @@ the user picked in **Tools ▸ Advanced ▸ Keymap…**; ask which if `KEY_PRESE
 | `open_items_with_os` | Open the selection with the OS default applications | — | — | — | — |
 | `open_with` | Choose the application that opens the selection | — | — | — | — |
 | `reveal_in_os` | Reveal in the OS file manager | `Ctrl-R` | — | — | `Ctrl-R` |
-| `go_parent` | Go to the parent directory | `BACKSPACE`, `L1-EAST` | `BACKSPACE`, `Ctrl-PAGE_UP`, `L1-EAST` | `BACKSPACE`, `Alt-UP`, `L1-EAST` | `h`, `g h`, `BACKSPACE`, `L1-EAST` |
+| `go_parent` | Go to the parent directory | `BACKSPACE`, `CANCEL` | `BACKSPACE`, `Ctrl-PAGE_UP`, `CANCEL` | `BACKSPACE`, `Alt-UP`, `CANCEL` | `h`, `g h`, `BACKSPACE`, `CANCEL` |
 | `go_root` | Go to the root of the current drive or location | `\` | `Ctrl-BACKSLASH` | `\` | `\` |
 | `switch_pane` | Switch between the left and right panes | `TAB` | `TAB` | `TAB` | `TAB`, `SPACE` |
 | `nav_left` | Focus the left pane, or go to the parent | `LEFT` | `LEFT` | `LEFT` | `LEFT` |
@@ -204,7 +204,7 @@ send them). These replace the row above in that app:
 - `go_back` (OS native): `Command-LEFT_BRACKET`, `Alt-LEFT`, `L1-DPAD_LEFT`
 - `go_forward` (AFX style): `Command-RIGHT_BRACKET`, `Alt-RIGHT`, `L1-DPAD_RIGHT`
 - `go_forward` (OS native): `Command-RIGHT_BRACKET`, `Alt-RIGHT`, `L1-DPAD_RIGHT`
-- `go_parent` (OS native): `Command-UP`, `BACKSPACE`, `Alt-UP`, `L1-EAST`
+- `go_parent` (OS native): `Command-UP`, `BACKSPACE`, `Alt-UP`, `CANCEL`
 - `increase_font_size` (AFX style): `Command-+`, `Command-=`
 - `increase_font_size` (OS native): `Command-+`, `Command-=`
 - `increase_font_size` (Orthodox): `Command-+`, `Command-=`

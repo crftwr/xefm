@@ -80,7 +80,7 @@ class KeySequencer:
     def feed(self, event, has_selection: bool = False) -> tuple:
         """One key event. Returns ``(WAIT, None)``, ``(ACT, action)`` or
         ``(PASS, action_or_None)``; see the module docstring."""
-        if self._pending and getattr(event, "key", None) == "escape":
+        if self._pending and getattr(event, "key", None) in ("escape", "cancel"):
             self._reset()
             return WAIT, None
         keys = self._pending + [event]

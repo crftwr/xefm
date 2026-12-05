@@ -147,9 +147,9 @@ class _ScrollModal(FocusContainer, Widget):
                 self.body.handle_event(event)  # select all / copy, where selectable
             elif key == "tab":
                 self._step_link(-1 if "shift" in event.modifiers else 1)
-            elif key == "enter" and self._follow_link():
+            elif event.means("enter") and self._follow_link():
                 pass  # a keyboard-focused link was followed; the dialog stays
-            elif key in ("escape", "enter"):
+            elif (event.means("escape") or event.means("enter")):
                 self._close()
             elif key in _SCROLL_KEYS:
                 self.body.handle_event(event)
