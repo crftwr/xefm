@@ -52,6 +52,8 @@ what the keys there do, each with an icon and its name (**copy**, **search**,
 **close**). A tap does what the key does. Swipe the row sideways to reach the
 buttons the screen is too narrow to show at once. An error or a warning, the
 file clipboard and a running job still show there as they do on the desktop.
+A dialog's keys along its bottom edge are buttons the same way, with the
+keyboard button there while the dialog is open.
 
 ## The gamepad
 

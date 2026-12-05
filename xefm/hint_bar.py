@@ -75,6 +75,10 @@ class Key:
     text: str
     press: str = ""
     run: Callable[[], Any] | None = None
+    #: Its own button's icon on a touch device, where a part's keys are each
+    #: a button (an arrow cluster, or :func:`split`); drawn in place of the
+    #: key's name.
+    icon: str = ""
 
 
 @dataclass(frozen=True)
@@ -125,6 +129,15 @@ def key(display: str, label: str = "", run: Callable[[], Any] | None = None,
     # Not a key this module can read (a sequence such as "g g", a phrase):
     # shown as a key, run only where the caller said what it runs.
     return Hint((Key(display, run=run or _nothing),), label, icon=icon)
+
+
+def split(*keys: Key, label: str = "") -> Hint:
+    """A part whose keys do different things (``↑/↓ prev/next``): named as a
+    pair, and on a touch device a button for each key - its icon where it has
+    one - then the words."""
+    if not keys:
+        return note(label)
+    return Hint(tuple(keys), label, "")
 
 
 def note(text: str) -> Hint:
@@ -191,6 +204,26 @@ def _base_expr(base: str) -> str | None:
     if _FKEY.match(base):
         return base.upper()
     return None
+
+
+#: A button's icon on a touch device where its hint names none, by the key it
+#: presses (a key expression's base, no modifier): the keys every dialog and
+#: viewer names, so their buttons have pictures without each choosing one.
+_KEY_ICONS = {
+    "ENTER": "keyboard_return", "ESCAPE": "close", "TAB": "keyboard_tab",
+    "SPACE": "space_bar", "DELETE": "delete", "BACKSPACE": "backspace",
+    "UP": "arrow_upward", "DOWN": "arrow_downward",
+    "LEFT": "arrow_back", "RIGHT": "arrow_forward",
+}
+
+
+def key_icon(display: str) -> str:
+    """The icon of a button pressing ``display`` (``"Enter"``, ``"Esc"``,
+    ``"↓"``), or "" for one with a modifier or another key."""
+    mods, base = _split_mods(display)
+    if mods:
+        return ""
+    return _KEY_ICONS.get(_base_expr(base) or "", "")
 
 
 def _is_key(display: str) -> bool:
@@ -562,8 +595,10 @@ class HintStrip:
                 continue
             if not hint.joiner and len(hint.keys) > 1:
                 for k in hint.keys:
-                    text = k.text
-                    items.append(("button", text, "", _target(k),
+                    # Its icon alone where one is drawn; else its name.
+                    icon = k.icon or key_icon(k.press or k.text)
+                    text = "" if icon and ctx.images and not show_keys else k.text
+                    items.append(("button", text, icon, _target(k),
                                   ctx.measure_text(text, style) + 2 * _BUTTON_PAD))
                 if hint.label:
                     items.append(("note", hint.label, "", None, ctx.measure_text(hint.label, style)))
@@ -575,7 +610,8 @@ class HintStrip:
             if target is None:
                 items.append(("note", text, "", None, ctx.measure_text(text, style)))
                 continue
-            items.append(("button", text, hint.icon, target,
+            icon = hint.icon or key_icon(hint.keys[0].text)
+            items.append(("button", text, icon, target,
                           ctx.measure_text(text, style) + 2 * _BUTTON_PAD))
         return items
 
@@ -612,7 +648,8 @@ class HintStrip:
         icon_h = min(1.3, max(1.0, h - 2 * _BUTTON_INSET) - 0.4)
         base_w, base_h = ctx.base_pixel_size
         icon_w = icon_h * (base_h / base_w if base_w else 1.0)
-        widths = [item[4] + (icon_w + 0.4 if item[0] == "button" and item[2] else 0.0)
+        widths = [item[4] + (icon_w + (0.4 if item[1] else 0.0)
+                             if item[0] == "button" and item[2] else 0.0)
                   for item in items]
         self._content_w = sum(widths) + _BUTTON_GAP * max(0, len(items) - 1)
         margin = _MARGIN_W * (base_h / base_w if base_w else 1.0) if self._content_w > w else 0.0
@@ -667,7 +704,8 @@ class HintStrip:
                         ctx.draw_image(tx, (h - icon_h) / 2.0, icon,
                                        hints={"w": icon_w, "h": icon_h, "fit": "contain", "alt": ""})
                         tx += icon_w + 0.4
-                    ctx.draw_text(tx, ty, text, label_style, ink=False)
+                    if text:
+                        ctx.draw_text(tx, ty, text, label_style, ink=False)
                     self._hits.append(HintHit(left + at, left + at + iw, 0.0, h, target))
             at += iw + _BUTTON_GAP
         self._paint_fades(ctx, w, h, seen)

@@ -336,7 +336,7 @@ class CompareSelectDialog(FocusContainer, Widget):
 
         # Key hint as the bottom band, mirroring the title bar. What it names
         # follows the focused row: a condition row answers to ←/→ as well.
-        self._hint_hits = draw_hint_row(ctx, self._hint(), surface_bg=surface_bg, border=border)
+        self._hint_hits = draw_hint_row(ctx, self._hint(), surface_bg=surface_bg, border=border, owner=self)
 
     def _hint(self) -> str:
         return self._HINT_COND if isinstance(self._focused, ConditionRow) else self._HINT_OTHER

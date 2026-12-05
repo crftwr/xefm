@@ -219,13 +219,29 @@ arrow, a part without keys stays text. The strip is drawn through a child
 touch drag (PocketView sends it as a left press, moves and a release) past
 `_SWIPE_SLOP` scrolls it and swallows the click after it.
 
-Two owners: `StatusBar` (drawing the clipboard and the jobs as before, the
-keyboard button at the very right, the strip between; `pointer()` takes every
-pointer event, from its slot or from `_chrome_event` while a session's view is
-on), and the full-window viewers through `text_viewer.draw_status_bar(...,
-owner=self)`, whose `click_hint` asks `touch_bar_event` first - so a viewer
-needs no code of its own beyond passing itself and placing its footer
-`footer_height` above the bottom.
+Three kinds of owner: `StatusBar` (drawing the clipboard and the jobs as
+before, the keyboard button at the very right - not while a dialog is up
+(`_modal_up`), which takes every tap and has its own - the strip between;
+`pointer()` takes every pointer event, from its slot or from `_chrome_event`
+while a session's view is on), the full-window viewers through
+`text_viewer.draw_status_bar(..., owner=self)`, and the dialogs through
+`dialog_geometry.draw_hint_row(..., owner=self)`, whose band takes the touch
+bar's height (`gui_hint_bar_height`, inside the `HINT_ROWS` every dialog
+reserves). The viewers' and dialogs' `click_hint` asks `touch_bar_event`
+first, so they need no code of their own beyond passing themselves (and a
+viewer placing its footer `footer_height` above the bottom).
+
+A button's icon is its hint's (`Hint.icon`), a key's own for a part split into
+a button per key (`Key.icon`, `hint_bar.split`: the isearch's prev / next),
+else the key it presses (`hint_bar.key_icon`: Enter, Esc, Tab, the arrows...),
+so a dialog's buttons have pictures without each choosing one. A terminal's
+buttons show on a touch device whether or not a key reaching XeFM is bound:
+a tap runs the action.
+
+The search bars over a footer (the file manager's `ISearchBar`, a viewer's
+`ViewerISearch`) are placed by a `reflow` reading the footer's rect as just
+drawn - PuiKit places layers after the base and lower layers - so they follow
+the footer when the keyboard comes up under them as they open.
 
 ## The Activity screen (LOG_PLACEMENT)
 

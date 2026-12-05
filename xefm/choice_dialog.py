@@ -327,7 +327,7 @@ class ChoiceDialog(Widget):
         # dialog answers to, which for the moment you are typing *is* the buffer.
         buffer = self._typeahead_buffer()
         self._hint_hits = draw_hint_row(ctx, _tr.label("hint.choice_dialog.jump_to", buffer=buffer) + "▏" if buffer else self._hint(),
-                                        surface_bg=surface_bg, border=theme.popup_border)
+                                        surface_bg=surface_bg, border=theme.popup_border, owner=self)
 
     @staticmethod
     def _draw_label(ctx, theme, x: float, y: float, label, bg) -> None:

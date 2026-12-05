@@ -322,7 +322,7 @@ class BatchRenameDialog(FocusContainer, Widget):
                        hints={"focused": False, "bg": surface_bg})
 
         # Key hint as the bottom band, mirroring the title bar.
-        self._hint_hits = draw_hint_row(ctx, self._HINT, surface_bg=surface_bg, border=border)
+        self._hint_hits = draw_hint_row(ctx, self._HINT, surface_bg=surface_bg, border=border, owner=self)
 
     # --- events --------------------------------------------------------------
 

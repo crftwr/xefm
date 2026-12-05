@@ -512,9 +512,9 @@ class DiffViewer(Widget):
         self._search_origin_top = self.top
         self._clear_search()
         if again:
-            self._isearch.reopen(self._panel, self._footer_rect, self._child_z, again)
+            self._isearch.reopen(self._panel, lambda: self._footer_rect, self._child_z, again)
         else:
-            self._isearch.open(self._panel, self._footer_rect, self._child_z)
+            self._isearch.open(self._panel, lambda: self._footer_rect, self._child_z)
 
     def _clear_search(self) -> None:
         """Drop the highlight chrome (pattern + match set)."""

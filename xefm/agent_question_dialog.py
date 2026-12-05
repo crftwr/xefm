@@ -202,7 +202,7 @@ class QuestionDialog(FocusContainer, Widget):
         self.other.width = int(max(8.0, w - fx - 3.0))
         ctx.draw_child(self.other, fx, y, w - fx - 3.0, other_h, hints={"focused": sel})
         self._row_hits.append((len(self.options), y, y + other_h))
-        self._hint_hits = draw_hint_row(ctx, self._hint(), surface_bg=bg, border=theme.popup_border)
+        self._hint_hits = draw_hint_row(ctx, self._hint(), surface_bg=bg, border=theme.popup_border, owner=self)
 
     # --- events ------------------------------------------------------------------
 

@@ -6,7 +6,7 @@ import pytest
 from puikit import Event, EventType
 
 from xefm import hint_bar
-from test_control_panel import _touch_app
+from test_control_panel import _touch_app, single, touch_app  # noqa: F401 - fixtures
 
 
 @pytest.fixture
@@ -172,3 +172,84 @@ def test_the_activity_screen_has_buttons_too(tmp_path, monkeypatch):
         app._settle_listings()
         app.backend.close()
         hint_bar.set_touch(None)
+
+
+def test_isearch_prev_and_next_are_buttons_of_their_own(narrow):
+    app = narrow
+    parts = app.status._isearch_hints()
+    walk = next(p for p in parts if len(p.keys) == 2)
+    assert walk.joiner == "" and [k.icon for k in walk.keys] == ["expand_less", "expand_more"]
+    assert any(p.icon == "close" for p in parts)
+
+
+def test_a_terminals_buttons_run_with_no_key_bound(narrow):
+    app = narrow
+
+    class View:
+        running = True
+        status_parts = None
+
+        def takes_key(self, key, action):
+            return False          # the program takes every key
+
+        def run_action(self, action):
+            pass
+
+    session = type("S", (), {"view": View()})()
+    parts = app._session_status_parts(session)
+    assert [p.icon for p in parts] == ["folder", "close", "add", "apps"]
+    assert all(p.keys[0].run is not None for p in parts)
+
+
+def test_a_dialogs_hint_band_is_a_touch_bar(narrow):
+    from xefm.dialog_geometry import draw_hint_row
+
+    class Owner:
+        pass
+
+    drawn = []
+
+    class Ctx:
+        size_units = (50.0, 12.0)
+        vector_shapes = True
+        theme = narrow.panel.theme
+
+        def line_height(self, style):
+            return 1.0
+
+        def measure_text(self, text, style=None):
+            return len(text)
+
+        def draw_frame_divider(self, y, style=None):
+            drawn.append(("rule", y))
+
+        def draw_child(self, widget, x, y, w, h, hints=None):
+            drawn.append(("child", y, h))
+
+        def draw_text(self, *a, **k):
+            pass
+
+    owner = Owner()
+    hits = draw_hint_row(Ctx(), [hint_bar.key("Esc", "cancel", icon="close")],
+                         surface_bg=(40, 40, 40), border=(80, 80, 80), owner=owner)
+    height = hint_bar.touch().height
+    assert hits == [] and "_hint_strip" in owner.__dict__
+    assert ("rule", 12.0 - height) in drawn and any(d[0] == "child" and d[2] == height for d in drawn)
+
+
+def test_a_button_with_no_icon_of_its_own_takes_its_keys(narrow):
+    assert hint_bar.key_icon("Enter") == "keyboard_return"
+    assert hint_bar.key_icon("Esc") == "close"
+    assert hint_bar.key_icon("↓") == "arrow_downward"
+    assert hint_bar.key_icon("Ctrl-Enter") == "" and hint_bar.key_icon("q") == ""
+
+
+def test_the_status_bars_keyboard_button_steps_aside_for_a_dialog(single, touch_app):
+    from test_control_panel import _main_text
+    app = touch_app
+    _main_text(app)
+    assert app.status.__dict__["_touch_keyboard"] is not None
+    from puikit.widgets import Label
+    app.panel.push_layer(Label("dialog"), z=70, hints={"x": 10, "y": 10, "w": 20, "h": 3})
+    _main_text(app)
+    assert app.status.__dict__["_touch_keyboard"] is None

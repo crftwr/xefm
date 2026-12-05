@@ -29,6 +29,10 @@ ICONS = (
     "drive_file_move", "delete", "create_new_folder", "search", "close",
     "wrap_text", "translate", "article",
     "chevron_left", "chevron_right", "list", "expand_less", "expand_more", "apps",
+    "folder", "add", "select_all", "done",
+    # By the key a button presses (xefm/hint_bar.py _KEY_ICONS).
+    "keyboard_return", "keyboard_tab", "space_bar", "backspace", "arrow_downward",
+    "arrow_back", "arrow_forward",
 )
 
 

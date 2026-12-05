@@ -162,7 +162,7 @@ class TipsDialog(FocusContainer, Widget):
         # counter pinned to its right end — where the rotation stands is the one
         # thing this dialog says down here that is not a key.
         self._hint_hits = draw_hint_row(ctx, self._HINT, surface_bg=surface_bg, border=border,
-                                        right=f"{self.index + 1}/{tip_count()}")
+                                        right=f"{self.index + 1}/{tip_count()}", owner=self)
 
     # --- events --------------------------------------------------------------
 

@@ -652,7 +652,7 @@ class ProgressiveSearchDialog(FocusContainer, Widget):
         # measured against the same width draw_hint_row elides to, so it can
         # drop an entry whole instead of handing one over to be cut.
         self._hint_hits = draw_hint_row(ctx, self.hint(wu - 4.0, ctx.measure_text),
-                                        surface_bg=surface_bg, border=border)
+                                        surface_bg=surface_bg, border=border, owner=self)
         self._place_popup(ctx)
 
     def _draw_status_row(self, ctx, y: float, wu: float, surface_bg, theme) -> None:

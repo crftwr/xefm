@@ -19,7 +19,7 @@ from typing import Any
 
 from puikit.backend import Style, TextAttribute
 
-from xefm.hint_bar import draw_hints
+from xefm.hint_bar import draw_hints, draw_touch_bar, touch_bar_height
 
 
 #: How every XeFM modal enters. Defined once here — the module that already owns
@@ -252,8 +252,12 @@ def hint_style(ctx: Any, surface_bg: Any) -> Any:
 def gui_hint_bar_height(ctx: Any, style: Any) -> float:
     """Height (base units) of the vector hint bar — the title bar's mirror: the
     hint's line box framed by the same equal pad above and below, so the two
-    bands read as a matched pair rather than one being visibly heavier."""
-    return ctx.line_height(style) + 2.0 * _GUI_TITLE_PAD
+    bands read as a matched pair rather than one being visibly heavier. On a
+    touch device the band is a row of buttons, a touch bar's height
+    (:func:`~xefm.hint_bar.touch_bar_height`)."""
+    line = ctx.line_height(style) + 2.0 * _GUI_TITLE_PAD
+    touch_h = touch_bar_height(ctx)
+    return max(line, touch_h) if touch_h is not None else line
 
 
 #: Rows the hint band claims at the foot of the box: the rule, the line of keys,
@@ -287,7 +291,7 @@ def hint_content_bottom(ctx: Any, surface_bg: Any) -> float:
 
 
 def draw_hint_row(ctx: Any, hints: Any, *, surface_bg: Any, border: Any,
-                  x: float = 2.0, right: str = "") -> list:
+                  x: float = 2.0, right: str = "", owner: Any = None) -> list:
     """Draw a modal's key hint as a bar pinned to the bottom of the box — the
     mirror of :func:`draw_title_bar`, and the one place every XeFM modal names
     its keys.
@@ -308,11 +312,24 @@ def draw_hint_row(ctx: Any, hints: Any, *, surface_bg: Any, border: Any,
     string, a state such as a type-ahead buffer), drawn and clicked as every
     hint line is (:func:`~xefm.hint_bar.draw_hints`): the click targets drawn
     are returned, for the modal's mouse handling to hand to
-    :func:`~xefm.hint_bar.click_hint`."""
+    :func:`~xefm.hint_bar.click_hint`. On a touch device the band is
+    ``owner``'s touch bar instead (:func:`~xefm.hint_bar.draw_touch_bar`):
+    buttons, a swipe, the keyboard button - answered by the same
+    ``click_hint``, so no targets of its own come back."""
     wu, hu = ctx.size_units
     style = hint_style(ctx, surface_bg)
     rule_style = Style(fg=border, bg=surface_bg)
     right_w = (ctx.measure_text(right) + 2.0) if right else 0.0
+    if ctx.vector_shapes and owner is not None and touch_bar_height(ctx) is not None:
+        band_h = gui_hint_bar_height(ctx, style)
+        rule_y = hu - band_h
+        ctx.draw_frame_divider(rule_y, style=rule_style)
+        right_x = wu - x - (ctx.measure_text(right) if right else 0.0)
+        draw_touch_bar(ctx, owner, x - 1.0, rule_y, max(1.0, wu - 2 * x + 2.0 - right_w), band_h,
+                       hints, base=surface_bg)
+        if right:
+            ctx.draw_text(right_x, rule_y + (band_h - 1.0) / 2.0, right, style)
+        return []
     if ctx.vector_shapes:
         # Center the hint's line box in the bar, the rule at the bar's top edge —
         # draw_title_bar's own layout, reflected.

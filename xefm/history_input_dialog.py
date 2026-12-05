@@ -326,7 +326,7 @@ class HistoryInputDialog(FocusContainer, Widget):
                        self._list_rect.w, self._list_rect.h,
                        hints={"focused": self.browsing, "bg": surface_bg})
 
-        self._hint_hits = draw_hint_row(ctx, self.hint(), surface_bg=surface_bg, border=border)
+        self._hint_hits = draw_hint_row(ctx, self.hint(), surface_bg=surface_bg, border=border, owner=self)
 
     # --- events --------------------------------------------------------------
 

@@ -107,7 +107,7 @@ from xefm.filter_list_dialog import show_filter_list
 from xefm.hint_bar import (draw_hints, draw_touch_bar, draw_touch_keyboard, hints_text, hover_part,
                            keyboard_width, note, run_target, touch_bar_event, touch_bar_height)
 from xefm.hint_bar import touch as hint_touch
-from xefm.hint_bar import Hint, Key as HintKey
+from xefm.hint_bar import Hint, Key as HintKey, split
 from xefm.touch_icons import ACTION_ICONS
 from xefm.hint_bar import key as hint_key
 from xefm.history_input_dialog import show_history_input
@@ -1641,7 +1641,7 @@ class StatusBar(Widget):
     def __init__(self, app: "XeFMApp"):
         self.app = app
         self._hints_cache: list | None = None
-        self._isearch_cache: list | None = None
+        self._isearch_cache: tuple | None = None   # (touch, parts)
         #: Clickable hints from the last draw (#589): :class:`HintHit` targets -
         #: what each runs (a file-list action, a session's part), or the key
         #: it presses.
@@ -1701,34 +1701,54 @@ class StatusBar(Widget):
         keys, _ = self.app.keys.get_keys_for_action(action, _ctx.ISEARCH)
         return self.app.keys.format_key_for_display(keys[0]) if keys else ""
 
+    #: Each isearch action's button icon on a touch device.
+    _ISEARCH_ICONS = {
+        "isearch.prev_match": "expand_less", "isearch.next_match": "expand_more",
+        "isearch.toggle_select_up": "check_box", "isearch.toggle_select_down": "check_box",
+        "isearch.select_matches": "select_all", "isearch.accept": "done",
+        "isearch.cancel": "close",
+    }
+
     def _isearch_hints(self) -> list:
         """The isearch hint line, cached from the isearch keymap like
         :meth:`_hints`. An unbound action drops out of the line entirely rather
         than printing a label nothing triggers. A click presses the key, which
-        the search bar answers."""
-        if self._isearch_cache is None:
+        the search bar answers. On a touch device each is a button with its
+        icon, and a pair (prev/next) a button for each of its keys."""
+        touch = hint_touch() is not None
+        if self._isearch_cache is None or self._isearch_cache[0] != touch:
             parts = [note(_tr.label("hint.isearch.title"))]
             for first, second, label in self._ISEARCH_HINTS:
-                keys = [k for k in (self._isearch_key(first),
-                                    self._isearch_key(second) if second else "")
-                        if k]
-                if keys:
-                    parts.append(hint_key("/".join(keys), _tr.label(label)))
-            self._isearch_cache = parts
-        return self._isearch_cache
+                actions = [a for a in (first, second) if a and self._isearch_key(a)]
+                if not actions:
+                    continue
+                if touch and len(actions) == 2:
+                    parts.append(split(*(HintKey(self._isearch_key(a),
+                                                 icon=self._ISEARCH_ICONS.get(a, ""))
+                                         for a in actions), label=_tr.label(label)))
+                    continue
+                parts.append(hint_key("/".join(self._isearch_key(a) for a in actions),
+                                      _tr.label(label),
+                                      icon=self._ISEARCH_ICONS.get(actions[0], "")))
+            self._isearch_cache = (touch, parts)
+        return self._isearch_cache[1]
 
     def _quick_hints(self) -> list:
         """The Orthodox type-ahead search's line: it owns only these keys, and
         every other one acts on the file list — which is what the line has to
         say."""
-        walk = "/".join(k for k in (self._isearch_key("isearch.prev_match"),
-                                    self._isearch_key("isearch.next_match")) if k)
+        walk_keys = [(a, k) for a in ("isearch.prev_match", "isearch.next_match")
+                     if (k := self._isearch_key(a))]
         close = self._isearch_key("isearch.cancel")
         parts = [note(_tr.label("hint.isearch.title"))]
-        if walk:
-            parts.append(hint_key(walk, _tr.label("hint.isearch.quick_prev_next")))
+        if len(walk_keys) == 2 and hint_touch() is not None:
+            parts.append(split(*(HintKey(k, icon=self._ISEARCH_ICONS[a]) for a, k in walk_keys),
+                               label=_tr.label("hint.isearch.quick_prev_next")))
+        elif walk_keys:
+            parts.append(hint_key("/".join(k for _a, k in walk_keys),
+                                  _tr.label("hint.isearch.quick_prev_next")))
         if close:
-            parts.append(hint_key(close, _tr.label("hint.isearch.quick_close")))
+            parts.append(hint_key(close, _tr.label("hint.isearch.quick_close"), icon="close"))
         parts.append(note(_tr.label("hint.isearch.other_keys")))
         return parts
 
@@ -1780,6 +1800,17 @@ class StatusBar(Widget):
         """What the bar says right now, as plain text."""
         return hints_text(self._parts())
 
+    def _modal_up(self) -> bool:
+        """Whether a dialog (or a menu) is up over what the bar belongs to -
+        not the search bar, which hands the bar its keys, nor a session's
+        view, which is the screen itself."""
+        if not self.app.panel.has_layers or self.app._isearch_active:
+            return False
+        session = self._session_on_screen()
+        if session is not None:
+            return self.app._screens.top_layer() is not session.view
+        return True
+
     def _session_on_screen(self):
         """The session whose screen is on now, or None (the file manager)."""
         screens = getattr(self.app, "_screens", None)
@@ -1821,7 +1852,8 @@ class StatusBar(Widget):
         # Background jobs (#567) take the right end, ahead of the hints: the
         # hints are always the same, a job's progress is news.
         # On a touch device the keyboard button takes the very right end.
-        kb = keyboard_width(avail) if touch_h is not None else 0.0
+        # Not while a dialog is up: it takes every tap, and draws its own.
+        kb = keyboard_width(avail) if touch_h is not None and not self._modal_up() else 0.0
         self.__dict__["_touch_keyboard"] = None
         if kb:
             draw_touch_keyboard(ctx, self, x + avail - kb, 0.0, kb, ctx.size_units[1],
@@ -7528,19 +7560,22 @@ class XeFMApp:
             return parts
         if not getattr(view, "running", True):
             return [hint_key("Enter", _tr.label("hint.terminal.close_finished"),
-                             lambda: view.on_close_request(view))]
+                             lambda: view.on_close_request(view), icon="close")]
         out = []
-        for action, label in (("terminal.switch_screen", _tr.label("hint.terminal.files")),
-                              ("terminal.close", _tr.label("hint.terminal.close")),
-                              ("terminal.new", _tr.label("hint.terminal.new")),
-                              ("command_palette", _tr.label("hint.terminal.commands"))):
+        touch = hint_touch() is not None
+        for action, label, icon in (
+                ("terminal.switch_screen", _tr.label("hint.terminal.files"), "folder"),
+                ("terminal.close", _tr.label("hint.terminal.close"), "close"),
+                ("terminal.new", _tr.label("hint.terminal.new"), "add"),
+                ("command_palette", _tr.label("hint.terminal.commands"), "apps")):
             keys, _ = self.keys.get_keys_for_action(action, _ctx.TERMINAL)
             takes = getattr(view, "takes_key", None)
             if takes is not None:
                 # Only a key that reaches XeFM from the program, as the
                 # palette shows them (TerminalView.takes_binding).
                 keys = [k for k in keys if takes(k, action)]
-            if not keys:
+            if not keys and not touch:
+                # A touch device's button runs it with no key at all.
                 continue
             if action == "command_palette":
                 run = self.show_command_palette
@@ -7548,7 +7583,11 @@ class XeFMApp:
                 def run(action=action):
                     view.run_action(action)
                     self.panel.render()
-            out.append(hint_key(self.keys.format_key_for_display(keys[0]), label, run))
+            if keys:
+                out.append(hint_key(self.keys.format_key_for_display(keys[0]), label, run,
+                                    icon=icon))
+            else:
+                out.append(Hint((HintKey("", run=run),), label, icon=icon))
         return out
 
     def _tab_event(self, event, x: float, y: float) -> bool:
@@ -14995,8 +15034,19 @@ class XeFMApp:
             )
         # Positioned exactly over the footer, with its "status" surface so it
         # reads as the footer bar. No shadow/dim: the pane stays fully lit.
+        # Placed again on every frame from where the footer was just drawn
+        # (layers are placed after the base): the window may change height
+        # under it - on a touch screen the keyboard comes up as it opens.
+        from puikit.panel import Rect
+
+        def over_footer(_sw, _sh, footer=footer, last=[(x, y, w, h)]):
+            if footer.rect is not None:
+                last[0] = footer.rect
+            return Rect(*last[0])
+
         self.panel.push_layer(self._isearch_bar, z=70,
-                              hints={"surface": "status", "x": x, "y": y, "w": w, "h": h})
+                              hints={"surface": "status", "x": x, "y": y, "w": w, "h": h},
+                              reflow=over_footer)
         self.panel.render()
 
     def _isearch_recompute(self, pattern: str) -> None:

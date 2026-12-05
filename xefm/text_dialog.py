@@ -130,7 +130,7 @@ class _ScrollModal(FocusContainer, Widget):
         # to carry them in the header, which put chrome between the title and the
         # body the title describes, and left the dialog reading title / keys /
         # body instead of title / body / keys.
-        self._hint_hits = draw_hint_row(ctx, self.hint, surface_bg=surface_bg, border=border)
+        self._hint_hits = draw_hint_row(ctx, self.hint, surface_bg=surface_bg, border=border, owner=self)
 
     # --- events --------------------------------------------------------------
 
