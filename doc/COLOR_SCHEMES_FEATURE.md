@@ -489,6 +489,48 @@ The background can be a static image rather than an animation — see the
 `wallpaper` key in the theme documentation. A theme has one background: naming
 both `wallpaper` and `animation` uses the wallpaper.
 
+### In front of the panes
+
+A theme can also draw a scene *in front of* the file panes, with the
+`foreground_animation` key: something that drifts across now and then, over the
+listing and over the screen effect. (`foreground` is the theme's text colour, so
+the scene has a key of its own.)
+
+```python
+THEMES = {
+    'Deep Sea': {
+        'base': 'Pelagic',
+        'foreground_animation': 'jellyfish',
+    },
+}
+```
+
+| Name | What it looks like |
+|------|--------------------|
+| `jellyfish` | Now and then a faint jellyfish drifts across, its bell pulsing and four tentacles trailing behind; most of the time the window is clear. |
+
+Like `animation`, it takes a dict to adjust it: `type`, `speed`, `opacity` (how
+strongly the scene is drawn) and `color` (the theme's foreground colour when left
+out). The scene never takes a click or a key — everything still reaches the file
+panes — and it pauses with the background when you stop using XeFM. It is hidden
+while a picture is open in the image viewer. Like the background, it is drawn
+only by the GUI backend.
+
+### How much of the graphics card a scene may use
+
+XeFM measures each scene when the theme is applied and draws it a little softer
+on a slower graphics card, so it takes at most a set share of the card's time:
+a quarter for the background and a quarter for the scene in front, unless the
+theme says otherwise.
+
+```python
+'animation_budget': 0.1,             # the background: a tenth of the card's time
+'foreground_animation_budget': 0.5,  # the scene in front: half
+```
+
+Lower it to save battery; raise it on a fast machine where the look matters more.
+The screen effect (scanlines and the rest) is not counted.
+
 ## Motion & text effects
 
 XeFM animates a few things on a GUI backend — dialogs arriving, the Sci-Fi theme's

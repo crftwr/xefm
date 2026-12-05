@@ -89,7 +89,7 @@ from xefm import updates
 from xefm.keymaps import gamepad as _gamepad_keys
 # Every background scene XeFM offers is a fragment shader; a theme's ``animation`` key
 # names one of these and ``_resolve_background`` turns it into a puikit ``Shader``.
-from xefm.background_shaders import SCENE_OPTIONS, SHADER_KINDS
+from xefm.background_shaders import FOREGROUND_KINDS, SCENE_OPTIONS, SHADER_KINDS
 from xefm.config import (BUILTIN_HANDLERS, KeyBindings, apply_wide_chars, config_manager,
                          deprecated_names_notice,
                          get_action_for_file, get_builtin_handler_for_file,
@@ -339,12 +339,58 @@ def _resolve_background(animation, wallpaper, *, color, backdrop):
     return None
 
 
+#: The share of the GPU's time a scene may take unless the theme says
+#: (PuiKit's set_scene_budget): a quarter each.
+_SCENE_BUDGET = 0.25
+
+
+def _resolve_foreground(foreground_animation, *, color):
+    """A theme's ``foreground_animation`` - a scene drawn *over* the file
+    manager (PuiKit's set_foreground; back to front: background, UI, post
+    effect, foreground) - as a puikit ``Shader``, or ``None``. The scene type
+    string (``'jellyfish'``; see ``FOREGROUND_KINDS`` in
+    ``xefm.background_shaders``) or a params dict (``{'type': 'jellyfish',
+    'speed': ..., 'opacity': ..., 'color': ...}``). Only foreground scenes: a
+    backdrop scene paints the whole frame and would cover the UI. An unknown
+    name or a malformed value resolves to ``None``, so a typo costs the scene,
+    not startup. ``color`` (the theme foreground) is the scene's ``ink``."""
+    try:
+        if not foreground_animation:
+            return None
+        if isinstance(foreground_animation, Shader):
+            return foreground_animation
+        params = {"speed": 1.0, "opacity": 1.0}
+        if isinstance(foreground_animation, dict):
+            ftype = foreground_animation.get("type")
+            params.update({k: foreground_animation[k] for k in _ANIM_PARAMS if k in foreground_animation})
+        else:
+            ftype = foreground_animation
+        if ftype not in FOREGROUND_KINDS:
+            return None
+        params.setdefault("color", color)
+        return Shader(speed=params["speed"], opacity=params["opacity"], ink=params["color"],
+                      **{**FOREGROUND_KINDS[ftype], "label": f"foreground:{ftype}"})
+    except (TypeError, KeyError):
+        return None
+
+
+def _budget(value) -> float:
+    """A theme's ``animation_budget`` / ``foreground_animation_budget``: a
+    share of the GPU's time, 0.01..1, or the default for anything else."""
+    try:
+        return min(1.0, max(0.01, float(value)))
+    except (TypeError, ValueError):
+        return _SCENE_BUDGET
+
+
 def _theme(bg, fg, muted, accent, surface, selection, *, accent2=None,
            status=None, footer=None, directory=None, isearch_match=None,
            syntax=None, file_types=None, cursor=None, selection_fill=None,
            post_effect=None, animation=None, wallpaper=None, opacity=1.0,
            pane_frame=None, pane_dim=None, text_effect=None,
-           dialog_effect=None, appearance=None, theme_fields=None) -> Theme:
+           dialog_effect=None, appearance=None, theme_fields=None,
+           foreground_animation=None, animation_budget=None,
+           foreground_animation_budget=None) -> Theme:
     ac2 = accent if accent2 is None else accent2
     p = {"bg": bg, "fg": fg, "muted": muted, "accent": accent, "accent2": ac2,
          "surface": surface}
@@ -411,6 +457,15 @@ def _theme(bg, fg, muted, accent, surface, selection, *, accent2=None,
         extras["background"] = bg_obj
     if opacity != 1.0:
         extras["opacity"] = min(1.0, max(0.0, float(opacity)))
+    # A scene over the UI, and each scene's share of the GPU - pushed on a
+    # theme switch by XeFMApp._apply_foreground / _apply_scene_budget.
+    fg_obj = _resolve_foreground(foreground_animation, color=fg)
+    if fg_obj is not None:
+        extras["foreground"] = fg_obj
+    if animation_budget is not None or foreground_animation_budget is not None:
+        extras["scene_budget"] = (_budget(animation_budget) if animation_budget is not None else _SCENE_BUDGET,
+                                  _budget(foreground_animation_budget)
+                                  if foreground_animation_budget is not None else _SCENE_BUDGET)
     # Whether the OS draws its part of the window (the title bar; on macOS the
     # native menus too) light or dark, pushed by ``XeFMApp._apply_appearance``.
     # The background's polarity unless the theme says otherwise: Pelagic's white
@@ -877,6 +932,11 @@ _THEME_OVERRIDE_MAP = {
     # the UI is a separate choice — ``animation`` (a type / params) or ``wallpaper``
     # (an image path / params) — so it never collides with the color key.
     "animation": "animation", "wallpaper": "wallpaper", "opacity": "opacity",
+    # A scene over the UI (``foreground`` is the text colour, above), and each
+    # scene's share of the GPU.
+    "foreground_animation": "foreground_animation",
+    "animation_budget": "animation_budget",
+    "foreground_animation_budget": "foreground_animation_budget",
 }
 
 #: Sub-dict theme keys that deep-merge (the user recolors only the entries they
@@ -2340,6 +2400,8 @@ class XeFMApp:
         # backend stores it and re-attaches it once its window opens).
         self._apply_post_effect(self.themes[self._theme_index][1])
         self._apply_background(self.themes[self._theme_index][1])
+        self._apply_foreground(self.themes[self._theme_index][1])
+        self._apply_scene_budget(self.themes[self._theme_index][1])
         self._apply_surface_opacity(self.themes[self._theme_index][1])
         self._apply_appearance(self.themes[self._theme_index][1])
         self.left_view = FilePane(
@@ -9251,6 +9313,8 @@ class XeFMApp:
         self.panel.theme = theme
         self._apply_post_effect(theme)
         self._apply_background(theme)
+        self._apply_foreground(theme)
+        self._apply_scene_budget(theme)
         self._apply_surface_opacity(theme)
         self._apply_appearance(theme)
         self.state_manager.set_state("theme", name)  # remember across restarts
@@ -9275,6 +9339,19 @@ class XeFMApp:
         light themes too. A backend without the ``background_shader`` capability (a
         terminal) inherits the base no-op, so this never branches on the backend."""
         self.backend.set_background(theme.extras.get("background"))
+
+    def _apply_foreground(self, theme: Theme) -> None:
+        """Push the theme's scene over the UI (``foreground_animation``) to the
+        backend, or ``None`` to clear it, as ``_apply_background`` does the one
+        behind. A backend without the ``foreground_shader`` capability (a
+        terminal) inherits the base no-op."""
+        self.backend.set_foreground(theme.extras.get("foreground"))
+
+    def _apply_scene_budget(self, theme: Theme) -> None:
+        """Push each scene's share of the GPU (``animation_budget``,
+        ``foreground_animation_budget``; a quarter each unless the theme says)."""
+        bg, fg = theme.extras.get("scene_budget", (_SCENE_BUDGET, _SCENE_BUDGET))
+        self.backend.set_scene_budget(background=bg, foreground=fg)
 
     def _apply_surface_opacity(self, theme: Theme) -> None:
         """Push the theme's ``opacity`` — how opaque the UI's surface fills are, so a
@@ -12406,9 +12483,12 @@ class XeFMApp:
             # A no-op on themes without an effect and on terminals (set_post_effect
             # is a no-op there), so this never branches on the backend.
             theme = self.themes[self._theme_index][1]
-            has_effect = theme.extras.get("post_effect") is not None
+            has_effect = (theme.extras.get("post_effect") is not None
+                          or theme.extras.get("foreground") is not None)
             if has_effect:
+                # The scene over the UI too: nothing crosses the picture.
                 self.backend.set_post_effect(None)
+                self.backend.set_foreground(None)
             show_image_viewer(self.panel, entry, siblings=siblings,
                               index=siblings.index(entry),
                               on_close=self._restore_post_effect if has_effect else None,
@@ -12451,9 +12531,11 @@ class XeFMApp:
         self.tasks.submit(task, self.panel, run=run, on_done=on_done)
 
     def _restore_post_effect(self) -> None:
-        """Re-apply the active theme's post-effect and repaint — the close hook
-        for the image viewer, which suspends it for a faithful picture."""
+        """Re-apply the active theme's post-effect and its scene over the UI,
+        and repaint — the close hook for the image viewer, which suspends both
+        for a faithful picture."""
         self._apply_post_effect(self.themes[self._theme_index][1])
+        self._apply_foreground(self.themes[self._theme_index][1])
         self.panel.render()
 
     @staticmethod
