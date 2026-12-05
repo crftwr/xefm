@@ -156,8 +156,24 @@ def _run_xefm(bridge, home, storage=None, left=None, right=None):
     android_backend.set_bridge(bridge)
     _install_programs(home)
     import xefm.app
-    sys.argv = ["xefm", "--backend", "android", "--left", left or home or "/", "--right", right or storage or "/system"]
+    sys.argv = ["xefm", "--backend", "android"] + _pane_args(home, storage, left, right)
     xefm.app.main()
+
+
+def _pane_args(home, storage, left, right):
+    """The panes' startup folders. A folder the intent names wins; otherwise
+    XeFM restores where the panes were last time, as on a desktop - a folder
+    given on the command line would replace that on every launch. Only the
+    first launch, with nothing saved yet, starts at home and shared storage."""
+    import os
+    state = os.path.join(home or os.path.expanduser("~"), ".xefm", "state.db")
+    first = not os.path.exists(state)
+    args = []
+    if left or first:
+        args += ["--left", left or home or "/"]
+    if right or first:
+        args += ["--right", right or storage or "/system"]
+    return args
 
 
 #: Programs the APK carries as lib<name>.so (jniLibs), by the name a shell or

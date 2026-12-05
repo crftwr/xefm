@@ -2362,6 +2362,11 @@ class XeFMApp:
         # like the keymap's quit key: asked, background jobs stopped, state saved.
         # The menu's Quit item shows, and answers to, the keymap's key for it.
         self.panel.set_quit_handler(self._on_quit_request, self._quit_shortcut())
+        # Android ends a backgrounded app without a quit request, so save as
+        # it goes to the background too. PuiKit before 1.44 has no such call.
+        set_background_handler = getattr(self.panel, "set_background_handler", None)
+        if set_background_handler is not None:
+            set_background_handler(self._on_background)
         # The file clipboard (#577): XeFM's own, with the OS one as a bridge
         # where the backend has it (macOS / Windows desktop).
         self.clipboard = FileClipboard(self.panel)
@@ -3173,9 +3178,11 @@ class XeFMApp:
         except Exception:
             pass
 
-    def _save_application_state(self) -> None:
+    def _save_application_state(self, end_session: bool = True) -> None:
         """Persist window layout, pane state, cursor positions, and recent dirs.
-        Called on quit; best-effort so a state-store failure never blocks exit."""
+        Called on quit; best-effort so a state-store failure never blocks exit.
+        ``end_session=False`` (going to the background) keeps this instance's
+        session row, since XeFM goes on running."""
         try:
             self.state_manager.save_window_layout(
                 self.pane_splitter.fraction,
@@ -3196,9 +3203,20 @@ class XeFMApp:
             self.state_manager.save_recent_directories(
                 self._recent_dirs_most_recent_first(), _HISTORY_MAX)
 
-            self.state_manager.cleanup_session()
+            if end_session:
+                self.state_manager.cleanup_session()
         except Exception as e:
             self.log_info(_tr.message("log.save_application_state.could_not_save_application_state", e=e))
+
+    def _on_background(self) -> None:
+        """The app went to the background where the platform may end it
+        without a quit (Android: Back, Home, another app). Save what ``_quit``
+        would, so the next launch picks up here; nothing is torn down, as XeFM
+        may come back to the front."""
+        if self._quitting:
+            return
+        self._save_session_tabs()
+        self._save_application_state(end_session=False)
 
     def _quit(self) -> None:
         """Stop monitoring, save state, then end the event loop. Once only:
