@@ -168,9 +168,6 @@ def test_cmd_q_does_nothing_where_the_keymap_does_not_bind_it(app_with):
 
 def test_going_to_the_background_saves_without_ending_the_session(app_with):
     app, _tmp = app_with()
-    if not hasattr(app.backend, "set_background_handler"):
-        import pytest
-        pytest.skip("PuiKit without set_background_handler")
     with patch.object(app, "_save_session_tabs") as tabs, \
             patch.object(app.state_manager, "cleanup_session") as end, \
             patch.object(app.backend, "quit") as quit_:
