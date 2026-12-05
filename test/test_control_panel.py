@@ -673,3 +673,37 @@ def test_key_caps_read_on_a_light_key_face(app):
     caps = [fg for text, fg in drawn if text == "q"]
     assert caps, drawn[:5]
     assert abs(apca_lc(caps[0], theme.button_secondary_bg)) >= LC_BODY - 1
+
+
+def test_key_caps_keep_their_size_whatever_the_font_size(app):
+    """The caps are lettered at a point size of their own - the arrows, small
+    in the mono face, larger: stepping the font size changes the panes' text,
+    not the keyboard's."""
+    panel = _opened(app)
+    sizes = []
+    real_draw = type(panel.view)._draw_keyboard
+
+    class Ctx:
+        def __init__(self, ctx):
+            self._ctx = ctx
+
+        def __getattr__(self, name):
+            return getattr(self._ctx, name)
+
+        def draw_text(self, x, y, text, style):
+            if text in ("q", "←"):
+                sizes.append((text, style.font.size if style.font else None))
+            self._ctx.draw_text(x, y, text, style)
+
+    def recording(view, ctx, *args, **kwargs):
+        return real_draw(view, Ctx(ctx), *args, **kwargs)
+
+    type(panel.view)._draw_keyboard = recording
+    try:
+        app.panel.render()
+        app._step_font_size(+4)
+        app.panel.render()
+    finally:
+        type(panel.view)._draw_keyboard = real_draw
+    pt = control_panel.KEY_TEXT_PT
+    assert sizes == [("q", pt), ("←", pt * 1.6)] * 2, sizes

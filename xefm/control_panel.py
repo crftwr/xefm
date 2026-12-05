@@ -26,6 +26,7 @@ import time
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 from puikit import EventType, Panel, Style, TextAttribute, WindowStyle
+from puikit.font import Font, FontWeight
 from puikit.widgets import Widget
 
 from xefm.i18n import core as _tr, ids as _ids
@@ -60,6 +61,18 @@ COMPACT_BUTTONS = (
 BUTTON_RADIUS = 14.0
 KEY_RADIUS = 8.0
 CHIP_RADIUS = 10.0
+
+#: The keyboard's caps are lettered at this point size whatever the font size
+#: is (XeFM's default ``FONT_SIZE``): a key is a share of the screen, not of
+#: the text, so caps lettered in the base font got cramped as the font grew
+#: and tiny as it shrank. Smaller only where a row is too short to hold it.
+KEY_TEXT_PT = 12.0
+#: Caps lettered larger than the rest, by this much: the mono face's arrows
+#: are drawn small (← about half as tall as "a"), lost on a key otherwise.
+_CAP_SCALE = dict.fromkeys("←↑→↓", 1.6)
+#: Caps raised by this share of their line height: the face draws ← and →
+#: low, about 0.12 em under the middle of "a" and of ↑.
+_CAP_RAISE = dict.fromkeys("←→", 0.09)
 
 #: The window's rows, as shares of its height - the screen's, where the panel
 #: has a screen of its own - so the font size changes the text in them, not
@@ -934,6 +947,20 @@ class _ControlPanelView(Widget):
         # A base unit is about twice as tall as it is wide: the gap between
         # two keys side by side is as long on screen as the one between rows.
         hgap = gap * self._icon_aspect()
+        fonts: dict[float, tuple[Font, float]] = {}
+
+        def cap_font(scale: float) -> tuple[Font, float]:
+            # The caps' font at ``scale`` and its line height, smaller where
+            # the row is too short to hold it.
+            if scale not in fonts:
+                font = Font(size=KEY_TEXT_PT * scale, weight=FontWeight.BOLD, monospace=True)
+                line_h = ctx.font_metrics(Style(font=font)).line_height
+                if line_h > row_h:
+                    font = Font(size=font.size * row_h / line_h, weight=FontWeight.BOLD,
+                                monospace=True)
+                    line_h = row_h
+                fonts[scale] = (font, line_h)
+            return fonts[scale]
         for r, row in enumerate(rows):
             units = sum(k[3] for k in row)
             # A key of width k spans k units and the k - 1 gaps inside it, so
@@ -963,10 +990,12 @@ class _ControlPanelView(Widget):
                 label = cap
                 if kind == "char":
                     label = _glyph(value, shift) if value != " " else ""
-                style = Style(fg=fg, attr=TextAttribute.BOLD)
+                font, line_h = cap_font(_CAP_SCALE.get(label, 1.0))
+                style = Style(fg=fg, font=font)
                 label = _elide_end(ctx, label, kw - 0.2, style)
                 tw = ctx.measure_text(label, style)
-                ctx.draw_text(x + max(0.0, (kw - tw) / 2), y + (row_h - 1) / 2, label, style)
+                ty = y + (row_h - line_h) / 2 - _CAP_RAISE.get(label, 0.0) * line_h
+                ctx.draw_text(x + max(0.0, (kw - tw) / 2), ty, label, style)
                 self._hits.append((x, y, kw, row_h, ("keyboard", (kind, value))))
                 x += kw + hgap
 
