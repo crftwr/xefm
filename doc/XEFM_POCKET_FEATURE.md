@@ -19,16 +19,11 @@ Activity tab with the background jobs and the log, and each session), the
 menu bar's menus as buttons, and a keyboard. At first the panes take the
 larger screen.
 
-**View > Screens…** (`choose_screens`) changes that. It puts the same
-buttons on both screens, so the screen you press one on is the one you mean:
+**View > Swap Displays** (`swap_displays`) puts the panes on the other
+screen and the control panel on the one they left. XeFM always uses both
+screens.
 
-- **Files Here** - the panes move to this screen and the control panel to
-  the other.
-- **Only This Screen** - XeFM keeps to this screen, the control panel under
-  the panes as on a phone, and the other screen is Android's again, for any
-  other app.
-
-XeFM remembers the choice. When XeFM goes to the background, both screens go
+XeFM remembers which screen holds the panes. When XeFM goes to the background, both screens go
 back to Android, and come back when you return to it.
 
 ## Foldables

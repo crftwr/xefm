@@ -672,7 +672,7 @@ _FILER_ACTIONS = [
     _a("report_issue", FILER),
     _a("check_for_updates", FILER),
     _a("about", FILER),
-    _a("choose_screens", FILER),
+    _a("swap_displays", FILER),
     # SSH: a session to a host in ~/.ssh/config, and the public key a
     # server asks for (Tools menu). Unbound.
     _a("ssh_session", FILER),

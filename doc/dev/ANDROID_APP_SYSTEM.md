@@ -186,7 +186,7 @@ resize. Further platform needs follow the same rule: an optional keyword on the
 existing call, not a new call. Hiding the panel while a physical keyboard is
 attached is the app's choice (it just does not open the window, or closes it).
 
-### Which screen holds the panes, and one screen or two
+### Which screen holds the panes
 
 Android tells an app nothing about which screen is on top, and devices differ
 (the default display is the top screen on some, the bottom on others). The
@@ -210,18 +210,19 @@ places windows, the app decides where.
   closes the old one, keeping the handle, its Panel and `on_event`; the next
   render sends everything again and a RESIZE follows.
 
-**XeFM** (the policy, `xefm/screen_layout.py`): the choice is kept in the
-state database (`{"main": id, "dual": bool}`); unchosen, the panes take the
-physically larger screen and both screens are used. `place_main` runs before
-the control panel opens, and the panel is opened with
-`{"android": {"display": "main"}}` (docked) when one screen was chosen; a
-later choice updates the panel's option instead of opening it again.
-**View > Screens…** (`choose_screens`, shown when `device_screens()` lists two)
-shows the same message box on the panes' screen and, in a window opened for
-it with `display: "secondary"`, on the other screen - over the control panel
-or over whatever another app shows there. A button answers for the screen it
-is pressed on (*Files Here* / *Only This Screen* / *Cancel*), so nothing
-needs to know which is on top; the table only names them in the message.
+**XeFM** (the policy, `xefm/screen_layout.py`): both screens are always
+used - the panes on one, the control panel on the other. The screen the panes
+were swapped to is kept in the state database (`{"main": id}`); until then
+they take the physically larger screen. `place_main` runs before the control
+panel opens. **View > Swap Displays** (`swap_displays`, shown when
+`device_screens()` lists two) saves the other screen (`device_screens()[1]`,
+the one the main window is not on) and moves the panes there; the control
+panel follows by itself. A swap needs no dialog, so nothing has to know which
+screen is on top.
+
+Choosing one screen - the panel docked and the other screen left to other
+apps - was dropped before release: on a dual-screen handheld XeFM is the app
+on both, and the control panel's own screen is what makes it usable there.
 
 **Kotlin** (the platform side, `ScreenLayout.kt`) names the screens, reports
 them in the `displays` message (`device`: manufacturer, model, screens), moves
@@ -262,8 +263,7 @@ UI is drawn into a child layer, not the view's own surface.
 **XeFM's control panel follows.** It moves (`ControlPanel._relocate`:
 `update_platform_options`, then folded or not) when the screens in use change
 (`control_panel.touch_screens`, touch devices only) - the same two in the
-other order after a move - or when the user chose one screen or two
-(`ControlPanel.reopen`). One move is asked for at a time: before that, the
+other order after a move. One move is asked for at a time: before that, the
 renders before it ran each reopened the window (five times on a move).
 
 **Out of sight, both screens are Android's.** `onStop` hides the

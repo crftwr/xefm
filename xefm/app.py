@@ -4652,7 +4652,7 @@ class XeFMApp:
                 "report_issue": (self.report_issue, False),
                 "check_for_updates": (self.check_for_updates, False),
                 "about": (self.show_about, False),
-                "choose_screens": (self.choose_screens, False),
+                "swap_displays": (self.swap_displays, False),
                 "ssh_session": (self.ssh_session, False),
                 "show_ssh_key": (self.show_ssh_key, False),
                 # --- file operations ---
@@ -5768,10 +5768,10 @@ class XeFMApp:
             SEPARATOR,
             MenuItem(_tr.menu("view.theme"), submenu=self._theme_menu(sc), when="always"),
             *self._font_size_menu(sc),
-            # A dual-screen device's: which screen holds the files, and
-            # whether the other is XeFM's or another app's.
-            *([MenuItem(_tr.menu("view.screens"), on_select=lambda: self._menu("choose_screens"),
-                        shortcut=sc("choose_screens"), when="always")]
+            # A dual-display device's: the files and the control panel trade
+            # displays.
+            *([MenuItem(_tr.menu("view.swap_displays"), on_select=lambda: self._menu("swap_displays"),
+                        shortcut=sc("swap_displays"), when="always")]
               if screen_layout.available(self.backend) else []),
             SEPARATOR,
             MenuItem(_tr.menu("view.quick_view"), on_select=lambda: self._menu("quick_view"),
@@ -15478,7 +15478,7 @@ class XeFMApp:
             ("increase_font_size", _ids.action("help.increase_font_size")),
             ("decrease_font_size", _ids.action("help.decrease_font_size")),
             ("reset_font_size", _ids.action("help.reset_font_size")),
-            ("choose_screens", _ids.action("help.choose_screens")),
+            ("swap_displays", _ids.action("help.swap_displays")),
             ("sort", _ids.action("help.sort")),
             ("quick_sort_name", _ids.action("help.quick_sort_name")),
             ("quick_sort_size", _ids.action("help.quick_sort_size")),
@@ -16292,24 +16292,13 @@ class XeFMApp:
             raw = machine if machine is not None else platform.machine()
         return XeFMApp._ARCH_NAMES.get(raw.lower(), raw)
 
-    def choose_screens(self) -> None:
-        """On a device with two screens: which one holds the files, and
-        whether the other holds the control panel or is left to other apps
-        (xefm/screen_layout.py). The chooser shows on both screens."""
+    def swap_displays(self) -> None:
+        """On a device with two displays: the files go to the other one and
+        the control panel follows to the one they left (xefm/screen_layout.py).
+        Kept for the next start."""
         from xefm import screen_layout
-        if not screen_layout.choose(self, self._apply_screens):
-            self.log_info(_tr.message("log.choose_screens.only_one_screen"))
-
-    def _apply_screens(self, main: str, dual: bool) -> None:
-        """A choice from the chooser: kept, then the panes moved (the control
-        panel follows the screens' report) or, on the same screen, the panel
-        opened again docked or on the other screen."""
-        from xefm import screen_layout
-        screen_layout.save(self, main, dual)
-        if not screen_layout.place_main(self):
-            panel = getattr(self, "_control_panel", None)
-            if panel is not None:
-                panel.reopen()
+        if not screen_layout.swap(self):
+            self.log_info(_tr.message("log.swap_displays.only_one_display"))
 
     def show_about(self) -> None:
         """The About box.
@@ -16950,8 +16939,8 @@ class XeFMApp:
         # The control panel (CONTROL_PANEL): a second window of touch controls,
         # opened against the drawn main window so it can follow its repaints.
         from xefm import control_panel, screen_layout
-        # Two screens: the panes to the one chosen (or the larger) first, so
-        # the control panel opens on the other.
+        # Two displays: the panes to the one swapped to (or the larger) first,
+        # so the control panel opens on the other.
         screen_layout.place_main(self)
         self._control_panel = None
         if control_panel.wanted(self.config, self.backend.capabilities):
