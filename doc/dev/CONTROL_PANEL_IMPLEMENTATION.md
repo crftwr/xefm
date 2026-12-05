@@ -52,6 +52,15 @@ itself sized by the font): the rows grow past their share there, and the
 keyboard takes what is left. A focused text field's line goes between the
 menu row and the keyboard.
 
+The keyboard's caps follow the same idea for their text: they are lettered in
+a `Font` of their own at `KEY_TEXT_PT` points (XeFM's default `FONT_SIZE`),
+not in the base font, so a Font Size change leaves them as they are. A key is
+a share of the screen, so a cap in the base font got cramped as the font grew
+and small as it shrank. A row too short for that size letters its caps
+smaller, to fit (`font_metrics` of the cap font against the row height).
+The mono face draws its arrows small and ← → low, so those caps are lettered
+larger (`_CAP_SCALE`) and ← → raised to the middle (`_CAP_RAISE`).
+
 ## One layout for every screen
 
 The panel used to have pages per screen (Controls and Activity for the file
