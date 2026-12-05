@@ -319,6 +319,16 @@ class PocketView(context: Context, private val windowName: String) : SurfaceView
         deliver?.invoke(obj.toString())
     }
 
+    /** Where typing goes - keys, the gamepad and the platform keyboard's
+     *  text: the panes' window while this view, the control panel's, hosts
+     *  that keyboard for them (MainActivity.setSoftKeyboard). Touch stays
+     *  this window's. */
+    var typingTo: ((String) -> Unit)? = null
+
+    private fun sendTyped(obj: JSONObject) {
+        (typingTo ?: deliver)?.invoke(obj.toString())
+    }
+
     // --- drawing -----------------------------------------------------------
 
     private var firstDrawn = false
@@ -803,19 +813,19 @@ half4 main(float2 xy) {
             override fun setComposingText(text: CharSequence, newCursorPosition: Int): Boolean {
                 if (text.isEmpty() && !composing) return true
                 composing = text.isNotEmpty()
-                send(JSONObject().put("type", "ime_preedit").put("text", text.toString())
+                sendTyped(JSONObject().put("type", "ime_preedit").put("text", text.toString())
                     .put("caret", text.length))
                 return true
             }
             override fun commitText(text: CharSequence, newCursorPosition: Int): Boolean {
                 composing = false
-                if (text.isNotEmpty()) send(JSONObject().put("type", "ime_commit").put("text", text.toString()))
+                if (text.isNotEmpty()) sendTyped(JSONObject().put("type", "ime_commit").put("text", text.toString()))
                 return true
             }
             override fun finishComposingText(): Boolean {
                 if (composing) {
                     composing = false
-                    send(JSONObject().put("type", "ime_preedit").put("text", "").put("caret", 0))
+                    sendTyped(JSONObject().put("type", "ime_preedit").put("text", "").put("caret", 0))
                 }
                 return true
             }
@@ -828,7 +838,7 @@ half4 main(float2 xy) {
     }
 
     private fun sendKey(name: String) {
-        send(JSONObject().put("type", "key").put("key", name).put("mods", JSONObject()))
+        sendTyped(JSONObject().put("type", "key").put("key", name).put("mods", JSONObject()))
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
@@ -839,13 +849,13 @@ half4 main(float2 xy) {
             // means are the backend's tables (puikit.gamepad). A held modifier
             // repeats nothing; a held D-pad repeats like an arrow key.
             if (event.repeatCount == 0 || button.startsWith("dpad_")) {
-                send(JSONObject().put("type", "gamepad").put("button", button)
+                sendTyped(JSONObject().put("type", "gamepad").put("button", button)
                     .put("mods", mods(event)).put("t", event.eventTime))
             }
             return true
         }
         val key = keyName(keyCode, event) ?: return super.onKeyDown(keyCode, event)
-        send(JSONObject().put("type", "key").put("key", key).put("mods", mods(event))
+        sendTyped(JSONObject().put("type", "key").put("key", key).put("mods", mods(event))
             .put("t", event.eventTime))
         return true
     }
@@ -854,7 +864,7 @@ half4 main(float2 xy) {
         gamepadButton(keyCode, event)?.let { button ->
             if (button in triggerHeld) triggerKeys.add(button)
             // Releases matter for L1 / R1, which are held as modifiers.
-            send(JSONObject().put("type", "gamepad").put("button", button).put("up", true)
+            sendTyped(JSONObject().put("type", "gamepad").put("button", button).put("up", true)
                 .put("mods", mods(event)))
             return true
         }

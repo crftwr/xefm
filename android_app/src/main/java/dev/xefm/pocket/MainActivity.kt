@@ -87,6 +87,8 @@ class MainActivity : Activity() {
     private val effect = EffectLayer()
     private var py: PyObject? = null
     private val presentations = mutableListOf<Presentation>()
+    /** Each Presentation's view (the control panel moves it while the keyboard is up). */
+    private val presentationViews = mutableMapOf<Presentation, PocketView>()
     private val screens by lazy { ScreenLayout(this) }
     /** The display the activity was on at the last look (it can be moved). */
     private var lastDisplayId = android.view.Display.DEFAULT_DISPLAY
@@ -213,10 +215,13 @@ class MainActivity : Activity() {
             presentation.setContentView(view)
             presentation.show()
             presentations += presentation
+            presentationViews[presentation] = view
             Log.i(TAG, "window $windowId on display ${display.displayId} (${display.name})")
             // onClose by name: a trailing lambda would land in onResize (its
             // implicit `it` fits (Double) -> Unit) and never dismiss anything.
-            return Bridge(this, view, onClose = { presentation.dismiss(); presentations -= presentation })
+            return Bridge(this, view, onClose = {
+                presentation.dismiss(); presentations -= presentation; presentationViews -= presentation
+            })
         }
         // Docked along the bottom of the main screen, the requested height tall.
         val view = PocketView(this, windowId)
@@ -345,54 +350,61 @@ class MainActivity : Activity() {
 
     /** Bring the panes' task to the front again: the focused screen follows,
      *  and keys and the gamepad reach the panes. */
-    /** Closes the window hosting the platform keyboard for the panes, if one is open. */
+    /** Puts the control panel back in its Presentation, while the platform keyboard is up. */
     private var imeHostClose: (() -> Unit)? = null
 
     /** Backend.set_soft_keyboard: the platform keyboard, for the panes.
      *  Android opens it on the screen that holds the focus, which a
-     *  Presentation cannot take - with the control panel on a screen of its
-     *  own, the keyboard would open over the panes. So on a second screen a
-     *  window of its own hosts it there, under the control panel, while it is
-     *  up: what it types goes to the panes, as their own view's would. */
+     *  Presentation cannot take, and under a Presentation's window - with
+     *  the control panel on a screen of its own the keyboard opened over the
+     *  panes, or hidden under the panel. So while it is up the panel's view
+     *  moves into an activity on its screen, which takes that screen's focus
+     *  and lies under the keyboard; what it types goes to the panes. The
+     *  panel gives up the rows the keyboard reports covering (none, when the
+     *  keyboard is pinned or floating: it then draws over the panel). */
     fun setSoftKeyboard(main: PocketView, visible: Boolean) {
         imeHostClose?.let { close ->
             imeHostClose = null
             close()
             if (!visible) {
-                main.setSoftKeyboard(false)
                 takeFocusBack()
                 return
             }
         }
         val panel = presentations.firstOrNull { it.display.displayId != hereId() }
-        if (!visible || panel == null) {
+        val view = panel?.let { presentationViews[it] }
+        if (!visible || panel == null || view == null) {
             main.setSoftKeyboard(visible)
             return
         }
-        val display = panel.display
-        val view = PocketView(createDisplayContext(display), "ime")
-        view.deliver = main.deliver
-        // The keyboard comes up under the control panel (a Presentation is
-        // above an activity's windows): the panel gives up the rows it covers.
-        val panelWindow = panel.window
-        view.setOnApplyWindowInsetsListener { v, insets ->
+        val wasFocusable = view.isFocusable
+        (view.parent as? android.view.ViewGroup)?.removeView(view)
+        panel.hide()
+        view.typingTo = main.deliver
+        view.isFocusable = true
+        view.isFocusableInTouchMode = true
+        val frame = android.widget.FrameLayout(createDisplayContext(panel.display))
+        frame.addView(view, android.widget.FrameLayout.LayoutParams(
+            android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT))
+        frame.setOnApplyWindowInsetsListener { _, insets ->
             val ime = insets.getInsets(android.view.WindowInsets.Type.ime()).bottom
-            panelWindow?.let { w ->
-                val full = display.mode.physicalHeight.coerceAtLeast(v.rootView.height)
-                w.setGravity(android.view.Gravity.TOP)
-                w.setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-                    if (ime > 0) (full - ime).coerceAtLeast(1) else android.view.ViewGroup.LayoutParams.MATCH_PARENT)
-            }
+            val lp = view.layoutParams as android.widget.FrameLayout.LayoutParams
+            if (lp.bottomMargin != ime) { lp.bottomMargin = ime; view.layoutParams = lp }
             insets
         }
-        val close = SurfaceActivity.open(this, display, focusable = true) {
+        val close = SurfaceActivity.open(this, panel.display, focusable = true) {
             view.setSoftKeyboard(true)
-            view
+            frame
         }
         imeHostClose = {
+            view.setSoftKeyboard(false)
+            view.typingTo = null
+            frame.removeView(view)
             close()
-            panelWindow?.setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-                android.view.ViewGroup.LayoutParams.MATCH_PARENT)
+            view.isFocusable = wasFocusable
+            view.isFocusableInTouchMode = wasFocusable
+            panel.setContentView(view)
+            panel.show()
         }
     }
 
