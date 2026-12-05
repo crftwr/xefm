@@ -68,9 +68,11 @@ a job starts, this page comes forward by itself.
 **Keyboard** — XeFM's own keyboard, typing into whatever has focus in the main
 window: a rename, a search, the terminal. It comes up by itself when something
 there starts taking typed text, and goes back to the page you were on when it
-stops; over a text field it shows what the field holds. **Shift**, **Ctrl**,
-**Alt** and **Sym** apply to the next key only: **Sym** turns the letter keys
-into the punctuation a shell needs (`|`, `~`, `{`, `}`, `[`, `]`, ...). **あ**
+stops; over a text field it shows what the field holds. It is laid out like a
+physical US keyboard, with every symbol key where you expect it (but `` ` ``,
+which ends the number row), **Esc**, **Tab**, **Home**, **End**, **PgUp**,
+**PgDn**, **Del** and **Backspace** above the numbers, and the arrows at the
+bottom right. **Shift**, **Ctrl** and **Alt** apply to the next key only. **あ**
 brings up the system's own keyboard, for kana-kanji conversion and other input
 methods. While it is up, XeFM's keyboard shrinks to one row of the keys it
 seldom has - **Esc**, **Tab**, **Ctrl**, **Alt** and the arrows - beside **あ**;

@@ -122,6 +122,29 @@ def test_the_keyboard_types_into_the_main_window(app, monkeypatch):
         ("c", None, frozenset({"ctrl"})), ("backspace", None, frozenset())]
 
 
+def test_the_keyboard_is_laid_out_like_a_physical_one(app):
+    """Esc, Tab, the editing keys and Backspace sit above the number row, the
+    letter rows are staggered as on a physical keyboard, the modifiers sit at
+    the bottom left and the arrows make an inverted T at the bottom right."""
+    panel = _opened(app)
+    panel.view.page = control_panel.KEYBOARD_PAGE
+    panel.render()
+    keys = {h[4][1][1]: h for h in panel.view._hits if h[4][0] == "keyboard"}
+    assert keys["escape"][1] == keys["tab"][1] == keys["backspace"][1] < keys["1"][1]
+    assert keys["shift"][0] < keys["z"][0] and keys["shift"][1] == keys["z"][1]
+    assert keys[""][0] < keys["ctrl"][0] and keys[""][1] == keys["ctrl"][1]   # あ
+    assert keys["\\"][0] > keys["]"][0] and keys["\\"][1] == keys["]"][1]
+    key = keys["2"][0] - keys["1"][0]
+    for upper, lower, step in (("1", "q", 0.5), ("q", "a", 0.25), ("a", "z", 0.5)):
+        assert keys[lower][0] - keys[upper][0] == pytest.approx(key * step)
+    for name in ("home", "end", "pageup", "pagedown", "delete"):
+        assert keys[name][1] == keys["backspace"][1]
+    assert keys["ctrl"][0] < keys[" "][0] < keys["left"][0]
+    assert keys["ctrl"][1] == keys["down"][1] > keys["up"][1]
+    assert keys["up"][0] == pytest.approx(keys["down"][0])
+    assert keys["left"][0] < keys["down"][0] < keys["right"][0]
+
+
 def test_the_keyboard_comes_up_while_the_main_window_takes_text(app, monkeypatch):
     import types as _types
     panel = _opened(app)
@@ -321,15 +344,16 @@ def test_the_composer_builds_a_command_and_sends_it_whole(app, monkeypatch):
     assert view.composer == "ls"
 
 
-def test_sym_types_the_punctuation_shift_does_not_reach(app, monkeypatch):
+def test_shift_reaches_every_symbol_of_a_us_keyboard(app, monkeypatch):
     panel = _opened(app)
     sent = []
     monkeypatch.setattr(panel, "type_key", sent.append)
     panel.view.page = control_panel.KEYBOARD_PAGE
     panel.render()
-    _tap_key(panel, "sym")
-    _tap_key(panel, "e")
-    assert sent[-1].char == "|"
+    for key in "`\\[]":
+        _tap_key(panel, "shift")
+        _tap_key(panel, key)
+    assert [e.char for e in sent] == ["~", "|", "{", "}"]
 
 
 def _keyboard_values(view):

@@ -163,29 +163,47 @@ ACTIVITY_PAGE = PAGE_SETS["files"].index("activity")
 
 #: The keyboard (concept section 7): XeFM's own, typing into whatever holds
 #: focus in the main window. Each key is (cap, kind, value, width): kind
-#: "char" types ``value`` (its shifted or symbol glyph with Shift / Sym on),
+#: "char" types ``value`` (its shifted glyph with Shift on),
 #: "key" sends the named key, "mod" toggles a one-shot modifier, "ime" asks
-#: for the platform's own keyboard (its IME: kana-kanji conversion). Key caps
-#: name keys, so they are not translated.
+#: for the platform's own keyboard (its IME: kana-kanji conversion), "gap" is
+#: an empty space. Key caps name keys, so they are not translated.
+#:
+#: Laid out like a physical keyboard: Esc, Tab, the editing keys and
+#: Backspace on a row of their own above the numbers, every symbol key where
+#: a US keyboard has it (but the backquote, which ends the number row as on an
+#: HHKB), the letter rows staggered as on a physical keyboard (Q half a key
+#: right of 1, A a quarter right of Q, Z half right of A), Shift left of Z,
+#: the other modifiers at the bottom left and the arrows an inverted T at the
+#: bottom right. Every row is the same number of units wide, so a key sits
+#: over the one below it (↑ over ↓).
 _KEYBOARD_ROWS: tuple[tuple[tuple[str, str, str, float], ...], ...] = (
-    (("Esc", "key", "escape", 1), ("Tab", "key", "tab", 1), ("Ctrl", "mod", "ctrl", 1),
-     ("Alt", "mod", "alt", 1), ("←", "key", "left", 1), ("↓", "key", "down", 1),
-     ("↑", "key", "up", 1), ("→", "key", "right", 1)),
-    tuple((c, "char", c, 1) for c in "1234567890-"),
-    tuple((c, "char", c, 1) for c in "qwertyuiop/"),
-    (*((c, "char", c, 1) for c in "asdfghjkl'"), ("⏎", "key", "enter", 1.6)),
-    (("⇧", "mod", "shift", 1.6), *((c, "char", c, 1) for c in "zxcvbnm,."),
-     ("⌫", "key", "backspace", 1.6)),
-    (("Sym", "mod", "sym", 1.4), ("あ", "ime", "", 1.2), ("", "char", " ", 5.6),
-     (";", "char", ";", 1), ("=", "char", "=", 1)),
+    (("Esc", "key", "escape", 1.5), ("Tab", "key", "tab", 1.5), ("", "gap", "", 0.75),
+     ("Home", "key", "home", 1.5), ("End", "key", "end", 1.5),
+     ("PgUp", "key", "pageup", 1.5), ("PgDn", "key", "pagedown", 1.5),
+     ("", "gap", "", 0.75), ("Del", "key", "delete", 1.5), ("⌫", "key", "backspace", 2)),
+    (*((c, "char", c, 1) for c in "1234567890-=`"), ("", "gap", "", 1)),
+    (("", "gap", "", 0.5), *((c, "char", c, 1) for c in "qwertyuiop[]\\"),
+     ("", "gap", "", 0.5)),
+    (("", "gap", "", 0.75), *((c, "char", c, 1) for c in "asdfghjkl;'"),
+     ("⏎", "key", "enter", 2.25)),
+    (("⇧", "mod", "shift", 1.25), *((c, "char", c, 1) for c in "zxcvbnm,./"),
+     ("", "gap", "", 0.25), ("↑", "key", "up", 1.25), ("", "gap", "", 1.25)),
+    (("あ", "ime", "", 1.25), ("Ctrl", "mod", "ctrl", 1.25), ("Alt", "mod", "alt", 1.25),
+     ("", "char", " ", 6.25), ("", "gap", "", 0.25), ("←", "key", "left", 1.25),
+     ("↓", "key", "down", 1.25), ("→", "key", "right", 1.25)),
 )
+#: The height (units) of a keyboard row at most: on a tall screen the keys
+#: keep the shape of keys and sit at the bottom, under the thumbs.
+KEY_ROW_HEIGHT = 2.4
 
 #: What stays of the keyboard while the platform's own is up: that one types
 #: the text, so only the keys it seldom has are left - and "あ", to put it
 #: away and bring this keyboard back. One row, at the top of the page, where
 #: a keyboard pinned to the bottom of the screen does not cover it.
 _IME_ROWS: tuple[tuple[tuple[str, str, str, float], ...], ...] = (
-    (("あ", "ime", "", 1.2), *_KEYBOARD_ROWS[0]),
+    (("あ", "ime", "", 1.2), ("Esc", "key", "escape", 1), ("Tab", "key", "tab", 1),
+     ("Ctrl", "mod", "ctrl", 1), ("Alt", "mod", "alt", 1), ("←", "key", "left", 1),
+     ("↓", "key", "down", 1), ("↑", "key", "up", 1), ("→", "key", "right", 1)),
 )
 #: The height (units) of that row's keys, at most.
 IME_ROW_HEIGHT = 2.6
@@ -196,16 +214,8 @@ IME_CLOSE_WAIT = 0.3
 #: What Shift makes of a non-letter key (a US layout, as the config's key
 #: names assume).
 _SHIFTED = {"1": "!", "2": "@", "3": "#", "4": "$", "5": "%", "6": "^", "7": "&",
-            "8": "*", "9": "(", "0": ")", "-": "_", "/": "?", "'": '"', ",": "<",
-            ".": ">", ";": ":", "=": "+"}
-
-#: The Sym layer: what a letter key types with Sym on - the punctuation a
-#: shell needs that Shift does not reach on the keys above.
-_SYMBOLS = {"q": "`", "w": "~", "e": "|", "r": "\\", "t": "{", "y": "}", "u": "[",
-            "i": "]", "o": "<", "p": ">", "a": "!", "s": "@", "d": "#", "f": "$",
-            "g": "%", "h": "^", "j": "&", "k": "*", "l": "(", "'": ")", "z": "_",
-            "x": "+", "c": ":", "v": '"', "b": "'", "n": ";", "m": "=", ",": "<",
-            ".": ">", "/": "?", "-": "_"}
+            "8": "*", "9": "(", "0": ")", "-": "_", "=": "+", "\\": "|", "`": "~",
+            "[": "{", "]": "}", ";": ":", "'": '"', ",": "<", ".": ">", "/": "?"}
 
 #: tmux, from the Hosts page: (button label ID, the key after the prefix).
 _TMUX = (
@@ -1077,15 +1087,22 @@ class _ControlPanelView(Widget):
         row_h = (bottom - top - gap * (len(rows) - 1)) / len(rows)
         if row_h <= 0:
             return
+        if rows is _KEYBOARD_ROWS and row_h > KEY_ROW_HEIGHT:
+            row_h = KEY_ROW_HEIGHT
+            top = bottom - len(rows) * row_h - gap * (len(rows) - 1)
         shift = "shift" in self.mods
-        sym = "sym" in self.mods
         for r, row in enumerate(rows):
             units = sum(k[3] for k in row)
-            unit_w = (w - gap * (len(row) + 1)) / units
+            # A key of width k spans k units and the k - 1 gaps inside it, so
+            # a key starts at the same x on every row of equal units.
+            unit_w = (w - gap * (units + 1)) / units
             x = gap
             y = top + r * (row_h + gap)
             for cap, kind, value, width in row:
                 kw = unit_w * width + gap * (width - 1)
+                if kind == "gap":
+                    x += kw + gap
+                    continue
                 lit = (kind == "mod" and value in self.mods) or (kind == "ime" and self.owner.ime_on)
                 bg = theme.accent if lit else theme.button_secondary_bg
                 if self._pressed == (x, y, kw, row_h):
@@ -1094,7 +1111,7 @@ class _ControlPanelView(Widget):
                                hints={"fill": True})
                 label = cap
                 if kind == "char":
-                    label = _glyph(value, shift, sym) if value != " " else ""
+                    label = _glyph(value, shift) if value != " " else ""
                 elif send and value == "enter":
                     label = _tr.button("control_panel.send")
                 style = Style(fg=theme.button_text, attr=TextAttribute.BOLD)
@@ -1115,11 +1132,11 @@ class _ControlPanelView(Widget):
         if kind == "ime":
             self.owner.toggle_ime()
             return
-        mods = frozenset(m for m in self.mods if m not in ("shift", "sym"))
-        shift, sym = "shift" in self.mods, "sym" in self.mods
+        mods = frozenset(m for m in self.mods if m != "shift")
+        shift = "shift" in self.mods
         self.mods.clear()
         if self.page_id == "composer" and not mods and not self.owner.ime_on:
-            self._compose(kind, value, shift, sym)
+            self._compose(kind, value, shift)
             return
         if kind == "key":
             event = Event(type=EventType.KEY, key=value,
@@ -1128,14 +1145,14 @@ class _ControlPanelView(Widget):
             # A chord (Ctrl+C): the letter as a key, with no text to insert.
             event = Event(type=EventType.KEY, key=value.lower(), modifiers=mods)
         else:
-            event = char_key_event(_glyph(value, shift, sym), mods)
+            event = char_key_event(_glyph(value, shift), mods)
         self.owner.type_key(event)
 
-    def _compose(self, kind: str, value: str, shift: bool, sym: bool) -> None:
+    def _compose(self, kind: str, value: str, shift: bool) -> None:
         """The Composer page: build a command, then send it whole - easy to
         fix before it goes, and kind to a slow connection."""
         if kind == "char":
-            self.composer += _glyph(value, shift, sym)
+            self.composer += _glyph(value, shift)
             self._history_at = None
         elif value == "backspace":
             self.composer = self.composer[:-1]
@@ -1334,10 +1351,8 @@ class _ControlPanelView(Widget):
                     break
 
 
-def _glyph(value: str, shift: bool, sym: bool) -> str:
-    """What a character key types: its Sym glyph, its shifted one, or itself."""
-    if sym:
-        return _SYMBOLS.get(value, value)
+def _glyph(value: str, shift: bool) -> str:
+    """What a character key types: its shifted glyph, or itself."""
     if shift:
         return value.upper() if value.isalpha() else _SHIFTED.get(value, value)
     return value
