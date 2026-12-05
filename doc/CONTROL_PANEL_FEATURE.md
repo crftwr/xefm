@@ -72,8 +72,9 @@ stops; over a text field it shows what the field holds. It is laid out like a
 physical US keyboard, with every symbol key where you expect it (but `` ` ``,
 which ends the number row), **Esc**, **Tab**, **Home**, **End**, **PgUp**,
 **PgDn**, **Del** and **Backspace** above the numbers, and the arrows at the
-bottom right. **Shift**, **Ctrl** and **Alt** apply to the next key only. **あ**
-brings up the system's own keyboard, for kana-kanji conversion and other input
+bottom right. **Shift**, **Ctrl** and **Alt** apply to the next key only;
+double-tap one to lock it on (a bar shows under it) and tap it again to
+release it. **あ** brings up the system's own keyboard, for kana-kanji conversion and other input
 methods. While it is up, XeFM's keyboard shrinks to one row of the keys it
 seldom has - **Esc**, **Tab**, **Ctrl**, **Alt** and the arrows - beside **あ**;
 tap **あ** again to put the system's keyboard away and bring XeFM's back. On the

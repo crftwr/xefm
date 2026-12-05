@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import os
 import subprocess
+import time
 from typing import TYPE_CHECKING, Any
 
 from puikit import EventType, Panel, Style, TextAttribute, WindowStyle
@@ -192,6 +193,9 @@ _KEYBOARD_ROWS: tuple[tuple[tuple[str, str, str, float], ...], ...] = (
      ("", "char", " ", 6.375), ("←", "key", "left", 1.125),
      ("↓", "key", "down", 1.125), ("→", "key", "right", 1.125)),
 )
+#: Two taps on a modifier within this long (seconds) lock it on until it is
+#: tapped again; one tap holds it for the next key only.
+MOD_LOCK_TAP = 0.35
 #: The height (units) of a keyboard row at most: on a tall screen the keys
 #: keep the shape of keys and sit at the bottom, under the thumbs.
 KEY_ROW_HEIGHT = 2.4
@@ -751,8 +755,12 @@ class _ControlPanelView(Widget):
         self._drag_start: tuple[float, float] | None = None
         #: The page to return to when the main window stops taking text.
         self.page_before_text: int | None = None
-        #: One-shot modifiers on the keyboard, cleared after a key.
+        #: The keyboard's modifiers that are on: one-shot ones, cleared after
+        #: a key, and the locked ones (double-tapped), which stay on.
         self.mods: set[str] = set()
+        self.locked_mods: set[str] = set()
+        #: The last modifier tapped and when, to tell a double tap.
+        self._mod_tap: tuple[str, float] | None = None
         #: Errors and warnings logged since the Activity page last showed.
         self.unread = 0
         #: The Composer page: the command being built, and those sent.
@@ -1112,6 +1120,11 @@ class _ControlPanelView(Widget):
                     bg = _pressed_face(theme, bg)
                 ctx.round_rect(x, y, kw, row_h, Style(bg=bg), radius=KEY_RADIUS,
                                hints={"fill": True})
+                if kind == "mod" and value in self.locked_mods:
+                    # Locked: a bar along the bottom, as a Caps Lock light.
+                    ctx.round_rect(x + kw * 0.3, y + row_h - 0.35, kw * 0.4, 0.15,
+                                   Style(bg=theme.button_text), radius=2.0,
+                                   hints={"fill": True})
                 label = cap
                 if kind == "char":
                     label = _glyph(value, shift) if value != " " else ""
@@ -1130,14 +1143,14 @@ class _ControlPanelView(Widget):
         from puikit.event import Event, char_key_event
 
         if kind == "mod":
-            self.mods ^= {value}
+            self._tap_mod(value)
             return
         if kind == "ime":
             self.owner.toggle_ime()
             return
         mods = frozenset(m for m in self.mods if m != "shift")
         shift = "shift" in self.mods
-        self.mods.clear()
+        self.mods = set(self.locked_mods)
         if self.page_id == "composer" and not mods and not self.owner.ime_on:
             self._compose(kind, value, shift)
             return
@@ -1153,6 +1166,23 @@ class _ControlPanelView(Widget):
         else:
             event = char_key_event(_glyph(value, shift), held)
         self.owner.type_key(event)
+
+    def _tap_mod(self, value: str) -> None:
+        """A modifier tapped: on for the next key, locked on by a second tap
+        straight after, and off by the tap after that (or by a second tap
+        that comes late)."""
+        now = time.monotonic()
+        last, self._mod_tap = self._mod_tap, (value, now)
+        if value in self.locked_mods:
+            self.locked_mods.discard(value)
+            self.mods.discard(value)
+        elif value in self.mods and last is not None and last[0] == value \
+                and now - last[1] <= MOD_LOCK_TAP:
+            self.locked_mods.add(value)
+        elif value in self.mods:
+            self.mods.discard(value)
+        else:
+            self.mods.add(value)
 
     def _compose(self, kind: str, value: str, shift: bool) -> None:
         """The Composer page: build a command, then send it whole - easy to
