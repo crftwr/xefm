@@ -25,7 +25,13 @@
 # PuiKit is XeFM's UI/rendering framework (the TUI/GUI backend layer), published
 # on PyPI as of 1.0. For co-development against a local checkout, ``make venv``
 # additionally installs it editable from ../puikit, which overrides this pin.
-# 1.45.0 is the floor for Panel.popup_menu's top (puikit#290): XeFM Pocket's
+# 1.46.0 is the floor for XeFM Pocket's one-screen layout (puikit#291): the menu
+# bar stays at the top of the window, half again a control's height with an icon
+# on each menu (MenuBar.height, MenuItem.icon), and a terminal's screen draws the
+# file manager's bars over it see-through as the file manager does (the layer hint
+# "translucent"). Soft: on 1.45.0 the bar keeps its height and shows labels only,
+# and a terminal's bars are opaque over a scene.
+# 1.45.0 was the floor before for Panel.popup_menu's top (puikit#290): XeFM Pocket's
 # menu row passes its bottom edge, so a long menu scrolls below the row rather
 # than covering it. Hard: XeFM passes the keyword, which an older popup_menu
 # refuses. It also lets View > Font Size work in XeFM Pocket (puikit#289).
@@ -416,7 +422,7 @@
 # itself from under a covering confirm box -- issue #333), and
 # ``MenuBar.open_menu`` / ``open_menu_mnemonic`` (keyboard menu activation --
 # issue #304).
-puikit>=1.45.0
+puikit>=1.46.0
 pygments
 boto3
 watchdog
