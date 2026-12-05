@@ -52,7 +52,7 @@ class Bridge(private val activity: MainActivity, private val view: PocketView,
             "open_url" -> activity.runOnUiThread { activity.openUrl(msg.getString("url")) }
             "clipboard" -> activity.runOnUiThread { activity.setClipboard(msg.optString("text")) }
             "notify" -> activity.runOnUiThread { activity.notify(msg.optString("title"), msg.optString("text")) }
-            "soft_keyboard" -> activity.runOnUiThread { view.setSoftKeyboard(msg.optBoolean("visible")) }
+            "soft_keyboard" -> activity.runOnUiThread { activity.setSoftKeyboard(view, msg.optBoolean("visible")) }
             // main_window.update_platform_options({"android": {"screen": id}}).
             "place_main" -> activity.runOnUiThread { activity.placeMain(msg.getString("screen")) }
             // Backend.set_background(Shader): the scene behind the main window.
@@ -345,6 +345,57 @@ class MainActivity : Activity() {
 
     /** Bring the panes' task to the front again: the focused screen follows,
      *  and keys and the gamepad reach the panes. */
+    /** Closes the window hosting the platform keyboard for the panes, if one is open. */
+    private var imeHostClose: (() -> Unit)? = null
+
+    /** Backend.set_soft_keyboard: the platform keyboard, for the panes.
+     *  Android opens it on the screen that holds the focus, which a
+     *  Presentation cannot take - with the control panel on a screen of its
+     *  own, the keyboard would open over the panes. So on a second screen a
+     *  window of its own hosts it there, under the control panel, while it is
+     *  up: what it types goes to the panes, as their own view's would. */
+    fun setSoftKeyboard(main: PocketView, visible: Boolean) {
+        imeHostClose?.let { close ->
+            imeHostClose = null
+            close()
+            if (!visible) {
+                main.setSoftKeyboard(false)
+                takeFocusBack()
+                return
+            }
+        }
+        val panel = presentations.firstOrNull { it.display.displayId != hereId() }
+        if (!visible || panel == null) {
+            main.setSoftKeyboard(visible)
+            return
+        }
+        val display = panel.display
+        val view = PocketView(createDisplayContext(display), "ime")
+        view.deliver = main.deliver
+        // The keyboard comes up under the control panel (a Presentation is
+        // above an activity's windows): the panel gives up the rows it covers.
+        val panelWindow = panel.window
+        view.setOnApplyWindowInsetsListener { v, insets ->
+            val ime = insets.getInsets(android.view.WindowInsets.Type.ime()).bottom
+            panelWindow?.let { w ->
+                val full = display.mode.physicalHeight.coerceAtLeast(v.rootView.height)
+                w.setGravity(android.view.Gravity.TOP)
+                w.setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                    if (ime > 0) (full - ime).coerceAtLeast(1) else android.view.ViewGroup.LayoutParams.MATCH_PARENT)
+            }
+            insets
+        }
+        val close = SurfaceActivity.open(this, display, focusable = true) {
+            view.setSoftKeyboard(true)
+            view
+        }
+        imeHostClose = {
+            close()
+            panelWindow?.setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT)
+        }
+    }
+
     private fun takeFocusBack() {
         try {
             getSystemService(android.app.ActivityManager::class.java).moveTaskToFront(taskId, 0)

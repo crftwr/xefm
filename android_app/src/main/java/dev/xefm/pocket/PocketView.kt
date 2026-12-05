@@ -778,6 +778,18 @@ half4 main(float2 xy) {
 
     override fun onCheckIsTextEditor() = imeWanted
 
+    /** Asked for before the window had the focus - a window opened to host
+     *  the keyboard (MainActivity.setSoftKeyboard) - the keyboard comes up
+     *  once it has. */
+    override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
+        super.onWindowFocusChanged(hasWindowFocus)
+        if (hasWindowFocus && imeWanted) {
+            requestFocus()
+            context.getSystemService(android.view.inputmethod.InputMethodManager::class.java)
+                .showSoftInput(this, 0)
+        }
+    }
+
     override fun onCreateInputConnection(outAttrs: android.view.inputmethod.EditorInfo):
             android.view.inputmethod.InputConnection? {
         if (!imeWanted) return null
