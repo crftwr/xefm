@@ -24,6 +24,14 @@ Everything lives under one directory, `$ANDROID_DEV_ROOT` (default
 | `bash android_app/make_avd.sh` | Creates the `pocket-dual` AVD: 1920x1080 top display, 1240x1080 secondary display (AYN Thor-ish) |
 | `bash android_app/run_emulator.sh` | Boots it and waits for `sys.boot_completed` |
 | `bash android_app/screenshot.sh <name>` | Captures both displays to `temp/android_shots/` |
+| `bash android_app/test_banner.sh [text\|off]` | Debug builds: an amber edge and a notice ("Automated test running - do not touch") over every window, so whoever holds the device leaves it alone while a script or an agent taps it; `off` takes it away |
+
+Show the notice before driving a real device with `adb shell input` and clear
+it after. It is the `dev.xefm.pocket.TEST_BANNER` broadcast (`--es text`),
+which `MainActivity` registers only when the app is debuggable; each
+`PocketView` draws it over its frame on the UI layer, so it follows the view
+to whichever window holds it. Clear it before a screenshot that has to match
+pixels: it covers the bottom centre and the edge.
 
 The app targets API 36 (Android 16), which Google Play requires of new apps
 and updates since 2026-08-31; `POCKET_API` picks another level for the
