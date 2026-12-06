@@ -4,7 +4,7 @@ English \| [日本語](CONTROL_PANEL_FEATURE.ja.md)
 
 The control panel is a second window of touch controls for the file manager.
 The two panes keep their screen, and the control panel holds what a finger
-needs: the window's tabs, the menu bar's menus as buttons, and a keyboard.
+needs: the menu bar and a keyboard.
 
 It is made for touch devices, above all handhelds with two screens, where the
 panes stay on the top screen and the control panel takes the bottom one. On a
@@ -30,34 +30,32 @@ The setting is read at start.
 
 ## What it shows
 
-From the top: the window's tabs, the menus, and the keyboard. It is the same
+From the top: the menu bar, the keyboard, and the status bar. It is the same
 whatever is on the main screen - the panes, the Activity tab, a terminal or
 an AI agent.
 
-**The window's tabs** — the file manager, the
-[Activity tab](#the-activity-tab) and each session (a shell, a program, an AI
-agent), the one on screen highlighted. Tap one to show it on the main screen;
-**+** starts a shell. On a gamepad, L1 and R1 pressed on their own step through
-them.
+The window's tabs - the file manager, the [Activity tab](#the-activity-tab)
+and each session (a shell, a program, an AI agent) - stay at the top of the
+main screen. On a gamepad, L1 and R1 pressed on their own step through them.
 
-**The menus** — the menu bar's menus, **File**, **Edit**, **Go**, **Select**,
-**View**, **Tools** and **Help**, as one row of buttons. Tap one and its menu
-opens on the panel: tap an item to run it, or tap outside the menu to close
-it. With a gamepad or a keyboard, up and down move through the open menu,
-right and left open the next or the previous one (or enter and leave a
-submenu), confirm or `Enter` runs an item, and cancel, `Esc` or Android's Back
-closes it. They are the menu bar's own menus, so they hold everything the
-desktop's do - the items your configuration and extensions add included - and
-an item that does not apply on the screen showing now is greyed. The menu
-bar's action, `menu`, opens the whole bar here as one menu: right opens a
-menu, left goes back.
+**The menu bar** — **File**, **Edit**, **Go**, **Select**, **View**,
+**Tools** and **Help**, each with an icon beside its name: the same bar as on
+[one screen](#one-screen-the-keyboard). Tap one and its menu opens on the
+panel: tap an item to run it, or tap outside the menu to close it. With a
+gamepad or a keyboard, up and down move through the open menu, right and left
+open the next or the previous one (or enter and leave a submenu), confirm or
+`Enter` runs an item, and cancel, `Esc` or Android's Back closes it. They are
+the menu bar's own menus, so they hold everything the desktop's do - the items
+your configuration and extensions add included - and an item that does not
+apply on the screen showing now is greyed. The menu bar's action, `menu`,
+opens the first menu here.
 
 **The keyboard** — XeFM's own, typing into whatever has focus in the main
-window: a rename, a search, the terminal. Over a text field it shows what the
-field holds. It is laid out like a physical US keyboard, with every symbol key
+window: a rename, a search, the terminal. It is laid out like a physical US keyboard, with every symbol key
 where you expect it (but `` ` ``, which ends the number row), **Esc**,
 **Tab**, **Home**, **End**, **PgUp**, **PgDn**, **Del** and **Backspace**
-above the numbers, and the arrows at the bottom right. **Shift**, **Ctrl** and
+above the numbers, and the arrows at the bottom right. A key held down
+repeats, as on a physical keyboard. **Shift**, **Ctrl** and
 **Alt** apply to the next key only; double-tap one to lock it on (a bar shows
 under it) and tap it again to release it. **あ** brings up the system's own
 keyboard, for kana-kanji conversion and other input methods. While it is up,
@@ -75,8 +73,7 @@ so on, so it acts on the selection when there is one, asks what the key asks,
 and follows your configuration. The keys for each
 action are listed in [Keymap Presets](KEYMAP_PRESETS_FEATURE.md).
 
-Each button shows an icon over its name (beside it on a short button). A
-screen that cannot draw pictures shows the name alone.
+A screen that cannot draw pictures shows the menus' names alone.
 
 ## The Activity tab
 
@@ -84,7 +81,8 @@ While the control panel is open, the log is not under the panes: it is on the
 **Activity** tab, with the [background jobs](BACKGROUND_JOBS_FEATURE.md) that
 are running over it (tap one to open the jobs list). The tab stays beside the
 file manager's and cannot be closed. While another tab is showing, an error or
-a warning shows on the status line for a few seconds and marks the tab with
+a warning shows on the status line for a few seconds, in the log's colour for
+them, and marks the tab with
 **⚠** until you look; a job running marks it with **…**.
 
 On the Activity tab the keys act on the log and the window, never on the
@@ -133,11 +131,13 @@ animated background has on the whole, so it looks of a piece with the panes.
 While the control panel is open on a screen of its own (two screens, or the
 desktop), the main window keeps the panes, and:
 
-- the **menu bar** is the panel's row of menus (and every command is in the
+- the **menu bar** is at the panel's top (and every command is in the
   [command palette](COMMAND_PALETTE_FEATURE.md) too);
-- the **tabs** are the panel's top row;
+- the **tabs** stay at the top of the main window;
 - the **log** is on the Activity tab (unless `LOG_PLACEMENT = 'pane'`);
-- the **status bar** says where you are - the screen and its folder - rather
+- the **status bar** is at the panel's bottom - the file manager's, a
+  session's, and a full-window viewer's while one is open, which then has no
+  bar of its own. It says where you are - the screen and its folder - rather
   than listing keys, while no physical keyboard is attached. On a touch
   screen it is a row of buttons instead
   ([XeFM Pocket](XEFM_POCKET_FEATURE.md#the-status-bar)).

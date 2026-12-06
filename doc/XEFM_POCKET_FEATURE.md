@@ -13,11 +13,12 @@ It is in development: there is no published app yet.
 ## Two screens
 
 One screen shows what you are working on - the two panes, a terminal, an
-agent's conversation - with the status bar's buttons under it. The
-other is the control panel: the window's tabs (the file manager, the
-Activity tab with the background jobs and the log, and each session), the
-menu bar's menus as buttons, and a keyboard. At first the panes take the
-larger screen.
+agent's conversation, a viewer - under the window's tabs (the file manager,
+the Activity tab with the background jobs and the log, and each session; L1
+and R1 step through them). The other is the control panel: the menu bar, a
+keyboard, and the status bar's buttons at the bottom, a viewer's too while
+one is open. At first the panes take the larger screen. Android's status bar
+stays along the top of the panes' screen.
 
 **View > Swap Displays** (`swap_displays`) puts the panes on the other
 screen and the control panel on the one they left. XeFM always uses both
@@ -25,6 +26,12 @@ screens.
 
 XeFM remembers which screen holds the panes. When XeFM goes to the background, both screens go
 back to Android, and come back when you return to it.
+
+On one screen and on two, the bars and lists along the screen's edges keep
+their content a little in from the glass, as a desktop window's frame does;
+their colour still reaches the edge. The top of the panes' screen is left
+as it is, under Android's status bar. The room grows and shrinks with the
+font size.
 
 ## Foldables
 
@@ -39,9 +46,8 @@ panel on the flat half, as on a dual-screen handheld.
 On a phone or a tablet the screen is laid out as any app is: Android's own
 status bar (the clock, notifications, signal and battery) along the top, on
 the menu bar's color, then the menu bar and the tabs, the panes under them,
-the status bar at the bottom. Under it a margin is left clear for Android's
-navigation bar, which a swipe up from the bottom edge brings back, so it does
-not cover the status bar's buttons. The
+the status bar at the bottom. Android's navigation bar stays hidden, and
+comes back for a while on a swipe up from the bottom edge. The
 keyboard button at the right end of the status bar shows the control panel's
 keyboard under the panes and puts it away - in a viewer too; it also comes up
 by itself for typing and goes away after. With a physical keyboard attached

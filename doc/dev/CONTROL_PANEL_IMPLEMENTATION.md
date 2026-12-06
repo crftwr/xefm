@@ -17,10 +17,13 @@ XeFM Pocket, [ANDROID_APP_SYSTEM.md](ANDROID_APP_SYSTEM.md) §3 (crftwr/xefm#105
   knows where the window lands: on Android the backend puts it on the
   secondary display or docks it under the main screen; on the desktop it is an
   OS window. No Android-specific call is made.
-- `_ControlPanelView` — one widget that draws the whole window: the window's
-  tabs, the menu row, the keyboard (or an agent's question in its place). It
-  keeps the hit rectangles of its last draw and resolves a tap against them.
-  There are no pages: what it shows is the same for every screen.
+- `ControlPanel.menu_bar` — a PuiKit `MenuBar` of its own over
+  `app.menu_bar.menu`, `TOUCH_MENU_HEIGHT` tall along the window's top (a
+  screen of its own; `_fit` leaves it out on one screen).
+- `_ControlPanelView` — one widget under the bar: the keyboard (or an agent's
+  question in its place). It keeps the hit rectangles of its last draw and
+  resolves a tap against them. There are no pages: what it shows is the same
+  for every screen.
 
 `XeFMApp.run` opens it after the first render, so the window can follow a live
 main panel. Failure to open (a backend without `multi_window`, a platform
@@ -30,27 +33,26 @@ refusal) is a logged warning and no panel.
 
 Buttons carry Material Icons (round, Apache-2.0) from
 `xefm/assets/control_panel/`, fetched by `tools/fetch_control_panel_icons.py`
-and committed: 96 px PNGs, black on transparent. `ICONS` maps an action (or one
-of the panel's own kinds, or `("menu", <[menu] ID>)` for the menu row) to a
-name; `tinted_icon()` paints the alpha mask in
+and committed: 96 px PNGs, black on transparent. `ICONS` maps one of the
+panel's own kinds (the keyboard button), or `("menu", <[menu] ID>)` for a menu
+bar entry, to a name; `tinted_icon()` paints the alpha mask in
 the button's text color with Pillow and caches the RasterImage per color. A
 backend without the `images` capability, or no Pillow, leaves the label alone.
 Base units are about twice as tall as wide, so an icon's `w` hint is its height
 times `base_h / base_w`, or `fit="contain"` shrinks it to half.
 
-## Rows: shares of the window
+## The keyboard: shares of the view
 
-`layout(h)` places the window's rows as shares of its height - `SESSION_SHARE`
-(the window's tabs), `MENU_SHARE` (the menu row), `KEYBOARD_SHARE` (all the
-keyboard's rows, anchored at the bottom), `MARGIN_SHARE` under it - not in
-base units: base units grow with the font, so a Font Size change would
-otherwise change how much of the screen each row takes. On a screen of its own
-the window is the screen, so these are shares of the screen. Each row keeps
-its text whole at least (`ROW_MIN`, `MENU_MIN`, `MARGIN_MIN`, base units),
-which matters only on a short window (the docked one, `WINDOW_HEIGHT` units,
-itself sized by the font): the rows grow past their share there, and the
-keyboard takes what is left. A focused text field's line goes between the
-menu row and the keyboard.
+`layout(h)` places the keyboard as shares of the view's height - `TOP_SHARE`
+over it, `MARGIN_SHARE` under it, the keyboard filling what is between (each
+margin at least `TOP_MIN` / `MARGIN_MIN` base units) - not in base units:
+base units grow with the font, so a Font Size change would otherwise change
+how much of the screen the keys take. On a screen of its own the view is the
+screen under the menu bar.
+
+There is no line over the keyboard showing the focused field: it once did,
+on two screens, but it could not show the selection and repeated what the
+main screen shows anyway.
 
 The keyboard's caps follow the same idea for their text: they are lettered in
 a `Font` of their own at `KEY_TEXT_PT` points (XeFM's default `FONT_SIZE`),
@@ -79,7 +81,7 @@ swiped or tapped by name, with automatic page switching. They are gone:
   on screen) takes the keyboard's place while one waits, and the keyboard
   comes back once it is answered.
 
-So the menu row shows on every screen - the menu bar is every screen's, its
+So the menu bar shows on every screen - the menu bar is every screen's, its
 items' `when` (`xefm/menu_when.py`) greying what does not serve the one on -
 and the keyboard is always there to type into the main window. The gamepad's
 L2 / R2, which turned the pages (`control_panel_prev_page` /
@@ -89,9 +91,10 @@ Approval answers through the same dialog: `_agent_chat_ask` records
 `{"view", "box", "buttons", "text", "tool"}` and the panel calls
 `MessageBox.press(label)` (PuiKit), which closes the dialog and runs its
 `on_result`. The keyboard's IME key calls `backend.set_soft_keyboard()`
-(PuiKit, guarded). While `ime_on`, the panel draws the focused field and
+(PuiKit, guarded). While `ime_on`, the panel draws
 `_IME_ROWS` (the IME key plus the keyboard's top row, `IME_SHARE` of the
-window, under the menu row where a pinned keyboard does not cover it)
+view, at its top, under the menu bar, where a pinned keyboard does not
+cover it)
 instead of the full keyboard. `ime_on` is XeFM's own record: a keyboard
 dismissed by the platform (Back, Gboard's hide key) is not reported yet, so
 the row stays until **あ** is tapped or the field stops taking text. Put
@@ -108,34 +111,26 @@ hides it on one screen while
 `backend.hardware_keyboard()` is true. One move is asked for at a time
 (`_reopen_pending`): the renders before it runs ask no more.
 
-## The menu row
+## The menu bar
 
-The panel draws `app.menu_bar.menu` - the live bar, the one a config reload
-rebuilds - as one row of buttons right under the tabs. Each button's icon
-looked up by the entry's `[menu]` ID (`i18n.ident(item.label)`), so a
-translated label still finds it. There is no second table of commands to keep
-in step with the bar: an item added to a menu - by the core, a config's or an
-extension's `MENU_ITEMS` - is on the panel too, and its `when` greys it here
-as it does there.
+On a screen of its own the panel has a `MenuBar` of its own
+(`ControlPanel.menu_bar`) over `app.menu_bar.menu` - the live bar, the one a
+config reload rebuilds; `render()` hands the bar the new menu
+(`MenuBar.set_menu`) when it changed. It is the same widget the main window
+has on one screen, as tall (`TOUCH_MENU_HEIGHT`) and with the same icons
+(`_menu_bar_icons` sets `MenuItem.icon` while a panel is attached, the icon
+looked up by the entry's `[menu]` ID, so a translated label still finds it).
+There is no second table of commands to keep in step with the bar: an item
+added to a menu - by the core, a config's or an extension's `MENU_ITEMS` - is
+on the panel too, and its `when` greys it here as it does there.
 
-A tap opens that entry's submenu with the control panel's own
-`Panel.popup_menu`, under the button: on Android (no `native_menus`) PuiKit
+A tap on an entry is the bar's own: it opens the pulldown through its
+`Panel` - the control panel's - so on Android (no `native_menus`) PuiKit
 pushes a `MenuPopup` layer onto this window, fitted to it, which takes taps,
-scrolls when cut to the window, and opens submenus beside itself.
-A menu button opens on the release, not on the press like a key: opened on
-the press, the popup would take the finger's release. `ControlPanel.open_menu(None)`
-opens the whole bar as one `Menu` instead (the
-entries as rows, each a submenu): what the `menu` action does while the panel
-holds the bar's place (`XeFMApp.open_menu`), so a gamepad reaches every menu
-with the D-pad alone.
-
-Neither is a `MenuBar` pulldown - that would need the bar's private walking
-protocol - and PuiKit's popup takes → on a row with no submenu as a context
-menu's: it runs the row. So `menu_key` steps in first (`_step_menus`), reading
-the top layer's `cursor` and `parent` (`Panel.top_layer`): → on a row with no
-submenu, or ← at the root, closes a menu-row pulldown and opens the next or
-the previous one (`_menu_index`, wrapping), as a menu bar's would; in the whole
-bar → there does nothing and ← stays PuiKit's (back, then closed).
+scrolls when cut to the window, opens submenus beside itself, and walks the
+bar on ← / → (the popup's `bar`). `ControlPanel.open_menu(index)` is
+`MenuBar.open_menu`: what the `menu` action does while the panel holds the
+bar's place (`XeFMApp.open_menu`), the first pulldown, as on the main window.
 
 The panel's window never takes the keyboard, so keys and a gamepad's buttons
 arrive at the main window. While a menu is open here (`menu_open`: the only
@@ -149,7 +144,7 @@ the app's methods directly rather than through `dispatch`.
 backend's current window scope. From a tap that is this window (its handler
 runs inside `dispatch_event`); from the `menu` action it is the main window's,
 which only matters for a menu taller or wider than the main window allows -
-the bar's seven rows at the panel's top-left are neither. PuiKit could enter
+a pulldown at the panel's top is neither. PuiKit could enter
 the Panel's window scope in `popup_menu` as `render` and `dispatch_event` do.
 
 ## One screen: the keyboard alone
@@ -158,9 +153,9 @@ the Panel's window scope in `popup_menu` as `render` and `dispatch_event` do.
 `screen_frames()` (an existing PuiKit API; Android reports its displays)
 lists one screen. One screen is the panes' and the controls' both, so the
 main window keeps the menu bar and the tab strip at its top, as any app's
-window does, and the docked window is the keyboard alone: no tabs row, no menu
-row (`_ControlPanelView.draw`), and `ControlPanel.open_menu` refuses, so the
-`menu` action opens the main window's bar. The window is docked under the
+window does, and the docked window is the keyboard alone: no menu bar
+(`ControlPanel._fit`), and `ControlPanel.open_menu` refuses, so the `menu`
+action opens the main window's bar. The window is docked under the
 panes and put away (`resize_to_px` to 0); `ControlPanel.set_expanded()` shows
 it and puts it away again with the existing `WindowHandle.resize_to_px()`.
 Shown, it is `DOCKED_KEYBOARD_SHARE` of the screen's shorter side tall (from
@@ -187,8 +182,8 @@ not what it looks like (Pelagic's deep water under a lit teal sea).
 `menu_bar_color(theme)` is the menu bar as it is seen - its slot's `header`
 fill, then the MenuBar's `popup_bg`, each at the theme's `opacity` over the
 backdrop - which the app hands to `Backend.set_system_bar_color` for the band
-under Android's status bar (ANDROID_APP_SYSTEM.md, "One screen: the status
-bar").
+under Android's status bar (ANDROID_APP_SYSTEM.md, "The status bar and the
+navigation bar").
 
 What shows it: the keyboard button (`KeyboardButton`, a small XeFM widget the
 panel owns) at the right end of a status bar - the main window's, a session's
@@ -211,14 +206,25 @@ needs the same.
 
 While the panel is open, `XeFMApp.move_chrome_to_control_panel()` makes the
 status bar drop its keyboard hints and `_sync_activity_screen()` opens the
-Activity screen (`LOG_PLACEMENT = 'auto'`) - `_panel_attached`. With a screen
-of its own the panel also takes the menu bar's and the tab strip's place
-(`_chrome_elsewhere`): the main layout (`_apply_main_layout`) is rebuilt
-without them. On one screen the panel passes its `keyboard_button` instead,
-and the bar stays. It is made `TOUCH_MENU_HEIGHT` tall there (PuiKit's
-`MenuBar.height`, which `chrome_bands` follows) and `_build_menu` gives its
-entries the menu row's icons (`MenuItem.icon`, a callable `menu_icon`
-returns, tinted to the label).
+Activity screen (`LOG_PLACEMENT = 'auto'`) - `_panel_attached` - and
+`_build_menu` gives the bar's entries icons (`MenuItem.icon`, a callable
+`menu_icon` returns, tinted to the label). With a screen of its own the panel
+also takes the menu bar's and the status bar's places (`_chrome_elsewhere`):
+the main layout (`_apply_main_layout`) is rebuilt without them, `chrome_bands`
+gives a session's screen no status band (`status_in_window`), and
+`ControlPanel._fit` lays `app.status` - the one `StatusBar` - along the
+panel's bottom, `TOUCH_BAR_HEIGHT` tall. A full-window viewer draws no bar
+then: `Touch.elsewhere` (`hint_bar.status_elsewhere()`) makes
+`text_viewer.footer_height` 0 and `draw_status_bar` keep the hints on its
+owner (`_footer_hints`) instead of drawing them; `StatusBar._parts` shows the
+top layer's `_footer_hints`, and a key one presses goes through
+`app.panel.dispatch_event` to that layer, the viewer. Its search bar opens
+over the viewer's bottom (`footer_rect`), a bar's height. `StatusBar.handle_event`
+takes taps over a session's screen and a viewer there (not under a dialog). The tab strip stays at the top
+of the main window either way, where L1 / R1 (`prev_screen` / `next_screen`)
+step through it with the panes in sight. On one screen the panel passes its
+`keyboard_button` instead, and the bar stays, made `TOUCH_MENU_HEIGHT` tall
+(PuiKit's `MenuBar.height`, which `chrome_bands` follows).
 
 ## The status bar on a touch device
 
@@ -301,8 +307,7 @@ start, when the panel opens or closes, and on a config reload.
 - `_log_alert`: an error or warning while the log is on the Activity screen
   and another screen is on counts in `activity_unread` - the tab's lead is
   `⚠` (the status bar's attention mark) until the screen is shown - and
-  shows on the status line for `_ALERT_SECONDS`. The control panel's tab row
-  draws the same chips (`_window_tabs`), so it shows the mark too.
+  shows on the status line for `_ALERT_SECONDS`.
 
 ## Touch: pressed feedback
 

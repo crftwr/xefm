@@ -49,7 +49,7 @@ from xefm.text_dialog import keys_markdown, show_markdown
 from xefm.hint_bar import click_hint, key, note
 from xefm.text_viewer import (MONO, _ScrollBody, _content_bg, _header_bg, _highlight,
                              _is_light, _match_bg, _read_lines, _search_help_rows,
-                             _syntax_palette, draw_hscrollbar, draw_status_bar, footer_height,
+                             _syntax_palette, draw_hscrollbar, draw_status_bar, footer_height, footer_rect,
                              footer_key, footer_pair, search_hint, span_x, viewer_layer_hints, viewer_pad)
 from puikit.text import display_width
 
@@ -645,7 +645,7 @@ class DiffViewer(Widget):
         # Bottom status bar — full-width 'status' surface reaching the bottom edge,
         # text inset, matching the main window (and the other two viewers). Its rect
         # is captured so the ISearchBar can pin over it during a search.
-        self._footer_rect = (0.0, fy, wu, hu - fy)
+        self._footer_rect = footer_rect(ctx, fy)
         edit_k = footer_key("edit_files", _CONTEXT, "E")
         quit_k = footer_key("quit", _CONTEXT, "q")
         # Block jumps and the horizontal pan are named from the live keymap like

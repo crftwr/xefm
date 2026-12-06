@@ -171,7 +171,7 @@ class TestThreeCases(unittest.TestCase):
     def test_macos_desktop_adds_command_chords(self):
         with case("darwin", "gui") as kb:
             keys, _ = kb.get_keys_for_action("open_with_os", "filer")
-            self.assertEqual(keys, ["Command-ENTER", "Ctrl-O"])
+            self.assertEqual(keys, ["Command-ENTER", "Ctrl-O", "L1-CONFIRM"])
             keys, _ = kb.get_keys_for_action("clipboard_copy", "filer")
             self.assertEqual(keys, ["Command-C", "Ctrl-C", "Y"])
             keys, _ = kb.get_keys_for_action("clipboard_paste", "filer")
@@ -180,7 +180,7 @@ class TestThreeCases(unittest.TestCase):
     def test_windows_desktop_adds_ctrl_enter(self):
         with case("win32", "gui") as kb:
             keys, _ = kb.get_keys_for_action("open_with_os", "filer")
-            self.assertEqual(keys, ["Ctrl-ENTER", "Ctrl-O"])
+            self.assertEqual(keys, ["Ctrl-ENTER", "Ctrl-O", "L1-CONFIRM"])
             # No Command on Windows, so copy keeps the common chord.
             keys, _ = kb.get_keys_for_action("clipboard_copy", "filer")
             self.assertEqual(keys, ["Ctrl-C", "Y"])
@@ -189,7 +189,7 @@ class TestThreeCases(unittest.TestCase):
         for platform_name in ("darwin", "win32", "linux"):
             with self.subTest(platform=platform_name), \
                     case(platform_name, "vt") as kb:
-                for action, expected in (("open_with_os", ["Ctrl-O"]),
+                for action, expected in (("open_with_os", ["Ctrl-O", "L1-CONFIRM"]),
                                          ("reveal_in_os", ["Ctrl-R"]),
                                          ("copy_names", ["Ctrl-N"]),
                                          ("copy_paths", ["Ctrl-P"]),

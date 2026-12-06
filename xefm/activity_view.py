@@ -70,16 +70,21 @@ class JobRows(Widget):
     def draw(self, ctx) -> None:
         theme = ctx.theme
         w, _h = ctx.size_units
+        # Along a screen's edges the rows keep their room (xefm.screen_edge).
+        from xefm import screen_edge
+        edge_l, _t, edge_r, _b = screen_edge.sides(ctx)
+        x = 0.5 + edge_l
+        avail = w - 1.0 - edge_l - edge_r
         jobs = self.app.tasks.background_tasks()
         if not jobs:
-            ctx.draw_text(0.5, 0, _tr.label("activity.no_jobs"), Style(fg=theme.muted_text))
+            ctx.draw_text(x, 0, _tr.label("activity.no_jobs"), Style(fg=theme.muted_text))
             return
         style = Style(fg=theme.text)
         for y, task in enumerate(jobs[:JOB_ROWS]):
             text = task.title.rstrip("… ")
             if task.detail:
                 text = f"{text} {task.detail}"
-            ctx.draw_text(0.5, y, elide_start(ctx, text, w - 1.0, style), style)
+            ctx.draw_text(x, y, elide_start(ctx, text, avail, style), style)
 
     def handle_event(self, event) -> bool:
         if event.type is EventType.MOUSE_CLICK and self.app.tasks.background_tasks():

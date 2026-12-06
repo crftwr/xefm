@@ -90,6 +90,9 @@ class Hint:
     joiner: str = "/"
     #: Its button's icon on a touch device (:mod:`xefm.touch_icons`), or "".
     icon: str = ""
+    #: A colour for the words of a part that names no key (an error on the
+    #: status line), or None for the line's own.
+    color: tuple | None = None
 
     @property
     def key_text(self) -> str:
@@ -140,9 +143,10 @@ def split(*keys: Key, label: str = "") -> Hint:
     return Hint(tuple(keys), label, "")
 
 
-def note(text: str) -> Hint:
-    """A part that names no key - a count, a state, a word of guidance."""
-    return Hint((), text)
+def note(text: str, color: tuple | None = None) -> Hint:
+    """A part that names no key - a count, a state, a word of guidance; in
+    ``color`` where it says (an error), else in the line's own."""
+    return Hint((), text, color=color)
 
 
 class per_language:
@@ -354,7 +358,9 @@ def _runs(hint: Hint, kstyle: Style, muted: Style) -> list[tuple[str, Style]]:
             runs.append((hint.joiner, muted))
         runs.append((k.text, kstyle))
     if hint.label:
-        runs.append(((" " if hint.keys else "") + hint.label, muted))
+        words = muted if hint.color is None or hint.keys else Style(
+            fg=hint.color, bg=muted.bg, font=muted.font)
+        runs.append(((" " if hint.keys else "") + hint.label, words))
     return runs
 
 
@@ -470,6 +476,10 @@ class Touch:
     keyboard: Any = None
     #: Whether a button names its key too - a physical keyboard attached.
     show_keys: Callable[[], bool] = lambda: False
+    #: The status bar is on the control panel's screen (two screens): a
+    #: full-window viewer draws no bar of its own, and hands its hints to
+    #: that one (:func:`status_elsewhere`).
+    elsewhere: bool = False
 
 
 _touch: Touch | None = None
@@ -485,6 +495,13 @@ def set_touch(touch: Touch | None) -> None:
 
 def touch() -> Touch | None:
     return _touch
+
+
+def status_elsewhere() -> bool:
+    """Whether the status bar is on another screen (the control panel's, on
+    two screens): a viewer's bar is then not drawn where the viewer is, and
+    its hints go there instead (``text_viewer.draw_status_bar``)."""
+    return _touch is not None and _touch.elsewhere
 
 
 def touch_bar_height(ctx) -> float | None:
@@ -597,7 +614,9 @@ class HintStrip:
             if isinstance(hint, str) or not hint.text:
                 continue
             if not hint.keys:
-                items.append(("note", hint.label, "", None, ctx.measure_text(hint.label, style)))
+                # A note's colour, where it has one, rides in the icon's place.
+                items.append(("note", hint.label, hint.color or "", None,
+                              ctx.measure_text(hint.label, style)))
                 continue
             if not hint.joiner and len(hint.keys) > 1:
                 for k in hint.keys:
@@ -642,7 +661,10 @@ class HintStrip:
         opacity = getattr(ctx, "surface_opacity", 1.0)
         seen = tuple(on)[:3] if on is not None else None
         if seen is not None and opacity < 1.0:
-            page = theme.surface_bg("content")
+            # What a translucent bar stands on: the theme's scene on the whole
+            # (its ambient colour) where it has one - the control panel fills
+            # its window with that too - else the page colour.
+            page = theme.extras.get("ambient") or theme.surface_bg("content")
             if page is not None:
                 seen = mix(page, seen, opacity)
         # Everything is inked as the menu bar's titles are, against the bar's
@@ -696,7 +718,11 @@ class HintStrip:
         for (kind, text, icon_name, target, _tw), iw in zip(items, widths):
             if at + iw > 0 and at < w:
                 if kind == "note":
-                    ctx.draw_text(at, ty, text, note_style, ink=False)
+                    style = note_style
+                    if icon_name:   # its own colour (an error), kept readable
+                        style = Style(fg=ctx.ink(icon_name, on=seen) if seen is not None
+                                      else icon_name)
+                    ctx.draw_text(at, ty, text, style, ink=False)
                 else:
                     if self._pressed == len(self._hits) and seen is not None:
                         from xefm.tab_strip import hover_backing

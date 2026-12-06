@@ -111,10 +111,13 @@ class ScreenStrip(Widget):
         tab_h = tab_height(ctx)
         # Centred: the same inset above and below (none on a grid's one row).
         top = max(0.0, (hu - tab_h) / 2)
+        # Along a screen's edges the ends keep their room (xefm.screen_edge).
+        from xefm import screen_edge
+        edge_l, _t, edge_r, _b = screen_edge.sides(ctx)
         colors = strip_colors(ctx.theme, opacity=getattr(ctx, "surface_opacity", 1.0))
-        self._strip.draw(ctx, [*tabs, Tab(NEW_TAB)], current, pad_x, top,
-                         max(0.0, wu - 2 * pad_x), emphasis=True, ground_height=hu,
-                         height=tab_h, colors=colors)
+        self._strip.draw(ctx, [*tabs, Tab(NEW_TAB)], current, pad_x + edge_l, top,
+                         max(0.0, wu - 2 * pad_x - edge_l - edge_r), emphasis=True,
+                         ground_height=hu, height=tab_h, colors=colors)
 
     def hit(self, x: float, y: float) -> int | str | tuple | None:
         """What a click at ``(x, y)`` (the strip's own units) lands on: a tab's
@@ -184,7 +187,8 @@ class SessionFrame(Widget):
 
 def chrome_bands(backend: Any, *, menu_in_window: bool, strip: bool,
                  menu_height: float | None = None,
-                 status_height: float | None = None) -> tuple[float, float, float]:
+                 status_height: float | None = None,
+                 status_in_window: bool = True) -> tuple[float, float, float]:
     """The heights of a screen's chrome on ``backend``, in base units, as the
     file manager's layout measures them: the menu bar (none where the OS
     has it; ``menu_height`` on a pixel layout when the bar was given one),
@@ -198,4 +202,6 @@ def chrome_bands(backend: Any, *, menu_in_window: bool, strip: bool,
     status_h = 1.0 + (BAR_PAD_PX / base_h if base_h else 0.0)
     if pixel and status_height:
         status_h = status_height   # a touch device's bar (xefm.hint_bar)
+    if not status_in_window:
+        status_h = 0.0             # on the control panel's screen (two screens)
     return menu_h, strip_h, status_h

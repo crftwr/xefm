@@ -112,14 +112,15 @@ def _table() -> dict:
     return {
         'toggle_select_down': ['NORTH'],           # Y on most pads: mark and move on
         'context_menu': ['WEST'],                  # X on most pads
+        'context_menu_dir': ['L1-WEST'],           # the same for the folder itself
+        # Confirm opens; with L1 it opens with the OS's own app, as
+        # Ctrl-Enter does.
+        'open_with_os': ['L1-CONFIRM'],
         'command_palette': ['START'],
-        # SELECT flips between the panes and the session used last, as
-        # Ctrl-` does - the way back from a terminal, whose keys otherwise
-        # all go to the program in it.
-        'switch_screen': ['SELECT'],
-        'terminal.switch_screen': ['SELECT'],
-        'agent_chat.switch_screen': ['SELECT'],
-        'menu': ['L1-SELECT'],
+        # SELECT opens the menu bar - on two screens the control panel's,
+        # under the thumbs - from a terminal too: no program receives a
+        # gamepad's own buttons. The way back from a terminal is L1 / R1.
+        'menu': ['SELECT'],
         # Cancel in the file list goes up a level; a dialog still closes on
         # it, being Escape there. An open quick view closes first (app.py).
         'go_parent': ['CANCEL'],

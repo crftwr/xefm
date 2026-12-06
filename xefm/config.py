@@ -104,6 +104,13 @@ _SHIFT_SYMBOL = {
 # Identity aliases for key names that differ from the contract vocabulary.
 _KEY_ALIASES = {"page_up": "pageup", "page_down": "pagedown"}
 
+# The gamepad's modifiers (contract names), and the button each meaning sits
+# on (PuiKit gamepad.DEFAULT_KEYS: confirm is the bottom face button, cancel
+# the right one): 'L1-CONFIRM' is the confirm button with L1 held, which
+# PuiKit delivers by position, as no key stands for the combination.
+_GAMEPAD_MODIFIERS = frozenset({"l1", "r1", "l2", "r2", "thumb_l", "thumb_r"})
+_MEANING_POSITIONS = {"confirm": "south", "cancel": "east"}
+
 # Keys that stand for another where nothing binds them (PuiKit
 # event.KEY_EQUIVALENTS): a gamepad's confirm and cancel.
 _KEY_EQUIVALENTS = {"confirm": "enter", "cancel": "escape"}
@@ -160,7 +167,13 @@ def _parse_key(key_expr: str, problems: list) -> tuple:
 
     upper = key_part.upper()
     if upper in _NAMED_KEYS:
-        return (_NAMED_KEYS[upper], frozenset(mods), "key")
+        name = _NAMED_KEYS[upper]
+        if mods & _GAMEPAD_MODIFIERS:
+            # CONFIRM / CANCEL held with a gamepad modifier: PuiKit delivers
+            # the button by where it sits (``L1-SOUTH``), so the meaning is
+            # read as the button that carries it.
+            name = _MEANING_POSITIONS.get(name, name)
+        return (name, frozenset(mods), "key")
     if upper in _PUNCT_NAMES:
         return _punct_binding(_PUNCT_NAMES[upper], mods)
     if len(key_part) == 1 and key_part.isalpha():

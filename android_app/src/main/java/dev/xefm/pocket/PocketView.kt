@@ -957,11 +957,66 @@ half4 main(float2 xy) {
         send(msg)
     }
 
+    // --- the right stick: smooth scrolling ---------------------------------------
+    //
+    // Tilted, the right stick scrolls what has focus (PuiKit aims a scroll with
+    // no position there), as fast as it is tilted: on every animation frame
+    // while it is out of its dead zone, that frame's share of the scroll goes
+    // to the backend as a "stick_scroll" in dp, the browser's sign (down
+    // reveals what is below). The curve is squared, for fine control near the
+    // centre. Most pads report the stick as AXIS_Z / AXIS_RZ, some as
+    // AXIS_RX / AXIS_RY.
+
+    private var stickX = 0f
+    private var stickY = 0f
+    private var stickLast = 0L
+    private var stickRunning = false
+
+    private fun stickAxis(e: MotionEvent, axis: Int, fallback: Int): Float {
+        val v = e.getAxisValue(axis)
+        return if (v != 0f) v else e.getAxisValue(fallback)
+    }
+
+    private fun stickCurve(v: Float): Float {
+        val a = kotlin.math.abs(v)
+        if (a < STICK_DEAD_ZONE) return 0f
+        val t = (a - STICK_DEAD_ZONE) / (1f - STICK_DEAD_ZONE)
+        return kotlin.math.sign(v) * t * t
+    }
+
+    private val stickTick = object : Runnable {
+        override fun run() {
+            val now = SystemClock.uptimeMillis()
+            val dt = ((now - stickLast).coerceIn(0L, 50L)) / 1000f
+            stickLast = now
+            val vx = stickCurve(stickX)
+            val vy = stickCurve(stickY)
+            if (vx == 0f && vy == 0f) { stickRunning = false; return }
+            if (dt > 0f) {
+                send(JSONObject().put("type", "stick_scroll")
+                    .put("dx", (vx * STICK_SPEED_DP * dt).toDouble())
+                    .put("dy", (vy * STICK_SPEED_DP * dt).toDouble()))
+            }
+            postOnAnimation(this)
+        }
+    }
+
+    private fun stick(e: MotionEvent) {
+        stickX = stickAxis(e, MotionEvent.AXIS_Z, MotionEvent.AXIS_RX)
+        stickY = stickAxis(e, MotionEvent.AXIS_RZ, MotionEvent.AXIS_RY)
+        if (!stickRunning && (stickCurve(stickX) != 0f || stickCurve(stickY) != 0f)) {
+            stickRunning = true
+            stickLast = SystemClock.uptimeMillis()
+            postOnAnimation(stickTick)
+        }
+    }
+
     override fun onGenericMotionEvent(e: MotionEvent): Boolean {
         onUserInput?.invoke()
         if (e.isFromSource(InputDevice.SOURCE_JOYSTICK) && e.actionMasked == MotionEvent.ACTION_MOVE) {
             trigger("l2", triggerValue(e, MotionEvent.AXIS_LTRIGGER, MotionEvent.AXIS_BRAKE), e)
             trigger("r2", triggerValue(e, MotionEvent.AXIS_RTRIGGER, MotionEvent.AXIS_GAS), e)
+            stick(e)
         }
         // Not consumed: Android turns an unhandled hat (and stick) motion into
         // the D-pad key events gamepadButton reads.
@@ -1119,7 +1174,11 @@ half4 main(float2 xy) {
                 velocity?.recycle()
                 velocity = android.view.VelocityTracker.obtain().also { it.addMovement(e) }
                 postDelayed(prePress, tapTimeout)
-                postDelayed(longPress, android.view.ViewConfiguration.getLongPressTimeout().toLong())
+                // A long press is a right click - a context menu - in the main
+                // window only: on the control panel a key held down repeats,
+                // and a right click there typed it once more.
+                if (windowName == "top")
+                    postDelayed(longPress, android.view.ViewConfiguration.getLongPressTimeout().toLong())
             }
             MotionEvent.ACTION_MOVE -> {
                 velocity?.addMovement(e)
@@ -1188,6 +1247,10 @@ half4 main(float2 xy) {
         const val FG_LAYER = 3
         const val TAG = "PocketView"
         private val BANNER_COLOR = Color.rgb(255, 176, 0)
+        /** The right stick's dead zone (of its full tilt), and how fast it
+         *  scrolls at full tilt, in dp a second. */
+        private const val STICK_DEAD_ZONE = 0.15f
+        private const val STICK_SPEED_DP = 1600f
 
         /** A notice over every window while an automated test drives the app
          *  (a debug build's TEST_BANNER broadcast, MainActivity); null for

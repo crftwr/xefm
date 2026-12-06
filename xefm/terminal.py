@@ -183,6 +183,7 @@ class TerminalView(_PuiKitTerminalView):
         self.label = label
         self.on_close_request = on_close_request
         self.on_screens_request = on_screens_request
+        self._base_padding_px = VIEWER_PAD_PX
         self.on_user_action = on_user_action
         #: A shell rather than a program: its exit after the user typed into
         #: it ends the session whatever its status (app._session_exited).
@@ -204,6 +205,13 @@ class TerminalView(_PuiKitTerminalView):
         #: actions that move between screens (:data:`SCREEN_ACTIONS`).
         self.on_strip_event: Callable[[object], bool] | None = None
         self.on_screen_action: Callable[[str], bool] | None = None
+
+    def draw(self, ctx) -> None:
+        # The grid fills the screen side to side on a touch device: it keeps
+        # the screen edge's room (xefm.screen_edge) as well as its inset.
+        from xefm import screen_edge
+        self.padding_px = self._base_padding_px + screen_edge.inset(ctx)[1] * ctx.base_size[1]
+        super().draw(ctx)
 
     @property
     def running(self) -> bool:
