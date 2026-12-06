@@ -1246,6 +1246,135 @@ def geotest(fields: dict) -> dict:
             "adaptive_scale": False}
 
 
+#: Crystal's shadows from maps. The shadow toward the key light (the scene's
+#: lightTransmit: a 40-step soft shadow through rock and crystals, the
+#: crystals' tinted) depends on the surface point and the light alone, not on
+#: the camera: it is computed per texel of the rock's surface map (the
+#: stereographic square of the normal map, each texel's surface point baked
+#: once) and of a map of the floor round the rock, every frame, with the
+#: scene's own function; the scene reads them for the rock clear of the
+#: crystals and for the floor, and keeps the per-pixel shadow for the
+#: crystals themselves.
+SHADOW_MAP = 512
+FLOOR_SHADOW_MAP = 256
+FLOOR_HALF = 1.8
+
+_CRYSTAL_SHADOW = r"""
+uniform sampler2D puikit_s3_xmsrad;
+uniform sampler2D puikit_s3_xmsh;
+uniform sampler2D puikit_s4_xmshf;
+const float XM_FH = %(fh)r;
+vec3 xm_rdir2(vec2 uv) {
+    vec2 d = uv * 2.0 - 1.0;
+    float r2 = dot(d, d);
+    if (r2 > 1.0) { d /= sqrt(r2); r2 = 1.0; }
+    vec3 q = vec3(2.0 * d.x, 1.0 - r2, 2.0 * d.y) / (1.0 + r2);
+    return normalize(q * XM_RS);
+}
+// Each texel's surface point (its distance from the floor's centre), once.
+vec4 xm_srad_bake(vec4 pos) {
+    vec3 w = xm_rdir2(pos.xy / pass_target.xy);
+    float t = 1.4;
+    for (int i = 0; i < 40; i++) {
+        float f = rockTex(w * t, VOL_ARGS);
+        if (f < 0.003) break;
+        t -= f * 0.9;
+    }
+    for (int i = 0; i < 6; i++) t -= rockBase(w * t, 5) * 0.42 * 0.9;
+    return vec4(max(t, 0.0), 0.0, 0.0, 1.0);
+}
+Look xm_look(vec2 frag) {
+    float s = time + START;
+    float A = 2.25 + 0.55 * sin(s * 0.1);
+    vec3 tint = ink.rgb;
+    Look L;
+    L.key = normalize(vec3(cos(A) * 0.85, 0.85, sin(A) * 0.85));
+    L.rim = tint * 1.5;
+    L.absorb = -log(max(tint, vec3(0.02))) * ABSORB_K;
+    L.scatter = tint * SCATTER_K;
+    L.shadow = min(tint * SHADOW_K, vec3(1.0));
+    L.milk = tint * MILK_K;
+    L.cam = vec3(0.0);
+    L.px = 1.0 / (2.2 * resolution.y);
+    L.time = s;
+    L.frag = frag;
+    return L;
+}
+vec4 xm_shadow_rock(vec4 pos) {
+    vec2 uv = pos.xy / pass_target.xy;
+    vec3 P = xm_rdir2(uv) * texture(puikit_s3_xmsrad, uv).r;
+    vec3 N = normalize(texture(puikit_s1_xmrock, uv).xyz);
+    Look L = xm_look(pos.xy);
+    return vec4(lightTransmit(P + N * 0.02, L.key, L, VOL_ARGS), 1.0);
+}
+vec4 xm_shadow_floor(vec4 pos) {
+    vec2 xz = (pos.xy / pass_target.xy * 2.0 - 1.0) * XM_FH;
+    Look L = xm_look(pos.xy);
+    return vec4(lightTransmit(vec3(xz.x, 0.002, xz.y), L.key, L, VOL_ARGS), 1.0);
+}
+"""
+
+_CRY_SHADOW_CALL = "        tr = lightTransmit(P + N * (kind == 1 ? 0.02 : 0.002), L.key, L, VOL_ARGS);"
+
+
+def crystal_shadow(fields: dict) -> dict:
+    """:func:`crystal_faster` with the rock's and the floor's shadows from
+    per-frame maps (see above)."""
+    from dataclasses import replace
+    out = crystal_faster(fields)
+    glsl = out["source_glsl"]
+    passes = list(out["passes"])
+    at = next(i for i, p in enumerate(passes) if p.entry == "puikit_bg_fragment")
+    head = passes[at].inputs
+    assert len(head) == 3            # rock, xmrock, xmn3
+    entry = "vec4 puikit_bg_fragment("
+    glsl = glsl.replace(entry, _CRYSTAL_SHADOW % dict(fh=FLOOR_HALF) + "\n" + entry, 1)
+    assert _CRY_SHADOW_CALL in glsl
+    glsl = glsl.replace(_CRY_SHADOW_CALL,
+        "        if (kind == 1 && xm_rm) tr = texture(puikit_s3_xmsh, xm_ruv(P)).rgb;\n"
+        "        else if (kind == 2 && max(abs(P.x), abs(P.z)) < XM_FH)\n"
+        "            tr = texture(puikit_s4_xmshf, P.xz / (2.0 * XM_FH) + 0.5).rgb;\n"
+        "        else tr = lightTransmit(P + N * (kind == 1 ? 0.02 : 0.002), L.key, L, VOL_ARGS);", 1)
+    passes[at] = replace(passes[at], inputs=(*head, "xmsh", "xmshf"))
+    maps = [Pass("xm_shadow_rock", "xmsh", inputs=(*head, "xmsrad")),
+            Pass("xm_shadow_floor", "xmshf", inputs=head)]
+    passes = passes[:at] + maps + passes[at:]
+    last_once = max(i for i, p in enumerate(passes) if p.once)
+    passes.insert(last_once + 1, Pass("xm_srad_bake", "xmsrad", inputs=(head[0],), once=True))
+    return {**out, "source_glsl": glsl,
+            "targets": (*out["targets"], Target("xmsrad", size=(SHADOW_MAP, SHADOW_MAP)),
+                        Target("xmsh", size=(SHADOW_MAP, SHADOW_MAP)),
+                        Target("xmshf", size=(FLOOR_SHADOW_MAP, FLOOR_SHADOW_MAP))),
+            "passes": tuple(passes)}
+
+
+#: Near the crystals, too. crystal_fast keeps the exact normal (the rock's
+#: full noise and every crystal, four times) for any point within 6 cm of a
+#: crystal, and the per-pixel occlusion and shadow with it - most of the
+#: frame when the crystals fill it. Here a point takes the smooth union's
+#: weight h between rock and crystal (the scene's smin, k = 0.03): its normal
+#: is h * the rock's (from the map) + (1 - h) * the crystal's (the crystals'
+#: own exact distance, no noise) - the union's gradient - and where the rock
+#: dominates (h > 0.5) it reads the occlusion and shadow maps as well.
+_NEAR_OLD = ("        xm_rm = cryField(P, 5, VOL_ARGS) > 0.06;\n"
+             "        if (xm_rm) {{ xm_m = texture(puikit_s{slot}_xmrock, xm_ruv(P)); N = normalize(xm_m.xyz); }}\n"
+             "        else N = calcNormal(P, VOL_ARGS);")
+_NEAR_NEW = ("        float xa = rockTex(P, VOL_ARGS), xb = crystals(P);\n"
+             "        float xh = clamp(0.5 + 0.5 * (xb - xa) / 0.03, 0.0, 1.0);\n"
+             "        xm_m = texture(puikit_s{slot}_xmrock, xm_ruv(P));\n"
+             "        xm_rm = xh > 0.5;\n"
+             "        N = xh >= 1.0 ? normalize(xm_m.xyz)\n"
+             "            : normalize(xh * normalize(xm_m.xyz) + (1.0 - xh) * cryNormal(P));")
+
+
+def crystal_shadow2(fields: dict) -> dict:
+    """:func:`crystal_shadow` with the maps used near the crystals as well."""
+    out = crystal_shadow(fields)
+    old, new = _NEAR_OLD.format(slot=1), _NEAR_NEW.format(slot=1)
+    assert old in out["source_glsl"]
+    return {**out, "source_glsl": out["source_glsl"].replace(old, new, 1)}
+
+
 #: Variants by scene type and name (background_experiment.json's "variant").
 VARIANTS = {
     "starfield": {"mesh": starfield_mesh},
@@ -1254,5 +1383,5 @@ VARIANTS = {
     "earth": {"cam": earth_cam, "atmo": earth_atmo, "fast": earth_fast, "faster": earth_faster},
     "blocks": {"fast": blocks_fast, "faster": blocks_faster},
     "crystal": {"fast": crystal_fast, "faster": crystal_faster, "mesh": crystal_mesh,
-                "geotest": geotest},
+                "geotest": geotest, "shadow": crystal_shadow, "shadow2": crystal_shadow2},
 }
