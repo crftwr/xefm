@@ -48,12 +48,18 @@ class CandidateListOverlay(Widget):
         self.focused_index = -1  # -1 == no row highlighted
         self.offset = 0          # first visible row
         self._row_h = 1.0        # last-drawn row pitch, read by mouse hit-testing
+        #: A finger's (or a trackpad's) scroll not yet a whole row, in base units.
+        self._scroll_rest = 0.0
 
     # --- state ---------------------------------------------------------------
 
     def set_state(self, candidates: List[str], focused_index: int) -> None:
         """Sync the rows and highlight from the controller, scrolling so the
-        highlighted row stays visible."""
+        highlighted row stays visible. The same state again leaves the
+        offset alone, so a list scrolled by the wheel or a finger stays where
+        it was put."""
+        if candidates == self.candidates and focused_index == self.focused_index:
+            return
         self.candidates = candidates
         self.focused_index = focused_index
         self._scroll_into_view()
@@ -122,7 +128,27 @@ class CandidateListOverlay(Widget):
 
     # --- events (forwarded by the host; coords already overlay-local) --------
 
+    def scroll_by(self, event: Event) -> None:
+        """Slide the rows by a wheel notch or a touch swipe (``MOUSE_SCROLL``);
+        the highlight stays where it is."""
+        units = event.hints.get("scroll_units")
+        if units is None:
+            units = float(event.scroll or 0) * self._row_h
+        self._scroll_rest += units
+        rows = int(self._scroll_rest / max(self._row_h, 1e-6))
+        if not rows:
+            return
+        self._scroll_rest -= rows * self._row_h
+        max_off = max(0, len(self.candidates) - MAX_ROWS)
+        wanted = self.offset - rows
+        self.offset = max(0, min(wanted, max_off))
+        if self.offset != wanted:
+            self._scroll_rest = 0.0   # at an end: nothing carried past it
+
     def handle_event(self, event: Event) -> bool:
+        if event.type is EventType.MOUSE_SCROLL:
+            self.scroll_by(event)
+            return True
         if event.type is EventType.MOUSE_CLICK and event.y is not None:
             row = int(event.y / max(self._row_h, 1e-6))
             index = self.offset + row

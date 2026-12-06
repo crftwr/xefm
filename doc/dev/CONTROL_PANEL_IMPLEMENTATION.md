@@ -169,6 +169,27 @@ way, and a fixed number of base units came out lower than Fire OS's own
 keyboard on a landscape tablet. Turning the screen round (`_relocate`, still
 one screen) keeps a shown keyboard shown, at the new screen's height.
 
+Held sideways (`ControlPanel.landscape`: one screen, its frame wider than
+tall) the keyboard is `_KEYBOARD_ROWS[1:]` between two columns,
+`_SIDE_KEYS` - the top row's left half down the left, its right half down
+the right, `_SIDE_UNITS` key units wide, each column's keys sharing the
+keyboard's height (`_draw_keyboard(..., sides=)`). The column widths count
+in every row's units, so the rows' keys keep one width. The window is
+`LANDSCAPE_KEYBOARD_SHARE` (five rows' worth of `DOCKED_KEYBOARD_SHARE`) of
+the shorter side: a row's height is the same either way.
+
+The panel's fill (`_surface`) is `backdrop(theme)`: a theme's `ambient`
+(`Theme.extras`, set on the themes whose scene's average is far from `bg` -
+Pelagic, Blocks; measured off a device's screen) or its page colour. The
+docked keyboard and a panel on a screen of its own have no scene under them,
+and the page colour of a scene theme is the colour the scene is mixed over,
+not what it looks like (Pelagic's deep water under a lit teal sea).
+`menu_bar_color(theme)` is the menu bar as it is seen - its slot's `header`
+fill, then the MenuBar's `popup_bg`, each at the theme's `opacity` over the
+backdrop - which the app hands to `Backend.set_system_bar_color` for the band
+under Android's status bar (ANDROID_APP_SYSTEM.md, "One screen: the status
+bar").
+
 What shows it: the keyboard button (`KeyboardButton`, a small XeFM widget the
 panel owns) at the right end of a status bar - the main window's, a session's
 screen's, a full-window viewer's (`hint_bar.draw_touch_bar`, below) - which
@@ -238,6 +259,13 @@ so a dialog's buttons have pictures without each choosing one. A terminal's
 buttons show on a touch device whether or not a key reaching XeFM is bound:
 a tap runs the action.
 
+The file list's buttons are `StatusBar._TOUCH_HINTS`, not the desktop's
+`_HINTS`: what a finger reaches for often (parent, select, copy, move,
+rename, delete, new folder, find, the command palette), shown whether or not
+a key is bound (`_buttons`, as the Activity screen's `_ACTIVITY_HINTS`).
+Help and quit are in the menu bar and rarely wanted once known; open and
+switch are a double tap and a tap on the other pane.
+
 The search bars over a footer (the file manager's `ISearchBar`, a viewer's
 `ViewerISearch`) are placed by a `reflow` reading the footer's rect as just
 drawn - PuiKit places layers after the base and lower layers - so they follow
@@ -291,7 +319,12 @@ it once the finger has rested for the tap timeout (a scroll that starts sooner
 sends none); a quick tap sends its press at once and its release a moment later.
 A press that then turns into a scroll or a long press ends with a `cancel` mouse
 message: a release off the window, flagged `hints["cancel"]`, so no click
-follows (PuiKit cc9378a).
+follows (PuiKit cc9378a). The Panel used to fire one anyway over a modal layer
+(a layer owns every release, wherever it lands), and a dialog or a menu read
+its off-window point as a click outside and closed: the Help dialog scrolled
+by a finger that rested first, and a menu item held, whose long press then
+landed as a right click on the file under the menu. PuiKit 1.47 never makes a
+cancelled release a click.
 
 ## Keeping in step with the main window
 

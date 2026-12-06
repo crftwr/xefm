@@ -830,9 +830,70 @@ def test_the_keyboard_is_a_share_of_the_screens_shorter_side(single, touch_app, 
     """About as tall as a platform keyboard, held either way."""
     panel, sizes = single
     _click_button(app)
-    assert sizes[-1] == pytest.approx(control_panel.DOCKED_KEYBOARD_SHARE * 432)
+    # Sideways (768 x 432): the top row down the sides, one row lower.
+    assert panel.landscape
+    assert sizes[-1] == pytest.approx(control_panel.LANDSCAPE_KEYBOARD_SHARE * 432)
     # Turned upright: still shown, its height the shorter side's share again.
     monkeypatch.setattr(app.backend, "screen_frames",
                         lambda: [((0, 0, 432, 768), (0, 0, 432, 768))], raising=False)
     panel._relocate()
+    assert not panel.landscape
     assert panel.expanded and sizes[-1] == pytest.approx(control_panel.DOCKED_KEYBOARD_SHARE * 432)
+
+
+def test_sideways_the_top_row_goes_down_the_sides(single, touch_app, monkeypatch):
+    app = touch_app
+    panel, _sizes = single
+    _click_button(app)
+    app.panel.render()
+    panel.render()
+
+    def keys():
+        return {what[1][1]: (x, y, w, h) for x, y, w, h, what in panel.view._hits
+                if what[0] == "keyboard"}
+
+    side = keys()
+    w = panel.window.size_units[0]
+    esc, tab, bs, one = side["escape"], side["tab"], side["backspace"], side["1"]
+    assert esc[0] < one[0] and esc[0] == tab[0] and tab[1] > esc[1]   # down the left
+    assert bs[0] + bs[2] > w - 1.0 and bs[0] > side["\\"][0]          # down the right
+    assert esc[1] == pytest.approx(one[1])          # the numbers are the top row now
+    # Upright: the top row is a row again, over the numbers.
+    monkeypatch.setattr(app.backend, "screen_frames",
+                        lambda: [((0, 0, 432, 768), (0, 0, 432, 768))], raising=False)
+    panel._relocate()
+    panel.render()
+    up = keys()
+    assert up["escape"][1] < up["1"][1] and up["escape"][0] <= up["1"][0]
+
+
+def test_the_keyboard_stands_on_the_scenes_colour_and_the_band_on_the_bars():
+    from xefm.control_panel import _surface, backdrop, menu_bar_color
+    from xefm.app import THEMES
+    themes = dict(THEMES)
+    pelagic = themes["Pelagic"]
+    # The sea on the whole, not the deep water the scene is mixed over.
+    assert _surface(pelagic) == backdrop(pelagic) == tuple(pelagic.extras["ambient"])
+    # A theme without a scene: its page colour, and the bar as declared.
+    solarized = themes["Solarized"]
+    assert backdrop(solarized) == tuple(solarized.surface_bg("content"))[:3]
+    assert menu_bar_color(solarized) == tuple(solarized.popup_bg)[:3]
+    # Over a scene the bar is two translucent fills: the shell white shows
+    # strongly (it measured (203, 206, 201) on a tablet).
+    r, g, b = menu_bar_color(pelagic)
+    assert 190 < r < 215 and 195 < g < 215 and 190 < b < 210
+
+
+def test_the_system_bar_takes_the_menu_bars_colour(tmp_path, monkeypatch):
+    from xefm.control_panel import menu_bar_color
+    app = _touch_app(tmp_path)
+    try:
+        sent = []
+        monkeypatch.setattr(app.backend, "set_system_bar_color", sent.append, raising=False)
+        app._apply_theme(0)
+        assert sent and sent[-1] == menu_bar_color(app.themes[0][1])
+    finally:
+        app._settle_listings()
+        app.backend.close()
+        from xefm import hint_bar
+        hint_bar.set_touch(None)

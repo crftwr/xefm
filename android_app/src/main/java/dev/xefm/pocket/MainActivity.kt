@@ -57,6 +57,8 @@ class Bridge(private val activity: MainActivity, private val view: PocketView,
             "place_main" -> activity.runOnUiThread { activity.placeMain(msg.getString("screen")) }
             // Backend.set_background(Shader): the scene behind the main window.
             "background" -> activity.runOnUiThread { activity.setBackground(msg) }
+            // Backend.set_system_bar_color: the band under the status bar.
+            "system_bar_color" -> activity.runOnUiThread { activity.setSystemBarColor(msg.optJSONArray("color")) }
             // Backend.set_foreground(Shader): a scene over the main window.
             "foreground" -> activity.runOnUiThread { activity.setForeground(msg) }
             // Backend.set_scene_budget: each scene's share of the GPU.
@@ -115,6 +117,7 @@ class MainActivity : Activity() {
         panes.addView(top, android.widget.FrameLayout.LayoutParams(fill, fill))
         root.addView(panes, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(root)
+        root.setOnApplyWindowInsetsListener { _, insets -> fitUnderStatusBar(insets); insets }
         top.onUserInput = { background.noteInput(); effect.noteInput(); foreground.noteInput() }
         // The main window's layers under its PocketView: background, then (over
         // the UI layer) the post effect's.
@@ -139,6 +142,7 @@ class MainActivity : Activity() {
                 android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT) { sendBack() }
         }
         listenForTestBanner()
+        Perf.enabled = (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
         askForAllFilesAccess()
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
@@ -576,6 +580,8 @@ class MainActivity : Activity() {
         tabletop?.let { maxOf(1, window.decorView.height - it.bottom) } ?: asked
 
     private fun reportScreens() {
+        immersive()
+        root.requestApplyInsets()
         val screens = org.json.JSONArray()
         val d = resources.displayMetrics
         val fold = tabletop
@@ -612,13 +618,58 @@ class MainActivity : Activity() {
         }
     }
 
-    /** Full screen: the system bars come back on an edge swipe only. */
+    /** One screen, not folded: the panes share it with everything else, as
+     *  any app's window does, so the status bar stays. */
+    private fun oneScreen(): Boolean = secondaryDisplay() == null && tabletop == null
+
+    /** Drawn to the screen's edges. The navigation bar comes back on an edge
+     *  swipe only; the status bar (the clock, notifications, signal, battery)
+     *  stays on one screen, and the window starts under it, on a band of the
+     *  menu bar's colour (fitUnderStatusBar, setSystemBarColor).
+     *  Two screens are all the panes' and the panel's: no bars at all. */
     private fun immersive() {
         window.setDecorFitsSystemWindows(false)
+        val status = oneScreen()
+        if (status) {
+            window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN)
+            @Suppress("DEPRECATION")
+            window.statusBarColor = android.graphics.Color.TRANSPARENT
+        }
         window.insetsController?.let {
-            it.hide(WindowInsets.Type.systemBars())
+            if (status) {
+                it.hide(WindowInsets.Type.navigationBars())
+                it.show(WindowInsets.Type.statusBars())
+            } else {
+                it.hide(WindowInsets.Type.systemBars())
+            }
             it.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
+    }
+
+    /** Where the status bar stays (one screen), the window starts under it:
+     *  the root is padded by its height, and the band shows the root's colour
+     *  (setSystemBarColor). */
+    private fun fitUnderStatusBar(insets: WindowInsets) {
+        val top = if (oneScreen()) insets.getInsets(WindowInsets.Type.statusBars()).top else 0
+        if (root.paddingTop != top) {
+            Log.i(TAG, "status bar over the window: $top px")
+            root.setPadding(0, top, 0, 0)
+        }
+    }
+
+    /** Backend.set_system_bar_color: the band under the status bar, and its
+     *  icons dark over a light colour, light over a dark one. */
+    fun setSystemBarColor(rgb: org.json.JSONArray?) {
+        val light = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+        if (rgb == null || rgb.length() < 3) {
+            root.setBackgroundColor(android.graphics.Color.BLACK)
+            window.insetsController?.setSystemBarsAppearance(0, light)
+            return
+        }
+        val r = rgb.getInt(0); val g = rgb.getInt(1); val b = rgb.getInt(2)
+        root.setBackgroundColor(android.graphics.Color.rgb(r, g, b))
+        val luma = 0.299 * r + 0.587 * g + 0.114 * b
+        window.insetsController?.setSystemBarsAppearance(if (luma > 150) light else 0, light)
     }
 
     private fun sendBack() {

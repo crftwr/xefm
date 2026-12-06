@@ -29,6 +29,7 @@ ACTION_ICONS = {
     "delete_files": "delete",
     "create_directory": "create_new_folder",
     "isearch": "search",
+    "rename": "edit",
     # The Activity screen's.
     "jobs": "list",
     "scroll_log_page_up": "expand_less",

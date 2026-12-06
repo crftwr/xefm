@@ -122,6 +122,12 @@ stops, and an AI agent's question waiting on an answer comes up in its place.
 When a physical keyboard is attached it steps out of the way; the keyboard
 button brings it back.
 
+Held sideways the screen is short, so the keyboard's top row - Esc, Tab, Home,
+End on the left, Backspace, Del, PgUp, PgDn on the right - runs down its two
+sides beside the other rows, and the keyboard is a row lower. Upright it is a
+row of its own again. The keyboard is filled with the color the theme's
+animated background has on the whole, so it looks of a piece with the panes.
+
 ## What moves to the control panel
 
 While the control panel is open on a screen of its own (two screens, or the

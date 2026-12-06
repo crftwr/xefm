@@ -309,6 +309,27 @@ fold; `state 2` brought back one screen with the folded panel row (since then
 one screen keeps the menu bar at the top and docks the keyboard alone); `state 0`
 moved the app to the outer display without a new activity.
 
+### One screen: the status bar
+
+On one screen (`oneScreen()`: no second display, not the tabletop posture)
+`immersive()` hides only the navigation bar (back on an edge swipe) and keeps
+the status bar - the clock, notifications, signal, battery - as a browser
+does; two screens are all the app's and hide both. The window is still drawn
+edge to edge (`setDecorFitsSystemWindows(false)`, `FLAG_FULLSCREEN` cleared,
+a transparent status bar colour); `fitUnderStatusBar` pads the root by the
+status bar's inset, so every window and layer starts under it, and the band
+shows the root's colour. XeFM sets that colour to its menu bar's as seen
+(`Backend.set_system_bar_color`, PuiKit 1.47, message `system_bar_color`):
+`setSystemBarColor` fills the root with it and draws the icons dark over a
+light one (luma above 150) through `APPEARANCE_LIGHT_STATUS_BARS`. A screen
+coming or going re-runs `immersive()` and asks for the insets again
+(`reportScreens`).
+
+The band is the root's, not the scene's: padding moves the main window, and
+its scene with it, under the bar. Drawing the scene under the icons instead
+would need a safe-area inset in PuiKit's layout that every layer (a
+full-window viewer, a session's screen) honours.
+
 ### Shader backgrounds and post effects
 
 A theme's animated background (PuiKit `Shader`, capability `background_shader`)
@@ -348,6 +369,10 @@ and post effect (`post_effects`) run in `BackgroundView.kt`: a `GLSurfaceView`
   and only a UI change draws; `onStop` pauses the surface.
 - **Cost**: the background renders at most 1.5 px/dp unless the scene names a
   `pixel_density`, and at most 60 fps unless it names a `frame_rate`.
+- **Measuring**: a debug build logs `Perf` warnings every 3 s while anything
+  draws (`Perf.kt`): the UI's frames a second and the time each took to
+  record, the scene's frames a second and its GPU time (every tenth frame
+  timed between `glFinish`es), its adaptive scale and surface size.
 - **Testing**: `--ef bg_time T --ef bg_seed S` holds the scene at one frame,
   to compare with a Metal render of the same time and seed
   (`MetalBackground.render_to_texture`).

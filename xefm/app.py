@@ -394,7 +394,7 @@ def _theme(bg, fg, muted, accent, surface, selection, *, accent2=None,
            pane_frame=None, pane_dim=None, text_effect=None,
            dialog_effect=None, appearance=None, theme_fields=None,
            foreground_animation=None, animation_budget=None,
-           foreground_animation_budget=None) -> Theme:
+           foreground_animation_budget=None, ambient=None) -> Theme:
     ac2 = accent if accent2 is None else accent2
     p = {"bg": bg, "fg": fg, "muted": muted, "accent": accent, "accent2": ac2,
          "surface": surface}
@@ -446,6 +446,12 @@ def _theme(bg, fg, muted, accent, surface, selection, *, accent2=None,
         extras["selection_fill"] = selection_fill(p) if callable(selection_fill) else selection_fill
     if syntax is not None:
         extras["syntax"] = dict(syntax)
+    # What the animated background looks like on the whole (its average
+    # colour), where that is far from ``bg``: what a surface without the scene
+    # under it - XeFM Pocket's keyboard, the band under Android's status bar -
+    # is filled with, so it looks of a piece with the window that has it.
+    if ambient is not None:
+        extras["ambient"] = tuple(ambient)
     # A theme may *recommend* a post-processing effect (a CRT/phosphor look), a
     # ``background`` behind the UI (a cube animation or a wallpaper image), and/or a
     # UI ``opacity`` (how opaque the surfaces are, so the background shows through
@@ -831,6 +837,8 @@ _THEME_SPECS: list[tuple[str, dict]] = [
     ("Blocks", dict(bg=(10, 22, 38), fg=(214, 230, 244), muted=(136, 160, 186),
                     accent=(99, 214, 255), surface=(18, 34, 54), selection=(20, 96, 200),
                     accent2=(255, 179, 92),
+                    # The lit fog on the whole, brighter than its base.
+                    ambient=(24, 38, 52),
                     status=lambda p: mix(p["bg"], p["accent"], 0.16),
                     footer=lambda p: mix(p["bg"], p["accent"], 0.16),
                     file_types={"directory": (130, 214, 255), "link": (236, 132, 200)},
@@ -878,6 +886,9 @@ _THEME_SPECS: list[tuple[str, dict]] = [
     ("Pelagic", dict(bg=(3, 22, 26), fg=(207, 230, 234), muted=(127, 166, 173),
                      accent=(40, 120, 136), surface=(238, 232, 224), selection=(190, 178, 164),
                      accent2=(255, 154, 82),
+                     # The sea on the whole: a lit teal, far from the deep
+                     # water of ``bg`` that the scene is mixed over.
+                     ambient=(10, 62, 67),
                      status=(238, 232, 224), footer=(220, 212, 202),
                      file_types={"directory": (170, 222, 232), "link": (244, 160, 190)},
                      cursor={"active": (232, 112, 72)},
@@ -924,6 +935,7 @@ _THEME_OVERRIDE_MAP = {
     "status": "status", "footer": "footer", "directory": "directory",
     "isearch_match": "isearch_match", "syntax": "syntax", "file_types": "file_types",
     "cursor": "cursor", "selection_fill": "selection_fill", "post_effect": "post_effect",
+    "ambient": "ambient",
     # Pane focus chrome: corner brackets on the focused pane, ink wash on the
     # resting one. Both pure data — a theme (or a user's config) turns them on
     # without a line of app code.
@@ -1613,6 +1625,23 @@ class StatusBar(Widget):
         ("isearch", _ids.label("hint.filer.isearch")),
     )
 
+    #: The file list's buttons on a touch device (xefm.hint_bar), in place of
+    #: ``_HINTS``: what a finger reaches for often - not help or quit, which
+    #: the menu bar holds and which are rarely wanted once known, nor open or
+    #: switch, which a double tap and a tap on the other pane do. Shown whether
+    #: or not a key is bound to it: a tap runs it.
+    _TOUCH_HINTS = (
+        ("go_parent", _ids.label("hint.filer.go_parent")),
+        ("toggle_select_down", _ids.label("hint.filer.toggle_select_down")),
+        ("copy_files", _ids.label("hint.filer.copy_files")),
+        ("move_files", _ids.label("hint.filer.move_files")),
+        ("rename", _ids.label("hint.filer.rename")),
+        ("delete_files", _ids.label("hint.filer.delete_files")),
+        ("create_directory", _ids.label("hint.filer.create_directory")),
+        ("isearch", _ids.label("hint.filer.isearch")),
+        ("command_palette", _ids.label("hint.filer.commands")),
+    )
+
     #: The Activity screen's buttons on a touch device (xefm.hint_bar): what
     #: works there, shown whether or not a key is bound to it - a tap runs it.
     _ACTIVITY_HINTS = (
@@ -1641,6 +1670,7 @@ class StatusBar(Widget):
     def __init__(self, app: "XeFMApp"):
         self.app = app
         self._hints_cache: list | None = None
+        self._touch_cache: list | None = None
         self._isearch_cache: tuple | None = None   # (touch, parts)
         #: Clickable hints from the last draw (#589): :class:`HintHit` targets -
         #: what each runs (a file-list action, a session's part), or the key
@@ -1661,6 +1691,7 @@ class StatusBar(Widget):
         keymap as it stands now. Called when a config reload rebinds keys —
         the one moment the keymap changes under a running bar (issue #382)."""
         self._hints_cache = None
+        self._touch_cache = None
         self._isearch_cache = None
 
     def _hints(self) -> list:
@@ -1682,8 +1713,20 @@ class StatusBar(Widget):
     def _activity_hints(self) -> list:
         """The Activity screen's buttons (a touch device only): each names its
         key where one is bound, and runs its action when tapped."""
+        return self._buttons(self._ACTIVITY_HINTS)
+
+    def _touch_hints(self) -> list:
+        """The file list's buttons on a touch device (:attr:`_TOUCH_HINTS`),
+        cached as :meth:`_hints` is."""
+        if self._touch_cache is None:
+            self._touch_cache = self._buttons(self._TOUCH_HINTS)
+        return self._touch_cache
+
+    def _buttons(self, table) -> list:
+        """A touch bar's buttons for ``(action, label)`` rows: each names its
+        key where one is bound, and runs its action when tapped."""
         parts = []
-        for action, label in self._ACTIVITY_HINTS:
+        for action, label in table:
             keys, _ = self.app.keys.get_keys_for_action(action)
             shown = self.app.keys.format_key_for_display(keys[0]) if keys else ""
             parts.append(Hint((HintKey(shown, run=self._runner(action)),), _tr.label(label),
@@ -1794,6 +1837,8 @@ class StatusBar(Widget):
         if sequence is not None and sequence.pending:
             # Vim's showcmd: the keys of a sequence not finished yet (#587).
             return [note(f"{sequence.pending_text()} …"), hint_key("Esc", _tr.label("hint.filer.pending_cancel"))]
+        if hint_touch() is not None:
+            return self._touch_hints()
         return self._hints()
 
     def _text(self) -> str:
@@ -9549,6 +9594,12 @@ class XeFMApp:
         backend without an OS appearance (a terminal, the browser) inherits
         the base no-op."""
         self.backend.set_appearance(theme.extras.get("appearance"))
+        # Android's status bar, where it stays (one screen), sits on a band of
+        # the menu bar's colour as it is seen (PuiKit 1.47).
+        set_bar = getattr(self.backend, "set_system_bar_color", None)
+        if set_bar is not None:
+            from xefm.control_panel import menu_bar_color
+            set_bar(menu_bar_color(theme))
 
     def _cycle_theme(self) -> None:
         """Advance to the next palette (the ``toggle_color_scheme`` action)."""
