@@ -330,6 +330,9 @@ def _resolve_background(animation, wallpaper, *, color, backdrop):
             # A scene with options of its own (earth's shot and lens) rebuilds its
             # fields from them; the rest take their registry entry as it stands.
             fields = SCENE_OPTIONS[atype][1](**options) if options else SHADER_KINDS[atype]
+            # A test device's tuning overrides (absent elsewhere).
+            from xefm.background_experiment import apply as _experiment
+            fields = _experiment(atype, fields)
             params.setdefault("color", color)
             params.setdefault("backdrop", backdrop)
             # ``color`` is the theme foreground, which a shader receives as its

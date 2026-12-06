@@ -331,6 +331,8 @@ class ShaderGraph(private val msg: JSONObject) {
                     GLES30.glBlendFuncSeparate(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA, GLES30.GL_ZERO, GLES30.GL_ONE) }
                 "add" -> { GLES30.glEnable(GLES30.GL_BLEND)
                     GLES30.glBlendFuncSeparate(GLES30.GL_ONE, GLES30.GL_ONE, GLES30.GL_ZERO, GLES30.GL_ONE) }
+                "max" -> { GLES30.glEnable(GLES30.GL_BLEND)
+                    GLES30.glBlendEquation(GLES30.GL_MAX) }
             }
             val mode = when (s.primitive) {
                 "triangle_strip" -> GLES30.GL_TRIANGLE_STRIP
@@ -341,6 +343,7 @@ class ShaderGraph(private val msg: JSONObject) {
             }
             GLES30.glDrawArraysInstanced(mode, 0, s.vertices, s.instances)
             GLES30.glDisable(GLES30.GL_BLEND)
+            GLES30.glBlendEquation(GLES30.GL_FUNC_ADD)
         } else {
             GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, vbo)
             GLES30.glEnableVertexAttribArray(0)

@@ -1,0 +1,69 @@
+"""A test device's overrides for the animated backgrounds (XeFM Pocket tuning).
+
+``~/.xefm/background_experiment.json`` - on Android the app's home - maps a
+scene type to what to change in its ``Shader`` fields before it is built::
+
+    {"blocks": {"fields": {"pixel_density": 0.9, "adaptive_scale": false},
+                "subs": {"MAX_CELLS  = 72": "MAX_CELLS  = 24"}}}
+
+``subs`` replace text in every source dialect the scene carries; ``fields``
+are set over the scene's own. Read each time a theme's background is
+resolved, so a restart picks a change up without a build. Absent on every
+machine but a test device; with no file nothing changes.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+from typing import Any
+
+from xefm.log_manager import getLogger
+
+logger = getLogger("BgExperiment")
+
+PATH = os.path.join("~", ".xefm", "background_experiment.json")
+
+_SOURCES = ("source", "source_hlsl", "source_glsl")
+
+
+def _table() -> dict:
+    path = os.path.expanduser(PATH)
+    if not os.path.exists(path):
+        return {}
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError) as e:
+        logger.warning(f"Background experiment file unreadable, ignored: {path}: {e}")
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def apply(kind: str, fields: dict[str, Any]) -> dict[str, Any]:
+    """``fields`` (a scene's Shader fields) with the device's overrides for
+    ``kind`` applied, or ``fields`` itself when there are none."""
+    spec = _table().get(kind)
+    if not isinstance(spec, dict):
+        return fields
+    out = dict(fields)
+    variant = spec.get("variant")
+    if variant:
+        from xefm.background_mobile import VARIANTS
+        build = VARIANTS.get(kind, {}).get(variant)
+        if build is None:
+            logger.warning(f"Background experiment ({kind}): no variant {variant!r}")
+        else:
+            out = build(out)
+    for old, new in (spec.get("subs") or {}).items():
+        found = False
+        for name in _SOURCES:
+            text = out.get(name)
+            if text and old in text:
+                out[name] = text.replace(old, new)
+                found = True
+        if not found:
+            logger.warning(f"Background experiment ({kind}): not in any source: {old!r}")
+    out.update(spec.get("fields") or {})
+    logger.info(f"Background experiment applied to {kind}")
+    return out
