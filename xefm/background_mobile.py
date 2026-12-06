@@ -710,11 +710,111 @@ vec2 leak(vec2 j, float t, vec3 targets[3]) {
 """
 
 
-def blocks_faster(fields: dict) -> dict:
-    """:func:`blocks_fast` with the leaks mapped as well."""
+#: How much a pixel's spread of normals widens the highlight (specular
+#: antialiasing, after Toksvig): on a rounded edge the normal turns a quarter
+#: circle over EDGE_R, so a pixel of footprint ``f`` spans (pi/2) f / EDGE_R of
+#: it; the roughness grows by that angle times this, and the environment's
+#: lights are dimmed as they widen.
+SPEC_AA = 3.0
+
+
+def _blocks_spec_aa(glsl: str, k: float) -> str:
+    """Blocks' edge highlights widened to the pixel: at a handheld's scale (0.3
+    of 1920) a rounded edge's reflection of the softbox lights was thinner
+    than a pixel and lit every few of them along it - a dotted line once
+    stretched four times over. Far edges span more of the curve per pixel,
+    so they widen and dim the most."""
+    head = "vec3 shade_column(vec3 p, vec3 n, vec3 rd, Hit h, float t, vec3 glow,"
+    assert glsl.count(head) == 1
+    glsl = glsl.replace(head, "float xm_rough = ROUGH;\nfloat xm_envk = 1.0;\n" + head, 1)
+    i = glsl.index(head)
+    end = glsl.index("\n}\n", i) + 3
+    body = glsl[i:end]
+    assert "environment(reflect(rd, n), ROUGH)" in body
+    body = body.replace("environment(reflect(rd, n), ROUGH)",
+                        "(environment(reflect(rd, n), xm_rough) * xm_envk)")
+    body = body.replace("ROUGH)", "xm_rough)")
+    glsl = glsl[:i] + body + glsl[end:]
+    call = "col = shade_column(p, rounded_normal(p, h),"
+    assert glsl.count(call) == 1
+    pre = ("vec3 xm_n = rounded_normal(p, h);\n"
+           "        float xm_bent = step(1e-4, 1.0 - dot(xm_n, h.n));\n"
+           "        float xm_dth = 1.5708 * h.t * pxAng / EDGE_R * xm_bent;\n"
+           f"        xm_rough = sqrt(ROUGH * ROUGH + {k:.2f} * xm_dth * xm_dth);\n"
+           "        xm_envk = (0.15 + ROUGH) / (0.15 + xm_rough);\n        ")
+    return glsl.replace(call, pre + "col = shade_column(p, xm_n,", 1)
+
+
+_BLOCKS_SS_RAY = r"""
+bool xm_near_edge(vec3 p, Hit h, float r) {
+    vec2 l = abs(p.xz - h.cell);
+    if (h.n.y > 0.5) return max(l.x, l.y) > HALF_W - r;
+    return h.top - p.y < r || (abs(h.n.x) > 0.5 ? l.y : l.x) > HALF_W - r;
+}
+vec3 xm_ray(Cam cam, vec3 rd, float t0, float t, float sw, vec3 glow, vec3 fog,
+            vec3 targets[3], float pxAng, out Hit h) {
+    h = trace(cam.ro, rd, t0, t, sw);
+    vec3 col;
+%(body)s
+    return col;
+}
+"""
+
+
+def _blocks_edge_ss(glsl: str) -> str:
+    """Blocks' rounded edges sampled twice a pixel: a pixel within a pixel of
+    an edge traces one more ray, from just short of the first one's hit and
+    shaded without the leaks, and takes the mean (four samples cost twice the
+    scene; this about a quarter more). The steps of a near-horizontal edge at a
+    handheld's scale (0.3 of 1920, four screen pixels to one) were the
+    highlight alternating between the top's band and the side's."""
+    start = "    Hit h = trace(cam.ro, rd, 0.0, t, sw);\n    vec3 col;\n"
+    i = glsl.index(start)
+    stop = "    if (h.kind == 1) col = mix(col, fog, 1.0 - exp(-puikit_pow(FOG_D * h.t, 2.0)));\n"
+    j = glsl.index(stop, i) + len(stop)
+    body = glsl[i + len(start):j]
+    ray = _BLOCKS_SS_RAY % dict(body=body)
+    leaks = "    if (n.y < 0.7) {"
+    assert glsl.count(leaks) == 1
+    glsl = glsl.replace(leaks, "    if (n.y < 0.7 && !xm_cheap) {", 1)
+    head = "vec3 shade_column(vec3 p, vec3 n, vec3 rd, Hit h, float t, vec3 glow,"
+    glsl = glsl.replace(head, "bool xm_cheap = false;\n" + head, 1)
+    entry = "vec4 puikit_bg_fragment("
+    glsl = glsl.replace(entry, ray + entry, 1)
+    i = glsl.index(start)
+    j = glsl.index(stop, i) + len(stop)
+    new = """    Hit h;
+    vec3 col = xm_ray(cam, rd, 0.0, t, sw, glow, fog, targets, pxAng, h);
+    if (h.kind == 1 && xm_near_edge(cam.ro + rd * h.t, h, EDGE_R + 0.75 * h.t * pxAng)) {
+        // Nearly parallel, they meet what this ray met: traced from just
+        // short of it, not across the field again.
+        float t0 = max(0.0, h.t - 1.5);
+        // Half a pixel down and a quarter across: a near-horizontal edge's
+        // step falls between it and the centre, a near-vertical one's too.
+        vec2 u = uv + vec2(0.25, -0.5) / resolution.y;
+        vec3 rk = normalize(u.x * cam.rt + u.y * cam.up + cam.focal * cam.fw);
+        Hit hk;
+        // Shaded without the leaks' light (sixteen lights a side face): an
+        // edge is lit by the sky and the key.
+        xm_cheap = true;
+        col = 0.5 * (col + xm_ray(cam, rk, t0, t, sw, glow, fog, targets, pxAng, hk));
+        xm_cheap = false;
+    }
+"""
+    return glsl[:i] + new + glsl[j:]
+
+
+def blocks_faster(fields: dict, spec_aa: float = SPEC_AA, edge_ss: bool = True) -> dict:
+    """:func:`blocks_fast` with the leaks mapped as well; ``spec_aa``: the
+    edge highlights widened to the pixel (:data:`SPEC_AA`, 0 for none);
+    ``edge_ss``: the edges sampled four times (:func:`_blocks_edge_ss`)."""
     from dataclasses import replace
     out = blocks_fast(fields)
     glsl = out["source_glsl"]
+    if spec_aa > 0:
+        glsl = _blocks_spec_aa(glsl, spec_aa)
+    if edge_ss:
+        glsl = _blocks_edge_ss(glsl)
     passes = list(out["passes"])
     at = next(i for i, p in enumerate(passes) if p.entry == "puikit_bg_fragment")
     sl = len(passes[at].inputs)
