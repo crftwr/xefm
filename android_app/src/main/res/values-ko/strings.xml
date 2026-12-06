@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="channel_work">백그라운드 작업</string>
+    <string name="work_default">작업 중</string>
+    <string name="no_app_opens">열 수 있는 앱이 없습니다</string>
+</resources>

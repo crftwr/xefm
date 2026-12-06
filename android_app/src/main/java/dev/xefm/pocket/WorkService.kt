@@ -23,7 +23,7 @@ class WorkService : Service() {
         fun channel(context: Context) {
             val nm = context.getSystemService(NotificationManager::class.java)
             if (nm.getNotificationChannel(CHANNEL) == null)
-                nm.createNotificationChannel(NotificationChannel(CHANNEL, "Running jobs",
+                nm.createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.channel_work),
                     NotificationManager.IMPORTANCE_LOW))
         }
         fun notification(context: Context, text: String): Notification {
@@ -34,7 +34,7 @@ class WorkService : Service() {
             return Notification.Builder(context, CHANNEL)
                 .setSmallIcon(android.R.drawable.stat_sys_upload)
                 .setContentTitle("XeFM")
-                .setContentText(text.ifEmpty { "Working" })
+                .setContentText(text.ifEmpty { context.getString(R.string.work_default) })
                 .setContentIntent(open)
                 .setOngoing(true)
                 .build()

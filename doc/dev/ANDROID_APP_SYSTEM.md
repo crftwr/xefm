@@ -318,7 +318,13 @@ does; two screens are all the app's and hide both. The window is still drawn
 edge to edge (`setDecorFitsSystemWindows(false)`, `FLAG_FULLSCREEN` cleared,
 a transparent status bar colour); `fitUnderStatusBar` pads the root by the
 status bar's inset, so every window and layer starts under it, and the band
-shows the root's colour. XeFM sets that colour to its menu bar's as seen
+shows the root's colour. It pads the root's bottom (and sides, where a
+landscape phone puts the bar) by the navigation bar's inset too, read with
+`getInsetsIgnoringVisibility`: the bar is hidden, but an edge swipe brings it
+(or the gesture handle) back over that edge for a while, where it covered
+XeFM's status bar and took the swipes that scroll its buttons. Ignoring
+visibility keeps the margin still while the bar comes and goes, so the layout
+does not jump on each swipe. XeFM sets that colour to its menu bar's as seen
 (`Backend.set_system_bar_color`, PuiKit 1.47, message `system_bar_color`):
 `setSystemBarColor` fills the root with it and draws the icons dark over a
 light one (luma above 150) through `APPEARANCE_LIGHT_STATUS_BARS`. A screen
