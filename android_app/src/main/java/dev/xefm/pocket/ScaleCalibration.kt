@@ -21,8 +21,8 @@ class ScaleCalibration {
         const val FIT = 4
         const val NOISE = 1.15
         const val RESIZE = 4
-        const val OPACITY = 0.85
-        const val TAIL = 0.3
+        /** Seconds a new background takes to appear, once measured. */
+        const val FADE_IN = 1.5
         const val EASE = 0.5
         const val GIVE_UP = 40
         const val SETTLE = 5.0
@@ -53,7 +53,6 @@ class ScaleCalibration {
     private val samples = ArrayList<Pair<Double, Double>>()
     private var ease: Triple<Double, Double, Double>? = null
     private var doneAt: Double? = null
-    private var doneOpacity = 1.0
     // The checks after a decision (_render_scale's SETTLE).
     private var settleAt: Double? = null
     private var settleLeft = 0
@@ -152,7 +151,6 @@ class ScaleCalibration {
     }
 
     private fun decide(f: Double, now: Double): Boolean {
-        doneOpacity = opacity(now)
         val start = cur
         measuring = false; factor = f; doneAt = now
         if (abs(start - f) > 1e-3) ease = Triple(start, f, now)
@@ -161,19 +159,20 @@ class ScaleCalibration {
         return true
     }
 
+    /** A new background stays hidden while it is baked and measured - its
+     *  first frames bake the maps, then the rise draws it soft and sharpening -
+     *  and appears over FADE_IN once its fraction is chosen. (macOS shows the
+     *  rise at up to 85%: here it took a third of a second and read as the
+     *  scene popping in half-made.) */
     fun opacity(now: Double): Double {
         if (pending) return 0.0
         if (!fadeIn) return 1.0
-        if (measuring) {
-            if (frames <= WARM) return 0.0
-            val rise = (cur - MIN) / (1 - MIN)
-            return OPACITY * min(1.0, 0.15 + 0.85 * rise)
-        }
+        if (measuring) return 0.0
         val d = doneAt ?: return 1.0
-        val t = min(1.0, (now - d) / TAIL)
-        return doneOpacity + (1 - doneOpacity) * t
+        val t = min(1.0, (now - d) / FADE_IN)
+        return t * t * (3 - 2 * t)
     }
 
     /** Measuring or easing: the frames must keep coming. */
-    fun busy(now: Double) = (measuring && !settling) || ease != null || (fadeIn && doneAt != null && now - doneAt!! < TAIL)
+    fun busy(now: Double) = (measuring && !settling) || ease != null || (fadeIn && doneAt != null && now - doneAt!! < FADE_IN)
 }
