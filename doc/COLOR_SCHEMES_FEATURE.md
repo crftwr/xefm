@@ -534,7 +534,7 @@ The screen effect (scanlines and the rest) is not counted.
 On XeFM Pocket the background takes `pocket_animation_budget` instead, 0.6 unless
 the theme sets it: a phone or a tablet shows one app at a time, and its graphics
 need more of their time for the same scene. `animation_budget` applies on the
-desktop only.
+desktop only. Every animated background there runs at 30 frames a second.
 
 ```python
 'pocket_animation_budget': 0.4,      # the background on XeFM Pocket

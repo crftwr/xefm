@@ -10,7 +10,8 @@ scene type to what to change in its ``Shader`` fields before it is built::
 are set over the scene's own. Read each time a theme's background is
 resolved, so a restart picks a change up without a build. Absent on every
 machine but a test device. With no file nothing changes, except on XeFM
-Pocket, which draws each scene's handheld version (``POCKET_DEFAULTS``).
+Pocket, which draws each scene's handheld version (``POCKET_DEFAULTS``) at
+``POCKET_FRAME_RATE``.
 """
 
 from __future__ import annotations
@@ -30,16 +31,20 @@ _SOURCES = ("source", "source_hlsl", "source_glsl")
 
 #: What XeFM Pocket draws with no file: each scene's handheld version
 #: (xefm.background_mobile), as measured on the Fire tablet. A scene the file
-#: names takes the file's entry instead. Crystal targets 30 fps (with
-#: Pocket's 60% budget, 20 ms of the frame).
+#: names takes the file's entry instead.
 POCKET_DEFAULTS: dict[str, dict] = {
     "starfield": {"variant": "mesh"},
     "hologram": {"variant": "mesh"},
     "wave": {"variant": "mesh"},
     "earth": {"variant": "faster"},
     "blocks": {"variant": "faster"},
-    "crystal": {"variant": "meshlite", "fields": {"frame_rate": 30}},
+    "crystal": {"variant": "meshlite"},
 }
+
+#: Every background's frame rate on XeFM Pocket: a third of the 90 Hz panels'
+#: rate and a half of 60 Hz ones', so the frames come evenly, and with the
+#: 60% budget a 20 ms share of each (the file's ``fields`` may set another).
+POCKET_FRAME_RATE = 30.0
 
 
 def _table() -> dict:
@@ -62,10 +67,11 @@ def apply(kind: str, fields: dict[str, Any], rebuild=None) -> dict[str, Any]:
     ``options`` (e.g. Earth's ``shot``) first."""
     table = _table()
     spec = table.get(kind)
-    if spec is None and sys.platform == "android":
+    pocket = sys.platform == "android"
+    if spec is None and pocket:
         spec = POCKET_DEFAULTS.get(kind)
     if not isinstance(spec, dict):
-        return fields
+        return {**fields, "frame_rate": POCKET_FRAME_RATE} if pocket else fields
     out = dict(fields)
     if spec.get("options") and rebuild is not None:
         out = dict(rebuild(**spec["options"]))
@@ -89,6 +95,8 @@ def apply(kind: str, fields: dict[str, Any], rebuild=None) -> dict[str, Any]:
                 found = True
         if not found:
             logger.warning(f"Background experiment ({kind}): not in any source: {old!r}")
+    if pocket:
+        out["frame_rate"] = POCKET_FRAME_RATE
     out.update(spec.get("fields") or {})
     if kind in table:
         logger.info(f"Background experiment applied to {kind}")
