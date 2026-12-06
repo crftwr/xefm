@@ -261,9 +261,14 @@ class ISearchBar(FocusContainer, Widget):
 
         edit_x = label_w
         edit_w = max(1.0, wu - edit_x - right_reserve)
+        # One row, like the prompt and the counter: a footer along a screen's
+        # bottom edge is taller than its text (the edge's room under it), and
+        # the field centers its text in whatever height it gets - given the
+        # whole bar, the pattern sat lower than the prompt beside it.
+        edit_h = min(hu, 1.0)
         self.edit.width = edit_w
-        self._edit_rect = Rect(edit_x, 0.0, edit_w, hu)
-        ctx.draw_child(self.edit, edit_x, 0, edit_w, hu,
+        self._edit_rect = Rect(edit_x, 0.0, edit_w, edit_h)
+        ctx.draw_child(self.edit, edit_x, 0, edit_w, edit_h,
                        hints={"focused": self._focused is self.edit})
 
     # --- events --------------------------------------------------------------

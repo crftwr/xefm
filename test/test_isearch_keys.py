@@ -416,3 +416,37 @@ class ISearchSelectionTest(unittest.TestCase):
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+
+class _DrawCtx:
+    """Just enough of a DrawContext for ISearchBar.draw: records where text
+    goes and the rect the field is given."""
+
+    def __init__(self, w, h):
+        self.panel = None
+        self.size_units = (w, h)
+        self.theme = None
+        self.texts = []
+        self.child = None
+
+    def draw_text(self, x, y, text, style=None):
+        self.texts.append((y, text))
+
+    def measure_text(self, text, style=None):
+        return float(len(text))
+
+    def draw_child(self, widget, x, y, w, h, hints=None):
+        self.child = (x, y, w, h)
+
+
+@pytest.mark.parametrize("bar_h", [1.0, 1.6])
+def test_field_shares_the_prompts_row(bar_h):
+    """A footer along a screen's bottom edge is taller than its text (the
+    edge's room under it). The prompt is drawn on the bar's first row, and the
+    field centers its text in the height it is given - so it gets that one
+    row, not the whole bar, or the pattern sat below the prompt's baseline."""
+    ctx = _DrawCtx(60.0, bar_h)
+    ISearchBar(get_status=lambda: (1, 2)).draw(ctx)
+    assert all(y == 0 for y, _text in ctx.texts)
+    _x, y, _w, h = ctx.child
+    assert (y, h) == (0, 1.0)
