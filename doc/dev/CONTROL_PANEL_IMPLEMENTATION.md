@@ -43,9 +43,9 @@ times `base_h / base_w`, or `fit="contain"` shrinks it to half.
 
 ## The keyboard: shares of the view
 
-`layout(h)` places the keyboard as shares of the view's height - `TOP_SHARE`
-over it, `MARGIN_SHARE` under it, the keyboard filling what is between (each
-margin at least `TOP_MIN` / `MARGIN_MIN` base units) - not in base units:
+`layout(h)` places the keyboard as shares of the view's height - the same
+`MARGIN_SHARE` over it and under it, the keyboard filling what is between (the
+margin at least `MARGIN_MIN` base units) - not in base units:
 base units grow with the font, so a Font Size change would otherwise change
 how much of the screen the keys take. On a screen of its own the view is the
 screen under the menu bar.
