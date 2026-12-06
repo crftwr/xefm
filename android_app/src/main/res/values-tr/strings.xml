@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="channel_work">Arka plan işleri</string>
+    <string name="work_default">Çalışıyor</string>
+    <string name="no_app_opens">Bunu açabilecek uygulama yok</string>
+</resources>

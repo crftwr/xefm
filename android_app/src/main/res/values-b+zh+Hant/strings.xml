@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="channel_work">背景工作</string>
+    <string name="work_default">處理中</string>
+    <string name="no_app_opens">沒有可開啟此項目的應用程式</string>
+</resources>

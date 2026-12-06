@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="channel_work">งานเบื้องหลัง</string>
+    <string name="work_default">กำลังทำงาน</string>
+    <string name="no_app_opens">ไม่มีแอปที่เปิดสิ่งนี้ได้</string>
+</resources>

@@ -21,10 +21,12 @@ class WorkService : Service() {
         const val CHANNEL = "work"
         const val ID = 1
         fun channel(context: Context) {
+            // Created every time: for a channel that exists, Android only
+            // takes the new name, so it follows a change of the device's
+            // language and keeps the user's own settings for it.
             val nm = context.getSystemService(NotificationManager::class.java)
-            if (nm.getNotificationChannel(CHANNEL) == null)
-                nm.createNotificationChannel(NotificationChannel(CHANNEL, "Running jobs",
-                    NotificationManager.IMPORTANCE_LOW))
+            nm.createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.channel_work),
+                NotificationManager.IMPORTANCE_LOW))
         }
         fun notification(context: Context, text: String): Notification {
             channel(context)
@@ -34,7 +36,7 @@ class WorkService : Service() {
             return Notification.Builder(context, CHANNEL)
                 .setSmallIcon(android.R.drawable.stat_sys_upload)
                 .setContentTitle("XeFM")
-                .setContentText(text.ifEmpty { "Working" })
+                .setContentText(text.ifEmpty { context.getString(R.string.work_default) })
                 .setContentIntent(open)
                 .setOngoing(true)
                 .build()

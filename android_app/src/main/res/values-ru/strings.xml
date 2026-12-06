@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="channel_work">Фоновые задачи</string>
+    <string name="work_default">Выполняется</string>
+    <string name="no_app_opens">Нет приложения, которое может это открыть</string>
+</resources>
