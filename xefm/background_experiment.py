@@ -30,8 +30,8 @@ _SOURCES = ("source", "source_hlsl", "source_glsl")
 
 #: What XeFM Pocket draws with no file: each scene's handheld version
 #: (xefm.background_mobile), as measured on the Fire tablet. A scene the file
-#: names takes the file's entry instead. Crystal targets 30 fps (its theme's
-#: ``pocket_animation_budget`` gives it 60% of the frame).
+#: names takes the file's entry instead. Crystal targets 30 fps (with
+#: Pocket's 60% budget, 20 ms of the frame).
 POCKET_DEFAULTS: dict[str, dict] = {
     "starfield": {"variant": "mesh"},
     "hologram": {"variant": "mesh"},

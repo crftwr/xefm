@@ -350,6 +350,11 @@ def _resolve_background(animation, wallpaper, *, color, backdrop):
 #: (PuiKit's set_scene_budget): a quarter each.
 _SCENE_BUDGET = 0.25
 
+#: The background's share on XeFM Pocket unless the theme sets
+#: ``pocket_animation_budget``: a handheld shows one app at a time, so the
+#: scene may take most of the GPU (it drew at its softest on a quarter).
+_POCKET_SCENE_BUDGET = 0.6
+
 
 def _resolve_foreground(foreground_animation, *, color):
     """A theme's ``foreground_animation`` - a scene drawn *over* the file
@@ -879,9 +884,6 @@ _THEME_SPECS: list[tuple[str, dict]] = [
                              "comment": (138, 151, 159), "number": (255, 214, 150),
                              "operator": (196, 176, 255), "builtin": (140, 222, 170)},
                      post_effect={"drop_shadow": 0.5},
-                     # On XeFM Pocket the scene may take 60% of the GPU: at a quarter the
-                     # handheld drew it at its softest (Fire tablet, 2026-12-06).
-                     pocket_animation_budget=0.6,
                      # Tuned at speed 1: one orbit of the rock is about 140 s.
                      animation={"type": "crystal", "color": (88, 199, 222), "speed": 1.0,
                                 "opacity": 1.0},
@@ -9584,10 +9586,12 @@ class XeFMApp:
 
     def _apply_scene_budget(self, theme: Theme) -> None:
         """Push each scene's share of the GPU (``animation_budget``,
-        ``foreground_animation_budget``; a quarter each unless the theme says)."""
+        ``foreground_animation_budget``; a quarter each unless the theme says).
+        On XeFM Pocket the background takes ``pocket_animation_budget``, 60%
+        unless the theme says."""
         bg, fg = theme.extras.get("scene_budget", (_SCENE_BUDGET, _SCENE_BUDGET))
-        if sys.platform == "android" and "pocket_scene_budget" in theme.extras:
-            bg = theme.extras["pocket_scene_budget"]
+        if sys.platform == "android":
+            bg = theme.extras.get("pocket_scene_budget", _POCKET_SCENE_BUDGET)
         # A test device's override (xefm.background_experiment; absent elsewhere).
         from xefm.background_experiment import budget as _experiment_budget
         override = _experiment_budget()

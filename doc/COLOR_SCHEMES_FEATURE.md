@@ -531,12 +531,13 @@ theme says otherwise.
 Lower it to save battery; raise it on a fast machine where the look matters more.
 The screen effect (scanlines and the rest) is not counted.
 
-On XeFM Pocket, `pocket_animation_budget` takes the place of `animation_budget`
-for the background, where a theme sets it: a phone's or a tablet's graphics
-needs more of its time for the same scene. The Crystal theme sets it to 0.6.
+On XeFM Pocket the background takes `pocket_animation_budget` instead, 0.6 unless
+the theme sets it: a phone or a tablet shows one app at a time, and its graphics
+need more of their time for the same scene. `animation_budget` applies on the
+desktop only.
 
 ```python
-'pocket_animation_budget': 0.6,      # the background on XeFM Pocket
+'pocket_animation_budget': 0.4,      # the background on XeFM Pocket
 ```
 
 ## Motion & text effects

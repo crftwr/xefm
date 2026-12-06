@@ -349,10 +349,10 @@ XeFM はテーマを適用したときに場面を測り、遅いグラフィッ
 
 バッテリーを節約したいときは下げ、見た目を優先したい速いマシンでは上げてください。画面効果（走査線など）は数えません。
 
-XeFM Pocket では、テーマが `pocket_animation_budget` を指定していれば、背景にはそれを `animation_budget` の代わりに使います。スマートフォンやタブレットのグラフィックスは、同じ場面を描くのにより多くの時間を要するためです。Crystal テーマは 0.6 を指定しています。
+XeFM Pocket では、背景には代わりに `pocket_animation_budget` を使います。テーマが指定しなければ 0.6 です。スマートフォンやタブレットは一度に一つのアプリしか表示せず、そのグラフィックスは同じ場面を描くのにより多くの時間を要するためです。`animation_budget` はデスクトップでだけ使います。
 
 ```python
-'pocket_animation_budget': 0.6,      # XeFM Pocket での背景
+'pocket_animation_budget': 0.4,      # XeFM Pocket での背景
 ```
 
 ## 動きとテキスト効果
