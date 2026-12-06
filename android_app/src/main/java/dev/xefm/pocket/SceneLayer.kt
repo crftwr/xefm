@@ -52,6 +52,12 @@ class SceneLayer(private val context: Context, private val name: String, z: Int,
         const val DEFAULT_FPS = 60.0
         const val SEED_BLEND_S = 6.0
         private const val VERT = "#version 300 es\nin vec2 p;\nvoid main(){ gl_Position = vec4(p,0.0,1.0); }"
+        /** The drawn part of [partTex] stretched over the whole target. */
+        private const val STRETCH = "#version 300 es\nprecision highp float;\n" +
+            "uniform sampler2D part; uniform vec2 used; uniform vec2 edge; out vec4 o;\n" +
+            "uniform vec2 size;\n" +
+            "void main(){ vec2 uv = gl_FragCoord.xy / size * used;\n" +
+            "  o = texture(part, min(uv, edge)); }"
     }
 
     /** What the next frame draws with: written on the main thread, read on the GL thread. */
@@ -280,6 +286,15 @@ class SceneLayer(private val context: Context, private val name: String, z: Int,
         @Volatile private var clearPending = false
         private var prog = 0
         private var buf = 0
+        // The part a frame draws at a fraction, stretched over the surface
+        // here rather than by the compositor's crop: a crop is a transaction
+        // the compositor applies at once, the frame reaches it a vsync or two
+        // later, so while the fraction changed the picture jumped in scale.
+        private var partFbo = 0
+        private var partTex = 0
+        private var partW = 0
+        private var partH = 0
+        private var stretch = 0
         private var ink = floatArrayOf(1f, 1f, 1f, 1f)
         private var backdrop = floatArrayOf(0f, 0f, 0f, 1f)
         private var w = 1
@@ -308,6 +323,8 @@ class SceneLayer(private val context: Context, private val name: String, z: Int,
             graph?.release(); graph = null; graphMsg = null
             if (prog != 0) { GLES30.glDeleteProgram(prog); prog = 0 }
             if (buf != 0) { GLES30.glDeleteBuffers(1, intArrayOf(buf), 0); buf = 0 }
+            freePart()
+            if (stretch != 0) { GLES30.glDeleteProgram(stretch); stretch = 0 }
             lastSource = null
             // A scene set meanwhile (pending) is left for the next context.
         }
@@ -329,6 +346,7 @@ class SceneLayer(private val context: Context, private val name: String, z: Int,
             GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER, tri.size * 4, data, GLES30.GL_STATIC_DRAW)
             // A new context: everything is built again from what was last set.
             prog = 0
+            stretch = 0; partFbo = 0; partTex = 0; partW = 0; partH = 0
             lastSource?.let { pending = Triple(it, ink, backdrop) }
             graph = null
             graphMsg?.let { pendingGraph = it }
@@ -356,12 +374,24 @@ class SceneLayer(private val context: Context, private val name: String, z: Int,
             val op = cal.opacity(now).toFloat()
             scaleBusy = cal.busy(now) || (hasBg && cal.pending)
             if (shown) timedDraw(0, bw, bh, f, now) else clearSurface()
-            showPart(if (shown) f else 1f, op, bw, bh)
+            showPart(1f, op, bw, bh)
         }
 
         /** drawBackground at [f], timed to the GPU's end while measuring. */
         private fun timedDraw(fbo: Int, bw: Int, bh: Int, f: Float, now: Double) {
-            if (!cal.measuring) { drawBackground(fbo, bw, bh, f); return }
+            if (!cal.measuring) {
+                if (name == "background" && Perf.timeThisScene()) {
+                    GLES30.glFinish()
+                    val t0 = System.nanoTime()
+                    drawBackground(fbo, bw, bh, f)
+                    GLES30.glFinish()
+                    Perf.scene((System.nanoTime() - t0) / 1e6, f, "${bw}x$bh")
+                } else {
+                    drawBackground(fbo, bw, bh, f)
+                    if (name == "background") Perf.scene(-1.0, f, "${bw}x$bh")
+                }
+                return
+            }
             GLES30.glFinish()
             val t0 = System.nanoTime()
             drawBackground(fbo, bw, bh, f)
@@ -381,11 +411,10 @@ class SceneLayer(private val context: Context, private val name: String, z: Int,
         }
 
         /**
-         * The compositor shows the surface's bottom-left part a frame of [f]
-         * draws, stretched over the view (1 px in from its far edges, past
-         * which the frame did not draw), at [op]: one transaction, put with
-         * the frame being drawn where the platform can (Android 14), so the
-         * two land together.
+         * The compositor shows the surface over the view at [op]. [f] is 1 now
+         * that a fraction is stretched in GL (drawBackground): a crop here is
+         * applied at once while the frame it belongs to lands a vsync or two
+         * later, so the two disagreed whenever the fraction moved.
          */
         private fun showPart(f: Float, op: Float, bw: Int, bh: Int) {
             val vw = viewW; val vh = viewH
@@ -414,6 +443,9 @@ class SceneLayer(private val context: Context, private val name: String, z: Int,
                 lastSource = null
                 graphMsg = msg
                 graph = ShaderGraph(msg).takeIf { it.build() }
+                // Debug: per-pass GPU times when files/.xefm/passtime exists.
+                graph?.timePasses = Perf.enabled &&
+                    java.io.File(context.filesDir, ".xefm/passtime").exists()
             }
             pending?.let { (source, i, b) ->
                 pending = null
@@ -426,8 +458,71 @@ class SceneLayer(private val context: Context, private val name: String, z: Int,
             }
         }
 
-        /** The background into `fbo` (0: the surface) at bw x bh, or a clear. */
+        /** The background into `fbo` (0: the surface) at bw x bh, or a clear;
+         *  at a fraction [f] < 1 drawn into the part target and stretched. */
         private fun drawBackground(fbo: Int, bw: Int, bh: Int, f: Float = 1f) {
+            if (f < 0.999f && ensurePart(bw, bh)) {
+                drawScene(partFbo, bw, bh, f)
+                stretchPart(fbo, bw, bh, f)
+                return
+            }
+            drawScene(fbo, bw, bh, f)
+        }
+
+        private fun ensurePart(bw: Int, bh: Int): Boolean {
+            if (stretch == 0) {
+                stretch = link(VERT, STRETCH)
+                if (stretch == 0) return false
+            }
+            if (partFbo != 0 && partW == bw && partH == bh) return true
+            freePart()
+            val ids = IntArray(1)
+            GLES30.glGenTextures(1, ids, 0); partTex = ids[0]
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, partTex)
+            GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA8, bw, bh, 0,
+                GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, null)
+            for ((k, v) in listOf(GLES30.GL_TEXTURE_MIN_FILTER to GLES30.GL_LINEAR,
+                    GLES30.GL_TEXTURE_MAG_FILTER to GLES30.GL_LINEAR,
+                    GLES30.GL_TEXTURE_WRAP_S to GLES30.GL_CLAMP_TO_EDGE,
+                    GLES30.GL_TEXTURE_WRAP_T to GLES30.GL_CLAMP_TO_EDGE))
+                GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, k, v)
+            GLES30.glGenFramebuffers(1, ids, 0); partFbo = ids[0]
+            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, partFbo)
+            GLES30.glFramebufferTexture2D(GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0,
+                GLES30.GL_TEXTURE_2D, partTex, 0)
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, 0)
+            partW = bw; partH = bh
+            return true
+        }
+
+        private fun freePart() {
+            if (partFbo != 0) GLES30.glDeleteFramebuffers(1, intArrayOf(partFbo), 0)
+            if (partTex != 0) GLES30.glDeleteTextures(1, intArrayOf(partTex), 0)
+            partFbo = 0; partTex = 0; partW = 0; partH = 0
+        }
+
+        private fun stretchPart(fbo: Int, bw: Int, bh: Int, f: Float) {
+            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, fbo)
+            GLES30.glViewport(0, 0, bw, bh)
+            GLES30.glDisable(GLES30.GL_BLEND)
+            GLES30.glUseProgram(stretch)
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, partTex)
+            GLES30.glUniform1i(GLES30.glGetUniformLocation(stretch, "part"), 0)
+            GLES30.glUniform2f(GLES30.glGetUniformLocation(stretch, "size"), bw.toFloat(), bh.toFloat())
+            GLES30.glUniform2f(GLES30.glGetUniformLocation(stretch, "used"), f, f)
+            // Half a texel inside what the frame drew: past it is an older frame.
+            val pw = Math.ceil((bw * f).toDouble()).toFloat(); val ph = Math.ceil((bh * f).toDouble()).toFloat()
+            GLES30.glUniform2f(GLES30.glGetUniformLocation(stretch, "edge"),
+                (pw - 0.5f) / bw, (ph - 0.5f) / bh)
+            GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, buf)
+            GLES30.glEnableVertexAttribArray(0)
+            GLES30.glVertexAttribPointer(0, 2, GLES30.GL_FLOAT, false, 0, 0)
+            GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, 0)
+        }
+
+        private fun drawScene(fbo: Int, bw: Int, bh: Int, f: Float) {
             if (transparent) {
                 // A foreground: nothing of the last frame stays - what the scene
                 // leaves (alpha 0, or discarded) shows what is under it.

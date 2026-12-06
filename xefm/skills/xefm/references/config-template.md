@@ -241,6 +241,7 @@ class Config:
     #   #   scene a little softer on a slower card to keep within it.
     #   #     'animation_budget': 0.25
     #   #     'foreground_animation_budget': 0.25
+    #   #     'pocket_animation_budget': 0.4   # the background on XeFM Pocket (0.6)
     #
     # Example:
     #

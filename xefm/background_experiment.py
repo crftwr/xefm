@@ -1,0 +1,115 @@
+"""A test device's overrides for the animated backgrounds (XeFM Pocket tuning).
+
+``~/.xefm/background_experiment.json`` - on Android the app's home - maps a
+scene type to what to change in its ``Shader`` fields before it is built::
+
+    {"blocks": {"fields": {"pixel_density": 0.9, "adaptive_scale": false},
+                "subs": {"MAX_CELLS  = 72": "MAX_CELLS  = 24"}}}
+
+``subs`` replace text in every source dialect the scene carries; ``fields``
+are set over the scene's own. Read each time a theme's background is
+resolved, so a restart picks a change up without a build. Absent on every
+machine but a test device. With no file nothing changes, except on XeFM
+Pocket, which draws each scene's handheld version (``POCKET_DEFAULTS``) at
+``POCKET_FRAME_RATE``.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+from typing import Any
+
+from xefm.log_manager import getLogger
+
+logger = getLogger("BgExperiment")
+
+PATH = os.path.join("~", ".xefm", "background_experiment.json")
+
+_SOURCES = ("source", "source_hlsl", "source_glsl")
+
+#: What XeFM Pocket draws with no file: each scene's handheld version
+#: (xefm.background_mobile), as measured on the Fire tablet. A scene the file
+#: names takes the file's entry instead.
+POCKET_DEFAULTS: dict[str, dict] = {
+    "starfield": {"variant": "mesh"},
+    "hologram": {"variant": "mesh"},
+    "wave": {"variant": "mesh"},
+    # The bloom read once, not three times for its colour fringe: 40 -> 32 ms
+    # at full scale on the Fire tablet, the largest single cut measured.
+    "earth": {"variant": "faster", "variant_options": {"bloom_ca": False}},
+    "blocks": {"variant": "faster"},
+    "crystal": {"variant": "meshlite"},
+}
+
+#: Every background's frame rate on XeFM Pocket: a third of the 90 Hz panels'
+#: rate and a half of 60 Hz ones', so the frames come evenly, and with the
+#: 60% budget a 20 ms share of each (the file's ``fields`` may set another).
+POCKET_FRAME_RATE = 30.0
+
+
+def _table() -> dict:
+    path = os.path.expanduser(PATH)
+    if not os.path.exists(path):
+        return {}
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError) as e:
+        logger.warning(f"Background experiment file unreadable, ignored: {path}: {e}")
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def apply(kind: str, fields: dict[str, Any], rebuild=None) -> dict[str, Any]:
+    """``fields`` (a scene's Shader fields) with the device's overrides for
+    ``kind`` applied, or ``fields`` itself when there are none. ``rebuild``
+    (the scene's options builder, SCENE_OPTIONS) takes the file's
+    ``options`` (e.g. Earth's ``shot``) first."""
+    table = _table()
+    spec = table.get(kind)
+    pocket = sys.platform == "android"
+    if spec is None and pocket:
+        spec = POCKET_DEFAULTS.get(kind)
+    if not isinstance(spec, dict):
+        return {**fields, "frame_rate": POCKET_FRAME_RATE} if pocket else fields
+    out = dict(fields)
+    if spec.get("options") and rebuild is not None:
+        out = dict(rebuild(**spec["options"]))
+    variant = spec.get("variant")
+    if variant:
+        from xefm.background_mobile import VARIANTS
+        build = VARIANTS.get(kind, {}).get(variant)
+        if build is None:
+            logger.warning(f"Background experiment ({kind}): no variant {variant!r}")
+        else:
+            out = build(out, **(spec.get("variant_options") or {}))
+            skip = set(spec.get("skip_passes") or ())
+            if skip and "passes" in out:
+                out["passes"] = tuple(p for p in out["passes"] if p.entry not in skip)
+    for old, new in (spec.get("subs") or {}).items():
+        found = False
+        for name in _SOURCES:
+            text = out.get(name)
+            if text and old in text:
+                out[name] = text.replace(old, new)
+                found = True
+        if not found:
+            logger.warning(f"Background experiment ({kind}): not in any source: {old!r}")
+    if pocket:
+        out["frame_rate"] = POCKET_FRAME_RATE
+    out.update(spec.get("fields") or {})
+    if kind in table:
+        logger.info(f"Background experiment applied to {kind}")
+    return out
+
+
+def budget() -> float | None:
+    """The background scene's GPU share from the file's ``_budget`` (e.g. 0.6),
+    or None to keep the theme's."""
+    value = _table().get("_budget")
+    try:
+        return min(1.0, max(0.01, float(value))) if value is not None else None
+    except (TypeError, ValueError):
+        return None

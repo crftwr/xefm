@@ -544,6 +544,12 @@ class HintStrip:
         self._samples: list[tuple[float, float]] = []
         self._fling_v = 0.0
         self.chevrons = (False, False)
+        # The two clipped surfaces, kept: the arriving-text effect knows a
+        # widget by its id, and a new one each frame took a new id whenever
+        # the allocator moved (scrolling a dialog), so its labels replayed
+        # the theme's decode as if they had just appeared.
+        self._outer = _StripView(self._paint, None, None)
+        self._buttons = _StripView(self._paint_buttons, None, None)
 
     @property
     def max_offset(self) -> float:
@@ -622,7 +628,8 @@ class HintStrip:
         hints = [note(hints)] if isinstance(hints, str) else list(hints)
         # The bar's colour goes along (``base``) rather than as a "bg" hint: a
         # hint fills the child again, which over a translucent bar shows.
-        ctx.draw_child(_StripView(self._paint, hints, base), x, y, w, h)
+        self._outer.args, self._outer.base = hints, base
+        ctx.draw_child(self._outer, x, y, w, h)
 
     def _paint(self, ctx, hints, base) -> None:
         """The strip: the chevrons in its margins, the buttons in between."""
@@ -673,10 +680,9 @@ class HintStrip:
                     glyph = "‹" if side == "left" else "›"
                     ctx.draw_text(mx + (margin - ctx.measure_text(glyph, label_style)) / 2,
                                   (h - 1.0) / 2.0, glyph, label_style, ink=False)
-        content = _StripView(self._paint_buttons, (items, widths, label_style, note_style,
-                                                   icon_w, icon_h, seen), None)
+        self._buttons.args = (items, widths, label_style, note_style, icon_w, icon_h, seen)
         self._hits = []
-        ctx.draw_child(content, margin, 0.0, self._inner[1], h)
+        ctx.draw_child(self._buttons, margin, 0.0, self._inner[1], h)
 
     def _paint_buttons(self, ctx, args, _base) -> None:
         from xefm.touch_icons import tinted_icon
