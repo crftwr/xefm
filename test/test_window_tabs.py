@@ -741,8 +741,8 @@ def test_the_new_actions_have_their_keys():
         assert A.registry.resolve(A.TERMINAL, gone) is None, gone
     for preset in kp.PRESETS:
         table = kp.table(preset)
-        # The keyboard's key; a gamepad's SELECT is added to every preset.
-        assert [k for k in table["switch_screen"] if k != "SELECT"] == ["Ctrl-GRAVE"], preset
+        # The keyboard's key alone: a gamepad's SELECT is the menu bar's.
+        assert table["switch_screen"] == ["Ctrl-GRAVE"], preset
         assert table["screens"] == [], preset
         # Ctrl-Tab is the window's, not a pane's (#1019).
         assert "Ctrl-TAB" not in table["next_tab"], preset

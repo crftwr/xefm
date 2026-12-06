@@ -311,27 +311,48 @@ fold; `state 2` brought back one screen with the folded panel row (since then
 one screen keeps the menu bar at the top and docks the keyboard alone); `state 0`
 moved the app to the outer display without a new activity.
 
-### One screen: the status bar
+### The status bar and the navigation bar
 
-On one screen (`oneScreen()`: no second display, not the tabletop posture)
 `immersive()` hides only the navigation bar (back on an edge swipe) and keeps
 the status bar - the clock, notifications, signal, battery - as a browser
-does; two screens are all the app's and hide both. The window is still drawn
+does, on one screen and on two alike (two screens once hid both; the clock
+and battery were missed on a handheld, and the gesture handle covered the
+bottom row). The window is still drawn
 edge to edge (`setDecorFitsSystemWindows(false)`, `FLAG_FULLSCREEN` cleared,
 a transparent status bar colour); `fitUnderStatusBar` pads the root by the
 status bar's inset, so every window and layer starts under it, and the band
-shows the root's colour. It pads the root's bottom (and sides, where a
-landscape phone puts the bar) by the navigation bar's inset too, read with
-`getInsetsIgnoringVisibility`: the bar is hidden, but an edge swipe brings it
-(or the gesture handle) back over that edge for a while, where it covered
-XeFM's status bar and took the swipes that scroll its buttons. Ignoring
-visibility keeps the margin still while the bar comes and goes, so the layout
-does not jump on each swipe. XeFM sets that colour to its menu bar's as seen
+shows the root's colour. XeFM sets that colour to its menu bar's as seen
 (`Backend.set_system_bar_color`, PuiKit 1.47, message `system_bar_color`):
 `setSystemBarColor` fills the root with it and draws the icons dark over a
 light one (luma above 150) through `APPEARANCE_LIGHT_STATUS_BARS`. A screen
 coming or going re-runs `immersive()` and asks for the insets again
 (`reportScreens`).
+
+No room is kept for the navigation bar, on one screen or two. It stays
+hidden, back for a while only on a swipe from its edge, and a margin kept for
+it (once read with `getInsetsIgnoringVisibility`, the root and the bottom
+screen's Presentation padded by it) was rows lost for good: the Retroid Pocket
+Duo shows none on its bottom screen at all. Its own home handle is a white
+pill on the left edge of each screen (SystemUI's `SecondaryHomeHandle<n>`
+window, 55 px wide), drawn over every app; not XeFM's.
+
+### The screen edge
+
+A desktop window's frame keeps the content off the screen's edge; an Android
+window is drawn edge to edge. So the outermost widgets grow inward
+(`xefm/screen_edge.py`, `INSET` = 0.25 base heights): each that touches a
+window edge keeps that much of its own surface along it - its fill reaches
+the glass, its content does not, and no background shows in a gap. A window
+is registered with how to read its size and whether its top counts (the
+main window's does not: Android's status bar is over it; the control
+panel's does on a screen of its own, not docked); a widget reads
+`screen_edge.sides(ctx)` from its rectangle. Heights that must grow are
+known by place rather than read: the status bar is always the lowest bar
+(`StatusBar.measure`, `chrome_bands`), the pane footers are on two screens
+(`_bottom_edge_room`), and the control panel puts a band of the menu bar's
+colour over its bar (`_MenuBand`). The file list, the pane bars, the tab
+strip, the log and the jobs, a terminal and the viewers take the side room.
+Only on a touch backend (the `touch` capability); PuiKit knows nothing of it.
 
 The band is the root's, not the scene's: padding moves the main window, and
 its scene with it, under the bar. Drawing the scene under the icons instead
@@ -668,9 +689,10 @@ the panel to the page it was on.
    `ssh host` works in the terminal. Unchanged XeFM; the ssh binary is the
    app's.
 6. ~~Top screen and control panel~~ — done: the menu bar, log and tab strip
-   move to the panel (tabs as its top row; the log on the Activity tab of
-   the main window), the status line says where you are; one layout for
-   every screen - the menu row over the keyboard, an agent's question in the
+   move to the panel (the log on the Activity tab of the main window; the
+   tabs were the panel's top row until they went back over the panes, where
+   L1 / R1 step through them), the status line says where you are; one
+   layout for every screen - the menu bar over the keyboard, an agent's question in the
    keyboard's place - with SSH on the Tools menu; Back; L1 / R1 taps;
    one-screen folding (now the keyboard alone, behind a button at the menu
    bar's right end) and the physical-keyboard hide; pressed feedback. See

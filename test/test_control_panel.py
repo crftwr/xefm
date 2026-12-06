@@ -59,12 +59,15 @@ def _opened(app):
     return panel
 
 
-def test_opens_a_secondary_window_headed_by_the_window_tabs(app):
+def test_opens_a_secondary_window_headed_by_the_menu_bar(app):
     panel = _opened(app)
     text = _window_text(panel)
-    # The Activity screen comes with the panel (LOG_PLACEMENT 'auto').
-    assert "Files" in text and "Activity" in text
+    assert text.splitlines()[1].split()[:2] == ["File", "Edit"]
     assert "a.txt" not in text                # the panes are above, not here
+    # The window's tabs stay over the panes (L1 / R1 step through them).
+    assert "Files" not in text
+    main = "\n".join("".join(r) for r in app.backend.snapshot())
+    assert "Files" in main and "Activity" in main
 
 
 def test_the_panel_follows_a_theme_switch(app):
@@ -77,43 +80,37 @@ def test_the_panel_follows_a_theme_switch(app):
 
 def test_the_panel_is_the_menu_bar_over_the_keyboard(app):
     panel = _opened(app)
+    bar = panel.menu_bar
+    assert bar.menu is app.menu_bar.menu      # the main window's menu, drawn here
     titles = [str(item.label) for item in app.menu_bar.menu.items]
     assert titles[:2] == ["File", "Edit"]
-    cells = [h for h in panel.view._hits if h[4][0] == "menu"]
-    assert [h[4][1] for h in cells] == list(range(len(titles)))
-    assert len({h[1] for h in cells}) == 1    # one row, across
-    assert all(a[0] < b[0] for a, b in zip(cells, cells[1:]))
-    rows = control_panel.layout(panel.window.size_units[1])
-    assert cells[0][1] == pytest.approx(rows.content_top)   # right under the window tabs
+    bar_h = next(s.rect.h for s in panel.panel._children if s.widget is bar)
+    view = next(s.rect for s in panel.panel._children if s.widget is panel.view)
+    assert view.y == pytest.approx(bar_h)     # the keyboard under the bar
     keys = [h for h in panel.view._hits if h[4][0] == "keyboard"]
-    assert keys and min(k[1] for k in keys) >= cells[0][1] + cells[0][3]
+    assert keys
 
 
 @pytest.mark.parametrize("h", [40.0, 80.0])    # the same screen, the font halved
-def test_the_rows_are_shares_of_the_window_not_of_the_font(h):
+def test_the_margins_are_shares_of_the_window_not_of_the_font(h):
     rows = control_panel.layout(h)
-    assert rows.session_h / h == pytest.approx(control_panel.SESSION_SHARE)
-    assert rows.menu_h / h == pytest.approx(control_panel.MENU_SHARE)
-    assert rows.keyboard_h / h == pytest.approx(control_panel.KEYBOARD_SHARE)
+    assert rows.top / h == pytest.approx(control_panel.TOP_SHARE)
     assert (h - rows.bottom) / h == pytest.approx(control_panel.MARGIN_SHARE)
-    assert rows.content_top > rows.session_h
 
 
-def test_a_short_window_keeps_the_text_whole():
-    rows = control_panel.layout(control_panel.WINDOW_HEIGHT)   # docked on one screen
-    assert rows.session_h >= control_panel.ROW_MIN
-    assert rows.menu_h >= control_panel.MENU_MIN
+def test_a_short_window_keeps_its_margins():
+    rows = control_panel.layout(control_panel.WINDOW_HEIGHT)
+    assert rows.top >= control_panel.TOP_MIN
     assert control_panel.WINDOW_HEIGHT - rows.bottom >= control_panel.MARGIN_MIN
 
 
-def test_the_keyboard_takes_its_share_at_the_bottom(app, monkeypatch):
+def test_the_keyboard_fills_the_view(app):
     panel = _opened(app)
-    w, h = panel.window.size_units
-    rows = control_panel.layout(h)
+    view = next(s.rect for s in panel.panel._children if s.widget is panel.view)
+    rows = control_panel.layout(view.h)
     keys = [k for k in panel.view._hits if k[4][0] == "keyboard"]
-    top = min(k[1] for k in keys)
+    assert min(k[1] for k in keys) == pytest.approx(rows.top)
     assert max(k[1] + k[3] for k in keys) == pytest.approx(rows.bottom)
-    assert rows.bottom - top <= rows.keyboard_h + 1e-6
 
 
 def _tap_at(panel, x, y):
@@ -131,10 +128,16 @@ def _row(popup, label):
                 if str(getattr(item, "label", "")).rstrip(".…") == label)
 
 
+def _title(panel, index):
+    """The centre of the panel's menu bar entry ``index``, in window units."""
+    x0, x1, _item = panel.menu_bar._entry_x[index]
+    rx, ry, _rw, rh = panel.menu_bar._abs
+    return rx + (x0 + x1) / 2, ry + rh / 2
+
+
 def test_a_tapped_menu_opens_on_the_panel_and_its_item_runs(app, monkeypatch):
     panel = _opened(app)
-    _rect, x, y = _centre(panel.view, ("menu", 0))      # File
-    _tap_at(panel, x, y)
+    _tap_at(panel, *_title(panel, 0))                  # File
     assert panel.menu_open and not app.panel.has_layers
     popup = _popup(panel)
     assert popup.menu is app.menu_bar.menu.items[0].submenu
@@ -151,8 +154,7 @@ def test_a_tapped_menu_opens_on_the_panel_and_its_item_runs(app, monkeypatch):
 def test_keys_reaching_the_main_window_drive_the_panels_menu(app):
     from puikit import Event, EventType
     panel = _opened(app)
-    _rect, x, y = _centre(panel.view, ("menu", 2))      # Go
-    _tap_at(panel, x, y)
+    _tap_at(panel, *_title(panel, 2))                  # Go
     before = app.active_pane()["focused_index"]
     app.on_event(Event(EventType.KEY, key="down"))     # a gamepad's D-pad
     assert panel.menu_open and app.active_pane()["focused_index"] == before
@@ -161,76 +163,35 @@ def test_keys_reaching_the_main_window_drive_the_panels_menu(app):
     assert not panel.menu_open
 
 
-def test_right_and_left_walk_the_menu_row_rather_than_run_the_row(app, monkeypatch):
-    # A pulldown from the menu row is a menu bar's: right on an item with no
-    # submenu opens the next menu (it used to run the item), left the one before.
+def test_the_menu_action_opens_the_first_pulldown_and_right_left_walk_the_bar(app):
     from puikit import Event, EventType
     panel = _opened(app)
     menus = app.menu_bar.menu.items
-    _rect, x, y = _centre(panel.view, ("menu", 0))      # File
-    _tap_at(panel, x, y)
-    popup = _popup(panel)
-    row = _row(popup, "New Folder")
-    ran = []
-    monkeypatch.setattr(popup.menu.items[row], "on_select", lambda: ran.append("mkdir"))
-    popup.cursor = row
+    app.dispatch("menu")
+    assert panel.menu_open and not app.panel.has_layers
+    assert _popup(panel).menu is menus[0].submenu       # File
     app.on_event(Event(EventType.KEY, key="right"))
-    assert ran == [] and panel.menu_open
-    assert _popup(panel).menu is menus[1].submenu        # Edit
-    assert panel.panel._layers[-1].hints["x"] == pytest.approx(panel.view.menu_rect(1)[0])
+    assert _popup(panel).menu is menus[1].submenu       # Edit
     app.on_event(Event(EventType.KEY, key="left"))
-    app.on_event(Event(EventType.KEY, key="left"))       # past File: wraps
+    app.on_event(Event(EventType.KEY, key="left"))      # past File: wraps
     assert _popup(panel).menu is menus[-1].submenu
     assert len(panel.panel._layers) == 1
-
-
-def test_right_on_a_plain_item_of_the_whole_bar_runs_nothing(app, monkeypatch):
-    from puikit import Event, EventType
-    panel = _opened(app)
-    app.dispatch("menu")
-    app.on_event(Event(EventType.KEY, key="right"))    # into File
-    popup = _popup(panel)
-    row = _row(popup, "New Folder")
-    ran = []
-    monkeypatch.setattr(popup.menu.items[row], "on_select", lambda: ran.append("mkdir"))
-    popup.cursor = row
-    app.on_event(Event(EventType.KEY, key="right"))
-    assert ran == [] and _popup(panel) is popup
-    app.on_event(Event(EventType.KEY, key="left"))     # back to the bar
-    assert len(panel.panel._layers) == 1
-
-
-def test_a_menu_button_opens_on_the_release(app):
-    from puikit import Event, EventType
-    panel = _opened(app)
-    _rect, x, y = _centre(panel.view, ("menu", 0))
-    panel._on_event(Event(EventType.MOUSE_DOWN, x=x, y=y, button="left"))
-    assert not panel.menu_open
-    panel._on_event(Event(EventType.MOUSE_UP, x=x, y=y, button="left"))
-    assert panel.menu_open
-
-
-def test_the_menu_action_opens_the_whole_bar_on_the_panel(app):
-    from puikit import Event, EventType
-    panel = _opened(app)
-    app.dispatch("menu")
-    assert panel.menu_open
-    popup = _popup(panel)
-    hints = panel.panel._layers[-1].hints
-    assert hints["y"] + hints["h"] <= panel.window.size_units[1]
-    assert [str(i.label) for i in popup.menu.items] == [str(i.label) for i in app.menu_bar.menu.items]
-    app.on_event(Event(EventType.KEY, key="right"))    # into File
-    assert len(panel.panel._layers) == 2
-    app.on_event(Event(EventType.KEY, key="escape"))
     app.on_event(Event(EventType.KEY, key="escape"))
     assert not panel.menu_open
+
+
+def test_the_panels_bar_follows_a_rebuilt_menu(app):
+    panel = _opened(app)
+    app.menu_bar.set_menu(app._build_menu())            # a config reload
+    panel.render()
+    assert panel.menu_bar.menu is app.menu_bar.menu
 
 
 def _tap_key(panel, value):
     from puikit import Event, EventType
     view = panel.view
     hit = next(h for h in view._hits if h[4][0] == "keyboard" and h[4][1][1] == value)
-    x, y = hit[0] + hit[2] / 2, hit[1] + hit[3] / 2
+    x, y = hit[0] + hit[2] / 2, _view_top(panel) + hit[1] + hit[3] / 2
     panel._on_event(Event(EventType.MOUSE_DOWN, x=x, y=y, button="left"))
     panel._on_event(Event(EventType.MOUSE_UP, x=x, y=y, button="left"))
 
@@ -308,48 +269,67 @@ def test_a_double_tapped_modifier_stays_on_until_tapped_again(app, monkeypatch):
         ("a", frozenset()), ("a", frozenset())]
 
 
-def _centre(view, what):
-    hit = next(h for h in view._hits if h[4] == what)
-    return hit[:4], hit[0] + hit[2] / 2, hit[1] + hit[3] / 2
+def _view_top(panel):
+    """Where the view (the keyboard) starts in the window: under the menu bar."""
+    return next(s.rect.y for s in panel.panel._children if s.widget is panel.view)
 
 
-def test_a_button_shows_pressed_while_the_finger_is_on_it(app):
+def _centre(panel, what):
+    """A target's rectangle in the view, and its centre in the window."""
+    hit = next(h for h in panel.view._hits if h[4] == what)
+    return hit[:4], hit[0] + hit[2] / 2, _view_top(panel) + hit[1] + hit[3] / 2
+
+
+def _asking(app, panel, monkeypatch):
+    """An agent's question on the panel, its buttons in the keyboard's place;
+    the answers pressed, and the question's id."""
+    pressed = []
+    box = type("Box", (), {"buttons": ("Allow", "Deny"), "press": lambda self, b: pressed.append(b)})()
+    app.pending_approvals.append({"view": object(), "box": box, "buttons": ("Allow", "Deny"),
+                                  "text": "rm -rf build", "tool": "Bash"})
+    monkeypatch.setattr(panel, "approvals", lambda: list(app.pending_approvals))
+    panel.render()
+    return pressed, id(app.pending_approvals[0])
+
+
+def test_a_button_shows_pressed_while_the_finger_is_on_it(app, monkeypatch):
     from puikit import Event, EventType
 
     panel = _opened(app)
-    rect, x, y = _centre(panel.view, ("menu", 0))
+    pressed, target = _asking(app, panel, monkeypatch)
+    rect, x, y = _centre(panel, ("approve", (target, "Deny")))
     panel._on_event(Event(EventType.MOUSE_DOWN, x=x, y=y, button="left"))
-    assert panel.view._pressed == rect
-    pressed_hits = list(panel.view._hits)   # drawn pressed, same layout
-    assert any(h[:4] == rect for h in pressed_hits)
+    assert panel.view._pressed == rect and not pressed
     panel._on_event(Event(EventType.MOUSE_UP, x=x, y=y, button="left"))
-    assert panel.view._pressed is None
+    assert panel.view._pressed is None and pressed == ["Deny"]
 
 
-def test_a_cancelled_press_runs_nothing(app):
+def test_a_cancelled_press_runs_nothing(app, monkeypatch):
     # The platform turned the touch into a scroll: a release flagged cancel.
     from puikit import Event, EventType
 
     panel = _opened(app)
-    _rect, x, y = _centre(panel.view, ("menu", 0))
+    pressed, target = _asking(app, panel, monkeypatch)
+    _rect, x, y = _centre(panel, ("approve", (target, "Deny")))
     panel._on_event(Event(EventType.MOUSE_DOWN, x=x, y=y, button="left"))
     panel._on_event(Event(EventType.MOUSE_UP, x=-1e6, y=-1e6, button="left",
                           hints={"cancel": True}))
-    assert not panel.menu_open
+    assert not pressed
     assert panel.view._pressed is None
 
 
-def test_sliding_off_a_button_runs_neither(app):
+def test_sliding_off_a_button_runs_neither(app, monkeypatch):
     from puikit import Event, EventType
 
     panel = _opened(app)
-    _r, x, y = _centre(panel.view, ("menu", 0))
-    _r2, x2, y2 = _centre(panel.view, ("menu", 1))
+    pressed, target = _asking(app, panel, monkeypatch)
+    _r, x, y = _centre(panel, ("approve", (target, "Allow")))
+    _r2, x2, y2 = _centre(panel, ("approve", (target, "Deny")))
     panel._on_event(Event(EventType.MOUSE_DOWN, x=x, y=y, button="left"))
     panel._on_event(Event(EventType.MOUSE_DRAG, x=x2, y=y2, button="left"))
     assert panel.view._pressed is None        # the feedback left with the finger
     panel._on_event(Event(EventType.MOUSE_UP, x=x2, y=y2, button="left"))
-    assert not panel.menu_open
+    assert not pressed
 
 
 def test_the_menu_bar_moves_to_the_panel_and_the_log_to_the_activity_tab(app):
@@ -358,16 +338,17 @@ def test_the_menu_bar_moves_to_the_panel_and_the_log_to_the_activity_tab(app):
     assert app._chrome_elsewhere
     activity = app._screens.activity
     assert activity is not None and app._screens.tabs()[1] is activity
-    # An error while another screen is on marks the Activity tab - here and
-    # on the panel's tabs - and shows on the status line for a while.
+    # An error while another screen is on marks the Activity tab - on the
+    # main window's tabs - and shows on the status line for a while.
     app._log_queue.put((LOG_ERROR_SOURCE, "12:00:00 [Test] ERROR: it broke"))
     app._drain_captured_output()
     assert app.activity_unread == 1
     assert "it broke" in app.status._text()
-    panel.render()
-    assert "⚠ Activity" in _window_text(panel)
-    # Tapping the tab on the panel shows the log on the main screen.
-    _tap(panel, ("screen", 1))
+    assert app.status._parts()[0].color == tuple(app._STDERR_STYLE.fg)[:3]   # the log's colour
+    app.panel.render()
+    assert "⚠ Activity" in "\n".join("".join(r) for r in app.backend.snapshot())
+    # The shoulder button (R1) shows the log on the main screen.
+    app.dispatch("next_screen")
     assert app._screens.current is activity and app.activity_unread == 0
 
 
@@ -586,28 +567,18 @@ def test_two_screens_never_fold(app):
 
 def _tap(panel, what):
     from puikit import Event, EventType
-    _rect, x, y = _centre(panel.view, what)
+    _rect, x, y = _centre(panel, what)
     panel._on_event(Event(EventType.MOUSE_DOWN, x=x, y=y, button="left"))
     panel._on_event(Event(EventType.MOUSE_UP, x=x, y=y, button="left"))
 
 
-def test_the_window_tabs_head_the_panel_and_plus_starts_a_shell(app, monkeypatch):
-    panel = _opened(app)
-    ran = []
-    monkeypatch.setattr(panel, "run", ran.append)
-    assert any(h[4] == ("screen", 0) for h in panel.view._hits)
-    _tap(panel, ("new_session", None))
-    assert ran == ["new_shell"]
-
-
-def test_every_screen_shows_the_menu_row_over_the_keyboard(app, monkeypatch):
+def test_every_screen_shows_the_menu_bar_over_the_keyboard(app, monkeypatch):
     # No pages: a terminal's screen shows what the file manager's does.
     panel = _opened(app)
     monkeypatch.setattr(panel, "screen_kind", lambda: "terminal")
     panel.render()
-    kinds = {h[4][0] for h in panel.view._hits}
-    assert {"screen", "menu", "keyboard"} <= kinds
-    assert "page" not in kinds
+    assert {h[4][0] for h in panel.view._hits} == {"keyboard"}
+    assert any(s.widget is panel.menu_bar for s in panel.panel._children)
 
 
 def test_shift_reaches_every_symbol_of_a_us_keyboard(app, monkeypatch):
@@ -667,16 +638,9 @@ def test_the_row_outlasts_the_platform_keyboard_only_so_long(app, monkeypatch):
 def test_an_agents_question_takes_the_keyboards_place_until_answered(app, monkeypatch):
     panel = _opened(app)
     view = panel.view
-    pressed = []
-    box = type("Box", (), {"buttons": ("Allow", "Deny"), "press": lambda self, b: pressed.append(b)})()
-    agent_view = object()
-    app.pending_approvals.append({"view": agent_view, "box": box, "buttons": ("Allow", "Deny"),
-                                  "text": "rm -rf build", "tool": "Bash"})
-    monkeypatch.setattr(panel, "approvals", lambda: list(app.pending_approvals))
-    panel.render()
+    pressed, target = _asking(app, panel, monkeypatch)
     assert "rm -rf build" in _window_text(panel)
     assert "keyboard" not in {h[4][0] for h in view._hits}
-    target = id(app.pending_approvals[0])
     _tap(panel, ("approve", (target, "Deny")))
     assert pressed == ["Deny"]
     app.pending_approvals.clear()                # the dialog closed
@@ -897,3 +861,80 @@ def test_the_system_bar_takes_the_menu_bars_colour(tmp_path, monkeypatch):
         app.backend.close()
         from xefm import hint_bar
         hint_bar.set_touch(None)
+
+
+# --- the status bar at the bottom of the panel (two screens) -------------------------
+
+def test_the_status_bar_is_at_the_bottom_of_the_panel(app):
+    panel = _opened(app)
+    slot = next(s for s in panel.panel._children if s.widget is app.status)
+    assert slot.rect.y + slot.rect.h == pytest.approx(panel.window.size_units[1])
+    view = next(s.rect for s in panel.panel._children if s.widget is panel.view)
+    assert view.y + view.h == pytest.approx(slot.rect.y)   # the keyboard over it
+    assert app._chrome_bands()[2] == 0.0                   # none in the main window
+    panel.window.close()
+    panel._on_close()
+    assert app._chrome_bands()[2] > 0.0                    # back with the panel gone
+
+
+def test_a_viewers_hints_go_to_the_panels_status_bar(touch_app):
+    from puikit.widgets import Widget
+    from xefm.hint_bar import _target, key, run_target, status_elsewhere
+    from xefm.text_viewer import draw_status_bar, footer_height, footer_rect
+    app = touch_app
+    _opened(app)
+    assert status_elsewhere()
+    pressed = []
+
+    class Viewer(Widget):
+        def draw(self, ctx):
+            self.footer = footer_height(ctx), footer_rect(ctx, ctx.size_units[1])
+            draw_status_bar(ctx, ctx.size_units[1], [key("q", "close")], owner=self)
+
+        def handle_event(self, event):
+            pressed.append(event.key)
+            return True
+
+    viewer = Viewer()
+    sw, sh = app.backend.size_units
+    app.panel.push_layer(viewer, z=10, hints={"x": 0, "y": 0, "w": sw, "h": sh})
+    app.panel.render()
+    height, rect = viewer.footer
+    assert height == 0.0                       # no bar of its own over the viewer
+    assert rect[3] > 0 and rect[1] + rect[3] == pytest.approx(sh)   # its search bar's place
+    parts = app.status._parts()
+    assert [p.label for p in parts] == ["close"]
+    # A tapped key goes to the viewer, the top layer.
+    run_target(_target(parts[0].keys[0]), app.panel.dispatch_event)
+    assert pressed == ["q"]
+
+
+def test_a_key_held_down_repeats_until_it_is_let_go(app, monkeypatch):
+    from puikit import Event, EventType
+    panel = _opened(app)
+    sent = []
+    monkeypatch.setattr(panel, "type_key", sent.append)
+    timers = []
+
+    def call_later(delay, fn):
+        timer = {"delay": delay, "fn": fn, "live": True}
+        timers.append(timer)
+        return lambda: timer.update(live=False)
+
+    monkeypatch.setattr(app.panel, "call_later", call_later)
+    panel.render()
+    hit = next(h for h in panel.view._hits if h[4][0] == "keyboard" and h[4][1][1] == "a")
+    x, y = hit[0] + hit[2] / 2, _view_top(panel) + hit[1] + hit[3] / 2
+    panel._on_event(Event(EventType.MOUSE_DOWN, x=x, y=y, button="left"))
+    assert len(sent) == 1 and timers[-1]["delay"] == control_panel.KEY_REPEAT_DELAY
+    for _ in range(2):                       # the delay ran out, then an interval
+        timer = timers[-1]
+        timer["live"] = False                # fired
+        timer["fn"]()
+    assert len(sent) == 3 and timers[-1]["delay"] == control_panel.KEY_REPEAT_INTERVAL
+    # A long press's right click types nothing more.
+    panel._on_event(Event(EventType.MOUSE_DOWN, x=x, y=y, button="right"))
+    panel._on_event(Event(EventType.MOUSE_UP, x=x, y=y, button="left"))
+    repeats = [t for t in timers if t["delay"] in (control_panel.KEY_REPEAT_DELAY,
+                                                   control_panel.KEY_REPEAT_INTERVAL)]
+    assert not any(t["live"] for t in repeats) and len(sent) == 3

@@ -618,51 +618,35 @@ class MainActivity : Activity() {
         }
     }
 
-    /** One screen, not folded: the panes share it with everything else, as
-     *  any app's window does, so the status bar stays. */
-    private fun oneScreen(): Boolean = secondaryDisplay() == null && tabletop == null
-
     /** Drawn to the screen's edges. The navigation bar comes back on an edge
      *  swipe only; the status bar (the clock, notifications, signal, battery)
-     *  stays on one screen, and the window starts under it, on a band of the
-     *  menu bar's colour (fitUnderStatusBar, setSystemBarColor).
-     *  Two screens are all the panes' and the panel's: no bars at all. */
+     *  stays - on one screen and on the panes' screen of two alike - and the
+     *  window starts under it, on a band of the menu bar's colour
+     *  (fitUnderStatusBar, setSystemBarColor). */
     private fun immersive() {
         window.setDecorFitsSystemWindows(false)
-        val status = oneScreen()
-        if (status) {
-            window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN)
-            @Suppress("DEPRECATION")
-            window.statusBarColor = android.graphics.Color.TRANSPARENT
-        }
+        window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN)
+        @Suppress("DEPRECATION")
+        window.statusBarColor = android.graphics.Color.TRANSPARENT
         window.insetsController?.let {
-            if (status) {
-                it.hide(WindowInsets.Type.navigationBars())
-                it.show(WindowInsets.Type.statusBars())
-            } else {
-                it.hide(WindowInsets.Type.systemBars())
-            }
+            it.hide(WindowInsets.Type.navigationBars())
+            it.show(WindowInsets.Type.statusBars())
             it.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
     }
 
-    /** Where the status bar stays (one screen), the window starts under it:
-     *  the root is padded by its height, and the band shows the root's colour
-     *  (setSystemBarColor). The hidden navigation bar's edge is kept clear
-     *  too: a swipe brings the bar (or the gesture handle) back over that
-     *  edge, where it would cover the bottom row and take its swipes. Its
-     *  size is read ignoring visibility, so the padding holds still while the
-     *  bar comes and goes. */
+    /** The status bar stays, and the window starts under it: the root is
+     *  padded by its height, and the band shows the root's colour
+     *  (setSystemBarColor). The navigation bar's edge is not kept clear: it
+     *  stays hidden, back for a while only on a swipe from that edge, and the
+     *  Retroid Pocket Duo shows none on its bottom screen - a margin kept for
+     *  it was only lost rows. */
     private fun fitUnderStatusBar(insets: WindowInsets) {
-        val one = oneScreen()
-        val top = if (one) insets.getInsets(WindowInsets.Type.statusBars()).top else 0
-        val nav = if (one) insets.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars())
-                  else android.graphics.Insets.NONE
-        if (root.paddingTop != top || root.paddingLeft != nav.left ||
-            root.paddingRight != nav.right || root.paddingBottom != nav.bottom) {
-            Log.i(TAG, "status bar over the window: $top px, navigation bar: " +
-                "${nav.left}/${nav.right}/${nav.bottom} px (left/right/bottom)")
-            root.setPadding(nav.left, top, nav.right, nav.bottom)
+        val top = insets.getInsets(WindowInsets.Type.statusBars()).top
+        if (root.paddingTop != top || root.paddingLeft != 0 ||
+            root.paddingRight != 0 || root.paddingBottom != 0) {
+            Log.i(TAG, "status bar over the window: $top px")
+            root.setPadding(0, top, 0, 0)
         }
     }
 

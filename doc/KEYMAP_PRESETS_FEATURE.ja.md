@@ -366,11 +366,13 @@ Orthodox と OS native では、ファイル一覧で文字を入力すると検
 | L1 + 十字キー上 / 下 | Page Up / Page Down |
 | NORTH | `toggle_select_down` |
 | WEST | `context_menu` |
+| L1 + WEST | `context_menu_dir` — フォルダ自体のメニュー |
+| L1 + CONFIRM | `open_with_os` — OS の既定のアプリで開く |
 | START | `command_palette` |
-| SELECT | `switch_screen` — ペインと最後に使ったセッションの切り替え（ターミナルの中からも） |
-| L1 + SELECT | `menu` |
-| L1 単独（押して離す） / R1 単独 | `prev_screen` / `next_screen` — ウィンドウのタブ |
+| SELECT | `menu` — ターミナルの中からも |
+| L1 単独（押して離す） / R1 単独 | `prev_screen` / `next_screen` — ウィンドウのタブ（ターミナルの中からも） |
 | L1 + 十字キー左 / 右 | `go_back` / `go_forward` |
+| 右スティック | アクティブなペイン、ビューア、ログをなめらかにスクロール（傾けた分だけ速く） |
 
 `KEY_BINDINGS` では、キーボードのキーと同じように `'NORTH'`、`'L1-DPAD_LEFT'` と書きます。`CONFIRM` と `CANCEL` はそれ自体が独立したキーなので、割り当てを変えても Enter と Escape には影響しません。割り当てのない場所では、Enter と Escape と同じように働きます。
 

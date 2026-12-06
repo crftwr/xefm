@@ -28,7 +28,9 @@ def _gesture(app, *steps):
 def test_the_status_bar_is_taller_with_buttons(narrow):
     app = narrow
     assert hint_bar.touch() is not None
-    assert app._chrome_bands()[2] == hint_bar.touch().height
+    # Its height, and the screen edge's room under it (xefm.screen_edge).
+    from xefm import screen_edge
+    assert app._chrome_bands()[2] == pytest.approx(hint_bar.touch().height + screen_edge.INSET)
     strip = app.status.__dict__["_hint_strip"]
     assert strip._hits and strip._content_w > 40     # more than the bar holds
 
@@ -69,8 +71,9 @@ def test_a_swipe_scrolls_the_buttons_and_runs_nothing(narrow, monkeypatch):
     assert strip.offset == pytest.approx(25.0 - hint_bar._SWIPE_SLOP) and ran == []
     app.panel.render()
     # Swiped back past the start, it stops there.
-    _gesture(app, (EventType.MOUSE_DOWN, 5.0), (EventType.MOUSE_DRAG, 45.0),
-             (EventType.MOUSE_UP, 45.0), (EventType.MOUSE_CLICK, 45.0))
+    start = strip._rect[0] + 0.5
+    _gesture(app, (EventType.MOUSE_DOWN, start), (EventType.MOUSE_DRAG, start + 40.0),
+             (EventType.MOUSE_UP, start + 40.0), (EventType.MOUSE_CLICK, start + 40.0))
     assert strip.offset == 0.0
 
 
@@ -264,3 +267,16 @@ def test_the_status_bars_keyboard_button_steps_aside_for_a_dialog(single, touch_
     app.panel.push_layer(Label("dialog"), z=70, hints={"x": 10, "y": 10, "w": 20, "h": 3})
     _main_text(app)
     assert app.status.__dict__["_touch_keyboard"] is None
+
+
+def test_the_right_stick_scrolls_the_active_pane(narrow, monkeypatch):
+    # A scroll with no position (a gamepad's stick) goes to what has focus:
+    # the active pane, whichever pane the pointer was last over.
+    app = narrow
+    for name in ("left", "right"):
+        app.pm.active_pane = name
+        app._sync_active()
+        scrolled = []
+        monkeypatch.setattr(app._active_view(), "scroll_by", scrolled.append)
+        app.on_event(Event(EventType.MOUSE_SCROLL, hints={"scroll_units": -2.0}))
+        assert scrolled == [2.0], name

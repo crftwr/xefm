@@ -136,6 +136,7 @@ from xefm.file_clipboard import FileClipboard, conflicts as clipboard_conflicts
 from xefm.quick_view import QuickView
 from xefm import event_log
 from xefm import key_sequence
+from xefm import screen_edge
 from xefm.log_manager import (LOG_ERROR_SOURCE, LOG_SOURCE, clear_log_sink,
                               getLogger, route_library_logger, set_log_sink)
 from xefm.pane_manager import PaneManager
@@ -1401,8 +1402,11 @@ class PaneHeader(Widget):
         # Inset the text from the top/left/right; the surface fills the whole slot.
         pad_x, pad_y = _bar_pad(ctx)
         self._abs = ctx.screen_rect
+        # Along a screen's edge the inset grows on that side (xefm.screen_edge).
+        edge_l, _t, edge_r, _b = screen_edge.sides(ctx)
+        avail = max(0.0, ctx.size_units[0] - 2 * pad_x - edge_l - edge_r)
+        pad_x += edge_l
         self._pad_x = pad_x
-        avail = max(0.0, ctx.size_units[0] - 2 * pad_x)
         virtual = pane.get("virtual")
         if virtual:
             # Not a directory: a search-results feed or an imported list. Say so
@@ -1550,7 +1554,11 @@ class PaneFooter(Widget):
         pane = self.app.pane(self.pane_name)
         active = self.app.pm.active_pane == self.pane_name
         pad_x, _ = _bar_pad(ctx)  # left/right inset; the surface fills the slot
-        avail = max(0.0, ctx.size_units[0] - 2 * pad_x)
+        # Along a screen's edge the inset grows on that side (xefm.screen_edge);
+        # at its bottom the bar is taller under the text.
+        edge_l, _t, edge_r, _b = screen_edge.sides(ctx)
+        avail = max(0.0, ctx.size_units[0] - 2 * pad_x - edge_l - edge_r)
+        pad_x += edge_l
         dirs, files = self.app.counts(pane)
         nsel = len(pane["selected_files"])
         sel = f" ({nsel} selected)" if nsel else ""
@@ -1614,6 +1622,14 @@ class PaneFooter(Widget):
                 self.app._run_action(_ctx.FILER, action)
                 break
         return True
+
+    def measure(self, ctx, axis, available) -> SizeRequest:
+        # One row; along the screen's bottom (a touch device whose status bar
+        # is on the control panel's screen) the edge's room under it.
+        if axis != "y":
+            return SizeRequest()
+        h = 1.0 + self.app._bottom_edge_room(ctx, status_in_window=False)
+        return SizeRequest(min=h, preferred=h, max=h)
 
 
 class StatusBar(Widget):
@@ -1822,7 +1838,8 @@ class StatusBar(Widget):
         alert_fn = getattr(self.app, "_alert_on_status", None)
         alert = alert_fn() if alert_fn is not None else None
         if alert is not None:
-            return [note(alert)]
+            # An error or warning, in the log's colour for them.
+            return [note(alert, color=tuple(self.app._STDERR_STYLE.fg)[:3])]
         if (getattr(self.app, "_panel_attached", False) and not self.app._isearch_active
                 and not self.app._keyboard_in_hand() and hint_touch() is None):
             # The control panel shows what to press; this line only says
@@ -1830,6 +1847,12 @@ class StatusBar(Widget):
             # With a physical keyboard attached the keys matter again, and
             # the line names them as on the desktop.
             return [note(self.app._where_text())]
+        viewer = self._viewer_hints()
+        if viewer is not None:
+            # The status bar on the control panel's screen: a full-window
+            # viewer on top hands it its hints; a key one presses goes to the
+            # viewer (the top layer) through the panel.
+            return [note(viewer)] if isinstance(viewer, str) else list(viewer)
         if self.app._isearch_active:
             if getattr(self.app, "_isearch_quick", False):
                 return self._quick_hints()
@@ -1882,14 +1905,20 @@ class StatusBar(Widget):
         # On a touch device the bar is buttons, its text centred in it.
         pad_x, _ = _bar_pad(ctx)
         touch_h = touch_bar_height(ctx)
-        ty = 0.0 if touch_h is None else max(0.0, (ctx.size_units[1] - 1.0) / 2.0)
+        # Along the screen's edges (a touch device: the bar is always the
+        # lowest one) it keeps their room: its buttons above the bottom's,
+        # its ends in from the sides (xefm.screen_edge).
+        edge_l, _t, edge_r, _b = screen_edge.sides(ctx)
+        bar_h = max(1.0, ctx.size_units[1] - screen_edge.inset(ctx)[1])
+        ty = 0.0 if touch_h is None else max(0.0, (bar_h - 1.0) / 2.0)
         # Plus one whole cell on vector backends: the bar sits in the window's
         # bottom corners, which the OS rounds (16pt on macOS Tahoe) — deep
         # enough to shave the first/last glyph's ink at BAR_PAD_PX alone. A
         # terminal keeps the bare inset; the emulator owns its window corners.
         if ctx.vector_shapes:
             pad_x += 1.0
-        avail = max(0.0, ctx.size_units[0] - 2 * pad_x)
+        avail = max(0.0, ctx.size_units[0] - 2 * pad_x - edge_l - edge_r)
+        pad_x += edge_l
         # What the file clipboard carries leads the bar (#577), in every state
         # the bar has — a search included, since "search for the destination,
         # then paste" is how it is used.
@@ -1916,7 +1945,7 @@ class StatusBar(Widget):
         kb = keyboard_width(avail) if touch_h is not None and not self._modal_up() else 0.0
         self.__dict__["_touch_keyboard"] = None
         if kb:
-            draw_touch_keyboard(ctx, self, x + avail - kb, 0.0, kb, ctx.size_units[1],
+            draw_touch_keyboard(ctx, self, x + avail - kb, 0.0, kb, bar_h,
                                 base=getattr(ctx, "background", None))
             avail = max(0.0, avail - kb - 0.6)
         parts = self.app._jobs_parts()
@@ -1933,7 +1962,7 @@ class StatusBar(Widget):
         # same draw_hints.
         if touch_h is not None:
             self._hits = []
-            draw_touch_bar(ctx, self, x, 0.0, avail, ctx.size_units[1], self._parts(),
+            draw_touch_bar(ctx, self, x, 0.0, avail, bar_h, self._parts(),
                            base=getattr(ctx, "background", None), keyboard=False)
             return
         self._hits = draw_hints(ctx, x, 0.0, self._parts(), avail=avail,
@@ -2044,9 +2073,25 @@ class StatusBar(Widget):
         return width
 
     def handle_event(self, event) -> bool:
-        if self.app.panel.has_layers:
+        if self.app.panel.has_layers and not self._hosted_elsewhere_and_live():
             return False
         return self.pointer(event)
+
+    def _viewer_hints(self):
+        """With the bar on the control panel's screen (two screens), the hints
+        the full-window viewer on top kept for it (``draw_status_bar``), or
+        None."""
+        if not getattr(self.app, "_chrome_elsewhere", False) or not self.app.panel.has_layers:
+            return None
+        top = self.app.panel.top_layer()
+        return getattr(top, "__dict__", {}).get("_footer_hints")
+
+    def _hosted_elsewhere_and_live(self) -> bool:
+        """On the control panel's screen, the bar takes taps over a session's
+        screen and a viewer as well - not under a dialog, which owns them."""
+        if not getattr(self.app, "_chrome_elsewhere", False):
+            return False
+        return not self._modal_up() or self._viewer_hints() is not None
 
     def pointer(self, event) -> bool:
         """A pointer event on the bar, in its own units - from its layout
@@ -2092,8 +2137,34 @@ class StatusBar(Widget):
             return SizeRequest()
         touch_h = touch_bar_height(ctx)
         if touch_h is not None:
+            touch_h += screen_edge.room(self.app.backend)[1]   # the screen's bottom
             return SizeRequest(min=touch_h, preferred=touch_h, max=touch_h)
         return _bar_height(ctx)
+
+
+def _focus_down(node, target) -> bool:
+    """Set focus along the path from ``node`` (the Panel, a container) to
+    ``target``, through the focusable children each container lists; False
+    when ``target`` is not under ``node``."""
+    if node is target:
+        return True
+    for child in getattr(node, "focus_children", lambda: [])():
+        if _focus_down(child, target):
+            setter = getattr(node, "set_focused", None)
+            if setter is not None:
+                setter(child)
+            return True
+    return False
+
+
+class _EdgeLogView(LogView):
+    """The log, which on the Activity screen fills the window side to side:
+    on a touch device it keeps the screen edge's room (xefm.screen_edge) as
+    well as its inset."""
+
+    def draw(self, ctx) -> None:
+        self.padding_px = BAR_PAD_PX + screen_edge.inset(ctx)[1] * ctx.base_size[1]
+        super().draw(ctx)
 
 
 class _StreamToLog:
@@ -2501,6 +2572,9 @@ class XeFMApp:
         self._drag_cancelled_in_place = False
 
         self.panel = Panel(backend)
+        # The window's edges are its screen's on a touch device; its top lies
+        # under Android's status bar already (xefm.screen_edge).
+        screen_edge.register(self.panel, lambda: self.backend.size_units, top=False)
         # Bindings of more than one key ('g g', #587) in the file list: the keys
         # pressed so far, shown in the status bar until the sequence ends.
         self.key_sequence = key_sequence.KeySequencer(
@@ -2597,7 +2671,7 @@ class XeFMApp:
         surface_actions.set_runner(self._run_app_action, self._app_action_available)
         # Same chrome inset as the bars: the log's surface fills its slot, its
         # text breathes in from the frame (BAR_PAD_PX on GUI, flush on the grid).
-        self.log = LogView(max_lines=2000, auto_scroll=True, wrap=True, padding_px=BAR_PAD_PX)
+        self.log = _EdgeLogView(max_lines=2000, auto_scroll=True, wrap=True, padding_px=BAR_PAD_PX)
         self.status = StatusBar(self)
         # One Menu model drives the OS-native menu bar on macOS (an NSMenu) and an
         # in-window strip in the terminal — the Panel resolves which, so we never branch.
@@ -3222,7 +3296,7 @@ class XeFMApp:
             # it can pad the path text down from the window's top edge (§_bar_pad).
             Item(header, size="content", hints={"surface": "header"}),
             Item(view, weight=1, hints={"surface": "content"}),
-            Item(footer, size=1, hints={"surface": "footer"}),
+            Item(footer, size="content", hints={"surface": "footer"}),
             divider="subtle",
         ))
 
@@ -4066,6 +4140,9 @@ class XeFMApp:
     def _sync_active(self) -> None:
         self.left_view.active = self.pm.active_pane == "left"
         self.right_view.active = self.pm.active_pane == "right"
+        # The Panel's focus follows down to the active pane's list: a scroll
+        # with no position (a gamepad's stick, PuiKit) goes there.
+        _focus_down(self.panel, self._active_view())
         # The preview is not a pane to work in: making its side active —
         # Tab, a click, focus_left / focus_right — closes it.
         if getattr(self, "_quick_view", None) is not None \
@@ -4907,8 +4984,8 @@ class XeFMApp:
 
     def open_menu(self) -> None:
         """The ``menu`` action: the menu bar, from the keyboard or a gamepad.
-        While a control panel holds the bar's place, the menu opens there, the
-        whole bar as one menu (its Controls page); else the bar's first pulldown."""
+        While a control panel holds the bar's place, it opens there; either way
+        the bar's first pulldown, ←/→ walking the bar."""
         panel = getattr(self, "_control_panel", None)
         if panel is not None and self._chrome_elsewhere and panel.open_menu():
             return
@@ -5980,10 +6057,11 @@ class XeFMApp:
         return bar
 
     def _menu_bar_icons(self, bar: Menu) -> None:
-        """On one touch screen (the control panel's keyboard button beside the
-        bar) the bar's entries carry the control panel's menu icons, tinted to
-        their labels, for a finger to find."""
-        if getattr(self, "_keyboard_button", None) is None:
+        """With a control panel (a touch device: the bar at the top of the
+        main window on one screen, on the panel on two) the bar's entries
+        carry the control panel's menu icons, tinted to their labels, for a
+        finger to find."""
+        if not getattr(self, "_panel_attached", False):
             return
         from xefm.control_panel import menu_icon
         from xefm.i18n import ident
@@ -6715,11 +6793,12 @@ class XeFMApp:
         touch = hint_touch()
         return chrome_bands(self.panel.backend,
                             menu_height=getattr(self.menu_bar, "height", None),
-                            status_height=touch.height if touch is not None else None,
+                            status_height=(touch.height + screen_edge.room(self.backend)[1]
+                                           if touch is not None else None),
+                            status_in_window=not getattr(self, "_chrome_elsewhere", False),
                             menu_in_window=(self.menu_bar.takes_activation_key
                                             and not getattr(self, "_chrome_elsewhere", False)),
-                            strip=(len(self._screens.tabs()) > 1
-                                   and not getattr(self, "_chrome_elsewhere", False)))
+                            strip=len(self._screens.tabs()) > 1)
 
     def _content_band(self, sh: float) -> tuple[float, float]:
         """``(top, bottom)`` of what a session's screen shows between the
@@ -15957,10 +16036,11 @@ class XeFMApp:
                 # only between the content and the status bar.
                 *([Item(self.menu_bar, size="content", hints={"surface": "header"})]
                   if not self._chrome_elsewhere else []),
-                # Zero high without a session: no row branch here either. With
-                # a control panel the session tabs are on it instead.
-                *([Item(self.window_tabs, size="content")]
-                  if not self._chrome_elsewhere else []),
+                # Zero high without a session: no row branch here either. It
+                # stays here with a control panel too: on two screens the
+                # menu bar goes to the panel, the tabs stay over the panes
+                # (L1 / R1 step through them).
+                Item(self.window_tabs, size="content"),
                 Item(
                     VSplit(
                         # ``reveal_mode: transparent`` drops the content surface fill
@@ -15972,13 +16052,19 @@ class XeFMApp:
                              hints={"surface": "content", "reveal_mode": "transparent"}),
                         # "content" (not size=1): the status bar measures itself a
                         # touch taller to pad its hints up from the window's bottom.
-                        Item(self.status, size="content", hints={"surface": "status"}),
+                        # On two screens it is at the bottom of the control panel's.
+                        *([Item(self.status, size="content", hints={"surface": "status"})]
+                          if not self._chrome_elsewhere else []),
                         divider="subtle",
                     ),
                     weight=1,
                 ),
             ),
         )
+
+        # The new layout's containers start without focus: down to the
+        # active pane's list again (_sync_active).
+        _focus_down(self.panel, self._active_view())
 
     def _wants_stacked_panes(self) -> bool:
         """Whether the panes go one above the other (PANE_ARRANGEMENT):
@@ -16015,25 +16101,25 @@ class XeFMApp:
 
     def move_chrome_to_control_panel(self, on: bool = True, keyboard_button=None) -> None:
         """A control panel (XeFM Pocket's bottom screen) takes the menu bar's
-        and the tab strip's place, and with ``LOG_PLACEMENT = 'auto'`` the log
-        goes on the Activity screen; the status bar keeps only what is
-        happening, not keyboard hints. ``on=False`` puts them back.
+        place, and with ``LOG_PLACEMENT = 'auto'`` the log goes on the
+        Activity screen; the status bar keeps only what is happening, not
+        keyboard hints. The tab strip stays at the top of this window, where
+        L1 / R1 step through it. ``on=False`` puts them back.
 
         With a ``keyboard_button`` (one touch screen, shared with the panes)
-        the menu bar and the tab strip stay at the top of this window, the
-        button at the bar's right end showing the panel's keyboard."""
+        the menu bar stays at the top of this window too, the button at the
+        status bar's right end showing the panel's keyboard."""
         button = keyboard_button if on else None
         if self._panel_attached == on and self._keyboard_button is button:
             return
         self._panel_attached = on
         self._chrome_elsewhere = on and button is None
-        changed = self._keyboard_button is not button
         self._keyboard_button = button
-        if changed:
-            # One touch screen: the bar taller and its entries with icons.
-            from xefm.control_panel import TOUCH_MENU_HEIGHT
-            self.menu_bar.height = TOUCH_MENU_HEIGHT if button is not None else None
-            self.menu_bar.set_menu(self._build_menu())
+        # One touch screen: the bar taller; with a panel its entries carry
+        # icons (_menu_bar_icons), here or on the panel's bar.
+        from xefm.control_panel import TOUCH_MENU_HEIGHT
+        self.menu_bar.height = TOUCH_MENU_HEIGHT if button is not None else None
+        self.menu_bar.set_menu(self._build_menu())
         self._sync_touch_bars()
         self.status.invalidate()
         self._sync_activity_screen()
@@ -16050,9 +16136,9 @@ class XeFMApp:
             return
         from xefm.control_panel import TOUCH_BAR_HEIGHT
         set_touch(Touch(height=TOUCH_BAR_HEIGHT, keyboard=self._keyboard_button,
-                        show_keys=self._keyboard_in_hand))
+                        show_keys=self._keyboard_in_hand, elsewhere=self._chrome_elsewhere))
 
-    #: Whether a control panel holds the menu bar's and the tab strip's place.
+    #: Whether a control panel holds the menu bar's place (two screens).
     _chrome_elsewhere = False
     #: Whether a control panel is open (touch: the log on the Activity screen,
     #: the status line without key hints) - holding the bars or not.
@@ -16175,6 +16261,15 @@ class XeFMApp:
                    TaskStatus.CANCELLED: _ids.label("notify.task.cancelled")}.get(
                        task.status, _ids.label("notify.task.done"))
         backend.post_notification(task.title.rstrip("… "), _tr.label(outcome))
+
+    def _bottom_edge_room(self, _ctx=None, status_in_window: bool = True) -> float:
+        """The room along the screen's bottom (xefm.screen_edge) for the
+        lowest bar of this window: the status bar while it is here
+        (``status_in_window``), else - the status bar on the control panel's
+        screen - the pane footers."""
+        if status_in_window == self._chrome_elsewhere:
+            return 0.0
+        return screen_edge.room(self.backend)[1]
 
     def _where_text(self) -> str:
         """Where you are, for the status line while a control panel holds the

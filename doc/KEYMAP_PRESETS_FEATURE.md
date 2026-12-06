@@ -467,11 +467,13 @@ released on its own, it is a button of its own.
 | L1 + D-pad up / down | Page Up / Page Down |
 | NORTH | `toggle_select_down` |
 | WEST | `context_menu` |
+| L1 + WEST | `context_menu_dir` - the menu for the folder itself |
+| L1 + CONFIRM | `open_with_os` - open with the OS's own app |
 | START | `command_palette` |
-| SELECT | `switch_screen` - between the panes and the last session, also from inside a terminal |
-| L1 + SELECT | `menu` |
-| L1 alone (pressed and released) / R1 alone | `prev_screen` / `next_screen` - the window's tabs |
+| SELECT | `menu` - also from inside a terminal |
+| L1 alone (pressed and released) / R1 alone | `prev_screen` / `next_screen` - the window's tabs, also from inside a terminal |
 | L1 + D-pad left / right | `go_back` / `go_forward` |
+| Right stick | Scrolls the active pane, a viewer or the log smoothly - as fast as it is tilted |
 
 In `KEY_BINDINGS` they are written like keyboard keys: `'NORTH'`,
 `'L1-DPAD_LEFT'`. `CONFIRM` and `CANCEL` are keys of their own, so binding

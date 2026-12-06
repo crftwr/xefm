@@ -43,6 +43,7 @@ from xefm import attributes
 from xefm import layouts
 from xefm import tags as tags_mod
 from xefm import name_key
+from xefm import screen_edge
 from xefm.dir_scan import is_hidden_path
 from xefm.i18n import core as _tr
 
@@ -384,6 +385,13 @@ class _BlockRow:
 
 
 class FilePane(Widget):
+    #: The active pane holds the Panel's focus (XeFMApp._sync_active), so what
+    #: PuiKit aims at the focus - a gamepad stick's scroll - reaches it. Keys
+    #: still go through XeFM's own keymap.
+    focusable = True
+    #: The room kept along a screen edge on each side, from the last draw.
+    _edges = (0.0, 0.0)
+
     def __init__(
         self,
         pane_data: dict,
@@ -710,6 +718,10 @@ class FilePane(Widget):
         cursor_pad = CURSOR_PAD_CELLS if ctx.vector_shapes else 0.0
         my = (INNER_MARGIN / bh) if (ctx.vector_shapes and bh) else 0.0
         self._margin_y = my
+        # Along a screen's edge (a touch device) the rows keep off the glass
+        # (xefm.screen_edge): the margins grow on the side that touches it.
+        edge_l, _t, edge_r, _b = screen_edge.sides(ctx)
+        self._edges = (edge_l, edge_r)
         # Exact (fractional) extent so the last partial row and the scroll bounds
         # line up with the pane edge at pixel granularity, not whole base units.
         # The margin eats into it on top and bottom.
@@ -783,8 +795,9 @@ class FilePane(Widget):
         # and its selection/match fill sit — inset by the content margin, up to the
         # scrollbar's left edge, plus a bracket gutter on a grid (the TUI cursor's
         # channel).
-        content_left = mx + (GUTTER_W if grid else 0.0)
-        content_right = right_edge - mx - (BRACKET_W if grid else 0.0)
+        edge_l, edge_r = self._edges
+        content_left = mx + edge_l + (GUTTER_W if grid else 0.0)
+        content_right = right_edge - mx - edge_r - (BRACKET_W if grid else 0.0)
 
         # Cursor band [band_left, band_right): where the row's cursor cue is drawn.
         # A grid puts its framing brackets in the gutter cells, one cell outside the
@@ -792,11 +805,11 @@ class FilePane(Widget):
         # inside the content margin but wider than the text, so the rectangle frames
         # the row with a little breathing room around the glyphs.
         if grid:
-            band_left = mx
-            band_right = right_edge - mx
+            band_left = mx + edge_l
+            band_right = right_edge - mx - edge_r
         else:
-            band_left = cursor_pad
-            band_right = right_edge - cursor_pad
+            band_left = cursor_pad + edge_l
+            band_right = right_edge - cursor_pad - edge_r
 
         measure, measure_mono = self._row_measures(ctx)
 
@@ -904,12 +917,13 @@ class FilePane(Widget):
         grid = not ctx.vector_shapes
         ruled = grid and ctx.colored_underlines
         right = ctx.size_units[0]
-        content_left = mx + (GUTTER_W if grid else 0.0)
-        content_right = right - mx - (BRACKET_W if grid else 0.0)
+        edge_l, edge_r = self._edges
+        content_left = mx + edge_l + (GUTTER_W if grid else 0.0)
+        content_right = right - mx - edge_r - (BRACKET_W if grid else 0.0)
         if grid:
-            band_left, band_right = mx, right - mx
+            band_left, band_right = mx + edge_l, right - mx - edge_r
         else:
-            band_left, band_right = cursor_pad, right - cursor_pad
+            band_left, band_right = cursor_pad + edge_l, right - cursor_pad - edge_r
         under = self._cursor_fg(ctx.theme, ctx.background or DEFAULT_BG) if ruled else None
         attr = TextAttribute.DIM | (TextAttribute.UNDERLINE if ruled else TextAttribute.NORMAL)
         if not grid:
@@ -919,8 +933,8 @@ class FilePane(Widget):
         elif ruled:
             ctx.draw_text(content_left, my, " " * max(0, int(round(content_right - content_left))),
                           Style(fg=under, attr=TextAttribute.UNDERLINE, underline_color=under))
-        ctx.draw_text(mx + 1, my,
-                      elide(msg, max(0.0, content_right - mx - 1), measure=ctx.measure_text),
+        ctx.draw_text(mx + edge_l + 1, my,
+                      elide(msg, max(0.0, content_right - mx - edge_l - 1), measure=ctx.measure_text),
                       Style(fg=ctx.theme.muted_text, bg=None if grid else TRANSPARENT,
                             attr=attr, underline_color=under))
         if grid:

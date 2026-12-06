@@ -16,7 +16,7 @@ def test_the_default_is_l1_and_r1():
 def test_the_triggers_trade_places_with_the_shoulders():
     keys = gamepad.bindings(("L2", "R2"))
     assert keys["go_back"] == ["L2-DPAD_LEFT"]
-    assert keys["menu"] == ["L2-SELECT"]
+    assert keys["menu"] == ["SELECT"]                   # no modifier: untouched
     assert keys["prev_screen"] == ["L2"] and keys["next_screen"] == ["R2"]
     # The shoulders take the triggers' old part, which is none.
     assert not any(k in ("L1", "R1") for keys_ in keys.values() for k in keys_)
@@ -138,3 +138,14 @@ def test_cancel_bound_keeps_its_own_meaning_and_escape_its_own():
     assert kb.find_action_for_event(_key("escape"), context="filer") == "unselect_all"
     assert not kb.is_action_for_event(_key("cancel"), "unselect_all", context="filer")
     assert kb.sequence_lookup([_key("cancel")], context="filer") == ("go_parent", False)
+
+
+def test_confirm_with_a_modifier_is_read_as_the_confirm_button():
+    # PuiKit delivers a face button held with L1 by where it sits (no key
+    # stands for the combination): 'L1-CONFIRM' is written by meaning and
+    # matches it; CONFIRM alone stays the key PuiKit sends.
+    from xefm.config import _parse_key
+    assert _parse_key("L1-CONFIRM", []) == ("south", frozenset({"l1"}), "key")
+    assert _parse_key("R1-CANCEL", []) == ("east", frozenset({"r1"}), "key")
+    assert _parse_key("CONFIRM", []) == ("confirm", frozenset(), "key")
+    assert gamepad.bindings()["open_with_os"] == ["L1-CONFIRM"]

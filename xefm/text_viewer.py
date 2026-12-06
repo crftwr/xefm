@@ -40,7 +40,9 @@ from xefm import key_sequence
 from xefm.config import (config_manager, find_action_for_event, format_key_for_display,
                          get_config, get_keys_for_action)
 from xefm.dialog_geometry import animate_viewer_open, close_viewer
-from xefm.hint_bar import click_hint, draw_hints, draw_touch_bar, key, touch_bar_height
+from xefm import screen_edge
+from xefm.hint_bar import (click_hint, draw_hints, draw_touch_bar, key, status_elsewhere,
+                           touch_bar_height)
 from xefm.isearch_bar import ViewerISearch, match_scroll_top
 from xefm import lexer_registry
 from xefm.lexer_registry import PYGMENTS as _PYGMENTS
@@ -232,7 +234,14 @@ def draw_status_bar(ctx, y: float, hints, *, font=None, pad_x: float = 0.0,
     hand to :func:`~xefm.hint_bar.click_hint`. ``font`` pins a fixed advance
     where the caller needs columns to line up (the search field). On a touch
     device the bar is ``owner``'s touch bar (:func:`~xefm.hint_bar.draw_touch_bar`),
-    ``footer_height`` tall."""
+    ``footer_height`` tall.
+
+    With the status bar on another screen (:func:`~xefm.hint_bar.status_elsewhere`:
+    two screens) nothing is drawn: the hints are kept on ``owner``
+    (``_footer_hints``), where that bar reads them while the viewer is on top."""
+    if owner is not None and status_elsewhere():
+        owner.__dict__["_footer_hints"] = hints
+        return []
     wu, _hu = ctx.size_units
     theme = ctx.theme
     bar_bg = _status_bg(theme)
@@ -240,8 +249,9 @@ def draw_status_bar(ctx, y: float, hints, *, font=None, pad_x: float = 0.0,
     touch_h = touch_bar_height(ctx)
     if touch_h is not None and owner is not None:
         # A touch device: the bar is buttons (and the keyboard button), which
-        # the owner's click_hint answers; no hint targets of its own.
-        ctx.fill_rect(0, y, wu, touch_h + bottom_pad, Style(bg=bar_bg))
+        # the owner's click_hint answers; no hint targets of its own. Its fill
+        # reaches the window's bottom, over the screen edge's room under it.
+        ctx.fill_rect(0, y, wu, max(touch_h + bottom_pad, _hu - y), Style(bg=bar_bg))
         draw_touch_bar(ctx, owner, pad_x, y, max(0.0, wu - 2 * pad_x), touch_h, hints,
                        base=bar_bg)
         return []
@@ -252,8 +262,25 @@ def draw_status_bar(ctx, y: float, hints, *, font=None, pad_x: float = 0.0,
 
 def footer_height(ctx) -> float:
     """A full-window viewer's status bar row, in base units: one text row,
-    or a touch bar's height on a touch device (:func:`draw_status_bar`)."""
-    return touch_bar_height(ctx) or 1.0
+    or a touch bar's height on a touch device (:func:`draw_status_bar`) -
+    none while the bar is on another screen (two screens)."""
+    if status_elsewhere():
+        return 0.0
+    touch_h = touch_bar_height(ctx)
+    if touch_h is not None:
+        return touch_h + screen_edge.inset(ctx)[1]   # the screen's bottom, under it
+    return 1.0
+
+
+def footer_rect(ctx, fy: float) -> tuple[float, float, float, float]:
+    """Where a viewer's search bar opens: over its footer row, from ``fy`` to
+    the bottom - or, while the footer is on another screen, a bar's height
+    at the bottom of the viewer (the search is typed where it acts)."""
+    wu, hu = ctx.size_units
+    if status_elsewhere():
+        h = touch_bar_height(ctx) or 1.0
+        return (0.0, max(0.0, hu - h), wu, min(h, hu))
+    return (0.0, fy, wu, hu - fy)
 
 
 #: Content inset for the full-window modal viewers (text / diff / directory diff),
@@ -288,7 +315,10 @@ def viewer_pad(ctx) -> tuple[float, float]:
     if not ctx.vector_shapes:
         return (0.0, 0.0)
     bw, bh = ctx.base_size
-    return (VIEWER_PAD_PX / bw if bw else 0.0, VIEWER_PAD_PX / bh if bh else 0.0)
+    # A viewer fills the window: on a touch device both its sides lie along
+    # the screen's edges, and keep their room (xefm.screen_edge).
+    edge_x = screen_edge.inset(ctx)[0]
+    return (VIEWER_PAD_PX / bw + edge_x if bw else 0.0, VIEWER_PAD_PX / bh if bh else 0.0)
 
 #: pygments token category → RGB — the default syntax palette (VS Code Dark+),
 #: categorised by substring of the token name (see
@@ -1142,7 +1172,7 @@ class TextViewer(Widget):
         # its text inset by the l/r pad, matching the main window's StatusBar. Its
         # rect is captured so the ISearchBar overlay can pin exactly over it (the
         # bar covers this hint while a search is open, showing pattern + counter).
-        self._footer_rect = (0.0, fy, wu, hu - fy)
+        self._footer_rect = footer_rect(ctx, fy)
         # One key per action, as every footer names them (footer_key).
         wrap_k = footer_key("toggle_wrap", _CONTEXT, "w")
         # Scroll and pan read from the live keymap like every other hint on this
@@ -1172,7 +1202,7 @@ class TextViewer(Widget):
         # own text selection / link clicks) translates into its coordinate space.
         self._body_rect = (pad_x, head_h, iw, body_h)
         ctx.draw_child(self._rich_widget, pad_x, head_h, iw, body_h)
-        self._footer_rect = (0.0, fy, wu, hu - fy)
+        self._footer_rect = footer_rect(ctx, fy)
         # ``↑↓`` is hardcoded here alone: rich mode forwards keys straight to the
         # embedded renderer, which scrolls on its own arrows — a rebound
         # ``text_viewer.scroll_down`` does nothing in this mode, so naming it

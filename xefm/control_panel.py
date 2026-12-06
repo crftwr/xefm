@@ -17,12 +17,16 @@ Whether it opens is ``CONTROL_PANEL``: ``'auto'`` opens it where the backend
 has both touch input and secondary windows - a capability test, not a platform
 one - and ``True`` / ``False`` force it.
 
-Along its top, the window's tabs (the file manager, the Activity screen and
-each session) choose what the main window shows. Under them, whatever is on
-screen, the menu bar laid out for a finger - its menus as one row of
-buttons, each opening its pulldown here - over the keyboard; an AI agent's
-question waiting on an answer takes the keyboard's place until it is
-answered. Every button and menu item runs what the key bound to it would.
+On a screen of its own, the menu bar runs along its top - the same PuiKit
+``MenuBar`` the main window has on one screen, as tall and with the same
+icons, its pulldowns opening here - over the keyboard, and the main window's
+status bar runs along its bottom, a full-window viewer's hints in it while
+one is on top; an AI agent's question
+waiting on an answer takes the keyboard's place until it is answered. The
+window's tabs (the file manager, the Activity screen and each session) stay at
+the top of the main window, where the shoulder buttons step through them
+(``prev_screen`` / ``next_screen``). Every menu item runs what the key bound
+to it would.
 """
 
 from __future__ import annotations
@@ -32,10 +36,11 @@ from typing import TYPE_CHECKING, Any, NamedTuple
 
 from puikit import EventType, Panel, Style, TextAttribute, WindowStyle
 from puikit.font import Font, FontWeight
-from puikit.widgets import Widget
+from puikit.widgets import MenuBar, Widget
 from puikit.widgets.base import CONTROL_HEIGHT
 
 from xefm.i18n import core as _tr
+from xefm import screen_edge
 from xefm.log_manager import getLogger
 from xefm.touch_icons import tinted_icon
 
@@ -69,7 +74,7 @@ TOUCH_MENU_HEIGHT = 1.5 * CONTROL_HEIGHT
 TOUCH_BAR_HEIGHT = TOUCH_MENU_HEIGHT
 
 #: Corner radii (device-independent pixels): a big button, a keyboard key, and
-#: the smaller faces - tabs, the text field, a held row.
+#: the smaller faces - the keyboard button.
 BUTTON_RADIUS = 14.0
 KEY_RADIUS = 8.0
 CHIP_RADIUS = 10.0
@@ -82,46 +87,38 @@ KEY_TEXT_PT = 12.0
 #: Caps lettered larger than the rest, by this much: the mono face's arrows
 #: are drawn small (← about half as tall as "a"), lost on a key otherwise.
 _CAP_SCALE = dict.fromkeys("←↑→↓", 1.6)
+#: Caps drawn as an icon (xefm/assets/control_panel) where pictures are
+#: drawn: the face has no "⌫", and the fallback font's glyph was not where
+#: its measured width put it - off the key's centre.
+_CAP_ICONS = {"⌫": "backspace"}
 #: Caps raised by this share of their line height: the face draws ← and →
 #: low, about 0.12 em under the middle of "a" and of ↑.
 _CAP_RAISE = dict.fromkeys("←→", 0.09)
 
-#: The window's rows, as shares of its height - the screen's, where the panel
-#: has a screen of its own - so the font size changes the text in them, not
-#: how much of the screen each takes: the window's tabs, the menu row, the
-#: keyboard (all its rows, at the bottom) and the margin under it. Each keeps
-#: the text it holds whole at least (``*_MIN``, base units), so a big font on
-#: a small window grows a row rather than cutting its text; the keyboard takes
-#: what is left then.
-SESSION_SHARE = 0.06
-MENU_SHARE = 0.10
-KEYBOARD_SHARE = 0.72
+#: The keyboard's rows, as shares of the height it has (under the menu bar,
+#: on a screen of its own) - so the font size changes the text on the keys,
+#: not how much of the screen they take: a margin over the keyboard and one
+#: under it, the keyboard filling what is between. Each margin is at least
+#: ``*_MIN`` base units.
+TOP_SHARE = 0.03
 MARGIN_SHARE = 0.02
 #: What stays of the keyboard while the platform's own is up (_IME_ROWS).
 IME_SHARE = 0.12
-ROW_MIN = 1.3
-MENU_MIN = 1.5
+TOP_MIN = 0.3
 MARGIN_MIN = 0.3
 IME_MIN = 1.5
 
 
 class Layout(NamedTuple):
-    """Where the window's rows go, in base units, for a window ``h`` tall."""
-    session_h: float
-    content_top: float   # the menu row's top
+    """Where the keyboard goes, in base units, in a view ``h`` tall."""
+    top: float           # the keyboard's top: the margin is over it
     bottom: float        # the keyboard's bottom: the margin is under it
-    menu_h: float
-    keyboard_h: float
     ime_h: float
 
 
 def layout(h: float) -> Layout:
-    session_h = max(ROW_MIN, h * SESSION_SHARE)
-    gap = max(0.2, h * 0.01)
-    return Layout(session_h=session_h, content_top=session_h + gap,
+    return Layout(top=max(TOP_MIN, h * TOP_SHARE),
                   bottom=h - max(MARGIN_MIN, h * MARGIN_SHARE),
-                  menu_h=max(MENU_MIN, h * MENU_SHARE),
-                  keyboard_h=h * KEYBOARD_SHARE,
                   ime_h=max(IME_MIN, h * IME_SHARE))
 
 
@@ -193,6 +190,10 @@ _SIDE_KEYS: tuple[tuple[tuple[str, str, str, float], ...], ...] = (
      ("PgUp", "key", "pageup", 1), ("PgDn", "key", "pagedown", 1)),
 )
 _SIDE_UNITS = 1.75
+#: A key held down repeats after this long (seconds), then this often - about
+#: Android's own keyboard's.
+KEY_REPEAT_DELAY = 0.45
+KEY_REPEAT_INTERVAL = 0.05
 #: Two taps on a modifier within this long (seconds) lock it on until it is
 #: tapped again; one tap holds it for the next key only.
 MOD_LOCK_TAP = 0.35
@@ -279,8 +280,13 @@ class ControlPanel:
         self._reopen_pending = False
         #: The platform's own keyboard asked for (the keyboard's IME key).
         self.ime_on = False
-        #: The menu row's menu open on this window, None for the whole bar.
-        self._menu_index: int | None = None
+        #: The menu bar along the window's top, on a screen of its own: the
+        #: main window's menu, drawn and opened here.
+        self.menu_bar: MenuBar | None = None
+        #: The window's fill, under everything on it (_fit).
+        self._backing = _Backing()
+        #: The menu bar's colour over it, along the screen's top edge (_fit).
+        self._menu_band = _MenuBand()
         #: Put away, and the window not yet given back the rows it covered:
         #: the one row is drawn meanwhile, not the whole keyboard squeezed
         #: into them. Cleared by the next RESIZE, or IME_CLOSE_WAIT.
@@ -313,7 +319,8 @@ class ControlPanel:
         self.panel = Panel(backend, theme=self.app.panel.theme, window=self.window)
         if self.view is None:
             self.view = _ControlPanelView(self)
-        self.panel.add(self.view, x=0, y=0, w=1, h=1)
+        if self.menu_bar is None:
+            self.menu_bar = MenuBar(self.app.menu_bar.menu, height=TOUCH_MENU_HEIGHT)
         if self.single:
             self._resize(0)
         self._fit()
@@ -340,9 +347,9 @@ class ControlPanel:
         return True
 
     def _place_chrome(self) -> None:
-        """The menu bar and the window's tabs: here with a screen of our own,
-        at the top of the main window on one screen (the keyboard button at
-        the bar's right end)."""
+        """The menu bar: here with a screen of our own, at the top of the main
+        window on one screen (the keyboard button at the status bar's right
+        end). The window's tabs stay at the top of the main window either way."""
         self.app.move_chrome_to_control_panel(
             True, keyboard_button=self.keyboard_button if self.single else None)
 
@@ -390,15 +397,53 @@ class ControlPanel:
             window, self.window = self.window, None
             window.on_close = None
             window.close()
+            if self.panel is not None:
+                screen_edge.unregister(self.panel)
             self.open()
         finally:
             self._reopening = False
         logger.info("Control panel moved: %s", "one screen" if self.single else "a screen of its own")
 
     def _fit(self) -> None:
+        """On a screen of our own the menu bar along the top, the main
+        window's status bar along the bottom (``app.status``: what the file
+        manager, a session or a full-window viewer says and offers), the view
+        - the keyboard - between; on one screen the view alone."""
         w, h = self.window.size_units
+        status = self.app.status
+        # Its edges are a screen's: on a screen of its own all four, docked
+        # under the panes all but the top (xefm.screen_edge).
+        window = self.window
+        screen_edge.register(self.panel, lambda: window.size_units, top=not self.single)
+        # The window's fill first: the menu bar and the status bar are
+        # translucent on a theme with a scene, and over nothing they showed
+        # darker than on the main window, their fades a band of another colour.
+        self.panel.remove(self._backing)
+        self.panel.add(self._backing, x=0, y=0, w=max(1.0, w), h=max(1.0, h))
+        self.panel.remove(self.menu_bar)
+        self.panel.remove(status)
         self.panel.remove(self.view)
-        self.panel.add(self.view, x=0, y=0, w=max(1.0, w), h=max(1.0, h))
+        # Along the screen's edges (a touch device) the bars keep their room
+        # (xefm.screen_edge): a band of the menu bar's own colour over it, the
+        # status bar taller under its buttons (StatusBar.measure's height).
+        room = screen_edge.room(self.app.backend)[1]
+        self.panel.remove(self._menu_band)
+        band_h = 0.0 if self.single else min(room, h)
+        bar_h = 0.0 if self.single else min(TOUCH_MENU_HEIGHT, max(0.0, h - band_h))
+        status_h = 0.0 if self.single else min(TOUCH_BAR_HEIGHT + room,
+                                               max(0.0, h - band_h - bar_h))
+        if band_h:
+            self.panel.add(self._menu_band, x=0, y=0, w=max(1.0, w), h=band_h,
+                           hints={"surface": "header"})
+        if bar_h:
+            self.panel.add(self.menu_bar, x=0, y=band_h, w=max(1.0, w), h=bar_h,
+                           hints={"surface": "header"})
+        bar_h += band_h
+        if status_h:
+            self.panel.add(status, x=0, y=h - status_h, w=max(1.0, w), h=status_h,
+                           hints={"surface": "status"})
+        self.panel.add(self.view, x=0, y=bar_h, w=max(1.0, w),
+                       h=max(1.0, h - bar_h - status_h))
 
     def render(self) -> None:
         if self.panel is None or self.window is None or self.window.closed:
@@ -418,6 +463,10 @@ class ControlPanel:
         # The theme is the main window's: a switch replaces app.panel.theme, and
         # this window repaints with the main one (render_both), so it follows here.
         self.panel.theme = self.app.panel.theme
+        # A config reload rebuilds the main window's menu: the bar here follows.
+        menu = self.app.menu_bar.menu
+        if self.menu_bar is not None and self.menu_bar.menu is not menu:
+            self.menu_bar.set_menu(menu)
         self.panel.render()
 
     # --- what is on the main screen ---------------------------------------------
@@ -602,18 +651,7 @@ class ControlPanel:
             box.press(label)  # MessageBox.press
         self.app.panel.render()
 
-    def show_screen(self, index: int) -> None:
-        screens = self.app._screens.tabs()
-        if 0 <= index < len(screens):
-            self.app._show_screen(screens[index])
-            self.app.panel.render()
-
-    def run(self, action: str) -> None:
-        """Run ``action`` as its key would, then repaint both windows."""
-        self.app._menu(action)
-        self.render()
-
-    # --- the menu bar, on the menu row ----------------------------------------
+    # --- the menu bar, on this window -------------------------------------------
 
     @property
     def menu_open(self) -> bool:
@@ -626,35 +664,21 @@ class ControlPanel:
         bar = getattr(self.app.menu_bar, "menu", None)
         return [item for item in getattr(bar, "items", ()) if getattr(item, "submenu", None) is not None]
 
-    def open_menu(self, index: int | None = None,
-                  rect: tuple[float, float, float, float] | None = None) -> bool:
-        """Open a menu on this window: menu ``index``'s pulldown under its
-        button ``rect`` (a tap on the menu row), or with ``index`` None the
-        whole bar as one menu - the menus as its rows, each opening to the
-        side - which a gamepad walks with the D-pad (the ``menu`` action).
-        False when the panel is not there to hold it."""
-        if self.panel is None or self.window is None or self.window.closed or self.single:
-            return False   # one screen: the bar is the main window's
+    def open_menu(self, index: int = 0) -> bool:
+        """Open menu ``index``'s pulldown from the menu bar on this window, as
+        the ``menu`` action (a key, a gamepad's button) does the main window's:
+        ←/→ then walk the bar. False when the panel is not there to hold it,
+        or shares one screen with the panes (the bar is the main window's)."""
+        if (self.panel is None or self.window is None or self.window.closed
+                or self.single or self.menu_bar is None):
+            return False
         if self.menu_open:
             return True
-        menus = self.menus()
-        if index is None:
-            from puikit import Menu
-            menu = Menu(*menus)
-        elif 0 <= index < len(menus):
-            menu = menus[index].submenu
-        else:
-            return False
-        if rect is None and index is not None:
-            rect = self.view.menu_rect(index)
-        self._menu_index = index
-        if rect is not None:
-            x, y = rect[0], rect[1] + rect[3]
-        else:
-            x, y = 0.5, layout(self.window.size_units[1]).content_top
-        # The menu hangs from the menu row and never rises over it: a long
-        # one scrolls below the row.
-        self.panel.popup_menu(menu, x, y, top=y)
+        if not self.menu_bar.open_menu(index):
+            # Not drawn yet: the bar opens from where it was drawn.
+            self.render()
+            if not self.menu_bar.open_menu(index):
+                return False
         self.render()
         return True
 
@@ -666,37 +690,8 @@ class ControlPanel:
         if event.key == "back" and not event.modifiers:
             from puikit.event import Event
             event = Event(type=EventType.KEY, key="escape")
-        if not (event.key in ("left", "right") and not event.modifiers
-                and self._step_menus(1 if event.key == "right" else -1)):
-            self.panel.dispatch_event(event)
+        self.panel.dispatch_event(event)
         self.app.panel.render()   # an item ran: the main window follows, then this one
-
-    def _step_menus(self, step: int) -> bool:
-        """→ or ← in an open menu, when it leaves the menu rather than entering
-        or backing out of a submenu: True when handled here. A pulldown from
-        the menu row walks the row, as a menu bar's does (PuiKit's popup takes
-        → on a row with no submenu as a context menu's - running the row - and
-        this is not one). In the whole bar (``menu``) → on such a row does
-        nothing, and ← is PuiKit's (back, then closed)."""
-        top = self.panel.top_layer()
-        items = getattr(getattr(top, "menu", None), "items", ())
-        cursor = getattr(top, "cursor", -1)
-        entry = items[cursor] if 0 <= cursor < len(items) else None
-        if step > 0:
-            if (getattr(entry, "submenu", None) is not None
-                    and entry.is_enabled()):
-                return False   # → enters it
-        elif getattr(top, "parent", None) is not None:
-            return False       # ← backs out of a submenu
-        index = self._menu_index
-        if index is None:
-            return step > 0
-        menus = self.menus()
-        if not menus:
-            return False
-        self.close_menu()
-        self.open_menu((index + step) % len(menus))
-        return True
 
     def close_menu(self) -> None:
         """Close the open menu, submenus and all (Escape, one level at a time)."""
@@ -718,14 +713,44 @@ class ControlPanel:
             self.render()
 
     def _on_close(self) -> None:
+        if self.panel is not None:
+            screen_edge.unregister(self.panel)
         self.app.move_chrome_to_control_panel(False)
         self.window = None
         self.panel = None
 
 
+class _Backing(Widget):
+    """The control panel's fill under its bars and its keyboard: the main
+    window's background as seen (_surface)."""
+
+    focusable = False
+
+    def draw(self, ctx) -> None:
+        w, h = ctx.size_units
+        ctx.fill_rect(0, 0, w, h, Style(bg=_surface(ctx.theme)))
+
+    def handle_event(self, event) -> bool:
+        return False
+
+
+class _MenuBand(Widget):
+    """The screen edge's room over the menu bar (xefm.screen_edge): filled as
+    the bar fills itself - its ``popup_bg`` in a ``header`` slot - so the bar
+    reads as reaching the screen's top."""
+
+    focusable = False
+
+    def draw(self, ctx) -> None:
+        w, h = ctx.size_units
+        ctx.fill_rect(0, 0, w, h, Style(bg=ctx.theme.popup_bg))
+
+    def handle_event(self, event) -> bool:
+        return False
+
+
 class _ControlPanelView(Widget):
-    """The window's tabs, the menu row, and the keyboard - or an agent's
-    question in the keyboard's place."""
+    """The keyboard - or an agent's question in the keyboard's place."""
 
     def __init__(self, owner: ControlPanel):
         self.owner = owner
@@ -748,6 +773,8 @@ class _ControlPanelView(Widget):
         #: nothing.
         self._armed: Any = None
         self._released = False
+        #: Cancels the held key's next repeat (_start_repeat), or None.
+        self._repeat_cancel: Any = None
 
     def menu_rect(self, index: int) -> tuple[float, float, float, float] | None:
         """Where menu ``index``'s button was drawn last, or None."""
@@ -762,109 +789,28 @@ class _ControlPanelView(Widget):
         ctx.fill_rect(0, 0, w, h, Style(bg=_surface(theme)))
         if self.owner.compact or self.owner.hidden:
             return
+        # The keyboard fills the view: on a screen of its own the menu bar is
+        # over it (ControlPanel._fit), on one screen the main window's bar is.
+        # Along the screen's edges it keeps their room (xefm.screen_edge):
+        # its sides, and its bottom where it is docked at the screen's.
         rows = layout(h)
-        bottom = rows.bottom
-        if self.owner.single:
-            # One screen: the menu bar and the tabs are at the top of the
-            # main window; this is the keyboard alone, filling the window.
-            top = max(0.3, h * 0.03)
-            rows = rows._replace(keyboard_h=bottom - top)
-        else:
-            self._draw_sessions(ctx, w, rows)
-            top = rows.content_top
-            # The menus along the top, whatever is on screen: the menu bar is
-            # every screen's, its items' ``when`` saying what each can do there.
-            self._draw_menu_row(ctx, w, top, top + rows.menu_h)
-            top += rows.menu_h + max(0.4, h * 0.015)
+        edge_l, _t, edge_r, edge_b = screen_edge.sides(ctx)
+        top, bottom = rows.top, rows.bottom - edge_b
+        kw, kx = max(1.0, w - edge_l - edge_r), edge_l
         if self.owner.approvals():
             # An agent's question takes the keyboard's place until answered.
             self._draw_approval(ctx, w, top, bottom)
         elif self.owner.ime_on or self.owner.ime_closing:
-            # The platform's keyboard types into the main window: the field
-            # shown is the one it fills.
-            text = self._field_text()
-            if text is not None:
-                top = self._draw_field(ctx, w, top, text[0], text[1])
-            self._draw_keyboard(ctx, w, top, min(bottom, top + rows.ime_h),
-                                rows=_IME_ROWS)
+            # The platform's keyboard types into the main window, its field
+            # in sight there; only the keys it seldom has stay.
+            self._draw_keyboard(ctx, kw, top, min(bottom, top + rows.ime_h),
+                                rows=_IME_ROWS, x0=kx)
+        elif self.owner.landscape:
+            # Held sideways, the top row goes down the sides.
+            self._draw_keyboard(ctx, kw, top, bottom,
+                                rows=_KEYBOARD_ROWS[1:], sides=_SIDE_KEYS, x0=kx)
         else:
-            text = self._field_text()
-            if text is not None:
-                top = self._draw_field(ctx, w, top, text[0], text[1])
-            # Its share of the window, at the bottom under the thumbs; less
-            # when the rows above leave less. Held sideways, the top row goes
-            # down the sides.
-            if self.owner.landscape:
-                self._draw_keyboard(ctx, w, max(top, bottom - rows.keyboard_h), bottom,
-                                    rows=_KEYBOARD_ROWS[1:], sides=_SIDE_KEYS)
-            else:
-                self._draw_keyboard(ctx, w, max(top, bottom - rows.keyboard_h), bottom)
-
-    def _draw_sessions(self, ctx, w: float, rows: Layout) -> None:
-        """The window's tabs (concept 5.3): the file manager and each session;
-        a tap shows one on the main screen, + starts a shell."""
-        app = self.owner.app
-        theme = ctx.theme
-        try:
-            chips, current = app._window_tabs()
-        except Exception:
-            chips, current = [], 0
-        plus_w = 2.6
-        row_h = rows.session_h
-        ty = (row_h - 1) / 2
-        n = max(1, len(chips))
-        chip_w = min(14.0, (w - plus_w) / n)
-        for i, chip in enumerate(chips):
-            x = i * chip_w
-            on = i == current
-            rect = (x, 0.0, chip_w, row_h)
-            bg = _pressed_face(theme, _surface(theme)) if self._pressed == rect else (
-                theme.button_secondary_bg if on else None)
-            if bg is not None:
-                ctx.round_rect(x + 0.15, 0.05, chip_w - 0.3, row_h - 0.1,
-                               Style(bg=bg), radius=CHIP_RADIUS, hints={"fill": True})
-            fg = theme.text if on else theme.muted_text
-            style = Style(fg=ctx.ink(fg, on=bg) if bg is not None else fg,
-                          attr=TextAttribute.BOLD if on else TextAttribute.NORMAL)
-            label = f"{chip.lead} {chip.label}".strip()
-            ctx.draw_text(x + 0.5, ty, _elide_end(ctx, label, chip_w - 1.0, style), style)
-            self._hits.append((*rect, ("screen", i)))
-        x = w - plus_w
-        rect = (x, 0.0, plus_w, row_h)
-        if self._pressed == rect:
-            ctx.round_rect(x + 0.15, 0.05, plus_w - 0.3, row_h - 0.1,
-                           Style(bg=_pressed_face(theme, _surface(theme))), radius=CHIP_RADIUS, hints={"fill": True})
-        style = Style(fg=theme.muted_text, attr=TextAttribute.BOLD)
-        ctx.draw_text(x + (plus_w - ctx.measure_text("+", style)) / 2, ty, "+", style)
-        self._hits.append((*rect, ("new_session", None)))
-
-    def _draw_menu_row(self, ctx, w: float, top: float, bottom: float) -> None:
-        """The menu row: the menu bar's entries in one row of
-        buttons, each opening its pulldown under it (``("menu", index)``)."""
-        from xefm.i18n import ident
-        menus = self.owner.menus()
-        if not menus:
-            return
-        theme = ctx.theme
-        cols = len(menus)
-        gap = 0.3 * self._icon_aspect()   # as long on screen as the keyboard's
-        bw = (w - gap * (cols + 1)) / cols
-        bh = bottom - top
-        style = Style(fg=theme.button_text, attr=TextAttribute.BOLD)
-        faces = [(item.label, self._icon("menu", ident(item.label), theme.button_text))
-                 for item in menus]
-        # Labels that do not all fit beside their icons (a phone held upright)
-        # leave the icons alone, all of them.
-        bare = any(icon is not None and not self._fits_beside(ctx, bw, bh, label, style)
-                   for label, icon in faces)
-        for i, (label, icon) in enumerate(faces):
-            x = gap + i * (bw + gap)
-            bg = theme.button_bg
-            if self._pressed == (x, top, bw, bh):
-                bg = _pressed_face(theme, bg)
-            ctx.round_rect(x, top, bw, bh, Style(bg=bg), radius=BUTTON_RADIUS, hints={"fill": True})
-            self._draw_face(ctx, x, top, bw, bh, label, style, icon, bare=bare)
-            self._hits.append((x, top, bw, bh, ("menu", i)))
+            self._draw_keyboard(ctx, kw, top, bottom, x0=kx)
 
     def _draw_buttons(self, ctx, rows, w: float, top: float, bottom: float,
                       kind: str) -> None:
@@ -953,45 +899,12 @@ class _ControlPanelView(Widget):
                        hints={"w": width, "h": size, "fit": "contain", "alt": ""})
         ctx.draw_text(left + width + 0.5, y + (bh - 1) / 2, label, style)
 
-    def _field_text(self) -> tuple[str, int] | None:
-        """What the focused text field in the main window holds, and where its
-        cursor is - shown over the keyboard (input mode, concept section 7).
-        None for a terminal, whose line is on the main screen, and on one
-        screen, where the field itself is in sight above the keyboard."""
-        if self.owner.single:
-            return None
-        leaf = self.owner.app.panel.focused_leaf()
-        text = getattr(leaf, "text", None)
-        if not isinstance(text, str) or getattr(leaf, "palette_context", None):
-            return None
-        cursor = getattr(leaf, "cursor", None)
-        return text, cursor if isinstance(cursor, int) else len(text)
-
-    def _draw_field(self, ctx, w: float, top: float, text: str, cursor: int) -> float:
-        theme = ctx.theme
-        ctx.round_rect(0.3, top, w - 0.6, 1.3, Style(bg=theme.button_secondary_bg),
-                       radius=CHIP_RADIUS, hints={"fill": True})
-        style = Style(fg=ctx.ink(theme.text, on=theme.button_secondary_bg))
-        # The caret is a drawn mark, not a glyph in the text: a "▏" between
-        # Japanese characters fell back to a CJK font that gave it a full-width
-        # advance, leaving a blank cell after the bar.
-        shown = _elide_start(ctx, text, w - 1.6, style)
-        dropped = len(text) - len(shown) + (1 if shown != text else 0)
-        if cursor < dropped:
-            # The caret sits in the elided head: show the head instead.
-            shown = _elide_end(ctx, text, w - 1.6, style)
-            dropped = 0
-        ctx.draw_text(0.8, top + 0.15, shown, style)
-        lead = shown[:1] if dropped else ""
-        caret_x = 0.8 + ctx.measure_text(lead + text[dropped:cursor], style)
-        ctx.draw_caret(caret_x, top + 0.15, height=1.0, theme=theme,
-                       on=theme.button_secondary_bg)
-        return top + 1.6
-
     def _draw_keyboard(self, ctx, w: float, top: float, bottom: float,
-                       rows: tuple = _KEYBOARD_ROWS, sides: tuple = ()) -> None:
-        """``rows`` of keys from ``top`` to ``bottom``; with ``sides`` (left,
-        right), a column of keys down each side of them, _SIDE_UNITS wide."""
+                       rows: tuple = _KEYBOARD_ROWS, sides: tuple = (),
+                       x0: float = 0.0) -> None:
+        """``rows`` of keys from ``top`` to ``bottom``, ``w`` wide from ``x0``;
+        with ``sides`` (left, right), a column of keys down each side of them,
+        _SIDE_UNITS wide."""
         theme = ctx.theme
         gap = 0.3
         row_h = (bottom - top - gap * (len(rows) - 1)) / len(rows)
@@ -1035,6 +948,15 @@ class _ControlPanelView(Widget):
             if kind == "char":
                 label = _glyph(value, shift) if value != " " else ""
             font, line_h = cap_font(_CAP_SCALE.get(label, 1.0))
+            icon_name = _CAP_ICONS.get(label)
+            icon = tinted_icon(icon_name, tuple(fg)[:3]) if icon_name and ctx.images else None
+            if icon is not None:
+                ih = min(line_h * 1.1, kh * 0.6)
+                iw = ih * self._icon_aspect()
+                ctx.draw_image(x + (kw - iw) / 2, y + (kh - ih) / 2, icon,
+                               hints={"w": iw, "h": ih, "fit": "contain", "alt": label})
+                self._hits.append((x, y, kw, kh, ("keyboard", (kind, value))))
+                return
             style = Style(fg=fg, font=font)
             label = _elide_end(ctx, label, kw - 0.2, style)
             tw = ctx.measure_text(label, style)
@@ -1049,7 +971,7 @@ class _ControlPanelView(Widget):
             # a key starts at the same x on every row of equal units.
             unit_w = (w - hgap * (units + 1)) / units
             side_w = unit_w * side_units + hgap * (side_units - 1) if sides else 0.0
-            x = hgap + (side_w + hgap if sides else 0.0)
+            x = x0 + hgap + (side_w + hgap if sides else 0.0)
             y = top + r * (row_h + gap)
             for cap, kind, value, width in row:
                 kw = unit_w * width + hgap * (width - 1)
@@ -1059,7 +981,7 @@ class _ControlPanelView(Widget):
         if sides:
             # Each column's keys share the keyboard's height, the gaps
             # between them as between rows.
-            for column, left in zip(sides, (hgap, w - hgap - side_w)):
+            for column, left in zip(sides, (x0 + hgap, x0 + w - hgap - side_w)):
                 n = len(column)
                 kh = (bottom - top - gap * (n - 1)) / n
                 for i, (cap, kind, value, _width) in enumerate(column):
@@ -1090,6 +1012,24 @@ class _ControlPanelView(Widget):
         else:
             event = char_key_event(_glyph(value, shift), held)
         self.owner.type_key(event)
+        # Held, it repeats as a physical key does - the same key, its
+        # one-shot modifiers with it.
+        self._start_repeat(event)
+
+    def _start_repeat(self, event) -> None:
+        self._stop_repeat()
+        panel = self.owner.app.panel
+
+        def again() -> None:
+            self.owner.type_key(event)
+            self._repeat_cancel = panel.call_later(KEY_REPEAT_INTERVAL, again)
+
+        self._repeat_cancel = panel.call_later(KEY_REPEAT_DELAY, again)
+
+    def _stop_repeat(self) -> None:
+        cancel, self._repeat_cancel = self._repeat_cancel, None
+        if cancel is not None:
+            cancel()
 
     def _tap_mod(self, value: str) -> None:
         """A modifier tapped: on for the next key, locked on by a second tap
@@ -1144,6 +1084,9 @@ class _ControlPanelView(Widget):
         opened on the press would take the finger's release)."""
         t = event.type
         if t is EventType.MOUSE_DOWN:
+            if event.button not in (None, "left"):
+                return True   # a long press (another button): the key is held already
+            self._stop_repeat()
             self._armed, self._released = None, False
             hit = self._hit(event.x, event.y)
             if hit is None:
@@ -1156,10 +1099,15 @@ class _ControlPanelView(Widget):
                 self._press_key(kind=what[1][0], value=what[1][1])
             return True
         if t is EventType.MOUSE_DRAG:
+            if self._pressed is not None and not _inside(self._pressed, event.x, event.y):
+                self._stop_repeat()   # slid off the key
             if self._pressed_what is not None and not _inside(self._pressed, event.x, event.y):
                 self._pressed = self._pressed_what = None
             return True
         if t is EventType.MOUSE_UP:
+            self._stop_repeat()
+            if event.button not in (None, "left"):
+                return True
             pressed, what = self._pressed, self._pressed_what
             self._pressed = self._pressed_what = None
             self._released = True
@@ -1188,14 +1136,7 @@ class _ControlPanelView(Widget):
     def _activate(self, what) -> None:
         kind, value = what
         owner = self.owner
-        if kind == "screen":
-            owner.show_screen(value)
-        elif kind == "new_session":
-            owner.run("new_shell")
-        elif kind == "menu":
-            rect = next((h[:4] for h in self._hits if h[4] == what), None)
-            owner.open_menu(value, rect)
-        elif kind == "approve":
+        if kind == "approve":
             target, label = value
             for pending in owner.approvals():
                 if id(pending) == target:
@@ -1322,16 +1263,6 @@ def _pressed_face(theme, color):
     the change has to show around the finger."""
     text = theme.text
     return tuple(round(c + (t - c) * 0.25) for c, t in zip(color[:3], text[:3]))
-
-
-def _elide_start(ctx, text: str, avail: float, style: Style) -> str:
-    """``text`` cut from the start with "…" to fit ``avail`` - a path's end is
-    the part worth keeping."""
-    if ctx.measure_text(text, style) <= avail:
-        return text
-    while text and ctx.measure_text("…" + text, style) > avail:
-        text = text[1:]
-    return "…" + text
 
 
 def _elide_end(ctx, text: str, avail: float, style: Style) -> str:
