@@ -332,7 +332,7 @@ def _resolve_background(animation, wallpaper, *, color, backdrop):
             fields = SCENE_OPTIONS[atype][1](**options) if options else SHADER_KINDS[atype]
             # A test device's tuning overrides (absent elsewhere).
             from xefm.background_experiment import apply as _experiment
-            fields = _experiment(atype, fields)
+            fields = _experiment(atype, fields, SCENE_OPTIONS.get(atype, ((), None))[1])
             params.setdefault("color", color)
             params.setdefault("backdrop", backdrop)
             # ``color`` is the theme foreground, which a shader receives as its

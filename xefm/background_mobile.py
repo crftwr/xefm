@@ -362,9 +362,225 @@ def wave_mesh(fields: dict, crest_gain: float = 1.3) -> dict:
             "passes": tuple(passes)}
 
 
+# --- picture scenes: the camera, once a frame -----------------------------------------
+
+#: A camera computed once a frame into a tiny target, instead of by every pixel:
+#: the scene's camera() is a closed form of time and the seeds alone, the
+#: same for every pixel, and in Earth it was a third of the frame (shot
+#: picking, a spline through the poses, the dips between scenes). Each float
+#: is stored as two halves, high and low, so the camera keeps its float
+#: precision through a half-float target.
+_CAM_FIELDS = (("ro", 3), ("fw", 3), ("rt", 3), ("up", 3), ("L", 3), ("off", 2),
+               ("focal", 1), ("roll", 1), ("fade", 1))
+
+
+def _cam_glsl(slot: int, call: str) -> str:
+    n = sum(k for _, k in _CAM_FIELDS)
+    texels = (n + 1) // 2
+    put, get, i = [], [], 0
+    for name, k in _CAM_FIELDS:
+        for j in range(k):
+            comp = f"c.{name}" + (f".{'xyz'[j]}" if k > 1 else "")
+            put.append(f"    v[{i}] = {comp};")
+            get.append(f"    {comp} = v[{i}];")
+            i += 1
+    return f"""
+#define XM_CAM_TEXELS {texels}
+// x cut to 11 significant bits - exactly a half, so the target stores it
+// unrounded and x - xm_hi(x) carries the rest. Arithmetic, not
+// packHalf2x16: a compiler may fold unpack(pack(x)) back to x, and the low
+// half then comes out zero (the camera jittered by half-float steps).
+float xm_hi(float x) {{
+    float m = abs(x);
+    if (m < 6.2e-5) return 0.0;
+    float sc = exp2(10.0 - floor(log2(m)));
+    return sign(x) * floor(m * sc) / sc;
+}}
+vec4 xm_camera(vec4 pos) {{
+    Cam c = {call};
+    float v[{2 * texels}];
+    v[{2 * texels - 1}] = 0.0;
+{chr(10).join(put)}
+    int k = int(pos.x);
+    float a = v[2 * k], b = v[2 * k + 1];
+    return vec4(xm_hi(a), a - xm_hi(a), xm_hi(b), b - xm_hi(b));
+}}
+uniform sampler2D puikit_s{slot}_xmcam;
+Cam xm_cam() {{
+    Cam c;
+    float v[{2 * texels}];
+    for (int k = 0; k < XM_CAM_TEXELS; k++) {{
+        vec4 q = texelFetch(puikit_s{slot}_xmcam, ivec2(k, 0), 0);
+        v[2 * k] = q.x + q.y;
+        v[2 * k + 1] = q.z + q.w;
+    }}
+{chr(10).join(get)}
+    return c;
+}}
+""", texels
+
+
+_EARTH_CAM_CALL = "camera(t, resolution.x / resolution.y, seed, seed_prev, seed_mix)"
+
+
+def earth_cam(fields: dict) -> dict:
+    """Earth with its camera computed once a frame (see :func:`_cam_glsl`)."""
+    from dataclasses import replace
+
+    from puikit.background import glsl_from_hlsl
+    glsl = glsl_from_hlsl(fields["source_hlsl"])
+    call = "Cam cam = " + _EARTH_CAM_CALL + ";"
+    assert call in glsl
+    passes = list(fields["passes"])
+    at = next(i for i, p in enumerate(passes) if p.entry == "puikit_bg_fragment")
+    slot = len(passes[at].inputs)
+    cam, texels = _cam_glsl(slot, _EARTH_CAM_CALL.replace("(t,", "(time,"))
+    # Defined after the scene's camera(), used in place of calling it.
+    entry = "vec4 puikit_bg_fragment("
+    glsl = glsl.replace(entry, cam + "\n" + entry, 1).replace(call, "Cam cam = xm_cam();", 1)
+    passes[at] = replace(passes[at], inputs=(*passes[at].inputs, "xmcam"))
+    passes.insert(at, Pass("xm_camera", "xmcam"))
+    return {**fields, "source_glsl": glsl,
+            "targets": (Target("xmcam", size=(texels, 1)), *fields["targets"]),
+            "passes": tuple(passes)}
+
+
+#: Earth's atmosphere as a per-frame LUT over view directions. The camera is
+#: one point a frame, so the single scattering along a ray - the scene's
+#: 14-step march, the dearest thing per pixel - depends on its direction alone:
+#: two small passes march it for every direction (in-scatter, transmittance),
+#: and each pixel reads them. Directions are (azimuth about the down axis from
+#: the sun's side, 0..pi - the sky is symmetric about the sun's plane; angle
+#: from straight down), the angle split at the limb into a ground half and a
+#: sky half, each denser toward the limb, so the edge of the planet never
+#: blends across and the thin bright air along it keeps its resolution.
+ATMO_SIZE = (256, 128)
+
+_ATMO = r"""
+uniform sampler2D puikit_s%(si)d_xmati;
+uniform sampler2D puikit_s%(st)d_xmatt;
+void xm_atmo_frame(Cam cam, out vec3 down, out vec3 sp, out vec3 sw, out float aE) {
+    down = -normalize(cam.ro);
+    aE = asin(clamp(RE / length(cam.ro), 0.0, 1.0));
+    vec3 l = cam.L - down * dot(cam.L, down);
+    sp = dot(l, l) > 1e-10 ? normalize(l) : normalize(cross(down, abs(down.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
+    sw = cross(down, sp);
+}
+// One direction per texel: params.x 0 = in-scatter, 1 = transmittance.
+vec4 xm_atmo(vec4 pos) {
+    Cam cam = xm_cam();
+    vec3 down, sp, sw; float aE;
+    xm_atmo_frame(cam, down, sp, sw, aE);
+    vec2 uv = pos.xy / pass_target.xy;
+    float phi = uv.x * PI;
+    float v = uv.y;
+    float th = v < 0.5 ? aE * (1.0 - (1.0 - 2.0 * v) * (1.0 - 2.0 * v))
+                       : aE + (PI - aE) * (2.0 * v - 1.0) * (2.0 * v - 1.0);
+    vec3 rd = down * cos(th) + (sp * cos(phi) + sw * sin(phi)) * sin(th);
+    vec3 ro = cam.ro;
+    vec2 tE = ray_sphere(ro, rd, RE), tA = ray_sphere(ro, rd, RA);
+    bool hitE = v < 0.5;
+    vec3 trans = vec3(1.0), ins = vec3(0.0);
+    float tEnd = hitE ? (tE.x > 0.0 && tE.x < 1e8 ? tE.x : max(-dot(ro, rd), 0.0)) : tA.y;
+    if (tA.x < 1e8) ins = scatter(ro, rd, max(tA.x, 0.0), tEnd, cam.L, trans);
+    return pass_params.x < 0.5 ? vec4(ins, 1.0) : vec4(trans, 1.0);
+}
+vec2 xm_atmo_uv(vec3 rd, Cam cam, bool hitE) {
+    vec3 down, sp, sw; float aE;
+    xm_atmo_frame(cam, down, sp, sw, aE);
+    float th = acos(clamp(dot(rd, down), -1.0, 1.0));
+    float phi = atan(abs(dot(rd, sw)), dot(rd, sp));
+    float H = %(h)d.0;
+    float v = hitE ? min(0.5 * (1.0 - sqrt(max(1.0 - th / max(aE, 1e-4), 0.0))), 0.5 - 0.5 / H)
+                   : max(0.5 + 0.5 * sqrt(max((th - aE) / (PI - aE), 0.0)), 0.5 + 0.5 / H);
+    return vec2(phi / PI, v);
+}
+"""
+
+_EARTH_SCATTER = "if (tA.x < 1e8) ins = scatter(ro, rd, max(tA.x, 0.0), hitE ? tE.x : tA.y, L, trans);"
+
+
+def earth_atmo(fields: dict) -> dict:
+    """Earth with the camera once a frame and the atmosphere from a LUT."""
+    from dataclasses import replace
+    out = earth_cam(fields)
+    glsl = out["source_glsl"]
+    passes = list(out["passes"])
+    at = next(i for i, p in enumerate(passes) if p.entry == "puikit_bg_fragment")
+    scene_inputs = passes[at].inputs
+    si, st = len(scene_inputs), len(scene_inputs) + 1
+    atmo = _ATMO % dict(si=si, st=st, h=ATMO_SIZE[1])
+    entry = "vec4 puikit_bg_fragment("
+    assert _EARTH_SCATTER in glsl
+    glsl = glsl.replace(entry, atmo + "\n" + entry, 1)
+    glsl = glsl.replace(_EARTH_SCATTER,
+                        "if (tA.x < 1e8) { vec2 auv = xm_atmo_uv(rd, cam, hitE);"
+                        f" ins = texture(puikit_s{si}_xmati, auv).rgb;"
+                        f" trans = texture(puikit_s{st}_xmatt, auv).rgb; }}", 1)
+    # The LUT passes read what the scene pass reads, so the camera keeps its slot.
+    lut = [Pass("xm_atmo", "xmati", inputs=scene_inputs, params=(0.0,)),
+           Pass("xm_atmo", "xmatt", inputs=scene_inputs, params=(1.0,))]
+    passes[at] = replace(passes[at], inputs=(*scene_inputs, "xmati", "xmatt"))
+    passes = passes[:at] + lut + passes[at:]
+    return {**out, "source_glsl": glsl,
+            "targets": (*out["targets"], Target("xmati", size=ATMO_SIZE),
+                        Target("xmatt", size=ATMO_SIZE)),
+            "passes": tuple(passes)}
+
+
+#: The Milky Way, baked: its two fbm calls (dust and lanes, five octaves of 3D
+#: value noise each) depend on the view direction alone and were a third of a
+#: starry shot's frame. A once pass bakes them into an equirectangular tile one
+#: column wider than its period (the last column repeats the first, so the
+#: clamped bilinear fetch wraps without a seam); the sky reads it.
+MILKY_SIZE = (2049, 1024)
+
+_MILKY = r"""
+uniform sampler2D puikit_s%(slot)d_xmmw;
+vec4 xm_milky_bake(vec4 pos) {
+    float W = pass_target.x - 1.0;
+    float phi = floor(pos.x) / W * 2.0 * PI - PI;
+    float th = pos.y / pass_target.y * PI;
+    vec3 rd = vec3(sin(th) * cos(phi), cos(th), sin(th) * sin(phi));
+    return vec4(fbm(rd * 6.0), fbm(rd * 13.0 + 4.0), 0.0, 1.0);
+}
+vec2 xm_milky(vec3 rd) {
+    float W = %(w)d.0;
+    float u = (atan(rd.z, rd.x) + PI) / (2.0 * PI);
+    float v = acos(clamp(rd.y, -1.0, 1.0)) / PI;
+    return texture(puikit_s%(slot)d_xmmw, vec2((u * W + 0.5) / (W + 1.0), v)).rg;
+}
+"""
+
+_EARTH_MILKY = "float dust = fbm(rd * 6.0), lanes = fbm(rd * 13.0 + 4.0);"
+
+
+def earth_fast(fields: dict) -> dict:
+    """Earth with the camera once a frame, the atmosphere from a LUT and the
+    Milky Way baked."""
+    from dataclasses import replace
+    out = earth_atmo(fields)
+    glsl = out["source_glsl"]
+    passes = list(out["passes"])
+    at = next(i for i, p in enumerate(passes) if p.entry == "puikit_bg_fragment")
+    slot = len(passes[at].inputs)
+    # After fbm, ahead of the sky that reads it.
+    before = "vec3 star_layer("
+    assert _EARTH_MILKY in glsl and before in glsl
+    glsl = glsl.replace(before, _MILKY % dict(slot=slot, w=MILKY_SIZE[0] - 1) + "\n" + before, 1)
+    glsl = glsl.replace(_EARTH_MILKY,
+                        "vec2 mw = xm_milky(rd); float dust = mw.x, lanes = mw.y;", 1)
+    passes[at] = replace(passes[at], inputs=(*passes[at].inputs, "xmmw"))
+    passes.insert(0, Pass("xm_milky_bake", "xmmw", once=True))
+    return {**out, "source_glsl": glsl,
+            "targets": (*out["targets"], Target("xmmw", size=MILKY_SIZE, format="rgba8")),
+            "passes": tuple(passes)}
+
+
 #: Variants by scene type and name (background_experiment.json's "variant").
 VARIANTS = {
     "starfield": {"mesh": starfield_mesh},
     "hologram": {"mesh": hologram_mesh},
     "wave": {"mesh": wave_mesh},
+    "earth": {"cam": earth_cam, "atmo": earth_atmo, "fast": earth_fast},
 }

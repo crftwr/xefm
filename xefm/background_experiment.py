@@ -40,13 +40,17 @@ def _table() -> dict:
     return data if isinstance(data, dict) else {}
 
 
-def apply(kind: str, fields: dict[str, Any]) -> dict[str, Any]:
+def apply(kind: str, fields: dict[str, Any], rebuild=None) -> dict[str, Any]:
     """``fields`` (a scene's Shader fields) with the device's overrides for
-    ``kind`` applied, or ``fields`` itself when there are none."""
+    ``kind`` applied, or ``fields`` itself when there are none. ``rebuild``
+    (the scene's options builder, SCENE_OPTIONS) takes the file's
+    ``options`` (e.g. Earth's ``shot``) first."""
     spec = _table().get(kind)
     if not isinstance(spec, dict):
         return fields
     out = dict(fields)
+    if spec.get("options") and rebuild is not None:
+        out = dict(rebuild(**spec["options"]))
     variant = spec.get("variant")
     if variant:
         from xefm.background_mobile import VARIANTS
