@@ -39,7 +39,9 @@ panel on the flat half, as on a dual-screen handheld.
 On a phone or a tablet the screen is laid out as any app is: Android's own
 status bar (the clock, notifications, signal and battery) along the top, on
 the menu bar's color, then the menu bar and the tabs, the panes under them,
-the status bar at the bottom. The
+the status bar at the bottom. Under it a margin is left clear for Android's
+navigation bar, which a swipe up from the bottom edge brings back, so it does
+not cover the status bar's buttons. The
 keyboard button at the right end of the status bar shows the control panel's
 keyboard under the panes and puts it away - in a viewer too; it also comes up
 by itself for typing and goes away after. With a physical keyboard attached

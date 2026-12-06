@@ -648,12 +648,21 @@ class MainActivity : Activity() {
 
     /** Where the status bar stays (one screen), the window starts under it:
      *  the root is padded by its height, and the band shows the root's colour
-     *  (setSystemBarColor). */
+     *  (setSystemBarColor). The hidden navigation bar's edge is kept clear
+     *  too: a swipe brings the bar (or the gesture handle) back over that
+     *  edge, where it would cover the bottom row and take its swipes. Its
+     *  size is read ignoring visibility, so the padding holds still while the
+     *  bar comes and goes. */
     private fun fitUnderStatusBar(insets: WindowInsets) {
-        val top = if (oneScreen()) insets.getInsets(WindowInsets.Type.statusBars()).top else 0
-        if (root.paddingTop != top) {
-            Log.i(TAG, "status bar over the window: $top px")
-            root.setPadding(0, top, 0, 0)
+        val one = oneScreen()
+        val top = if (one) insets.getInsets(WindowInsets.Type.statusBars()).top else 0
+        val nav = if (one) insets.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars())
+                  else android.graphics.Insets.NONE
+        if (root.paddingTop != top || root.paddingLeft != nav.left ||
+            root.paddingRight != nav.right || root.paddingBottom != nav.bottom) {
+            Log.i(TAG, "status bar over the window: $top px, navigation bar: " +
+                "${nav.left}/${nav.right}/${nav.bottom} px (left/right/bottom)")
+            root.setPadding(nav.left, top, nav.right, nav.bottom)
         }
     }
 
