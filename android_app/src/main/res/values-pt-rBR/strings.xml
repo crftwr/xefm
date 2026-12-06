@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="channel_work">Tarefas em segundo plano</string>
-    <string name="work_default">Trabalhando</string>
-    <string name="no_app_opens">Nenhum app abre isto</string>
-</resources>

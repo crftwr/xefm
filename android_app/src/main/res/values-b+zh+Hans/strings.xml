@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="channel_work">后台任务</string>
-    <string name="work_default">处理中</string>
-    <string name="no_app_opens">没有可打开此项的应用</string>
-</resources>

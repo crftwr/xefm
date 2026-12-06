@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="channel_work">Attività in background</string>
-    <string name="work_default">In corso</string>
-    <string name="no_app_opens">Nessuna app può aprirlo</string>
-</resources>

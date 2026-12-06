@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="channel_work">Zadania w tle</string>
-    <string name="work_default">Pracuję</string>
-    <string name="no_app_opens">Żadna aplikacja nie może tego otworzyć</string>
-</resources>
