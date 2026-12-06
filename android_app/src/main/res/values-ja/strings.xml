@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="channel_work">バックグラウンドジョブ</string>
+    <string name="work_default">処理中</string>
+    <string name="no_app_opens">開けるアプリがありません</string>
+</resources>

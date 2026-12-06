@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="channel_work">Tác vụ nền</string>
+    <string name="work_default">Đang xử lý</string>
+    <string name="no_app_opens">Không có ứng dụng nào mở được mục này</string>
+</resources>

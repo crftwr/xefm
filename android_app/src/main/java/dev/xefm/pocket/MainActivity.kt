@@ -292,7 +292,7 @@ class MainActivity : Activity() {
             startActivity(Intent.createChooser(intent, null))
         } catch (e: Exception) {
             Log.w(TAG, "no app opens $url", e)
-            android.widget.Toast.makeText(this, "No app opens this", android.widget.Toast.LENGTH_SHORT).show()
+            android.widget.Toast.makeText(this, R.string.no_app_opens, android.widget.Toast.LENGTH_SHORT).show()
         }
     }
 
