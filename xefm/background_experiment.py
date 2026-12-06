@@ -36,7 +36,9 @@ POCKET_DEFAULTS: dict[str, dict] = {
     "starfield": {"variant": "mesh"},
     "hologram": {"variant": "mesh"},
     "wave": {"variant": "mesh"},
-    "earth": {"variant": "faster"},
+    # The bloom read once, not three times for its colour fringe: 40 -> 32 ms
+    # at full scale on the Fire tablet, the largest single cut measured.
+    "earth": {"variant": "faster", "variant_options": {"bloom_ca": False}},
     "blocks": {"variant": "faster"},
     "crystal": {"variant": "meshlite"},
 }
