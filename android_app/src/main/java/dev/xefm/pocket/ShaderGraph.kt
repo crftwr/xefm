@@ -27,6 +27,9 @@ class ShaderGraph(private val msg: JSONObject) {
         const val TAG = "ShaderGraph"
         private const val VERT = "#version 300 es\nin vec2 p;\nvoid main(){ gl_Position = vec4(p,0.0,1.0); }"
         private val decoder = Executors.newSingleThreadExecutor { r -> Thread(r, "bg-textures") }
+        /** The largest texture side uploaded; a bigger image is decoded at half
+         *  (or a quarter...) its size. */
+        const val MAX_TEXTURE = 2048
     }
 
     private class Program(val id: Int, val loc: IntArray, val mesh: Boolean = false)
@@ -71,10 +74,19 @@ class ShaderGraph(private val msg: JSONObject) {
             decoder.execute {
                 // Decoded off the GL thread: a 4096 x 2048 photograph takes a while.
                 val out = arrayOfNulls<Bitmap>(n)
-                val opts = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888; inScaled = false }
                 for (i in 0 until n) {
-                    out[i] = BitmapFactory.decodeFile(specs.getJSONObject(i).getString("path"), opts)
-                    if (out[i] == null) Log.w(TAG, "texture not decoded: ${specs.getJSONObject(i).getString("path")}")
+                    val path = specs.getJSONObject(i).getString("path")
+                    // At most MAX_TEXTURE wide or high, halved while decoding: the
+                    // scene renders at most 1280 px across here, and Earth's two
+                    // 4096 x 2048 maps took 86 MB of GPU memory with their mips.
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    BitmapFactory.decodeFile(path, bounds)
+                    var sample = 1
+                    while (maxOf(bounds.outWidth, bounds.outHeight) / sample > MAX_TEXTURE) sample *= 2
+                    val opts = BitmapFactory.Options().apply {
+                        inPreferredConfig = Bitmap.Config.ARGB_8888; inScaled = false; inSampleSize = sample }
+                    out[i] = BitmapFactory.decodeFile(path, opts)
+                    if (out[i] == null) Log.w(TAG, "texture not decoded: $path")
                 }
                 decoded = out
             }
