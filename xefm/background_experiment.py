@@ -59,6 +59,9 @@ def apply(kind: str, fields: dict[str, Any], rebuild=None) -> dict[str, Any]:
             logger.warning(f"Background experiment ({kind}): no variant {variant!r}")
         else:
             out = build(out)
+            skip = set(spec.get("skip_passes") or ())
+            if skip and "passes" in out:
+                out["passes"] = tuple(p for p in out["passes"] if p.entry not in skip)
     for old, new in (spec.get("subs") or {}).items():
         found = False
         for name in _SOURCES:
