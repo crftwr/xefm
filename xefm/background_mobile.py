@@ -950,6 +950,180 @@ def earth_faster(fields: dict) -> dict:
             "passes": tuple(passes)}
 
 
+#: Crystal as geometry: the primary ray's 240-step march replaced by
+#: rasterization into a G-buffer (the hit distance, high/low halves) with a
+#: depth buffer (PuiKit's Target.depth / Pass.depth, @preview):
+#: - the rock: a 256 x 256 grid over the stereographic square, each vertex
+#:   placed on the surface the scene's march finds (the baked volume's),
+#:   from a 257^2 radius map baked once;
+#: - each crystal: a box round its bounding sphere, whose fragments sphere-
+#:   trace that crystal's own exact distance from where the ray enters and
+#:   write their depth (gl_FragDepth), so the rock and the crystals occlude
+#:   each other.
+#: The scene pass reads the distance and settles onto the blended surface as
+#: before; the shading, the glass and the reflections are the scene's own.
+ROCK_GRID = 256
+
+_CRYSTAL_MESH = r"""
+uniform sampler2D puikit_s%(sr)d_xmrrad;
+uniform sampler2D puikit_s%(sg)d_xmgb;
+#ifdef PUIKIT_VERTEX_STAGE
+out vec4 cv0;
+#elif defined(PUIKIT_MESH)
+in vec4 cv0;
+#endif
+const float XM_ZN = 0.01, XM_ZF = 20.0, XM_FOCAL = 2.2;
+void xm_ccam(out vec3 ro, out vec3 ww, out vec3 uu, out vec3 vv) {
+    float s = time + START;
+    float th = 0.9 + s * 0.045, R = 1.0 + 0.12 * sin(s * 0.07);
+    ro = vec3(R * cos(th), 0.55 + 0.16 * sin(s * 0.043), R * 0.8 * sin(th));
+    float pt = th + 0.45 * sin(s * 0.05), f = 0.38 + 0.2 * sin(s * 0.041);
+    vec3 tgt = vec3(0.9 * f * cos(pt), 0.2 + 0.36 * sqrt(1.0 - f * f) + 0.05, 0.7 * f * sin(pt));
+    ww = normalize(tgt - ro); uu = normalize(cross(ww, vec3(0.0, 1.0, 0.0))); vv = cross(uu, ww);
+}
+float xm_cdepth(float z) {
+    return 0.5 * ((XM_ZF + XM_ZN) - 2.0 * XM_ZF * XM_ZN / max(z, XM_ZN)) / (XM_ZF - XM_ZN) + 0.5;
+}
+vec4 xm_rrad_bake(vec4 pos) {
+    vec2 d = floor(pos.xy) / (pass_target.xy - 1.0) * 2.0 - 1.0;
+    float r2 = dot(d, d);
+    if (r2 > 1.0) d /= sqrt(r2);
+    r2 = min(r2, 1.0);
+    vec3 q = vec3(2.0 * d.x, 1.0 - r2, 2.0 * d.y) / (1.0 + r2);
+    vec3 w = normalize(q * XM_RS);
+    float t = 1.4;
+    for (int i = 0; i < 64; i++) {
+        float f = rockTex(w * t, VOL_ARGS);
+        if (abs(f) < 0.0003) break;
+        t -= f * 0.9;
+    }
+    return vec4(max(t, 0.0), 0.0, 0.0, 1.0);
+}
+#ifdef PUIKIT_VERTEX_STAGE
+vec4 xm_cclip(vec3 P) {
+    vec3 ro, ww, uu, vv;
+    xm_ccam(ro, ww, uu, vv);
+    vec3 d = P - ro;
+    float z = dot(d, ww);
+    vec2 res = pass_target.xy;
+    return vec4(2.0 * XM_FOCAL * dot(d, uu) * res.y / res.x, -2.0 * XM_FOCAL * dot(d, vv),
+                ((XM_ZF + XM_ZN) * z - 2.0 * XM_ZF * XM_ZN) / (XM_ZF - XM_ZN), z);
+}
+void xm_qcorner(int vid, out int quad, out int a, out int b) {
+    quad = vid / 6;
+    int c = vid - quad * 6;
+    a = (c == 1 || c == 4 || c == 5) ? 1 : 0;
+    b = (c == 2 || c == 3 || c == 5) ? 1 : 0;
+}
+vec4 xm_rock_vs(int vid, int iid) {
+    int quad, a, b;
+    xm_qcorner(vid, quad, a, b);
+    int G = %(grid)d;
+    int qy = quad / G, qx = quad - qy * G;
+    vec2 k = vec2(float(qx + a), float(qy + b));
+    float t = texelFetch(puikit_s%(sr)d_xmrrad, ivec2(k), 0).r;
+    vec2 d = k / float(G) * 2.0 - 1.0;
+    float r2 = dot(d, d);
+    if (r2 > 1.0) d /= sqrt(r2);
+    r2 = min(r2, 1.0);
+    vec3 q = vec3(2.0 * d.x, 1.0 - r2, 2.0 * d.y) / (1.0 + r2);
+    vec3 P = normalize(q * XM_RS) * t;
+    cv0 = vec4(P, 0.0);
+    return xm_cclip(P);
+}
+vec4 xm_cry_vs(int vid, int iid) {
+    vec4 b = CRY_POS[iid];
+    float h = b.w + 0.05;
+    int face = vid / 6, c = vid - face * 6;
+    float u = (c == 1 || c == 4 || c == 5) ? 1.0 : -1.0;
+    float v = (c == 2 || c == 3 || c == 5) ? 1.0 : -1.0;
+    float sg = (face - (face / 2) * 2) == 0 ? -1.0 : 1.0;
+    int ax = face / 2;
+    vec3 l = ax == 0 ? vec3(sg, u, v) : (ax == 1 ? vec3(u, sg, v) : vec3(u, v, sg));
+    cv0 = vec4(float(iid), 0.0, 0.0, 0.0);
+    return xm_cclip(b.xyz + l * h);
+}
+#endif
+#ifdef PUIKIT_MESH
+vec3 xm_cray(vec2 pos, vec3 ro, vec3 ww, vec3 uu, vec3 vv) {
+    vec2 res = pass_target.xy;
+    vec2 uv = vec2(pos.x - 0.5 * res.x, 0.5 * res.y - pos.y) / res.y;
+    return normalize(uv.x * uu + uv.y * vv + XM_FOCAL * ww);
+}
+vec4 xm_put(float t) { return vec4(xm_hi(t), t - xm_hi(t), 1.0, 1.0); }
+vec4 xm_rock_fs(vec4 pos) {
+    vec3 ro, ww, uu, vv;
+    xm_ccam(ro, ww, uu, vv);
+    return xm_put(length(cv0.xyz - ro));
+}
+vec4 xm_cry_fs(vec4 pos) {
+    vec3 ro, ww, uu, vv;
+    xm_ccam(ro, ww, uu, vv);
+    vec3 rd = xm_cray(pos.xy, ro, ww, uu, vv);
+    int i = int(cv0.x + 0.5);
+    vec4 b = CRY_POS[i];
+    vec3 rel = ro - b.xyz;
+    float bb = dot(rel, rd), cc = dot(rel, rel) - (b.w + 0.05) * (b.w + 0.05), hh = bb * bb - cc;
+    if (hh < 0.0) discard;
+    hh = sqrt(hh);
+    float t = max(-bb - hh, 0.0), tmax = -bb + hh;
+    vec3 lro = vec3(dot(CRY_R0[i], rel), dot(CRY_R1[i], rel), dot(CRY_R2[i], rel));
+    vec3 lrd = vec3(dot(CRY_R0[i], rd), dot(CRY_R1[i], rd), dot(CRY_R2[i], rd));
+    bool hit = false;
+    for (int k = 0; k < 48; k++) {
+        float d = sdCrystal(lro + lrd * t, CRY_SIZE[i]);
+        if (d < 0.0002) { hit = true; break; }
+        t += d;
+        if (t > tmax) break;
+    }
+    if (!hit) discard;
+    gl_FragDepth = xm_cdepth(t * dot(rd, ww));
+    return xm_put(t);
+}
+#endif
+float xm_gb(vec2 pos) {
+    vec4 q = texelFetch(puikit_s%(sg)d_xmgb, ivec2(pos), 0);
+    return q.z > 0.5 ? q.x + q.y : -1.0;
+}
+"""
+
+_CRY_MARCH = "float hit = march(ro, rd, MARCH_STEPS, 5, VOL_ARGS);"
+
+
+def crystal_mesh(fields: dict) -> dict:
+    """:func:`crystal_faster` with the primary ray rasterized (see above)."""
+    from dataclasses import replace
+    out = crystal_faster(fields)
+    glsl = out["source_glsl"]
+    passes = list(out["passes"])
+    at = next(i for i, p in enumerate(passes) if p.entry == "puikit_bg_fragment")
+    sr = len(passes[at].inputs)
+    sg = sr + 1
+    entry = "vec4 puikit_bg_fragment("
+    assert _CRY_MARCH in glsl and "float xm_hi(" in glsl or True
+    hi = "" if "float xm_hi(" in glsl else _XM_HI
+    glsl = glsl.replace(entry, hi + _CRYSTAL_MESH % dict(sr=sr, sg=sg, grid=ROCK_GRID)
+                        + "\n" + entry, 1)
+    assert _CRY_MARCH in glsl
+    glsl = glsl.replace(_CRY_MARCH, "float hit = xm_gb(pos.xy);", 1)
+    head = passes[at].inputs
+    vol = head[0]
+    passes[at] = replace(passes[at], inputs=(*head, "xmrrad", "xmgb"))
+    gin = tuple(head) + ("xmrrad",)
+    geo = [Pass("xm_rock_fs", "xmgb", inputs=gin, vertex="xm_rock_vs",
+                vertices=ROCK_GRID * ROCK_GRID * 6, depth=True, clear=True),
+           Pass("xm_cry_fs", "xmgb", inputs=gin, vertex="xm_cry_vs", vertices=36,
+                instances=12, depth=True)]
+    passes = passes[:at] + geo + passes[at:]
+    last_once = max(i for i, p in enumerate(passes) if p.once)
+    passes.insert(last_once + 1, Pass("xm_rrad_bake", "xmrrad", inputs=(vol,), once=True))
+    n = ROCK_GRID + 1
+    return {**out, "source_glsl": glsl,
+            "targets": (*out["targets"], Target("xmrrad", size=(n, n)),
+                        Target("xmgb", depth=True)),
+            "passes": tuple(passes)}
+
+
 #: Variants by scene type and name (background_experiment.json's "variant").
 VARIANTS = {
     "starfield": {"mesh": starfield_mesh},
@@ -957,5 +1131,5 @@ VARIANTS = {
     "wave": {"mesh": wave_mesh},
     "earth": {"cam": earth_cam, "atmo": earth_atmo, "fast": earth_fast, "faster": earth_faster},
     "blocks": {"fast": blocks_fast, "faster": blocks_faster},
-    "crystal": {"fast": crystal_fast, "faster": crystal_faster},
+    "crystal": {"fast": crystal_fast, "faster": crystal_faster, "mesh": crystal_mesh},
 }

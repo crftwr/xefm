@@ -31,9 +31,11 @@ class ShaderGraph(private val msg: JSONObject) {
 
     private class Program(val id: Int, val loc: IntArray, val mesh: Boolean = false)
 
-    private class Target(val scale: Float, val size: IntArray?, val half: Boolean) {
+    private class Target(val scale: Float, val size: IntArray?, val half: Boolean,
+                         val depth: Boolean = false) {
         var tex = 0
         var fbo = 0
+        var rbo = 0
         var w = 0; var h = 0; var d = 1
         val is3d get() = size != null && size.size == 3
     }
@@ -42,7 +44,8 @@ class ShaderGraph(private val msg: JSONObject) {
      *  Pass.vertex, @preview): that many vertices x [instances], blended by [blend]. */
     private class Step(val program: Int, val output: Int, val inputs: List<Pair<Boolean, Int>>,
                        val params: FloatArray, val vertices: Int = 3, val instances: Int = 1,
-                       val primitive: String = "triangles", val blend: String = "replace")
+                       val primitive: String = "triangles", val blend: String = "replace",
+                       val depth: Boolean = false, val clear: Boolean = false)
 
     private val programs = ArrayList<Program>()
     private val targets = ArrayList<Target>()
@@ -95,7 +98,8 @@ class ShaderGraph(private val msg: JSONObject) {
         for (i in 0 until ts.length()) {
             val t = ts.getJSONObject(i)
             val size = t.optJSONArray("size")?.let { a -> IntArray(a.length()) { a.getInt(it) } }
-            targets += Target(t.optDouble("scale", 1.0).toFloat(), size, t.optString("format") != "rgba8")
+            targets += Target(t.optDouble("scale", 1.0).toFloat(), size, t.optString("format") != "rgba8",
+                              t.optBoolean("depth", false))
         }
         fun steps(a: JSONArray, into: ArrayList<Step>) {
             for (i in 0 until a.length()) {
@@ -108,7 +112,8 @@ class ShaderGraph(private val msg: JSONObject) {
                 into += Step(s.getInt("program"), if (s.isNull("output")) -1 else s.getInt("output"),
                              refs, FloatArray(4) { pa.optDouble(it, 0.0).toFloat() },
                              s.optInt("vertices", 3), s.optInt("instances", 1),
-                             s.optString("primitive", "triangles"), s.optString("blend", "replace"))
+                             s.optString("primitive", "triangles"), s.optString("blend", "replace"),
+                             s.optBoolean("depth", false), s.optBoolean("clear", false))
             }
         }
         steps(msg.getJSONArray("once"), once)
@@ -211,6 +216,8 @@ class ShaderGraph(private val msg: JSONObject) {
             if (t.tex != 0 && t.w == nw && t.h == nh && t.d == nd) continue
             if (t.tex != 0) GLES30.glDeleteTextures(1, intArrayOf(t.tex), 0)
             if (t.fbo != 0) GLES30.glDeleteFramebuffers(1, intArrayOf(t.fbo), 0)
+            if (t.rbo != 0) GLES30.glDeleteRenderbuffers(1, intArrayOf(t.rbo), 0)
+            t.rbo = 0
             t.w = nw; t.h = nh; t.d = nd
             val ids = IntArray(1)
             GLES30.glGenTextures(1, ids, 0); t.tex = ids[0]
@@ -231,6 +238,15 @@ class ShaderGraph(private val msg: JSONObject) {
                 GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, t.fbo)
                 GLES30.glFramebufferTexture2D(GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0,
                                               GLES30.GL_TEXTURE_2D, t.tex, 0)
+                if (t.depth) {
+                    // A depth buffer for geometry passes (PuiKit's Target.depth, @preview).
+                    val rb = IntArray(1)
+                    GLES30.glGenRenderbuffers(1, rb, 0); t.rbo = rb[0]
+                    GLES30.glBindRenderbuffer(GLES30.GL_RENDERBUFFER, t.rbo)
+                    GLES30.glRenderbufferStorage(GLES30.GL_RENDERBUFFER, GLES30.GL_DEPTH_COMPONENT24, nw, nh)
+                    GLES30.glFramebufferRenderbuffer(GLES30.GL_FRAMEBUFFER, GLES30.GL_DEPTH_ATTACHMENT,
+                                                     GLES30.GL_RENDERBUFFER, t.rbo)
+                }
             }
         }
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
@@ -292,6 +308,17 @@ class ShaderGraph(private val msg: JSONObject) {
                 GLES30.GL_COLOR_ATTACHMENT0, out.tex, 0, slice)
         }
         GLES30.glViewport(0, 0, Math.ceil(ow.toDouble()).toInt(), Math.ceil(oh.toDouble()).toInt())
+        if (s.clear) {
+            GLES30.glClearColor(0f, 0f, 0f, 0f)
+            GLES30.glClearDepthf(1f)
+            GLES30.glDepthMask(true)
+            GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT)
+        }
+        if (s.depth) {
+            GLES30.glEnable(GLES30.GL_DEPTH_TEST)
+            GLES30.glDepthFunc(GLES30.GL_LESS)
+            GLES30.glDepthMask(true)
+        }
         GLES30.glUseProgram(p.id)
         val l = p.loc
         if (l[0] >= 0) GLES30.glUniform2f(l[0], w * part, h * part)
@@ -353,6 +380,7 @@ class ShaderGraph(private val msg: JSONObject) {
             GLES30.glVertexAttribPointer(0, 2, GLES30.GL_FLOAT, false, 0, 0)
             GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
         }
+        if (s.depth) GLES30.glDisable(GLES30.GL_DEPTH_TEST)
         // Unbind the inputs, so the next pass may render into one of them.
         for (i in s.inputs.indices) {
             GLES30.glActiveTexture(GLES30.GL_TEXTURE0 + i)
@@ -368,6 +396,7 @@ class ShaderGraph(private val msg: JSONObject) {
         for (t in targets) {
             if (t.tex != 0) GLES30.glDeleteTextures(1, intArrayOf(t.tex), 0)
             if (t.fbo != 0) GLES30.glDeleteFramebuffers(1, intArrayOf(t.fbo), 0)
+            if (t.rbo != 0) GLES30.glDeleteRenderbuffers(1, intArrayOf(t.rbo), 0)
         }
         if (texturesReady && textures.isNotEmpty()) GLES30.glDeleteTextures(textures.size, textures, 0)
         decoded?.forEach { it?.recycle() }
