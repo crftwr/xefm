@@ -20,7 +20,9 @@ from __future__ import annotations
 
 from puikit.background import Pass, Target
 
-from .background_shaders import HOLOGRAM_GLSL, STARFIELD_GLSL
+import math
+
+from .background_shaders import HOLOGRAM_GLSL, STARFIELD_GLSL, WAVE_GLSL
 
 _ENTRY = "vec4 puikit_bg_fragment(vec2 pos) {"
 
@@ -236,8 +238,133 @@ def hologram_mesh(fields: dict) -> dict:
                        Pass("hg_composite", None, inputs=("hg",)))}
 
 
+# --- wave ---------------------------------------------------------------------------
+
+#: The wave's octaves: (frequency factor, rotation rate, phase, weight).
+WAVE_OCTAVES = ((1.00, 0.050, 0.0, 1.00), (1.70, -0.037, 2.1, 0.80), (2.60, 0.021, 4.7, 0.60))
+WAVE_ASPECT_MAX = 2.2   # widest window the column count covers
+
+_WAVE = r"""
+uniform sampler2D puikit_s0_wv;
+
+#ifdef PUIKIT_VERTEX_STAGE
+// One candidate dot of one slab and one octave: the cells along the line the
+// slab's pixels sample (pass_params: octave, columns). A dot nearer that line
+// than its radius is drawn, as a point covering where the slab would find it.
+vec4 wv_dot_vs(int vid, int iid) {
+    gl_PointSize = 1.0;
+    float t = time;
+    int o = int(pass_params.x + 0.5), cols = int(pass_params.y + 0.5);
+    int per = cols * 3;
+    int i = vid / per, rem = vid - i * per, col = rem / 3, row = rem - (rem / 3) * 3 - 1;
+    float freq = FREQ * pass_params.z;
+    float ang = o == 0 ? 0.050 * t : (o == 1 ? -0.037 * t + 2.1 : 0.021 * t + 4.7);
+    float fi = (float(i) + 0.5) / float(LAYERS);
+    float z = 1.0 / mix(1.0 / Z_NEAR, 1.0 / Z_FAR, fi);
+    vec2 res = pass_target.xy;
+    float aspect = res.x / res.y;
+    float W = 0.5 * aspect * z / FOCAL;
+    float s = sin(ang), c = cos(ang);
+    vec2 cell;
+    if (abs(c) >= abs(s)) {
+        float qa = freq * (-c * W - s * z), qb = freq * (c * W - s * z);
+        float X = floor(min(qa, qb)) + float(col);
+        if (X > max(qa, qb)) return XM_NOWHERE;
+        float w = ((X + 0.5) / freq + s * z) / c;
+        cell = vec2(X, floor(freq * (s * w + c * z)) + float(row));
+    } else {
+        float qa = freq * (-s * W + c * z), qb = freq * (s * W + c * z);
+        float Y = floor(min(qa, qb)) + float(col);
+        if (Y > max(qa, qb)) return XM_NOWHERE;
+        float w = ((Y + 0.5) / freq - c * z) / s;
+        cell = vec2(floor(freq * (c * w - s * z)) + float(row), Y);
+    }
+    vec3 rnd = hash33(cell);
+    vec2 cq = (cell + vec2(0.5) + (rnd.xy - 0.5) * 0.62) / freq;
+    float wc = dot(cq, vec2(c, s));
+    float dperp = abs(dot(cq, vec2(-s, c)) - z) * freq;
+    float lodPix = (z / FOCAL) / res.y;
+    float r = max(DOT_FRAC, lodPix * freq);
+    if (dperp >= r || abs(wc) > W + r / freq) return XM_NOWHERE;
+    float h = surface(wc, z, t);
+    float loft = rnd.z * rnd.z * rnd.z;
+    float py = h + loft * SPRAY;
+    vec2 uvc = vec2(wc * FOCAL / z / aspect + 0.5, HORIZON + (CAM_H - py) * FOCAL / z);
+    float k = FOCAL / z * res.y;
+    float hx = sqrt(max(r * r - dperp * dperp, 0.0)) / freq * k;
+    float hy = r / freq * THICK * k;
+    gl_PointSize = 2.0 * max(hx, hy) + 2.0;
+    xv0 = vec4(cell, z, freq);
+    xv1 = vec4(s, c, pass_params.w * (1.0 - 0.55 * fi), h);
+    return vec4(uvc * 2.0 - 1.0, 0.0, 1.0);
+}
+#endif
+
+#ifdef PUIKIT_MESH
+// The scene's splat for this dot's cell, at this pixel.
+vec4 wv_dot_fs(vec4 pos) {
+    vec2 res = pass_target.xy;
+    vec2 uv = pos.xy / res;
+    float aspect = res.x / res.y;
+    float z = xv0.z, freq = xv0.w, s = xv1.x, c = xv1.y, h = xv1.w;
+    float wx = (uv.x - 0.5) * aspect * z / FOCAL;
+    float py = CAM_H - (uv.y - HORIZON) * z / FOCAL;
+    vec2 q = vec2(c * wx - s * z, s * wx + c * z) * freq;
+    vec3 rnd = hash33(xv0.xy);
+    vec2 center = vec2(0.5) + (rnd.xy - 0.5) * 0.62;
+    float d = length(q - xv0.xy - center);
+    float lodPix = (z / FOCAL) / res.y;
+    float r = max(DOT_FRAC, lodPix * freq);
+    float cov = max(0.0, 1.0 - d / r);
+    cov = cov * cov * (DOT_FRAC / r);
+    float rw = r / freq * THICK;
+    float loft = rnd.z * rnd.z * rnd.z;
+    float band = max(0.0, 1.0 - abs(py - h - loft * SPRAY) / rw);
+    float bright = (0.55 + 0.45 * fract(rnd.z * 13.7)) * (1.0 - 0.7 * loft);
+    return vec4(vec3(cov * band * band * bright * xv1.z), cov * band * (0.5 + 0.5 * h / 0.6));
+}
+#endif
+
+vec4 wv_composite(vec4 pos) {
+    vec4 m = texture(puikit_s0_wv, xm_fit(0, pos.xy));
+    float density = 1.0 - exp(-m.r * GAIN);
+    float crest = m.a * CREST_GAIN;
+    vec2 uv = pos.xy / pass_target.xy;
+    float t = time;
+    vec3 violet = ink.rgb * vec3(1.00, 0.42, 1.30);
+    vec3 cyan   = ink.rgb * vec3(0.34, 1.10, 1.18);
+    float sweep = 0.5 + 0.5 * sin(uv.x * 3.1 + t * 0.25);
+    vec3 tint = mix(violet, cyan, sweep);
+    vec3 rgb = mix(tint, vec3(1.0), clamp(crest * 1.9, 0.0, 1.0) * 0.7);
+    rgb = mix(backdrop.rgb, rgb, clamp(density, 0.0, 1.0) * opacity);
+    return vec4(rgb, 1.0);
+}
+"""
+
+
+def wave_mesh(fields: dict, crest_gain: float = 1.3) -> dict:
+    """The wave's fields with its particles as points. ``crest_gain``: the
+    scene's crest is the sum of two octaves' coverage at a slab, here the
+    largest single dot's, so it is scaled up to match."""
+    z_far, focal, freq = 5.2, 0.85, 24.0
+    w_max = 0.5 * WAVE_ASPECT_MAX * z_far / focal
+    passes = [Pass("xm_clear", "wv")]
+    for o, (f, _rate, _phase, weight) in enumerate(WAVE_OCTAVES):
+        cols = int(math.ceil(2.0 * w_max * freq * f)) + 3
+        passes.append(Pass("wv_dot_fs", "wv", vertex="wv_dot_vs", vertices=24 * cols * 3,
+                           instances=1, primitive="points", blend="add_max",
+                           params=(float(o), float(cols), f, weight)))
+    passes.append(Pass("wv_composite", None, inputs=("wv",)))
+    return {**fields,
+            "source_glsl": (_COMMON + f"const float CREST_GAIN = {float(crest_gain)!r};\n"
+                            + _body(WAVE_GLSL) + _WAVE),
+            "targets": (Target("wv"),),
+            "passes": tuple(passes)}
+
+
 #: Variants by scene type and name (background_experiment.json's "variant").
 VARIANTS = {
     "starfield": {"mesh": starfield_mesh},
     "hologram": {"mesh": hologram_mesh},
+    "wave": {"mesh": wave_mesh},
 }
