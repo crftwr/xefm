@@ -929,8 +929,52 @@ vec3 sun_att(vec3 p, vec3 L) {
 """
 
 
+def lens_per_frame(fields: dict) -> dict:
+    """A lens scene with its look worked out once a frame: ``lens_look()``
+    copies up to four looks of twelve rows each out of a constant table at a
+    dynamic index and mixes them, per pixel, in the composite and the first
+    downsample; on Mali that cost Earth a quarter of its frame (40 ms
+    against 30 with one look held). A 12 x 1 pass writes the rows; the
+    passes read them back. The downsamples' inputs are padded so the look
+    sits at the composite's slot in both."""
+    from dataclasses import replace
+    glsl = fields["source_glsl"]
+    sig = "LensLook lens_look() {"
+    assert glsl.count(sig) == 1
+    passes = list(fields["passes"])
+    ci = next(i for i, p in enumerate(passes) if p.entry == "lens_composite")
+    slot = len(passes[ci].inputs)
+    i = glsl.index(sig)
+    end = glsl.index("\n}\n", i) + 3
+    calc = glsl[i:end].replace(sig, "LensLook xm_lens_look_calc() {")
+    read = (f"uniform sampler2D puikit_s{slot}_xmlens;\n"
+            "vec4 xm_lens_bake(vec4 pos) {\n"
+            "    LensLook l = xm_lens_look_calc();\n"
+            "    return l.r[int(pos.x)];\n"
+            "}\n"
+            "LensLook lens_look() {\n"
+            "    LensLook l;\n"
+            f"    for (int j = 0; j < 12; j++) l.r[j] = texelFetch(puikit_s{slot}_xmlens, ivec2(j, 0), 0);\n"
+            "    return l;\n"
+            "}\n")
+    glsl = glsl[:i] + calc + read + glsl[end:]
+    out = []
+    for p in passes:
+        if p.entry == "lens_down":
+            pad = (p.inputs[0],) * (slot - len(p.inputs))
+            p = replace(p, inputs=(*p.inputs, *pad, "xmlens"))
+        elif p.entry == "lens_composite":
+            p = replace(p, inputs=(*p.inputs, "xmlens"))
+        out.append(p)
+    first = next(i for i, p in enumerate(out) if p.entry == "lens_down")
+    out.insert(first, Pass("xm_lens_bake", "xmlens"))
+    return {**fields, "source_glsl": glsl, "passes": tuple(out),
+            "targets": (*fields["targets"], Target("xmlens", size=(12, 1)))}
+
+
 def earth_faster(fields: dict, levels: int = 6, cloud_occ: bool = True,
-                 bloom_ca: bool = True, lean: bool = False, streak: bool = True) -> dict:
+                 bloom_ca: bool = True, lean: bool = False, streak: bool = True,
+                 lens_once: bool = False) -> dict:
     """:func:`earth_fast` with the sun's transmittance from a baked LUT.
     ``levels``: the bloom's depth (6 as the lens has it); ``cloud_occ``:
     each cloud layer's second read, its self-shadow; ``bloom_ca``: the
@@ -964,6 +1008,8 @@ def earth_faster(fields: dict, levels: int = 6, cloud_occ: bool = True,
             passes.append(p)
         out = {**out, "source_glsl": g.replace(line, "", 1), "passes": tuple(passes),
                "targets": tuple(t for t in out["targets"] if not t.name.startswith("streak"))}
+    if lens_once:
+        out = lens_per_frame(out)
     if lean:
         g = out["source_glsl"]
         old_c = """        col = vec3(lens_tap0(uvR).r * lens_in_frame(uvR), lens_tap0(uvG).g * lens_in_frame(uvG),
