@@ -134,8 +134,10 @@ AndroidBackend                                   PocketView (custom View)
   `virtual_keyboard`, `gamepad` and `multi_window` on, and the WebGL-only axes
   (`background_shader`, `post_effects`), `ime`, `hover` and `pointer_shape`
   off for now.
-- **Gamepad buttons** arrive under their own names (`gamepad_a`, `gamepad_l1`,
-  ...), not as Enter/Escape: what they do is XeFM's keymap's business (§4).
+- **Gamepad buttons** leave the View under their Android names (`a`, `l1`,
+  ...); PuiKit turns them into positions (`SOUTH`, `L1-DPAD_LEFT`) and the
+  `confirm` / `cancel` keys, and what the rest do is XeFM's keymap's business
+  (§4).
 - **Key-to-draw stamp.** A key message carries `KeyEvent.getEventTime()`; the
   next frame carries it back, and the View logs the time to its `onDraw`.
 
@@ -654,8 +656,10 @@ the panel to the page it was on.
    swipe.
 2. ~~`--backend android`, the `sys.platform` audit, storage permissions~~ —
    done.
-3. ~~Images~~, ~~gamepad position/meaning layers~~ — done. Next: XeFM
-   bindings for the named positions, then a real controller.
+3. ~~Images~~, ~~gamepad position/meaning layers~~, ~~XeFM bindings for the
+   named positions~~ — done: `keymaps/gamepad.py`, added to every preset,
+   with `GAMEPAD_MODIFIERS` and `GAMEPAD_LAYOUT` (§4). The mapping is still
+   tentative until a real controller has been used with it (step 8).
 4. ~~Terminal~~ — done: the control panel's Terminal button opens a session
    tab running mksh; the bottom screen turns into the keyboard by itself, and
    `top`, Ctrl-C and the tab title following the foreground program all work.
@@ -676,7 +680,8 @@ the panel to the page it was on.
    connections, arm64-v8a + x86_64 builds (`stage_native.sh`), the notices
    list (`android_app/THIRD_PARTY_NOTICES.md`).
 8. Real devices (Thor / Pocket Duo): startup, key-to-photon, the gamepad's
-   real layout, the screens' real configuration.
+   real layout and the triggers that report only an axis (the emulator cannot
+   send them), the screens' real configuration.
 9. Before a release: ~~translations~~, ~~the PuiKit floor~~ (1.38.0),
    ~~where the app project lives~~ (`android_app/`, beside `macos_app/` and
    `windows_app/`), ~~an in-app licenses page~~ (About's **Third-party

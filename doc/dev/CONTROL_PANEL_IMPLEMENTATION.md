@@ -335,12 +335,11 @@ every main repaint is followed by the control panel's. The panel's own events
 
 A main-window repaint triggered from the control panel's handler must draw into
 the main window. That needs PuiKit's fix that makes `Panel.render` always enter
-`_window_scope` (PuiKit branch `android-backend`, commit 917ed94); before it, on
-macOS and Windows the main frame was drawn into the control panel window.
-The PuiKit floor in `requirements.txt` moves to the release carrying it before
-this ships.
+`_window_scope` (PuiKit 1.37.0); before it, on macOS and Windows the main
+frame was drawn into the control panel window.
 
-## Not yet
+## The gamepad
 
-- The rest of the concept's gamepad mapping belongs to a keymap preset for the
-  device, not to this module.
+The gamepad's buttons are not this module's: they are keys in
+`keymaps/gamepad.py`, added to every keymap preset
+([ANDROID_APP_SYSTEM.md](ANDROID_APP_SYSTEM.md) §4).
