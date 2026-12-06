@@ -7,6 +7,8 @@
 # again). Without a dest it goes to the SD card's Documents/ when the device
 # has one, else to the internal Documents/ of the user the app runs as
 # (POCKET_USER, default the current user - a Fire tablet's profile is not 0).
+# adb's shell cannot write a secondary user's storage, so for one of those
+# the set goes into the app's home (~/XeFM-Demo) through run-as instead.
 # An XeFM-Demo already there is replaced.
 set -uo pipefail
 
@@ -52,6 +54,20 @@ if [ -z "$DEST" ]; then
 fi
 
 model=$(adb shell getprop ro.product.model 2>/dev/null | tr -d '\r')
+PKG="${POCKET_PACKAGE:-dev.xefm.pocket}"
+
+if [ -z "${1:-}" ] && ! adb shell "mkdir -p '$DEST'" 2>/dev/null; then
+    user="${POCKET_USER:-$(adb shell am get-current-user | tr -d '\r')}"
+    echo "$DEST is out of adb's reach: copying to $PKG's home (~/XeFM-Demo, user $user) on $ANDROID_SERIAL ($model)..."
+    tarball="$(mktemp -d)/XeFM-Demo.tar"
+    (cd "$(dirname "$SRC")" && COPYFILE_DISABLE=1 tar cf "$tarball" XeFM-Demo) || exit 1
+    adb push "$tarball" /data/local/tmp/XeFM-Demo.tar | tail -1 || exit 1
+    rm -rf "$(dirname "$tarball")"
+    adb shell "chmod 644 /data/local/tmp/XeFM-Demo.tar && run-as $PKG --user $user sh -c \
+        'cd files && rm -rf XeFM-Demo && tar xf /data/local/tmp/XeFM-Demo.tar && echo done: \$(find XeFM-Demo -type f | wc -l) files'; \
+        rm -f /data/local/tmp/XeFM-Demo.tar"
+    exit 0
+fi
 echo "Copying the demo files to $DEST/XeFM-Demo on $ANDROID_SERIAL ($model)..."
 adb shell "mkdir -p '$DEST' && rm -rf '$DEST/XeFM-Demo'" || exit 1
 adb push "$SRC" "$DEST/" | tail -1 || exit 1
