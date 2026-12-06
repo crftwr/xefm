@@ -87,6 +87,7 @@ from xefm.archive import (ArchiveFormatError, archive_format_for_name,
 from xefm.backend_detector import in_terminal
 from xefm import updates
 from xefm.keymaps import gamepad as _gamepad_keys
+from xefm import gamepad_setup
 # Every background scene XeFM offers is a fragment shader; a theme's ``animation`` key
 # names one of these and ``_resolve_background`` turns it into a puikit ``Shader``.
 from xefm.background_shaders import FOREGROUND_KINDS, SCENE_OPTIONS, SHADER_KINDS
@@ -108,6 +109,7 @@ from xefm.hint_bar import (draw_hints, draw_touch_bar, draw_touch_keyboard, hint
                            keyboard_width, note, run_target, touch_bar_event, touch_bar_height)
 from xefm.hint_bar import touch as hint_touch
 from xefm.hint_bar import Hint, Key as HintKey, split
+from xefm.dialog_geometry import panel_size
 from xefm.touch_icons import ACTION_ICONS
 from xefm.hint_bar import key as hint_key
 from xefm.history_input_dialog import show_history_input
@@ -2574,7 +2576,7 @@ class XeFMApp:
         self.panel = Panel(backend)
         # The window's edges are its screen's on a touch device; its top lies
         # under Android's status bar already (xefm.screen_edge).
-        screen_edge.register(self.panel, lambda: self.backend.size_units, top=False)
+        screen_edge.register(self.panel, lambda: panel_size(self.panel), top=False)
         # Bindings of more than one key ('g g', #587) in the file list: the keys
         # pressed so far, shown in the status bar until the sequence ends.
         self.key_sequence = key_sequence.KeySequencer(
@@ -4758,6 +4760,7 @@ class XeFMApp:
                 "choose_extras": (self.choose_extras, False),
                 "resolve_attribute": (self.resolve_attribute, False),
                 "choose_keymap": (self.choose_keymap, False),
+                "setup_gamepad": (self.setup_gamepad, False),
                 # --- cursor ---
                 "cursor_up": (self._act_cursor_up, True),
                 "cursor_down": (self._act_cursor_down, True),
@@ -5926,6 +5929,9 @@ class XeFMApp:
                 # each one does.
                 MenuItem(_tr.menu("tools.advanced.keymap"), on_select=self.choose_keymap,
                          shortcut=sc("choose_keymap")),
+                # Only where a pad can be read (XeFM Pocket).
+                *([MenuItem(_tr.menu("tools.advanced.gamepad"), on_select=self.setup_gamepad,
+                            shortcut=sc("setup_gamepad"))] if self._has_gamepad() else []),
                 # The public key a server asks for: set up once per server.
                 MenuItem(_tr.menu("tools.advanced.ssh_key"), on_select=lambda: self._menu("show_ssh_key"),
                          shortcut=sc("show_ssh_key")),
@@ -6757,7 +6763,7 @@ class XeFMApp:
             top, bottom = self._content_band(sh)
             return Rect(0, top, sw, max(0.0, bottom - top))
 
-        sw, sh = self.panel.backend.size_units
+        sw, sh = panel_size(self.panel)
         screen = self._screens.add_terminal(
             session, view, hints=viewer_layer_hints(sw, sh), reflow=reflow)
         frame = SessionFrame(self)
@@ -7778,7 +7784,7 @@ class XeFMApp:
         the pointer goes, so a tab dragged down into the terminal never
         selects text there."""
         from dataclasses import replace
-        sw, sh = self.panel.backend.size_units
+        sw, sh = panel_size(self.panel)
         menu_h, strip_h, status_h = self._chrome_bands()
         top, bottom = self._content_band(sh)
         gy = event.y + top
@@ -8417,12 +8423,111 @@ class XeFMApp:
         self._keymap_preset = keymap_presets.resolve(self.config, chosen)
         keymap_presets.apply(self.config, self._keymap_preset)
         self.keys = KeyBindings(self.config.KEY_BINDINGS)
-        # The backend reads the pad with the same modifiers (GAMEPAD_MODIFIERS)
-        # and face-button layout (GAMEPAD_LAYOUT).
-        self.backend.set_gamepad(
-            modifiers=tuple(m.lower() for m in _gamepad_keys.modifiers(self.config, warn=False)),
-            layout=_gamepad_keys.LAYOUTS[_gamepad_keys.layout(self.config)])
+        self._apply_gamepad()
         config_manager._key_bindings = None
+
+    def _apply_gamepad(self) -> None:
+        """The backend reads the pad with the same modifiers
+        (GAMEPAD_MODIFIERS), face-button layout and confirm button
+        (GAMEPAD_LAYOUT / GAMEPAD_CONFIRM, else the setup's answers)."""
+        layout, confirm = gamepad_setup.resolve(self.config, self.state_manager)
+        kwargs = dict(
+            modifiers=tuple(m.lower() for m in _gamepad_keys.modifiers(self.config, warn=False)),
+            layout=_gamepad_keys.LAYOUTS[layout])
+        try:
+            self.backend.set_gamepad(
+                **kwargs, confirm=gamepad_setup.confirm_position(layout, confirm))
+        except TypeError:
+            # A PuiKit before set_gamepad(confirm=): the bottom button confirms.
+            self.backend.set_gamepad(**kwargs)
+
+    #: The gamepad setup being asked (gamepad_setup.Setup), or None.
+    _gamepad_setup = None
+    #: Asked once this session already: "Later" waits for the next launch.
+    _gamepad_asked = False
+
+    def _has_gamepad(self) -> bool:
+        caps = getattr(getattr(self, "backend", None), "capabilities", None)
+        return bool(caps is not None and caps.supports("gamepad"))
+
+    def setup_gamepad(self) -> None:
+        """Tools > Advanced > Gamepad...: ask where the pad's A sits and
+        whether A or B confirms, by having the user press the buttons
+        (xefm.gamepad_setup). Also asked by itself the first time a gamepad
+        button arrives with nothing settled. GAMEPAD_LAYOUT / GAMEPAD_CONFIRM
+        in config.py win over the answers, and are said to."""
+        if self._gamepad_setup is not None:
+            return
+        self._gamepad_asked = True
+        layout, _confirm = gamepad_setup.resolve(self.config, self.state_manager)
+        shown: dict = {"box": None}
+
+        def close_box() -> None:
+            box = shown["box"]
+            shown["box"] = None
+            if box is not None and self.panel.has_layer(box):
+                self.panel.remove_layer(box)
+
+        def ask(step: str, note) -> None:
+            close_box()
+            lines = [_tr.message("gamepad_setup.bottom") if step == "bottom"
+                     else _tr.message("gamepad_setup.confirm")]
+            if note is not None:
+                kind, letter = note
+                lines += ["", _tr.message("gamepad_setup.not_bottom", letter=letter)
+                          if kind == "not_bottom"
+                          else _tr.message("gamepad_setup.not_a_or_b", letter=letter)]
+            lines += ["", _tr.message("gamepad_setup.later_hint")]
+
+            def later(_label: str) -> None:
+                if shown["box"] is None:
+                    return  # replaced by the next step, not answered
+                shown["box"] = None
+                self._gamepad_setup = None
+                self.log_info(_tr.message("log.gamepad_setup.later"))
+                self.panel.render()
+
+            shown["box"] = show_message_box(
+                self.panel, "\n".join(lines), title=_tr.title("dlg.gamepad_setup.title"),
+                icon="question", buttons=(_tr.button("gamepad_setup.later"),),
+                default=0, cancel=0, on_result=later, markdown=True)
+            self.panel.render()
+
+        def done(answer_layout: str, confirm: str) -> None:
+            close_box()
+            self._gamepad_setup = None
+            self.state_manager.set_state(gamepad_setup.LAYOUT_STATE, answer_layout)
+            self.state_manager.set_state(gamepad_setup.CONFIRM_STATE, confirm)
+            self._apply_gamepad()
+            where = _tr.message("gamepad_setup.where_bottom" if answer_layout == "a-bottom"
+                                else "gamepad_setup.where_right")
+            self.log_info(_tr.message("log.gamepad_setup.done", where=where,
+                                      confirm=confirm.upper()))
+            configured = [name for name, value in (
+                ("GAMEPAD_LAYOUT", gamepad_setup.configured_layout(self.config, warn=False)),
+                ("GAMEPAD_CONFIRM", gamepad_setup.confirm_letter(self.config, warn=False)))
+                if value is not None]
+            if configured:
+                self.log_info(_tr.message("log.gamepad_setup.configured",
+                                          settings=", ".join(configured)))
+            self.panel.render()
+
+        self._gamepad_setup = gamepad_setup.Setup(layout, ask, done)
+        self._gamepad_setup.start()
+
+    def _gamepad_setup_event(self, event) -> bool:
+        """A gamepad button: an answer while the setup asks, or - the first
+        one with nothing settled - what starts it. True when it was taken."""
+        if not (event.type is EventType.KEY and gamepad_setup.is_gamepad_press(event)):
+            return False
+        if self._gamepad_setup is not None:
+            self._gamepad_setup.press(event)
+            self.panel.render()
+            return True
+        if self._gamepad_asked or gamepad_setup.settled(self.config, self.state_manager):
+            return False
+        self.setup_gamepad()
+        return True
 
     def _rebuild_keymap(self) -> None:
         """:meth:`_apply_keymap_preset`, then the two surfaces that quote a key
@@ -11032,7 +11137,7 @@ class XeFMApp:
         anchoring pane-targeting dialogs over the pane they act on. Mirrors the
         pane_splitter geometry: the left pane gets ``left_pane_ratio`` of the
         width, the right pane the remainder."""
-        sw, _ = self.panel.backend.size_units
+        sw, _ = panel_size(self.panel)
         if self._stacked:
             return (0.0, sw)       # panes stacked: each is the whole width
         left_w = sw * self.pm.left_pane_ratio
@@ -15833,6 +15938,7 @@ class XeFMApp:
         "move_screen_left": lambda self: self._has_screens(),
         "move_screen_right": lambda self: self._has_screens(),
         "new_shell": lambda self: not in_terminal(),
+        "setup_gamepad": lambda self: self._has_gamepad(),
     }
 
     def _help_entries(self, entries):
@@ -16076,7 +16182,7 @@ class XeFMApp:
             return True
         if setting != "auto":
             return False
-        sw, sh = self.backend.size_units
+        sw, sh = panel_size(self.panel)
         bw, bh = getattr(self.backend, "base_pixel_size", (1.0, 2.0))
         return sh * bh > sw * bw
 
@@ -17150,6 +17256,10 @@ class XeFMApp:
             # while it moved).
             if self.panel.dispatch_event(event):
                 self.panel.render()
+            return
+        # The gamepad setup reads the buttons themselves, before any widget
+        # takes them as Enter or Escape.
+        if self._gamepad_setup_event(event):
             return
         # quit_app (Cmd-Q, Alt-F4) is the window's close button as a key: it
         # works over a dialog or a viewer too, so it is answered before any

@@ -36,7 +36,7 @@ from puikit.theme import DEFAULT_THEME
 from puikit.widgets.base import Widget
 
 from xefm import sort_keys
-from xefm.dialog_geometry import (HINT_ROWS, animate_open, draw_hint_row,
+from xefm.dialog_geometry import (panel_size, HINT_ROWS, animate_open, draw_hint_row,
                                   draw_title_bar, pane_anchored_box)
 from xefm.hint_bar import click_hint, hints_width, key, per_language
 from xefm.i18n import core as _tr
@@ -144,7 +144,7 @@ class SortDialog(Widget):
 
     def show(self, panel: Any, *, region=None, z: int = 70) -> None:
         self._panel = panel
-        sw, sh = panel.backend.size_units
+        sw, sh = panel_size(panel)
         # Size to the content up front, measuring through the backend with the
         # proportional UI font — the same face it renders in (a bare column
         # count would over-size the box on a GUI backend). Grid backends ignore

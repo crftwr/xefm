@@ -862,7 +862,8 @@ def _fit(app, text: str) -> str:
         return text
     from puikit import Font, Style
     from puikit.text import wrap_text
-    width, height = backend.size_units
+    from xefm.dialog_geometry import panel_size
+    width, height = panel_size(app.panel)
     style = Style(font=Font())
     rows = [row for line in text.split("\n") for row in wrap_text(
         line, max(10.0, width - 8), lambda t: backend.measure_text(t, style))]

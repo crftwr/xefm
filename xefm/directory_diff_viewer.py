@@ -55,7 +55,7 @@ from xefm.text_viewer import (MONO, _ScrollBody, _header_bg, draw_status_bar, fo
                              footer_key, footer_pair, looks_binary,
                              viewer_layer_hints, viewer_pad)
 from xefm.binary_compare import ByteComparison, compare_bytes, show_byte_comparison
-from xefm.dialog_geometry import animate_viewer_open, close_viewer
+from xefm.dialog_geometry import panel_size, animate_viewer_open, close_viewer
 from xefm.hint_bar import click_hint, key, note
 from xefm.diff_viewer import show_diff_viewer
 from xefm.text_dialog import keys_markdown, show_markdown
@@ -2094,7 +2094,7 @@ def show_directory_diff_viewer(panel: Any, left_path: Path, right_path: Path,
     viewer = DirectoryDiffView(left_path, right_path, show_hidden=show_hidden,
                                background=background, config=config, monitor=monitor)
     viewer._child_z = z + 10
-    sw, sh = panel.backend.size_units
+    sw, sh = panel_size(panel)
     viewer._panel = panel
     panel.push_layer(viewer, z=z, hints=viewer_layer_hints(sw, sh),
                      reflow=lambda sw, sh: Rect(0, 0, sw, sh))

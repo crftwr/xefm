@@ -33,7 +33,7 @@ from puikit.widgets import Checkbox
 from puikit.widgets.base import Widget
 
 from xefm.compare_selection import CompareCriteria
-from xefm.dialog_geometry import (HINT_ROWS, animate_open, draw_hint_row,
+from xefm.dialog_geometry import (panel_size, HINT_ROWS, animate_open, draw_hint_row,
                                   draw_title_bar, pane_anchored_box)
 from xefm.hint_bar import click_hint, hints_width, key, per_language
 from xefm.i18n import core as _tr
@@ -248,7 +248,7 @@ class CompareSelectDialog(FocusContainer, Widget):
 
     def show(self, panel: Any, *, region=None, z: int = 70) -> None:
         self._panel = panel
-        sw, sh = panel.backend.size_units
+        sw, sh = panel_size(panel)
         # Size to the content up front, measured the way it will draw (the
         # Panel's LayoutContext folds a font-less style to the UI font on a
         # GUI, as a draw does), so no draw-time re-fit is needed.

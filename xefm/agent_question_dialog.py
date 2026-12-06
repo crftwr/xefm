@@ -32,7 +32,7 @@ from puikit.theme import DEFAULT_THEME
 from puikit.widgets.base import CONTROL_HEIGHT, Widget
 from puikit.widgets.text_edit import TextEdit
 
-from xefm.dialog_geometry import HINT_ROWS, animate_open, draw_hint_row, draw_title_bar
+from xefm.dialog_geometry import panel_size, HINT_ROWS, animate_open, draw_hint_row, draw_title_bar
 from xefm.hint_bar import click_hint, hints_width, key
 from xefm.i18n import core as _tr
 
@@ -132,7 +132,7 @@ class QuestionDialog(FocusContainer, Widget):
 
     def show(self, panel: Any, *, z: int = 90) -> None:
         self._panel = panel
-        sw, sh = panel.backend.size_units
+        sw, sh = panel_size(panel)
         prop = Style(font=Font())
         measure = lambda t: panel.backend.measure_text(t, prop)  # noqa: E731
         vector = panel.backend.capabilities.supports("vector_shapes")

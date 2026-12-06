@@ -171,6 +171,7 @@
 "custom" = "사용자 지정"
 "tools.ssh_session" = "SSH 세션…"
 "tools.advanced.ssh_key" = "SSH 공개 키…"
+"tools.advanced.gamepad" = "게임패드…"
 
 [title]
 "command_palette" = "명령 팔레트"
@@ -312,6 +313,7 @@
 "xefmctl.ask.end_session" = "세션을 종료할까요?"
 "xefmctl.confirm" = "확인"
 "dlg.ssh_session" = "SSH 세션"
+"dlg.gamepad_setup.title" = "게임패드"
 
 [action]
 "common.quit" = "XeFM 종료 (뷰어가 열려 있으면 뷰어 닫기)"
@@ -689,6 +691,7 @@
 "help.quit" = "XeFM 종료"
 "filer.ssh_session" = "~/.ssh/config의 호스트로 SSH 세션 열기"
 "filer.show_ssh_key" = "SSH 공개 키를 표시하고 클립보드에 복사 (없으면 먼저 생성)"
+"common.setup_gamepad" = "게임패드 설정: A의 위치와 A와 B 중 확인 버튼"
 
 [label]
 "help.version" = "버전 {version}"
@@ -1682,6 +1685,16 @@
 "xefmctl.ask.session_shell_in" = "{asker}이(가) 새 터미널 세션에서 셸을 시작하려고 합니다.\n\n위치: {cwd}"
 "xefmctl.ask.end_session" = "{asker}이(가) 터미널 세션 {name}을(를) 종료하려고 합니다."
 "log.ssh_session.no_hosts" = "~/.ssh/config에 호스트 없음"
+"gamepad_setup.bottom" = "게임패드 오른쪽 네 버튼 중 **아래쪽** 버튼을 누르세요."
+"gamepad_setup.confirm" = "확인에 사용할 버튼을 누르세요: **A** 또는 **B**."
+"gamepad_setup.not_bottom" = "방금 누른 것은 {letter}입니다. 네 개 중 아래쪽 버튼을 누르세요."
+"gamepad_setup.not_a_or_b" = "방금 누른 것은 {letter}입니다. A 또는 B를 누르세요."
+"gamepad_setup.later_hint" = "**도구 > 고급 > 게임패드…**에서 언제든 다시 설정할 수 있습니다."
+"gamepad_setup.where_bottom" = "A는 아래"
+"gamepad_setup.where_right" = "A는 오른쪽"
+"log.gamepad_setup.done" = "게임패드: {where}, {confirm}로 확인"
+"log.gamepad_setup.later" = "게임패드 설정을 미뤘습니다 - 다음 실행 때 다시 묻습니다"
+"log.gamepad_setup.configured" = "이 답 대신 config.py의 {settings}이(가) 적용됩니다"
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "업그레이드"
@@ -1747,6 +1760,7 @@
 "similar.scan_this" = "이 창 검사"
 "control_panel.keyboard" = "키보드"
 "dlg.ssh_key.ok" = "확인"
+"gamepad_setup.later" = "나중에"
 
 [prompt]
 "dlg.agent_chat_close_request.message" = "{name}이(가) 작업 중입니다. 중지하고 세션을 닫을까요?"

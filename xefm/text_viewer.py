@@ -39,7 +39,7 @@ from xefm.choice_dialog import show_choice_dialog
 from xefm import key_sequence
 from xefm.config import (config_manager, find_action_for_event, format_key_for_display,
                          get_config, get_keys_for_action)
-from xefm.dialog_geometry import animate_viewer_open, close_viewer
+from xefm.dialog_geometry import panel_size, animate_viewer_open, close_viewer
 from xefm import screen_edge
 from xefm.hint_bar import (click_hint, draw_hints, draw_touch_bar, key, status_elsewhere,
                            touch_bar_height)
@@ -1929,7 +1929,7 @@ def show_text_viewer(panel: Any, path, z: int = 80, state_manager=None,
     viewer = TextViewer(path, syntax=_syntax_palette(panel),
                         state_manager=state_manager, on_edit=on_edit,
                         document=document)
-    sw, sh = panel.backend.size_units
+    sw, sh = panel_size(panel)
     viewer._panel = panel
     viewer._child_z = z + 10  # help overlay stacks above the viewer's own layer
     panel.push_layer(viewer, z=z, hints=viewer_layer_hints(sw, sh),

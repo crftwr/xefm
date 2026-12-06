@@ -171,6 +171,7 @@
 "custom" = "Kustom"
 "tools.ssh_session" = "Sesi SSH…"
 "tools.advanced.ssh_key" = "Kunci publik SSH…"
+"tools.advanced.gamepad" = "Gamepad…"
 
 [title]
 "command_palette" = "Palet perintah"
@@ -312,6 +313,7 @@
 "xefmctl.ask.end_session" = "Akhiri sesi?"
 "xefmctl.confirm" = "Konfirmasi"
 "dlg.ssh_session" = "Sesi SSH"
+"dlg.gamepad_setup.title" = "Gamepad"
 
 [action]
 "common.quit" = "Keluar dari XeFM, atau tutup penampil yang terbuka"
@@ -689,6 +691,7 @@
 "help.quit" = "Keluar dari XeFM"
 "filer.ssh_session" = "Buka sesi SSH ke host di ~/.ssh/config"
 "filer.show_ssh_key" = "Tampilkan kunci publik SSH Anda (dibuat dulu jika belum ada) dan salin ke papan klip"
+"common.setup_gamepad" = "Atur gamepad: letak A, dan apakah A atau B untuk mengonfirmasi"
 
 [label]
 "help.version" = "Versi {version}"
@@ -1682,6 +1685,16 @@
 "xefmctl.ask.session_shell_in" = "{asker} ingin memulai shell di sesi terminal baru.\n\ndi {cwd}"
 "xefmctl.ask.end_session" = "{asker} ingin mengakhiri sesi terminal {name}."
 "log.ssh_session.no_hosts" = "Tidak ada host di ~/.ssh/config"
+"gamepad_setup.bottom" = "Tekan tombol **bawah** dari empat tombol di sisi kanan gamepad."
+"gamepad_setup.confirm" = "Tekan tombol yang Anda pakai untuk mengonfirmasi: **A** atau **B**."
+"gamepad_setup.not_bottom" = "Itu tadi {letter}. Tekan yang paling bawah dari keempatnya."
+"gamepad_setup.not_a_or_b" = "Itu tadi {letter}. Tekan A atau B."
+"gamepad_setup.later_hint" = "**Alat > Lanjutan > Gamepad…** menanyakan lagi kapan saja."
+"gamepad_setup.where_bottom" = "A di bawah"
+"gamepad_setup.where_right" = "A di kanan"
+"log.gamepad_setup.done" = "Gamepad: {where}, {confirm} untuk konfirmasi"
+"log.gamepad_setup.later" = "Pengaturan gamepad ditunda - akan ditanyakan lagi saat peluncuran berikutnya"
+"log.gamepad_setup.configured" = "{settings} di config.py yang menentukan, bukan jawaban ini"
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "Perbarui"
@@ -1747,6 +1760,7 @@
 "similar.scan_this" = "Pindai panel ini"
 "control_panel.keyboard" = "Papan ketik"
 "dlg.ssh_key.ok" = "OK"
+"gamepad_setup.later" = "Nanti"
 
 [prompt]
 "dlg.agent_chat_close_request.message" = "{name} sedang bekerja. Hentikan dan tutup sesi?"

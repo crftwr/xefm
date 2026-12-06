@@ -110,9 +110,12 @@ def bindings(chosen: tuple = DEFAULT_MODIFIERS) -> dict:
 def _table() -> dict:
     """The gamepad's keys with L1 and R1 as the modifiers."""
     return {
-        'toggle_select_down': ['NORTH'],           # Y on most pads: mark and move on
-        'context_menu': ['WEST'],                  # X on most pads
-        'context_menu_dir': ['L1-WEST'],           # the same for the folder itself
+        # The face buttons by position, not letter (GAMEPAD_LAYOUT places
+        # the letters): the top one opens the menu, the left one marks.
+        'context_menu': ['NORTH'],
+        'context_menu_dir': ['L1-NORTH'],          # the same for the folder itself
+        'toggle_select_down': ['WEST'],            # mark and move on
+        'select_by_pattern': ['L1-WEST'],          # the same for every match
         # Confirm opens; with L1 it opens with the OS's own app, as
         # Ctrl-Enter does.
         'open_with_os': ['L1-CONFIRM'],

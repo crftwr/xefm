@@ -56,7 +56,7 @@ from xefm import surface_actions
 from xefm.actions import IMAGE_VIEWER as _CONTEXT
 from xefm.config import (find_action_for_event, format_key_for_display,
                         get_keys_for_action)
-from xefm.dialog_geometry import animate_viewer_open, close_viewer
+from xefm.dialog_geometry import panel_size, animate_viewer_open, close_viewer
 from xefm import i18n as _i18n
 from xefm.i18n import core as _tr
 from xefm.log_manager import getLogger
@@ -967,7 +967,7 @@ def show_image_viewer(panel: Any, path, siblings: Sequence | None = None,
     # first image asks the backend what it can read and how big this one is.
     viewer = ImageViewer(path, siblings=siblings, index=index, on_close=on_close,
                          on_navigate=on_navigate, panel=panel)
-    sw, sh = panel.backend.size_units
+    sw, sh = panel_size(panel)
     viewer._child_z = z + 10  # help overlay stacks above the viewer's own layer
     panel.push_layer(viewer, z=z, hints=viewer_layer_hints(sw, sh),
                      reflow=lambda sw, sh: Rect(0, 0, sw, sh))

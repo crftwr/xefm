@@ -171,6 +171,7 @@
 "custom" = "Personalizzate"
 "tools.ssh_session" = "Sessione SSH…"
 "tools.advanced.ssh_key" = "Chiave pubblica SSH…"
+"tools.advanced.gamepad" = "Gamepad…"
 
 [title]
 "command_palette" = "Tavolozza comandi"
@@ -312,6 +313,7 @@
 "xefmctl.ask.end_session" = "Terminare la sessione?"
 "xefmctl.confirm" = "Conferma"
 "dlg.ssh_session" = "Sessione SSH"
+"dlg.gamepad_setup.title" = "Gamepad"
 
 [action]
 "common.quit" = "Esci da XeFM, o chiudi il visualizzatore aperto"
@@ -689,6 +691,7 @@
 "help.quit" = "Esci da XeFM"
 "filer.ssh_session" = "Apri una sessione SSH verso un host di ~/.ssh/config"
 "filer.show_ssh_key" = "Mostra la tua chiave pubblica SSH (creandola prima se non c'è) e copiala negli appunti"
+"common.setup_gamepad" = "Configura il gamepad: dove si trova A e se conferma A o B"
 
 [label]
 "help.version" = "Versione {version}"
@@ -1682,6 +1685,16 @@
 "xefmctl.ask.session_shell_in" = "{asker} vuole avviare una shell in una nuova sessione di terminale.\n\nin {cwd}"
 "xefmctl.ask.end_session" = "{asker} vuole terminare la sessione di terminale {name}."
 "log.ssh_session.no_hosts" = "Nessun host in ~/.ssh/config"
+"gamepad_setup.bottom" = "Premi il tasto **in basso** dei quattro a destra del gamepad."
+"gamepad_setup.confirm" = "Premi il tasto con cui confermi: **A** o **B**."
+"gamepad_setup.not_bottom" = "Era {letter}. Premi quello in basso dei quattro."
+"gamepad_setup.not_a_or_b" = "Era {letter}. Premi A o B."
+"gamepad_setup.later_hint" = "**Strumenti > Avanzate > Gamepad…** lo richiede in qualsiasi momento."
+"gamepad_setup.where_bottom" = "A in basso"
+"gamepad_setup.where_right" = "A a destra"
+"log.gamepad_setup.done" = "Gamepad: {where}, {confirm} conferma"
+"log.gamepad_setup.later" = "Configurazione del gamepad rimandata: verrà richiesta al prossimo avvio"
+"log.gamepad_setup.configured" = "{settings} in config.py decide al posto di queste risposte"
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "Aggiorna"
@@ -1747,6 +1760,7 @@
 "similar.scan_this" = "Scansiona questo pannello"
 "control_panel.keyboard" = "Tastiera"
 "dlg.ssh_key.ok" = "OK"
+"gamepad_setup.later" = "Più tardi"
 
 [prompt]
 "dlg.agent_chat_close_request.message" = "{name} sta lavorando. Fermarlo e chiudere la sessione?"

@@ -171,6 +171,7 @@
 "custom" = "Benutzerdefiniert"
 "tools.ssh_session" = "SSH-Sitzung…"
 "tools.advanced.ssh_key" = "Öffentlicher SSH-Schlüssel…"
+"tools.advanced.gamepad" = "Gamepad…"
 
 [title]
 "command_palette" = "Befehlspalette"
@@ -312,6 +313,7 @@
 "xefmctl.ask.end_session" = "Sitzung beenden?"
 "xefmctl.confirm" = "Bestätigen"
 "dlg.ssh_session" = "SSH-Sitzung"
+"dlg.gamepad_setup.title" = "Gamepad"
 
 [action]
 "common.quit" = "XeFM beenden oder den geöffneten Betrachter schließen"
@@ -689,6 +691,7 @@
 "help.quit" = "XeFM beenden"
 "filer.ssh_session" = "Eine SSH-Sitzung zu einem Host aus ~/.ssh/config öffnen"
 "filer.show_ssh_key" = "Den öffentlichen SSH-Schlüssel anzeigen (zuvor erstellt, falls keiner existiert) und in die Zwischenablage kopieren"
+"common.setup_gamepad" = "Gamepad einrichten: wo A liegt und ob A oder B bestätigt"
 
 [label]
 "help.version" = "Version {version}"
@@ -1682,6 +1685,16 @@
 "xefmctl.ask.session_shell_in" = "{asker} möchte eine Shell in einer neuen Terminalsitzung starten.\n\nin {cwd}"
 "xefmctl.ask.end_session" = "{asker} möchte die Terminalsitzung {name} beenden."
 "log.ssh_session.no_hosts" = "Keine Hosts in ~/.ssh/config"
+"gamepad_setup.bottom" = "Drücke die **untere** der vier Tasten rechts am Gamepad."
+"gamepad_setup.confirm" = "Drücke die Taste, mit der du bestätigst: **A** oder **B**."
+"gamepad_setup.not_bottom" = "Das war {letter}. Drücke die untere der vier."
+"gamepad_setup.not_a_or_b" = "Das war {letter}. Drücke A oder B."
+"gamepad_setup.later_hint" = "**Werkzeuge > Erweitert > Gamepad…** fragt jederzeit erneut."
+"gamepad_setup.where_bottom" = "A unten"
+"gamepad_setup.where_right" = "A rechts"
+"log.gamepad_setup.done" = "Gamepad: {where}, {confirm} bestätigt"
+"log.gamepad_setup.later" = "Gamepad-Einrichtung verschoben - beim nächsten Start wird erneut gefragt"
+"log.gamepad_setup.configured" = "{settings} in config.py entscheidet statt dieser Antworten"
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "Aktualisieren"
@@ -1747,6 +1760,7 @@
 "similar.scan_this" = "Diesen Bereich durchsuchen"
 "control_panel.keyboard" = "Tastatur"
 "dlg.ssh_key.ok" = "OK"
+"gamepad_setup.later" = "Später"
 
 [prompt]
 "dlg.agent_chat_close_request.message" = "{name} arbeitet gerade. Anhalten und die Sitzung schließen?"

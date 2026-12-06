@@ -25,14 +25,14 @@ from __future__ import annotations
 from typing import Any, Callable, Sequence
 
 from puikit.backend import DEFAULT_STYLE, Style
-from puikit.event import Event, EventType
+from puikit.event import Event, EventType, aimed_at_focus
 from puikit.focus import FocusContainer
 from puikit.panel import Rect
 from puikit.widgets.base import Widget
 from puikit.widgets.list import ListView
 from puikit.widgets.markdown_view import MarkdownView
 
-from xefm.dialog_geometry import (HINT_ROWS, animate_open, draw_hint_row, draw_title_bar,
+from xefm.dialog_geometry import (panel_size, HINT_ROWS, animate_open, draw_hint_row, draw_title_bar,
                                   hint_content_bottom, title_content_top)
 from xefm.hint_bar import click_hint, key
 from xefm.i18n import core as _tr
@@ -156,7 +156,11 @@ class _ScrollModal(FocusContainer, Widget):
             return True
 
         if event.type in _MOUSE_EVENTS:
-            if event.x is not None and self._body_rect.contains(event.x, event.y):
+            if aimed_at_focus(event):
+                # A gamepad stick's scroll has no position: it is aimed at the
+                # focus, as a key is, and the body is what scrolls.
+                self.body.handle_event(event)
+            elif event.x is not None and self._body_rect.contains(event.x, event.y):
                 local = event.translated(-self._body_rect.x, -self._body_rect.y)
                 self.body.handle_event(local)
             elif event.type is EventType.MOUSE_CLICK and event.x is not None and not (
@@ -356,7 +360,7 @@ def _layer_of(panel: Any, widget: Any) -> Any:
 
 def _box_width(panel: Any) -> float:
     """The width a scroll-modal opens at: a comfortable fraction of the window."""
-    sw, _sh = panel.backend.size_units
+    sw, _sh = panel_size(panel)
     return max(48.0, min(sw * 0.7, 96.0))
 
 
@@ -367,7 +371,7 @@ def _push(panel: Any, dialog: _ScrollModal, *, rows: int, z: int,
     is ``height`` when the caller measured the whole box, else ``rows`` of body
     plus the chrome. ``over`` is the layer slot of a dialog this one is stacked
     on (see :func:`show_markdown`): the height is then kept inside it too."""
-    _sw, sh = panel.backend.size_units
+    _sw, sh = panel_size(panel)
     if w is None:
         w = _box_width(panel)
     if height is None:

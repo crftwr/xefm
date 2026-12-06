@@ -171,6 +171,7 @@
 "custom" = "Власні"
 "tools.ssh_session" = "Сеанс SSH…"
 "tools.advanced.ssh_key" = "Відкритий ключ SSH…"
+"tools.advanced.gamepad" = "Геймпад…"
 
 [title]
 "command_palette" = "Палітра команд"
@@ -312,6 +313,7 @@
 "xefmctl.ask.end_session" = "Завершити сеанс?"
 "xefmctl.confirm" = "Підтвердження"
 "dlg.ssh_session" = "Сеанс SSH"
+"dlg.gamepad_setup.title" = "Геймпад"
 
 [action]
 "common.quit" = "Вийти з XeFM або закрити відкритий переглядач"
@@ -689,6 +691,7 @@
 "help.quit" = "Вийти з XeFM"
 "filer.ssh_session" = "Відкрити сеанс SSH до хоста з ~/.ssh/config"
 "filer.show_ssh_key" = "Показати відкритий ключ SSH (створивши його, якщо його немає) і скопіювати в буфер обміну"
+"common.setup_gamepad" = "Налаштувати геймпад: де кнопка A і яка кнопка підтверджує — A чи B"
 
 [label]
 "help.version" = "Версія {version}"
@@ -1682,6 +1685,16 @@
 "xefmctl.ask.session_shell_in" = "{asker} хоче запустити оболонку в новому сеансі термінала.\n\nу {cwd}"
 "xefmctl.ask.end_session" = "{asker} хоче завершити сеанс термінала {name}."
 "log.ssh_session.no_hosts" = "У ~/.ssh/config немає хостів"
+"gamepad_setup.bottom" = "Натисніть **нижню** з чотирьох кнопок праворуч на геймпаді."
+"gamepad_setup.confirm" = "Натисніть кнопку, якою підтверджуєте: **A** або **B**."
+"gamepad_setup.not_bottom" = "Це була {letter}. Натисніть нижню з чотирьох."
+"gamepad_setup.not_a_or_b" = "Це була {letter}. Натисніть A або B."
+"gamepad_setup.later_hint" = "**Інструменти > Додатково > Геймпад…** запитає знову будь-коли."
+"gamepad_setup.where_bottom" = "A внизу"
+"gamepad_setup.where_right" = "A праворуч"
+"log.gamepad_setup.done" = "Геймпад: {where}, {confirm} підтверджує"
+"log.gamepad_setup.later" = "Налаштування геймпада відкладено - запитання повториться під час наступного запуску"
+"log.gamepad_setup.configured" = "Замість цих відповідей діє {settings} у config.py"
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "Оновити"
@@ -1747,6 +1760,7 @@
 "similar.scan_this" = "Сканувати цю панель"
 "control_panel.keyboard" = "Клавіатура"
 "dlg.ssh_key.ok" = "Гаразд"
+"gamepad_setup.later" = "Пізніше"
 
 [prompt]
 "dlg.agent_chat_close_request.message" = "{name} працює. Зупинити й закрити сеанс?"

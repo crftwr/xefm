@@ -46,7 +46,7 @@ import time
 from typing import Any, Callable, Sequence
 
 from puikit.backend import Style
-from puikit.event import Event, EventType
+from puikit.event import Event, EventType, aimed_at_focus
 from puikit.focus import FocusContainer, focus_on_click
 from puikit.panel import Rect
 from puikit.widgets.base import Widget
@@ -57,7 +57,7 @@ from xefm import search_match
 from xefm.actions import FILTER_LIST
 from xefm.config import (format_key_for_display, get_keys_for_action,
                          is_action_for_event)
-from xefm.dialog_geometry import (animate_open, draw_hint_row, draw_title_bar,
+from xefm.dialog_geometry import (panel_size, animate_open, draw_hint_row, draw_title_bar,
                                   hint_content_bottom, hint_style,
                                   pane_anchored_box)
 from xefm.hint_bar import click_hint, key, note
@@ -375,6 +375,11 @@ class HistoryInputDialog(FocusContainer, Widget):
         if event.type in (EventType.MOUSE_DOWN, EventType.MOUSE_UP,
                           EventType.MOUSE_CLICK, EventType.MOUSE_DRAG,
                           EventType.MOUSE_SCROLL):
+            if aimed_at_focus(event):
+                # A gamepad stick's scroll has no position: it is aimed at the
+                # focus, as a key is, and the list is what scrolls.
+                self.list.handle_event(event)
+                return True
             if event.x is not None and self._list_rect.contains(event.x, event.y):
                 local = event.translated(-self._list_rect.x, -self._list_rect.y)
                 self.list.handle_event(local)
@@ -421,7 +426,7 @@ def show_history_input(
         items, title=title, prompt=prompt, heading=heading, to_label=to_label,
         to_text=to_text, on_accept=on_accept, on_cancel=on_cancel,
         on_remove=on_remove, accept_label=accept_label)
-    sw, sh = panel.backend.size_units
+    sw, sh = panel_size(panel)
     w = max(36.0, min(sw * 0.6, 72.0))
     h = max(8.0, sh * 0.6)
     hints: dict[str, Any] = {"shadow": True, "w": w, "h": h}

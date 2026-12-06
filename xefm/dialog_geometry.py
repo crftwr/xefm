@@ -56,6 +56,20 @@ OPEN_MS_DIALOG = 180
 OPEN_MS_VIEWER = 140
 
 
+def panel_size(panel: Any) -> tuple[float, float]:
+    """The extent of ``panel``'s own window, in base units.
+
+    ``panel.backend.size_units`` answers for whichever window's event handler
+    is running: on XeFM Pocket's two screens, a dialog opened from the menu
+    bar on the bottom screen was sized for the bottom screen. PuiKit's
+    ``Panel.size_units`` answers for the Panel's window from anywhere; an
+    older PuiKit without it (or a stand-in panel in a test) falls back to the
+    backend's."""
+    if isinstance(getattr(type(panel), "size_units", None), property):
+        return panel.size_units
+    return panel.backend.size_units
+
+
 def animate_open(panel: Any, widget: Any, duration_ms: int = OPEN_MS_DIALOG) -> bool:
     """Play the standard XeFM modal entrance for ``widget`` on ``panel``.
 

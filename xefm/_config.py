@@ -1189,12 +1189,16 @@ class Config:
     # R1's, and the buttons they replace take the parts they left.
     GAMEPAD_MODIFIERS = ['L1', 'R1']
 
-    # Where a gamepad's lettered face buttons sit, for a pad that reports its
-    # buttons by letter. 'a-bottom': A at the bottom, B right, X left, Y top.
-    # 'a-right': A right, B bottom, X top, Y left. Either way the bottom
-    # button confirms and the right one cancels; this only tells XeFM which
-    # letter each of them is.
-    GAMEPAD_LAYOUT = 'a-bottom'
+    # Where a gamepad's lettered face buttons sit, as the pad reports them.
+    # 'a-bottom': A at the bottom, B right, X left, Y top. 'a-right': A
+    # right, B bottom, X top, Y left. None: as the gamepad setup found out -
+    # XeFM asks you to press the buttons the first time a gamepad is used,
+    # and Tools > Advanced > Gamepad... asks again.
+    GAMEPAD_LAYOUT = None
+
+    # Which button confirms - 'A' or 'B' - the other one cancelling. None: as
+    # the gamepad setup was answered (A until then).
+    GAMEPAD_CONFIRM = None
 
     # Ctrl+C and Ctrl+V in the desktop app's terminal on Windows.
     # True: as in Windows Terminal, Ctrl+C copies the selected text (with

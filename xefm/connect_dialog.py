@@ -47,7 +47,7 @@ from puikit.widgets.text_edit import TextEdit
 from xefm import netmount, server_list
 from puikit.text import elide
 
-from xefm.dialog_geometry import (HINT_ROWS, OPEN_MS_DIALOG, animate_open,
+from xefm.dialog_geometry import (panel_size, HINT_ROWS, OPEN_MS_DIALOG, animate_open,
                                   draw_hint_row, draw_title_bar,
                                   hint_content_bottom, pane_anchored_box)
 from xefm.hint_bar import click_hint, key
@@ -338,7 +338,7 @@ def show_connect_form(panel: Any, request: ConnectRequest, *, error: str = "",
     dialog = ConnectFormDialog(request, error=error,
                                with_drive_letter=with_letter,
                                on_accept=on_accept, on_cancel=on_cancel)
-    sw, sh = panel.backend.size_units
+    sw, sh = panel_size(panel)
     w = max(40.0, min(sw * 0.7, 66.0))
     # One row per field, plus the chrome around them: the top pad and title
     # band (3 rows on a character grid), the error line under the last field,
@@ -461,7 +461,7 @@ def run_connecting(panel: Any, message: str, work: Callable[[threading.Event], A
             results.put((None, exc))
 
     dialog = _BusyDialog(title or _tr.title("connect.title"), message, on_cancel=cancel.set)
-    sw, sh = panel.backend.size_units
+    sw, sh = panel_size(panel)
     w = max(36.0, min(sw * 0.6, 60.0))
     dialog._panel = panel
     # Pad + title band + the message row + the hint band. The message row has

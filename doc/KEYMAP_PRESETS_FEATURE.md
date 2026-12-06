@@ -461,19 +461,20 @@ released on its own, it is a button of its own.
 
 | Button | Does |
 |---|---|
-| SOUTH (A on most pads) | `CONFIRM` - does what Enter does: opens, confirms a dialog |
-| EAST (B on most pads) | `CANCEL` - `go_parent` in the file list (an open quick view closes first); elsewhere what Escape does: cancels, closes a dialog |
+| Confirm button (SOUTH unless set up otherwise) | `CONFIRM` - does what Enter does: opens, confirms a dialog |
+| Cancel button (EAST unless set up otherwise) | `CANCEL` - `go_parent` in the file list (an open quick view closes first); elsewhere what Escape does: cancels, closes a dialog |
 | D-pad | The arrow keys |
 | L1 + D-pad up / down | Page Up / Page Down |
-| NORTH | `toggle_select_down` |
-| WEST | `context_menu` |
-| L1 + WEST | `context_menu_dir` - the menu for the folder itself |
+| NORTH | `context_menu` |
+| L1 + NORTH | `context_menu_dir` - the menu for the folder itself |
+| WEST | `toggle_select_down` |
+| L1 + WEST | `select_by_pattern` |
 | L1 + CONFIRM | `open_with_os` - open with the OS's own app |
 | START | `command_palette` |
 | SELECT | `menu` - also from inside a terminal |
 | L1 alone (pressed and released) / R1 alone | `prev_screen` / `next_screen` - the window's tabs, also from inside a terminal |
 | L1 + D-pad left / right | `go_back` / `go_forward` |
-| Right stick | Scrolls the active pane, a viewer or the log smoothly - as fast as it is tilted |
+| Right stick | Scrolls the active pane, a viewer, a dialog's list or text, or the log smoothly - as fast as it is tilted |
 
 In `KEY_BINDINGS` they are written like keyboard keys: `'NORTH'`,
 `'L1-DPAD_LEFT'`. `CONFIRM` and `CANCEL` are keys of their own, so binding
@@ -493,15 +494,19 @@ and the second R1's, and the buttons they replace take the parts they left.
 With `['L2', 'R2']`, L2 + D-pad left is `go_back`, L2 tapped is
 `prev_screen`, and L1 / R1 are free for `KEY_BINDINGS`.
 
-The bindings go by position, so the bottom button confirms and the right one
-cancels whatever letters they carry. A pad that reports its buttons by letter
-with A on the right needs telling, or its A would arrive as the bottom button:
+The bindings go by position, but which letter sits where - and whether A or
+B confirms - differs between pads, and a handheld can swap them in its own
+settings. So the first time a gamepad button is pressed, XeFM asks you to
+press the bottom one of the four face buttons, then the button you confirm
+with, A or B; the other of the two cancels. **Tools > Advanced > Gamepad…**
+asks again. To decide it in `config.py` instead:
 
 ```python
 GAMEPAD_LAYOUT = 'a-right'   # A right, B bottom, X top, Y left
+GAMEPAD_CONFIRM = 'B'        # B confirms, A cancels
 ```
 
-The default, `'a-bottom'`, is A at the bottom, B right, X left and Y top.
+`'a-bottom'` is A at the bottom, B right, X left and Y top.
 L2 and R2 work as buttons and as modifiers on pads whose triggers report only
 how far they are pulled: past halfway they are pressed.
 

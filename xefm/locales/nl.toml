@@ -171,6 +171,7 @@
 "custom" = "Aangepast"
 "tools.ssh_session" = "SSH-sessie…"
 "tools.advanced.ssh_key" = "Openbare SSH-sleutel…"
+"tools.advanced.gamepad" = "Gamepad…"
 
 [title]
 "command_palette" = "Opdrachtpalet"
@@ -312,6 +313,7 @@
 "xefmctl.ask.end_session" = "Sessie beëindigen?"
 "xefmctl.confirm" = "Bevestigen"
 "dlg.ssh_session" = "SSH-sessie"
+"dlg.gamepad_setup.title" = "Gamepad"
 
 [action]
 "common.quit" = "XeFM afsluiten, of de geopende viewer sluiten"
@@ -689,6 +691,7 @@
 "help.quit" = "XeFM afsluiten"
 "filer.ssh_session" = "Een SSH-sessie openen naar een host uit ~/.ssh/config"
 "filer.show_ssh_key" = "Je openbare SSH-sleutel tonen (eerst gemaakt als er geen is) en naar het klembord kopiëren"
+"common.setup_gamepad" = "Gamepad instellen: waar A zit en of A of B bevestigt"
 
 [label]
 "help.version" = "Versie {version}"
@@ -1682,6 +1685,16 @@
 "xefmctl.ask.session_shell_in" = "{asker} wil een shell starten in een nieuwe terminalsessie.\n\nin {cwd}"
 "xefmctl.ask.end_session" = "{asker} wil de terminalsessie {name} beëindigen."
 "log.ssh_session.no_hosts" = "Geen hosts in ~/.ssh/config"
+"gamepad_setup.bottom" = "Druk op de **onderste** van de vier knoppen rechts op de gamepad."
+"gamepad_setup.confirm" = "Druk op de knop waarmee je bevestigt: **A** of **B**."
+"gamepad_setup.not_bottom" = "Dat was {letter}. Druk op de onderste van de vier."
+"gamepad_setup.not_a_or_b" = "Dat was {letter}. Druk op A of B."
+"gamepad_setup.later_hint" = "**Extra > Geavanceerd > Gamepad…** vraagt het op elk moment opnieuw."
+"gamepad_setup.where_bottom" = "A onder"
+"gamepad_setup.where_right" = "A rechts"
+"log.gamepad_setup.done" = "Gamepad: {where}, {confirm} bevestigt"
+"log.gamepad_setup.later" = "Gamepad instellen uitgesteld - bij de volgende start wordt het opnieuw gevraagd"
+"log.gamepad_setup.configured" = "{settings} in config.py beslist in plaats van deze antwoorden"
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "Bijwerken"
@@ -1747,6 +1760,7 @@
 "similar.scan_this" = "Dit paneel scannen"
 "control_panel.keyboard" = "Toetsenbord"
 "dlg.ssh_key.ok" = "OK"
+"gamepad_setup.later" = "Later"
 
 [prompt]
 "dlg.agent_chat_close_request.message" = "{name} is bezig. Stoppen en de sessie sluiten?"
