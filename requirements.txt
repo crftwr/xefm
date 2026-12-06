@@ -25,7 +25,14 @@
 # PuiKit is XeFM's UI/rendering framework (the TUI/GUI backend layer), published
 # on PyPI as of 1.0. For co-development against a local checkout, ``make venv``
 # additionally installs it editable from ../puikit, which overrides this pin.
-# 1.46.0 is the floor for XeFM Pocket's one-screen layout (puikit#291): the menu
+# 1.49.0 is the floor for what a second screen and a Nintendo-style pad need
+# (puikit#298): Panel.size_units, so a dialog opened from the control panel's
+# menu bar on the other screen is sized for the screen it is drawn on;
+# set_gamepad(confirm=), so B can confirm; and hints["gamepad_button"], which
+# the gamepad setup reads the pad's layout from. Soft: on 1.46.0 dialogs size
+# as before, the bottom button always confirms, and the setup reads a press back
+# through the layout in force.
+# 1.46.0 was the floor before for XeFM Pocket's one-screen layout (puikit#291): the menu
 # bar stays at the top of the window, half again a control's height with an icon
 # on each menu (MenuBar.height, MenuItem.icon), and a terminal's screen draws the
 # file manager's bars over it see-through as the file manager does (the layer hint
@@ -422,7 +429,7 @@
 # itself from under a covering confirm box -- issue #333), and
 # ``MenuBar.open_menu`` / ``open_menu_mnemonic`` (keyboard menu activation --
 # issue #304).
-puikit>=1.46.0
+puikit>=1.49.0
 pygments
 boto3
 watchdog
