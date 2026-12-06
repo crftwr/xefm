@@ -6,13 +6,16 @@
 # release and bundle are signed with the key keystore.properties names
 # (build.gradle.kts, README.md); without one they come out unsigned.
 # Stages into android_app/build/ what the Gradle build reads, then runs it:
-#   build/stage/jniLibs/  libghostty-vt and the OpenSSH programs (stage_native.sh)
+#   build/stage/jniLibs/  libghostty-vt, the OpenSSH programs, micro and
+#                    libarchive (stage_native.sh; its licenses go to
+#                    build/stage/libarchive-licenses/ for the notices)
 #   build/stage/python/   xefm (this tree) and puikit (PUIKIT_SRC, default: the
 #                    puikit the active Python imports - the editable
 #                    ../puikit checkout of `make install-puikit`), plus
 #                    PuiKit's demo_catalog when its examples/ are there,
 #                    and xefm/THIRD_PARTY_NOTICES.txt (the About box's link)
-# Needs install_toolchain.sh, build_libghostty.sh and build_openssh.sh first.
+# Needs install_toolchain.sh, build_libghostty.sh and build_openssh.sh first;
+# libarchive is downloaded (a pinned xefm-bin-deps release asset).
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -73,6 +76,11 @@ NOTICES_EXTRAS=(
     --extra "micro 2.0.15, the text editor (MIT License)=$ANDROID_DEV_ROOT/micro/src/micro-2.0.15/LICENSE"
     --extra "micro's Go libraries, linked into it (their licenses)=$ANDROID_DEV_ROOT/micro/src/micro-2.0.15/LICENSE-THIRD-PARTY"
     --extra "Go runtime and standard library, linked into micro (BSD 3-Clause License)=$ANDROID_DEV_ROOT/go/LICENSE"
+    --extra "libarchive, for .7z .rar .iso .cab .cpio .rpm (BSD 2-Clause License)=$BUILD/stage/libarchive-licenses/libarchive-COPYING.txt"
+    --extra "zlib, linked into libarchive (zlib License)=$BUILD/stage/libarchive-licenses/zlib-LICENSE.txt"
+    --extra "libbzip2, linked into libarchive (bzip2 License)=$BUILD/stage/libarchive-licenses/bzip2-LICENSE.txt"
+    --extra "liblzma (XZ Utils), linked into libarchive (0BSD)=$BUILD/stage/libarchive-licenses/xz-COPYING.0BSD.txt"
+    --extra "Zstandard, linked into libarchive (BSD 3-Clause License, of its BSD/GPLv2 dual license)=$BUILD/stage/libarchive-licenses/zstd-LICENSE.txt"
     --extra "Material Icons, the control panel's icons (Apache License 2.0)=$ROOT/xefm/assets/control_panel/LICENSE.txt"
     --extra "Noto Sans and Noto Sans Mono, PuiKit's fonts (SIL Open Font License 1.1)=$PUIKIT_SRC/fonts/OFL.txt"
     --extra "Noto Sans CJK, PuiKit's fonts (SIL Open Font License 1.1)=$PUIKIT_SRC/fonts/OFL-CJK.txt"

@@ -117,7 +117,8 @@ file to the Android app you choose. **Edit** opens it in micro, the text editor
 that comes with XeFM Pocket, in a terminal session: `Ctrl-S` saves and `Ctrl-Q`
 closes it, and a tap moves the cursor. To use an editor app instead, open the
 file with the system's default. A long copy goes on with XeFM in the
-background, and a notification says when it is done.
+background, and a notification says when it is done. Archives work as on the
+desktop, `.7z`, `.rar` and `.iso` included ([Archives](ARCHIVE_FEATURE.md)).
 
 ## SSH and SFTP
 

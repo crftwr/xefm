@@ -202,6 +202,12 @@ def _install_programs(home):
         os.symlink(target, link)  # the APK's path changes on every update
     os.environ["PATH"] = bindir + os.pathsep + os.environ.get("PATH", "/system/bin")
     logger.info("programs from %s on PATH via %s", libdir, bindir)
+    # libarchive (.7z .rar .iso .cab .cpio .rpm): libarchive-c loads whatever
+    # LIBARCHIVE names, read once at its import (xefm/archive_libarchive.py),
+    # so this has to happen before XeFM starts.
+    archive = os.path.join(libdir, "libarchive.so")
+    if os.path.exists(archive) and not os.environ.get("LIBARCHIVE"):
+        os.environ["LIBARCHIVE"] = archive
     _ssh_defaults(home or os.environ.get("HOME", "."))
 
 

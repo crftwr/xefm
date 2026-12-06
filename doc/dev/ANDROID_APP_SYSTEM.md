@@ -457,8 +457,8 @@ instead of starting a second one.
 ## 5. XeFM on Android: what it will meet
 
 - **Dependencies.** pygments and boto3 are pure Python; pillow comes from
-  Chaquopy's wheels. `libarchive-c` needs libarchive (no wheel; already
-  optional, so those archive formats are disabled). `watchdog` uses inotify,
+  Chaquopy's wheels. `libarchive-c` needs libarchive, which has no wheel:
+  the app ships one (below). `watchdog` uses inotify,
   which should work for app-private storage and partly on shared storage
   (FUSE). `pymigemo`, `doc-files`, `similar-files`: to check.
 - **`sys.platform == "android"`** on CPython 3.13+ (PEP 738), not `"linux"`.
@@ -484,6 +484,25 @@ instead of starting a second one.
   `ServerAliveInterval 30` notices a dead link after sleep or a network
   change. The patch makes the master's socket a rename instead of a hard
   link, which SELinux refuses in an app's storage.
+- **libarchive.** `.7z`, `.rar`, `.iso`, `.cab`, `.cpio` and `.rpm` go
+  through libarchive (`doc/dev/ARCHIVE_SYSTEM.md`), and Android has none to
+  find. The library is a release asset of
+  [crftwr/xefm-bin-deps](https://github.com/crftwr/xefm-bin-deps)
+  (`android/build-libarchive.sh` there), like the Windows `archive.dll`:
+  one `libarchive.so` per ABI with zlib, bzip2, liblzma and libzstd linked in
+  statically, so a CVE in one of them is answered by a release there, not
+  here. It is built with the NDK for API 29 with bionic's iconv, without a
+  crypto or XML library, and with 16 KB-aligned segments. `stage_native.sh`
+  downloads it pinned by tag and SHA-256 per ABI (cached in
+  `$ANDROID_DEV_ROOT/libarchive/`), puts it in `jniLibs` and its licenses in
+  `build/stage/libarchive-licenses/` for the notices; a missing or
+  mismatched download fails the build, since XeFM would otherwise just not
+  offer the formats. The launcher sets `LIBARCHIVE` to the copy in
+  `nativeLibraryDir` before XeFM starts - `libarchive-c` reads it once, at
+  import. bionic's libc is the process's own and Python runs in `C.UTF-8`,
+  so the Windows build's C-runtime trap (non-ASCII names dropped from
+  `.iso`) cannot happen: non-ASCII names round-trip through 7z, iso and
+  cpio on the emulator.
 - **A text editor.** Android ships none, terminal or otherwise, and the
   default app for a text file is often a read-only viewer or nothing.
   `android_app/build_micro.sh` builds micro 2.0.15 (MIT; Go dependencies MIT,
