@@ -1054,6 +1054,11 @@ vec4 xm_put(float t) { return vec4(xm_hi(t), t - xm_hi(t), 1.0, 1.0); }
 vec4 xm_rock_fs(vec4 pos) {
     vec3 ro, ww, uu, vv;
     xm_ccam(ro, ww, uu, vv);
+    // The depth written here, not the vertex stage's: on the Fire tablet's Mali
+    // the clip z of this (very large) program came out wrong and the far
+    // side of the rock won the depth test; the cube-and-torus test's small
+    // program was right with the same formula.
+    gl_FragDepth = xm_cdepth(dot(cv0.xyz - ro, ww));
     return xm_put(length(cv0.xyz - ro));
 }
 vec4 xm_cry_fs(vec4 pos) {
@@ -1421,6 +1426,7 @@ vec4 mo_cry_vs(int vid, int iid) {
 #endif
 #ifdef PUIKIT_MESH
 vec4 mo_rock_fs(vec4 pos) {
+    { vec3 r0, w0, u0, v0; xm_ccam(r0, w0, u0, v0); gl_FragDepth = xm_cdepth(dot(mv0.xyz - r0, w0)); }
     vec4 m = texture(puikit_s1_xmrock, xm_ruv(mv0.xyz));
     vec3 N = normalize(m.xyz);
     vec3 alb = vec3(0.10, 0.10, 0.095);
@@ -1432,6 +1438,7 @@ vec4 mo_cry_fs(vec4 pos) {
     vec3 ro, ww, uu, vv;
     xm_ccam(ro, ww, uu, vv);
     if (dot(N, mv0.xyz - ro) > 0.0) N = -N;
+    gl_FragDepth = xm_cdepth(dot(mv0.xyz - ro, ww));
     vec3 tint = ink.rgb;
     float l = 0.2 + 0.8 * max(dot(N, mo_key()), 0.0);
     return vec4(tint * 0.35 * l + vec3(0.02, 0.025, 0.03), 1.0);
