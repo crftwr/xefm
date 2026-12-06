@@ -276,6 +276,7 @@ carries the same message. What to do about it:
   ```
 
   The variable is read when XeFM starts, so open a new terminal afterwards.
+- **Android** — XeFM Pocket ships libarchive; nothing to install.
 
 To use a specific library rather than the system one, set `LIBARCHIVE` to its
 full path before starting XeFM:

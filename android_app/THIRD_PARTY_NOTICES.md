@@ -30,12 +30,14 @@ the runtime are in `tools/licenses/android/`.
 | micro (the text editor) | 2.0.15 (`build_micro.sh`) | MIT | the source's `LICENSE` |
 | micro's Go dependencies, linked into it | as pinned by micro's `go.sum` | MIT, Apache-2.0 (tcell, encoding, yaml.v2), BSD-3-Clause (golang.org/x/*), MPL-2.0 (gopher-luar) | each module's `LICENSE` |
 | Go runtime and standard library, linked into micro | 1.27.4 | BSD-3-Clause | the Go distribution's `LICENSE` |
+| libarchive | 3.8.9 (an xefm-bin-deps release asset, `stage_native.sh`) | BSD-2-Clause | the asset's `licenses/` |
+| zlib, libbzip2, liblzma, Zstandard, linked into libarchive | as pinned by xefm-bin-deps' `sources.json` | zlib, bzip2 License, 0BSD, BSD-3-Clause (zstd is BSD/GPLv2 dual-licensed; it is used under BSD) | the asset's `licenses/` |
 | Material Icons (round), the control panel's icons | as fetched by `tools/fetch_control_panel_icons.py` | Apache-2.0 | `xefm/assets/control_panel/LICENSE.txt` |
 | Noto Sans / Noto Sans Mono / Noto Sans CJK | as in PuiKit's `fonts/` | SIL OFL 1.1 | PuiKit's font licenses |
 | pygments | 2.x | BSD-2-Clause | its distribution |
 | watchdog | 7.1.1 | Apache-2.0 | its distribution |
 | Pillow | Chaquopy's wheel | MIT-CMU (HPND) | its distribution |
-| libarchive-c | 5.x | CC0-1.0 | its distribution (libarchive itself is not bundled) |
+| libarchive-c | 5.x | CC0-1.0 | its distribution |
 | pymigemo | 0.0.1 | BSD | its distribution |
 | doc-files | ≥ 0.2.0 | MIT | its distribution |
 | similar-files | ≥ 0.6.0 | MIT | its distribution |
@@ -43,6 +45,8 @@ the runtime are in `tools/licenses/android/`.
 Notes:
 
 - OpenSSH is built without OpenSSL and without zlib, so neither is bundled.
+- libarchive is built without a crypto or XML library; its compression
+  libraries are its own static copies, separate from Python's.
 - micro's dependencies, listed with `go list -deps` for GOOS=android: blang/semver,
   creack/pty, dustin/go-humanize, go-errors/errors, kballard/go-shellquote,
   lucasb-eyer/go-colorful, mattn/go-isatty, mattn/go-runewidth,

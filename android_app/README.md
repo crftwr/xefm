@@ -60,7 +60,7 @@ checkout of `make install-puikit`).
 | `run_emulator.sh` | Boots the AVD in the background (log: `$ANDROID_DEV_ROOT/emulator.log`) and waits for boot to complete |
 | `screenshot.sh <name> [dir]` | Captures both displays; `adb screencap` cannot reach the secondary one |
 | `build_libghostty.sh [abi ...]` | Builds libghostty-vt (the terminal's VT core) for Android with Zig and the NDK, both installed under `$ANDROID_DEV_ROOT`; output `ghostty/jniLibs/<abi>/libghostty-vt.so` for `stage_native.sh` |
-| `stage_native.sh <jniLibs dir> [abi ...]` | Copies the built libghostty-vt, OpenSSH programs and micro into `<jniLibs dir>/<abi>/` (`build.sh` passes `build/stage/jniLibs`) |
+| `stage_native.sh <jniLibs dir> [abi ...]` | Copies the built libghostty-vt, OpenSSH programs and micro into `<jniLibs dir>/<abi>/` (`build.sh` passes `build/stage/jniLibs`), and downloads libarchive there - a pinned [xefm-bin-deps](https://github.com/crftwr/xefm-bin-deps) release asset, cached in `$ANDROID_DEV_ROOT/libarchive/` |
 | `build.sh [debug\|release\|bundle]` | Stages the native parts and the Python packages into `build/stage/`, then runs Gradle; an APK lands in `build/outputs/apk/<variant>/`, `bundle`'s AAB (for Google Play) in `build/outputs/bundle/release/` |
 | `run_app.sh [mode] [wait_s]` | Installs the debug APK on the running emulator or device, starts it (`mode` defaults to `xefm`; extra `am start` options in `AM_EXTRA`) and prints its log |
 | `build_openssh.sh [abi ...]` | Builds OpenSSH 10.6p2 for Android (arm64-v8a, x86_64) (no OpenSSL, `openssh-android.patch` for bionic): `ssh`, `ssh-keygen`, `sftp` for the app, and a test server; output `openssh/bin/` |

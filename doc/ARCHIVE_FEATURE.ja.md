@@ -162,6 +162,7 @@ Using libarchive 3.7.4 zlib/1.2.12 liblzma/5.4.3 bz2lib/1.0.8 — /usr/lib/libar
   ```
 
   この変数は XeFM の起動時に読み込まれるので、設定後は新しいターミナルを開いてください。
+- **Android** — XeFM Pocket は libarchive を同梱しています。インストールするものはありません。
 
 システムのライブラリではなく特定のライブラリを使うには、XeFM を起動する前に `LIBARCHIVE` にその完全なパスを設定します。
 
