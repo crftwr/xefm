@@ -1,6 +1,6 @@
 # XeFM Makefile
 
-.PHONY: api-snapshot api-compat release-review check-docs check-locales fix-docs skill-zip skill-references release-skill qa help banner run run-gui run-web run-linux run-linux-musl run-linux-shell linux-musl-image test test-quick test-linux test-linux-musl test-vm run-vm shell-vm release-test clean clean-python install uninstall dev-install lint format demo build publish-testpypi tag release-github release-whl release-macos-dmg release-windows-zip release-status icons icons-check android-app android-install clean-android macos-app clean-macos macos-refresh-icon macos-dmg install-macos-dmg uninstall-macos-dmg windows-toolchain windows-app clean-windows clean-windows-cache windows-zip install-windows-zip uninstall-windows-zip windows-msix windows-msixbundle install-windows-msix uninstall-windows-msix install-config keymap-reset venv clean-venv check-venv install-puikit
+.PHONY: api-snapshot api-compat release-review check-docs check-locales fix-docs skill-zip skill-references release-skill qa help banner run run-gui run-web run-linux run-linux-musl run-linux-shell linux-musl-image test test-quick test-linux test-linux-musl test-vm run-vm shell-vm release-test clean clean-python install uninstall dev-install lint format demo build publish-testpypi tag release-github release-whl release-macos-dmg release-windows-zip release-status icons icons-check android-app android-install android-demo-files clean-android macos-app clean-macos macos-refresh-icon macos-dmg install-macos-dmg uninstall-macos-dmg windows-toolchain windows-app clean-windows clean-windows-cache windows-zip install-windows-zip uninstall-windows-zip windows-msix windows-msixbundle install-windows-msix uninstall-windows-msix install-config keymap-reset venv clean-venv check-venv install-puikit
 
 # Python interpreter selection
 # All Python is run through the project virtual environment (.venv). There is no
@@ -138,6 +138,7 @@ help:
 	@echo "macOS App Bundle:"
 	@echo "  android-app         - Build the XeFM Pocket APK (android_app/README.md)"
 	@echo "  android-install     - Install that APK on a device (ANDROID_SERIAL=... with several)"
+	@echo "  android-demo-files  - Copy test/demo files to a device's Documents/XeFM-Demo"
 	@echo "  clean-android       - Remove android_app/build/ and Gradle's caches there"
 	@echo "  macos-app           - Build native macOS application bundle"
 	@echo "  clean-macos         - Remove macos_app/build/ (the .app AND the DMG)"
@@ -858,6 +859,12 @@ android-app:
 #   ANDROID_SERIAL=<serial from adb devices> make android-install
 android-install:
 	@bash android_app/install_app.sh
+
+# Test/demo files (text, images, audio, video, archives, trees to compare) to
+# the SD card's Documents/, or the internal one without a card:
+#   ANDROID_SERIAL=<serial> make android-demo-files [DEST=<dir>] [REBUILD=1]
+android-demo-files:
+	@REBUILD=$(REBUILD) bash android_app/push_demo_files.sh $(DEST)
 
 clean-android:
 	@rm -rf android_app/build/ android_app/.gradle/ android_app/.kotlin/
