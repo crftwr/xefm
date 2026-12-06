@@ -25,6 +25,9 @@ class ScaleCalibration {
         const val TAIL = 0.3
         const val EASE = 0.5
         const val GIVE_UP = 40
+        const val SETTLE = 5.0
+        const val SETTLE_MOVE = 0.15
+        const val SETTLE_ROUNDS = 3
 
         fun fit(samples: List<Pair<Double, Double>>): Pair<Double, Double> {
             val xs = samples.map { it.first * it.first }; val ys = samples.map { it.second }
@@ -51,10 +54,14 @@ class ScaleCalibration {
     private var ease: Triple<Double, Double, Double>? = null
     private var doneAt: Double? = null
     private var doneOpacity = 1.0
+    // The checks after a decision (_render_scale's SETTLE).
+    private var settleAt: Double? = null
+    private var settleLeft = 0
+    private var settling = false
 
     val pending get() = key == null
 
-    fun reset() { key = null; measuring = false; ease = null; doneAt = null }
+    fun reset() { key = null; measuring = false; ease = null; doneAt = null; settleAt = null }
 
     /** This scene's share of the GPU (PuiKit's set_scene_budget); a new one
      *  measures the scene again (no scene's key: the next begin fades in). */
@@ -67,7 +74,18 @@ class ScaleCalibration {
     }
 
     fun begin(k: Any, fade: Boolean, now: Double, adaptive: Boolean = true) {
-        if (k == key) return
+        if (k == key) {
+            val at = settleAt
+            if (at != null && now >= at && !measuring) {
+                // The check: the fraction in use timed again, shown as it is.
+                settleAt = null; ease = null
+                fadeIn = false; settling = true
+                measuring = true; frames = 0; samples.clear()
+                cur = factor
+            }
+            return
+        }
+        settleAt = null; settling = false
         if (!adaptive) {   // Shader.adaptive_scale off: not measured, whole, shown at once
             key = k; fadeIn = false; measuring = false; ease = null; doneAt = null
             factor = 1.0; cur = 1.0; model = null
@@ -77,6 +95,7 @@ class ScaleCalibration {
         key = k; fadeIn = fade
         measuring = true; frames = 0; samples.clear(); ease = null; doneAt = null
         cur = if (fade) MIN else start
+        settleLeft = SETTLE_ROUNDS
     }
 
     fun fraction(now: Double): Double {
@@ -96,10 +115,23 @@ class ScaleCalibration {
         frames += 1
         allowed = budget * 1000.0 / max(1.0, rate)
         if (ms == null || frames <= WARM) {
-            if (samples.isEmpty() && frames >= GIVE_UP) return decide(cur, now)
+            if (samples.isEmpty() && frames >= GIVE_UP) { settleLeft = 0; return decide(cur, now) }
             return false
         }
         samples += fraction to ms
+        if (settling) {
+            if (samples.size < RESIZE) return false
+            // The median frame, scaled as if all of it were the pixels' part:
+            // short of the mark going up when some is fixed, so it errs low.
+            val med = samples.map { it.second }.sorted()[samples.size / 2]
+            val f = (factor * sqrt(allowed / max(med, 0.1)))
+                .coerceIn(factor - SETTLE_MOVE, factor + SETTLE_MOVE).coerceIn(MIN, 1.0)
+            android.util.Log.d("Background", "settle at %.2f: %s ms, median %.1f -> %.2f"
+                .format(factor, samples.joinToString(",") { "%.1f".format(it.second) }, med, f))
+            model = 0.0 to med / max(factor * factor, 1e-6)
+            if (abs(f - factor) < STEP / 2) settleLeft = 0
+            return decide(f, now)
+        }
         val (a, b) = fit(samples).also { model = it }
         if (!fadeIn) return if (samples.size >= RESIZE) decide(solve(a, b, allowed), now) else false
         val nxt = min(1.0, cur + STEP)
@@ -124,6 +156,8 @@ class ScaleCalibration {
         val start = cur
         measuring = false; factor = f; doneAt = now
         if (abs(start - f) > 1e-3) ease = Triple(start, f, now)
+        settling = false
+        if (settleLeft > 0) { settleLeft -= 1; settleAt = now + SETTLE }
         return true
     }
 
@@ -141,5 +175,5 @@ class ScaleCalibration {
     }
 
     /** Measuring or easing: the frames must keep coming. */
-    fun busy(now: Double) = measuring || ease != null || (fadeIn && doneAt != null && now - doneAt!! < TAIL)
+    fun busy(now: Double) = (measuring && !settling) || ease != null || (fadeIn && doneAt != null && now - doneAt!! < TAIL)
 }
