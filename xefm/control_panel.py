@@ -90,7 +90,14 @@ _CAP_SCALE = dict.fromkeys("←↑→↓", 1.6)
 #: Caps drawn as an icon (xefm/assets/control_panel) where pictures are
 #: drawn: the face has no "⌫", and the fallback font's glyph was not where
 #: its measured width put it - off the key's centre.
-_CAP_ICONS = {"⌫": "backspace"}
+#: The arrow keys are triangles there (Material's arrow_left / arrow_drop_up
+#: ...), not the face's arrows: easier to tell apart at a glance on a key.
+_CAP_ICONS = {"⌫": "backspace", "←": "arrow_left", "→": "arrow_right",
+              "↑": "arrow_drop_up", "↓": "arrow_drop_down"}
+#: Icon caps drawn larger by this much, and allowed nearly the key's height:
+#: a triangle fills less than half of its icon's square (5 x 10 of 24), lost
+#: on a key at the usual size.
+_CAP_ICON_SCALE = dict.fromkeys("←↑→↓", 1.3)
 #: Caps raised by this share of their line height: the face draws ← and →
 #: low, about 0.12 em under the middle of "a" and of ↑.
 _CAP_RAISE = dict.fromkeys("←→", 0.09)
@@ -950,7 +957,9 @@ class _ControlPanelView(Widget):
             icon_name = _CAP_ICONS.get(label)
             icon = tinted_icon(icon_name, tuple(fg)[:3]) if icon_name and ctx.images else None
             if icon is not None:
-                ih = min(line_h * 1.1, kh * 0.6)
+                s = _CAP_ICON_SCALE.get(label)
+                ih = (min(line_h * 1.1 * s, kh * 0.9) if s
+                      else min(line_h * 1.1, kh * 0.6))
                 iw = ih * self._icon_aspect()
                 ctx.draw_image(x + (kw - iw) / 2, y + (kh - ih) / 2, icon,
                                hints={"w": iw, "h": ih, "fit": "contain", "alt": label})

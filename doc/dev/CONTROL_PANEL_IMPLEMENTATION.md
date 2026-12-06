@@ -60,8 +60,13 @@ not in the base font, so a Font Size change leaves them as they are. A key is
 a share of the screen, so a cap in the base font got cramped as the font grew
 and small as it shrank. A row too short for that size letters its caps
 smaller, to fit (`font_metrics` of the cap font against the row height).
-The mono face draws its arrows small and ← → low, so those caps are lettered
-larger (`_CAP_SCALE`) and ← → raised to the middle (`_CAP_RAISE`).
+Where pictures are drawn, ⌫ and the arrow keys are icons (`_CAP_ICONS`):
+⌫ is not in the face, and the arrows are triangles (Material's `arrow_left`,
+`arrow_drop_up`...), easier to tell apart at a glance than the face's arrows.
+A triangle fills less than half of its icon's square, so those icons are drawn
+larger (`_CAP_ICON_SCALE`). On a character grid the caps stay text: the mono
+face draws its arrows small and ← → low, so those caps are lettered larger
+(`_CAP_SCALE`) and ← → raised to the middle (`_CAP_RAISE`).
 
 ## One layout for every screen
 

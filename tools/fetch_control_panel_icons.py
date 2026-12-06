@@ -33,6 +33,9 @@ ICONS = (
     # By the key a button presses (xefm/hint_bar.py _KEY_ICONS).
     "keyboard_return", "keyboard_tab", "space_bar", "backspace", "arrow_downward",
     "arrow_back", "arrow_forward",
+    # The keyboard's arrow keys, drawn as triangles (xefm/control_panel.py
+    # _CAP_ICONS).
+    "arrow_left", "arrow_right", "arrow_drop_up", "arrow_drop_down",
 )
 
 
