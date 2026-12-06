@@ -181,6 +181,7 @@
 "context.dir.new_from_template" = "テンプレートから新規作成…"
 "tools.ssh_session" = "SSH セッション…"
 "tools.advanced.ssh_key" = "SSH 公開鍵…"
+"tools.advanced.gamepad" = "ゲームパッド…"
 
 [title]
 "command_palette" = "コマンドパレット"
@@ -322,6 +323,7 @@
 "xefmctl.ask.end_session" = "セッションの終了"
 "xefmctl.confirm" = "確認"
 "dlg.ssh_session" = "SSH セッション"
+"dlg.gamepad_setup.title" = "ゲームパッド"
 
 [action]
 "common.quit" = "XeFM を終了（ビューアーを開いているときはビューアーを閉じる）"
@@ -709,6 +711,7 @@
 "help.quit" = "XeFM を終了"
 "filer.ssh_session" = "~/.ssh/config のホストに SSH で接続するセッションを開く"
 "filer.show_ssh_key" = "SSH 公開鍵を表示してクリップボードにコピーする（なければ先に作成）"
+"common.setup_gamepad" = "ゲームパッドを設定：A の位置と、A と B のどちらで決定するか"
 
 [label]
 "help.version" = "バージョン {version}"
@@ -1702,6 +1705,16 @@
 "xefmctl.ask.session_shell_in" = "{asker} が新しいターミナルセッションでシェルを開こうとしています。\n\n場所: {cwd}"
 "xefmctl.ask.end_session" = "{asker} がターミナルセッション {name} を終了しようとしています。"
 "log.ssh_session.no_hosts" = "~/.ssh/config にホストなし"
+"gamepad_setup.bottom" = "ゲームパッド右側の 4 つのボタンのうち、**下**のボタンを押してください。"
+"gamepad_setup.confirm" = "決定に使うボタンを押してください：**A** または **B**。"
+"gamepad_setup.not_bottom" = "今のは {letter} です。4 つのうち下のボタンを押してください。"
+"gamepad_setup.not_a_or_b" = "今のは {letter} です。A か B を押してください。"
+"gamepad_setup.later_hint" = "**ツール > 詳細設定 > ゲームパッド…** でいつでも聞き直せます。"
+"gamepad_setup.where_bottom" = "A は下"
+"gamepad_setup.where_right" = "A は右"
+"log.gamepad_setup.done" = "ゲームパッド: {where}、{confirm} で決定"
+"log.gamepad_setup.later" = "ゲームパッドの設定を後回しにしました — 次回の起動時にもう一度聞きます"
+"log.gamepad_setup.configured" = "これらの答えではなく config.py の {settings} で決まります"
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "更新"
@@ -1767,6 +1780,7 @@
 "similar.scan_this" = "このペインを走査"
 "control_panel.keyboard" = "キーボード"
 "dlg.ssh_key.ok" = "OK"
+"gamepad_setup.later" = "後で"
 
 [prompt]
 "dlg.agent_chat_close_request.message" = "{name} は作業中です。停止してセッションを閉じますか？"

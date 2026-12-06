@@ -423,10 +423,10 @@ switching themes at runtime turns the capture on and off.
   1. *Layout*: face-button letter -> physical position (`south`, `east`,
      `west`, `north`; the rest are named for where they are). PuiKit's
      `DEFAULT_LAYOUT` (A at the bottom, Android's own assumption) unless
-     XeFM's `GAMEPAD_LAYOUT` is `'a-right'` (`keymaps/gamepad.py`'s
-     `LAYOUTS`).
-  2. *Keys*: position, with the gamepad modifiers held -> key. South alone
-     is `confirm` and east alone `cancel`, keys of their own that stand for
+     XeFM's layout is `'a-right'` (`keymaps/gamepad.py`'s `LAYOUTS`).
+  2. *Keys*: position, with the gamepad modifiers held -> key. The confirm
+     position alone (south, or east with `set_gamepad(confirm="east")`) is
+     `confirm` and the other of the two `cancel`, keys of their own that stand for
      `enter` and `escape` (PuiKit's `event.KEY_EQUIVALENTS`). PuiKit widgets
      and XeFM's dialogs test `event.means("escape")`, so they answer the pad
      with no binding; XeFM's key lookup (`config.KeyBindings`) tries a
@@ -437,9 +437,19 @@ switching themes at runtime turns the capture on and off.
      combination arrives under its own name for XeFM's keymap
      (`L1-DPAD_LEFT`, `NORTH`).
   The backend holds a `GamepadMap`; `Backend.set_gamepad(modifiers=,
-  layout=)` puts another there, and `_apply_keymap_preset` calls it with
-  `GAMEPAD_MODIFIERS` (any of L1, R1, L2, R2 and the stick clicks) and
-  `GAMEPAD_LAYOUT`. `keymaps/gamepad.py`'s table, written for L1 / R1, has
+  layout=, confirm=)` puts another there, and `_apply_gamepad` calls it with
+  `GAMEPAD_MODIFIERS` (any of L1, R1, L2, R2 and the stick clicks) and the
+  layout and confirm button from `xefm/gamepad_setup.py`: `GAMEPAD_LAYOUT` /
+  `GAMEPAD_CONFIRM` where config.py sets them, else the setup's saved
+  answers (`gamepad.layout` / `gamepad.confirm` in the state database).
+  The setup asks by pressing, since a printed letter says nothing reliable
+  about the one reported (the Retroid's Controller Style swaps them): the
+  first gamepad press with nothing settled (`hints["gamepad"]` set) opens
+  it, ahead of every widget, and the bottom button's letter
+  (`hints["gamepad_button"]`, else read back through the layout in force)
+  gives the layout, then A or B the confirm button. "Later" waits for the
+  next launch; **Tools > Advanced > Gamepad...** (`setup_gamepad`) asks
+  again. `keymaps/gamepad.py`'s table, written for L1 / R1, has
   the buttons trade roles to match the modifiers - the first chosen takes
   L1's, the second R1's, a displaced button the role left free; PuiKit's
   paging (`default_keys`) goes with the first. The D-pad arrives as the

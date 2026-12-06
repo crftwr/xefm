@@ -33,7 +33,7 @@ from puikit.widgets.list import ListView
 
 from xefm import name_key
 from xefm.archive import release_archives_under
-from xefm.dialog_geometry import (animate_open, draw_hint_row, draw_title_bar,
+from xefm.dialog_geometry import (panel_size, animate_open, draw_hint_row, draw_title_bar,
                                   hint_content_bottom)
 from xefm.hint_bar import click_hint, key, per_language
 from xefm.i18n import core as _tr
@@ -393,7 +393,7 @@ def show_batch_rename(
     successful run — ``renamed`` maps each renamed file's old path (as a string)
     to its new name. The dialog reports nothing on cancel."""
     dialog = BatchRenameDialog(files, on_done=on_done)
-    sw, sh = panel.backend.size_units
+    sw, sh = panel_size(panel)
     w = max(56.0, min(sw * 0.8, 110.0))
     # rows + chrome: title band, the two fields, the macro legend, the status
     # line, their gaps, and the hint band at the foot.

@@ -646,6 +646,7 @@ _FILER_ACTIONS = [
     # offering that surface's actions first.
     _a("command_palette", COMMON),
     _a("choose_keymap", COMMON),
+    _a("setup_gamepad", COMMON),
     # External programs and configuration
     _a("programs", FILER),
     _a("subshell", FILER),

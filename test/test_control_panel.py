@@ -94,13 +94,18 @@ def test_the_panel_is_the_menu_bar_over_the_keyboard(app):
 @pytest.mark.parametrize("h", [40.0, 80.0])    # the same screen, the font halved
 def test_the_margins_are_shares_of_the_window_not_of_the_font(h):
     rows = control_panel.layout(h)
-    assert rows.top / h == pytest.approx(control_panel.TOP_SHARE)
+    assert rows.top / h == pytest.approx(control_panel.MARGIN_SHARE)
     assert (h - rows.bottom) / h == pytest.approx(control_panel.MARGIN_SHARE)
+
+
+def test_the_margin_over_the_keyboard_is_the_one_under_it():
+    rows = control_panel.layout(60.0)
+    assert rows.top == pytest.approx(60.0 - rows.bottom)
 
 
 def test_a_short_window_keeps_its_margins():
     rows = control_panel.layout(control_panel.WINDOW_HEIGHT)
-    assert rows.top >= control_panel.TOP_MIN
+    assert rows.top >= control_panel.MARGIN_MIN
     assert control_panel.WINDOW_HEIGHT - rows.bottom >= control_panel.MARGIN_MIN
 
 

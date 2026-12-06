@@ -97,14 +97,12 @@ _CAP_RAISE = dict.fromkeys("←→", 0.09)
 
 #: The keyboard's rows, as shares of the height it has (under the menu bar,
 #: on a screen of its own) - so the font size changes the text on the keys,
-#: not how much of the screen they take: a margin over the keyboard and one
-#: under it, the keyboard filling what is between. Each margin is at least
-#: ``*_MIN`` base units.
-TOP_SHARE = 0.03
-MARGIN_SHARE = 0.02
+#: not how much of the screen they take: the same margin over the keyboard
+#: and under it, the keyboard filling what is between. The margin is at least
+#: ``MARGIN_MIN`` base units.
+MARGIN_SHARE = 0.025
 #: What stays of the keyboard while the platform's own is up (_IME_ROWS).
 IME_SHARE = 0.12
-TOP_MIN = 0.3
 MARGIN_MIN = 0.3
 IME_MIN = 1.5
 
@@ -117,8 +115,9 @@ class Layout(NamedTuple):
 
 
 def layout(h: float) -> Layout:
-    return Layout(top=max(TOP_MIN, h * TOP_SHARE),
-                  bottom=h - max(MARGIN_MIN, h * MARGIN_SHARE),
+    margin = max(MARGIN_MIN, h * MARGIN_SHARE)
+    return Layout(top=margin,
+                  bottom=h - margin,
                   ime_h=max(IME_MIN, h * IME_SHARE))
 
 

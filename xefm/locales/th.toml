@@ -171,6 +171,7 @@
 "custom" = "กำหนดเอง"
 "tools.ssh_session" = "เซสชัน SSH…"
 "tools.advanced.ssh_key" = "คีย์สาธารณะ SSH…"
+"tools.advanced.gamepad" = "เกมแพด…"
 
 [title]
 "command_palette" = "จานคำสั่ง"
@@ -312,6 +313,7 @@
 "xefmctl.ask.end_session" = "จบเซสชันไหม"
 "xefmctl.confirm" = "ยืนยัน"
 "dlg.ssh_session" = "เซสชัน SSH"
+"dlg.gamepad_setup.title" = "เกมแพด"
 
 [action]
 "common.quit" = "ออกจาก XeFM หรือปิดโปรแกรมดูที่เปิดอยู่"
@@ -689,6 +691,7 @@
 "help.quit" = "ออกจาก XeFM"
 "filer.ssh_session" = "เปิดเซสชัน SSH ไปยังโฮสต์ใน ~/.ssh/config"
 "filer.show_ssh_key" = "แสดงคีย์สาธารณะ SSH (สร้างก่อนหากยังไม่มี) และคัดลอกไปยังคลิปบอร์ด"
+"common.setup_gamepad" = "ตั้งค่าเกมแพด: ตำแหน่งของปุ่ม A และใช้ A หรือ B เพื่อยืนยัน"
 
 [label]
 "help.version" = "รุ่น {version}"
@@ -1682,6 +1685,16 @@
 "xefmctl.ask.session_shell_in" = "{asker} ต้องการเริ่มเชลล์ในเซสชันเทอร์มินัลใหม่\n\nใน {cwd}"
 "xefmctl.ask.end_session" = "{asker} ต้องการจบเซสชันเทอร์มินัล {name}"
 "log.ssh_session.no_hosts" = "ไม่มีโฮสต์ใน ~/.ssh/config"
+"gamepad_setup.bottom" = "กดปุ่ม**ล่าง**ของปุ่มทั้งสี่ทางด้านขวาของเกมแพด"
+"gamepad_setup.confirm" = "กดปุ่มที่คุณใช้ยืนยัน: **A** หรือ **B**"
+"gamepad_setup.not_bottom" = "นั่นคือ {letter} กดปุ่มล่างของทั้งสี่ปุ่ม"
+"gamepad_setup.not_a_or_b" = "นั่นคือ {letter} กด A หรือ B"
+"gamepad_setup.later_hint" = "**เครื่องมือ > ขั้นสูง > เกมแพด…** ถามใหม่ได้ทุกเมื่อ"
+"gamepad_setup.where_bottom" = "A อยู่ล่าง"
+"gamepad_setup.where_right" = "A อยู่ขวา"
+"log.gamepad_setup.done" = "เกมแพด: {where}, {confirm} ยืนยัน"
+"log.gamepad_setup.later" = "เลื่อนการตั้งค่าเกมแพด - จะถามอีกครั้งเมื่อเปิดครั้งถัดไป"
+"log.gamepad_setup.configured" = "{settings} ใน config.py เป็นตัวกำหนดแทนคำตอบเหล่านี้"
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "อัปเดต"
@@ -1747,6 +1760,7 @@
 "similar.scan_this" = "สแกนบานนี้"
 "control_panel.keyboard" = "แป้นพิมพ์"
 "dlg.ssh_key.ok" = "ตกลง"
+"gamepad_setup.later" = "ภายหลัง"
 
 [prompt]
 "dlg.agent_chat_close_request.message" = "{name} กำลังทำงาน หยุดและปิดเซสชัน?"

@@ -171,6 +171,7 @@
 "custom" = "Tùy chỉnh"
 "tools.ssh_session" = "Phiên SSH…"
 "tools.advanced.ssh_key" = "Khóa công khai SSH…"
+"tools.advanced.gamepad" = "Tay cầm…"
 
 [title]
 "command_palette" = "Bảng lệnh"
@@ -312,6 +313,7 @@
 "xefmctl.ask.end_session" = "Kết thúc phiên?"
 "xefmctl.confirm" = "Xác nhận"
 "dlg.ssh_session" = "Phiên SSH"
+"dlg.gamepad_setup.title" = "Tay cầm"
 
 [action]
 "common.quit" = "Thoát XeFM, hoặc đóng trình xem đang mở"
@@ -689,6 +691,7 @@
 "help.quit" = "Thoát XeFM"
 "filer.ssh_session" = "Mở phiên SSH tới một máy chủ trong ~/.ssh/config"
 "filer.show_ssh_key" = "Hiển thị khóa công khai SSH (tạo trước nếu chưa có) và sao chép vào bảng nhớ tạm"
+"common.setup_gamepad" = "Thiết lập tay cầm: vị trí nút A, và nút A hay B để xác nhận"
 
 [label]
 "help.version" = "Phiên bản {version}"
@@ -1682,6 +1685,16 @@
 "xefmctl.ask.session_shell_in" = "{asker} muốn mở một shell trong phiên terminal mới.\n\ntại {cwd}"
 "xefmctl.ask.end_session" = "{asker} muốn kết thúc phiên terminal {name}."
 "log.ssh_session.no_hosts" = "Không có máy chủ trong ~/.ssh/config"
+"gamepad_setup.bottom" = "Nhấn nút **dưới** trong bốn nút bên phải tay cầm."
+"gamepad_setup.confirm" = "Nhấn nút bạn dùng để xác nhận: **A** hoặc **B**."
+"gamepad_setup.not_bottom" = "Đó là {letter}. Hãy nhấn nút dưới trong bốn nút."
+"gamepad_setup.not_a_or_b" = "Đó là {letter}. Hãy nhấn A hoặc B."
+"gamepad_setup.later_hint" = "**Công cụ > Nâng cao > Tay cầm…** hỏi lại bất cứ lúc nào."
+"gamepad_setup.where_bottom" = "A ở dưới"
+"gamepad_setup.where_right" = "A ở bên phải"
+"log.gamepad_setup.done" = "Tay cầm: {where}, {confirm} để xác nhận"
+"log.gamepad_setup.later" = "Đã hoãn thiết lập tay cầm - sẽ hỏi lại ở lần khởi động sau"
+"log.gamepad_setup.configured" = "{settings} trong config.py quyết định thay cho các câu trả lời này"
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "Cập nhật"
@@ -1747,6 +1760,7 @@
 "similar.scan_this" = "Quét ngăn này"
 "control_panel.keyboard" = "Bàn phím"
 "dlg.ssh_key.ok" = "OK"
+"gamepad_setup.later" = "Để sau"
 
 [prompt]
 "dlg.agent_chat_close_request.message" = "{name} đang làm việc. Dừng và đóng phiên?"

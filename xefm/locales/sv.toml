@@ -171,6 +171,7 @@
 "custom" = "Anpassat"
 "tools.ssh_session" = "SSH-session…"
 "tools.advanced.ssh_key" = "Offentlig SSH-nyckel…"
+"tools.advanced.gamepad" = "Handkontroll…"
 
 [title]
 "command_palette" = "Kommandopalett"
@@ -312,6 +313,7 @@
 "xefmctl.ask.end_session" = "Avsluta sessionen?"
 "xefmctl.confirm" = "Bekräfta"
 "dlg.ssh_session" = "SSH-session"
+"dlg.gamepad_setup.title" = "Handkontroll"
 
 [action]
 "common.quit" = "Avsluta XeFM, eller stäng den öppna visaren"
@@ -689,6 +691,7 @@
 "help.quit" = "Avsluta XeFM"
 "filer.ssh_session" = "Öppna en SSH-session till en värd i ~/.ssh/config"
 "filer.show_ssh_key" = "Visa din offentliga SSH-nyckel (skapas först om det inte finns någon) och kopiera den till urklipp"
+"common.setup_gamepad" = "Ställ in handkontrollen: var A sitter och om A eller B bekräftar"
 
 [label]
 "help.version" = "Version {version}"
@@ -1682,6 +1685,16 @@
 "xefmctl.ask.session_shell_in" = "{asker} vill starta ett skal i en ny terminalsession.\n\ni {cwd}"
 "xefmctl.ask.end_session" = "{asker} vill avsluta terminalsessionen {name}."
 "log.ssh_session.no_hosts" = "Inga värdar i ~/.ssh/config"
+"gamepad_setup.bottom" = "Tryck på den **nedersta** av de fyra knapparna till höger på handkontrollen."
+"gamepad_setup.confirm" = "Tryck på knappen du bekräftar med: **A** eller **B**."
+"gamepad_setup.not_bottom" = "Det var {letter}. Tryck på den nedersta av de fyra."
+"gamepad_setup.not_a_or_b" = "Det var {letter}. Tryck på A eller B."
+"gamepad_setup.later_hint" = "**Verktyg > Avancerat > Handkontroll…** frågar igen när som helst."
+"gamepad_setup.where_bottom" = "A nederst"
+"gamepad_setup.where_right" = "A till höger"
+"log.gamepad_setup.done" = "Handkontroll: {where}, {confirm} bekräftar"
+"log.gamepad_setup.later" = "Inställningen av handkontrollen skjuts upp - frågan kommer igen vid nästa start"
+"log.gamepad_setup.configured" = "{settings} i config.py avgör i stället för de här svaren"
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "Uppdatera"
@@ -1747,6 +1760,7 @@
 "similar.scan_this" = "Sök igenom den här panelen"
 "control_panel.keyboard" = "Tangentbord"
 "dlg.ssh_key.ok" = "OK"
+"gamepad_setup.later" = "Senare"
 
 [prompt]
 "dlg.agent_chat_close_request.message" = "{name} arbetar. Stoppa och stänga sessionen?"

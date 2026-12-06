@@ -43,7 +43,7 @@ from xefm.config import (find_action_for_event, format_key_for_display,
                          get_config, get_keys_for_action)
 from xefm.external_programs import command_argv, resolve_command
 from xefm.file_pane import CONTENT_PAD_CELLS  # same l/r content inset as the main panes
-from xefm.dialog_geometry import animate_viewer_open, close_viewer
+from xefm.dialog_geometry import panel_size, animate_viewer_open, close_viewer
 from xefm.isearch_bar import ViewerISearch, match_scroll_top
 from xefm.text_dialog import keys_markdown, show_markdown
 from xefm.hint_bar import click_hint, key, note
@@ -809,7 +809,7 @@ def show_diff_viewer(panel: Any, path1, path2, z: int = 80, on_edited=None,
     is called once the viewer has closed."""
     viewer = DiffViewer(path1, path2, syntax=_syntax_palette(panel), on_edited=on_edited,
                         titles=titles, on_close=on_close)
-    sw, sh = panel.backend.size_units
+    sw, sh = panel_size(panel)
     viewer._panel = panel
     viewer._child_z = z + 10  # help overlay stacks above the viewer's own layer
     panel.push_layer(viewer, z=z, hints=viewer_layer_hints(sw, sh),

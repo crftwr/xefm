@@ -51,7 +51,7 @@ from puikit.widgets.base import Widget
 from xefm import file_users, tags
 from xefm.archive import (ArchiveInUseError, get_archive_cache,
                           get_member_archive_path, release_archives_under)
-from xefm.dialog_geometry import (OPEN_MS_VIEWER, animate_open, draw_title_bar,
+from xefm.dialog_geometry import (panel_size, OPEN_MS_VIEWER, animate_open, draw_title_bar,
                                   title_content_top)
 from xefm.diff_viewer import show_diff_viewer
 from xefm.path import Path, concurrency, copy_to, move_to, readonly_lifted
@@ -2129,7 +2129,7 @@ class ConflictDialog(FocusContainer, Widget):
     def show(self, panel: Any, z: int = 75) -> None:
         self._panel = panel
         self._z = z
-        sw, _sh = panel.backend.size_units
+        sw, _sh = panel_size(panel)
         w = float(max(48, min(_DIALOG_W, int(sw) - 4)))
         # Sized to what draw() lays out, bottom-up: border row, button rows,
         # checkbox row, the gap, the message as it wraps at this width (the

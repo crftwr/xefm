@@ -171,6 +171,7 @@
 "custom" = "自定义"
 "tools.ssh_session" = "SSH 会话…"
 "tools.advanced.ssh_key" = "SSH 公钥…"
+"tools.advanced.gamepad" = "游戏手柄…"
 
 [title]
 "command_palette" = "命令面板"
@@ -312,6 +313,7 @@
 "xefmctl.ask.end_session" = "结束会话？"
 "xefmctl.confirm" = "确认"
 "dlg.ssh_session" = "SSH 会话"
+"dlg.gamepad_setup.title" = "游戏手柄"
 
 [action]
 "common.quit" = "退出 XeFM，或关闭打开的查看器"
@@ -689,6 +691,7 @@
 "help.quit" = "退出 XeFM"
 "filer.ssh_session" = "打开到 ~/.ssh/config 中某个主机的 SSH 会话"
 "filer.show_ssh_key" = "显示你的 SSH 公钥（没有则先生成）并复制到剪贴板"
+"common.setup_gamepad" = "设置游戏手柄：A 键的位置，以及用 A 还是 B 确认"
 
 [label]
 "help.version" = "版本 {version}"
@@ -1682,6 +1685,16 @@
 "xefmctl.ask.session_shell_in" = "{asker} 想要在新的终端会话中启动 shell。\n\n位置：{cwd}"
 "xefmctl.ask.end_session" = "{asker} 想要结束终端会话 {name}。"
 "log.ssh_session.no_hosts" = "~/.ssh/config 中没有主机"
+"gamepad_setup.bottom" = "请按手柄右侧四个按键中**下方**的那个。"
+"gamepad_setup.confirm" = "请按你用来确认的按键：**A** 或 **B**。"
+"gamepad_setup.not_bottom" = "刚才按的是 {letter}。请按四个中下方的那个。"
+"gamepad_setup.not_a_or_b" = "刚才按的是 {letter}。请按 A 或 B。"
+"gamepad_setup.later_hint" = "**工具 > 高级 > 游戏手柄…** 可随时重新设置。"
+"gamepad_setup.where_bottom" = "A 在下方"
+"gamepad_setup.where_right" = "A 在右侧"
+"log.gamepad_setup.done" = "游戏手柄：{where}，{confirm} 确认"
+"log.gamepad_setup.later" = "已推迟游戏手柄设置 - 下次启动时会再次询问"
+"log.gamepad_setup.configured" = "由 config.py 中的 {settings} 决定，而非这些回答"
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "升级"
@@ -1747,6 +1760,7 @@
 "similar.scan_this" = "扫描此窗格"
 "control_panel.keyboard" = "键盘"
 "dlg.ssh_key.ok" = "确定"
+"gamepad_setup.later" = "稍后"
 
 [prompt]
 "dlg.agent_chat_close_request.message" = "{name} 正在工作。停止它并关闭会话？"

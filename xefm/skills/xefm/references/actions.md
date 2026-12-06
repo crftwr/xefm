@@ -35,7 +35,7 @@ the user picked in **Tools ▸ Advanced ▸ Keymap…**; ask which if `KEY_PRESE
 | `nav_right` | Focus the right pane, or go to the parent | `RIGHT` | `RIGHT` | `RIGHT` | `RIGHT` |
 | `focus_left` | Focus the left pane | — | — | — | — |
 | `focus_right` | Focus the right pane | — | — | — | — |
-| `toggle_select_down` | Toggle selection and move down | `SPACE`, `NORTH` | `INSERT`, `SPACE`, `NORTH` | `SPACE`, `INSERT`, `NORTH` | `INSERT`, `NORTH` |
+| `toggle_select_down` | Toggle selection and move down | `SPACE`, `WEST` | `INSERT`, `SPACE`, `WEST` | `SPACE`, `INSERT`, `WEST` | `INSERT`, `WEST` |
 | `toggle_select_up` | Toggle selection and move up | — | — | — | — |
 | `toggle_select_in_place` | Toggle selection without moving the cursor | — | — | — | `t` |
 | `select_all` | Select every item | `HOME` | `Ctrl-A` | `Ctrl-A` | — |
@@ -45,7 +45,7 @@ the user picked in **Tools ▸ Advanced ▸ Keymap…**; ask which if `KEY_PRESE
 | `select_range` | Select from the nearest selected item to the cursor | `Shift-SPACE` | `Shift-SPACE` | `Shift-SPACE` | `v`, `Shift-SPACE` |
 | `search_next` | Go to the next match of the last incremental search | — | — | — | `n` |
 | `search_prev` | Go to the previous match of the last incremental search | — | — | — | `Shift-N` |
-| `select_by_pattern` | Select the files matching a pattern | `'` | `+` | `'` | — |
+| `select_by_pattern` | Select the files matching a pattern | `'`, `L1-WEST` | `+`, `L1-WEST` | `'`, `L1-WEST` | `L1-WEST` |
 | `unselect_by_pattern` | Unselect the files matching a pattern | `"` | `-` | `"` | `"` |
 | `select_same_extension` | Select every file with the cursor file's extension | — | `Alt-+` | — | — |
 | `cursor_next_selected` | Jump to the next selected item | `Ctrl-DOWN` | — | `Ctrl-DOWN` | `Ctrl-DOWN` |
@@ -83,8 +83,8 @@ the user picked in **Tools ▸ Advanced ▸ Keymap…**; ask which if `KEY_PRESE
 | `quick_sort_date` | Sort by modification date | `4` | `Ctrl-F5` | — | — |
 | `favorites` | Go to a favorite directory or file | `J` | `Ctrl-D` | — | `'` |
 | `add_favorite` | Add a favorite, or tag the selection | `B` | — | — | — |
-| `context_menu` | Open the context menu for the item under the cursor | `/`, `APPS`, `WEST` | `Shift-F10`, `APPS`, `WEST` | `Shift-F10`, `APPS`, `WEST` | `APPS`, `Shift-F10`, `WEST` |
-| `context_menu_dir` | Open the context menu for the current directory | `?`, `Shift-APPS`, `L1-WEST` | `?`, `Shift-APPS`, `L1-WEST` | `?`, `Shift-APPS`, `L1-WEST` | `?`, `Shift-APPS`, `L1-WEST` |
+| `context_menu` | Open the context menu for the item under the cursor | `/`, `APPS`, `NORTH` | `Shift-F10`, `APPS`, `NORTH` | `Shift-F10`, `APPS`, `NORTH` | `APPS`, `Shift-F10`, `NORTH` |
+| `context_menu_dir` | Open the context menu for the current directory | `?`, `Shift-APPS`, `L1-NORTH` | `?`, `Shift-APPS`, `L1-NORTH` | `?`, `Shift-APPS`, `L1-NORTH` | `?`, `Shift-APPS`, `L1-NORTH` |
 | `jump_to_path` | Jump to a typed path | `Shift-J` | — | `Ctrl-L`, `Alt-D` | `g p` |
 | `history` | Go to a recently visited directory | `H` | `Alt-DOWN` | `Alt-DOWN` | — |
 | `go_back` | Go back to the directory shown before | `Alt-LEFT`, `L1-DPAD_LEFT` | `Alt-LEFT`, `L1-DPAD_LEFT` | `Alt-LEFT`, `L1-DPAD_LEFT` | `Ctrl-O`, `Alt-LEFT`, `L1-DPAD_LEFT` |
@@ -164,6 +164,7 @@ the user picked in **Tools ▸ Advanced ▸ Keymap…**; ask which if `KEY_PRESE
 | `reset_font_size` | Put the text back to FONT_SIZE | — | — | — | — |
 | `command_palette` | Search every action by name and run it | `Ctrl-T`, `START` | `Ctrl-Shift-P`, `START` | `Ctrl-K`, `START` | `:`, `Ctrl-T`, `START` |
 | `choose_keymap` | Choose the keymap preset | — | — | — | — |
+| `setup_gamepad` | Set up the gamepad: where A is, and whether A or B confirms | — | — | — | — |
 | `screens` | List every screen, to go to, close or rename one | — | — | — | — |
 | `switch_screen` | Switch between the file manager and the screen used last | `Ctrl-GRAVE` | `Ctrl-GRAVE` | `Ctrl-GRAVE` | `Ctrl-GRAVE` |
 | `next_screen` | Go to the window's next tab | `R1` | `R1` | `R1` | `R1` |
@@ -234,7 +235,7 @@ send them). These replace the row above in that app:
 - `reset_font_size` (Vim style): `Command-0`
 - `select_all` (OS native): `Command-A`, `Ctrl-A`
 - `toggle_hidden` (OS native): `Command-Shift-.`, `.`
-- `toggle_select_down` (OS native): `Ctrl-SPACE`, `INSERT`, `NORTH`
+- `toggle_select_down` (OS native): `Ctrl-SPACE`, `INSERT`, `WEST`
 
 **Windows desktop app:**
 
@@ -305,6 +306,7 @@ viewer only.
 | `reset_font_size` | Put the text back to FONT_SIZE | — |
 | `command_palette` | Search every action by name and run it | `Ctrl-T`, `START` |
 | `choose_keymap` | Choose the keymap preset | — |
+| `setup_gamepad` | Set up the gamepad: where A is, and whether A or B confirms | — |
 | `screens` | List every screen, to go to, close or rename one | — |
 | `switch_screen` | Switch between the file manager and the screen used last | `Ctrl-GRAVE` |
 | `next_screen` | Go to the window's next tab | `R1` |
@@ -342,6 +344,7 @@ viewer only.
 | `reset_font_size` | Put the text back to FONT_SIZE | — |
 | `command_palette` | Search every action by name and run it | `Ctrl-T`, `START` |
 | `choose_keymap` | Choose the keymap preset | — |
+| `setup_gamepad` | Set up the gamepad: where A is, and whether A or B confirms | — |
 | `screens` | List every screen, to go to, close or rename one | — |
 | `switch_screen` | Switch between the file manager and the screen used last | `Ctrl-GRAVE` |
 | `next_screen` | Go to the window's next tab | `R1` |
@@ -380,6 +383,7 @@ viewer only.
 | `reset_font_size` | Put the text back to FONT_SIZE | — |
 | `command_palette` | Search every action by name and run it | `Ctrl-T`, `START` |
 | `choose_keymap` | Choose the keymap preset | — |
+| `setup_gamepad` | Set up the gamepad: where A is, and whether A or B confirms | — |
 | `screens` | List every screen, to go to, close or rename one | — |
 | `switch_screen` | Switch between the file manager and the screen used last | `Ctrl-GRAVE` |
 | `next_screen` | Go to the window's next tab | `R1` |
@@ -428,6 +432,7 @@ viewer only.
 | `reset_font_size` | Put the text back to FONT_SIZE | — |
 | `command_palette` | Search every action by name and run it | `Ctrl-T`, `START` |
 | `choose_keymap` | Choose the keymap preset | — |
+| `setup_gamepad` | Set up the gamepad: where A is, and whether A or B confirms | — |
 | `screens` | List every screen, to go to, close or rename one | — |
 | `switch_screen` | Switch between the file manager and the screen used last | `Ctrl-GRAVE` |
 | `next_screen` | Go to the window's next tab | `R1` |
@@ -461,6 +466,7 @@ viewer only.
 | `reset_font_size` | Put the text back to FONT_SIZE | — |
 | `command_palette` | Search every action by name and run it | `Ctrl-T`, `START` |
 | `choose_keymap` | Choose the keymap preset | — |
+| `setup_gamepad` | Set up the gamepad: where A is, and whether A or B confirms | — |
 | `screens` | List every screen, to go to, close or rename one | — |
 | `switch_screen` | Switch between the file manager and the screen used last | `Ctrl-GRAVE` |
 | `next_screen` | Go to the window's next tab | `R1` |
@@ -490,6 +496,7 @@ viewer only.
 | `reset_font_size` | Put the text back to FONT_SIZE | — |
 | `command_palette` | Search every action by name and run it | `Ctrl-T`, `START` |
 | `choose_keymap` | Choose the keymap preset | — |
+| `setup_gamepad` | Set up the gamepad: where A is, and whether A or B confirms | — |
 | `screens` | List every screen, to go to, close or rename one | — |
 | `switch_screen` | Switch between the file manager and the screen used last | `Ctrl-GRAVE` |
 | `next_screen` | Go to the window's next tab | `R1` |
@@ -524,6 +531,7 @@ viewer only.
 | `reset_font_size` | Put the text back to FONT_SIZE | — |
 | `command_palette` | Search every action by name and run it | `Ctrl-T`, `START` |
 | `choose_keymap` | Choose the keymap preset | — |
+| `setup_gamepad` | Set up the gamepad: where A is, and whether A or B confirms | — |
 | `screens` | List every screen, to go to, close or rename one | — |
 | `switch_screen` | Switch between the file manager and the screen used last | `Ctrl-GRAVE` |
 | `next_screen` | Go to the window's next tab | `R1` |
@@ -554,6 +562,7 @@ viewer only.
 | `reset_font_size` | Put the text back to FONT_SIZE | — |
 | `command_palette` | Search every action by name and run it | `Ctrl-T`, `START` |
 | `choose_keymap` | Choose the keymap preset | — |
+| `setup_gamepad` | Set up the gamepad: where A is, and whether A or B confirms | — |
 | `screens` | List every screen, to go to, close or rename one | — |
 | `switch_screen` | Switch between the file manager and the screen used last | `Ctrl-GRAVE` |
 | `next_screen` | Go to the window's next tab | `R1` |
@@ -584,6 +593,7 @@ viewer only.
 | `reset_font_size` | Put the text back to FONT_SIZE | — |
 | `command_palette` | Search every action by name and run it | `Ctrl-T`, `START` |
 | `choose_keymap` | Choose the keymap preset | — |
+| `setup_gamepad` | Set up the gamepad: where A is, and whether A or B confirms | — |
 | `screens` | List every screen, to go to, close or rename one | — |
 | `switch_screen` | Switch between the file manager and the screen used last | `Ctrl-GRAVE` |
 | `next_screen` | Go to the window's next tab | `R1` |
@@ -610,6 +620,7 @@ viewer only.
 | `reset_font_size` | Put the text back to FONT_SIZE | — |
 | `command_palette` | Search every action by name and run it | `Ctrl-T`, `START` |
 | `choose_keymap` | Choose the keymap preset | — |
+| `setup_gamepad` | Set up the gamepad: where A is, and whether A or B confirms | — |
 | `screens` | List every screen, to go to, close or rename one | — |
 | `switch_screen` | Switch between the file manager and the screen used last | `Ctrl-GRAVE` |
 | `next_screen` | Go to the window's next tab | `R1` |

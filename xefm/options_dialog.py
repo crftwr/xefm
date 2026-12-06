@@ -32,7 +32,7 @@ from puikit.font import Font
 from puikit.theme import DEFAULT_THEME
 from puikit.widgets.base import Widget
 
-from xefm.dialog_geometry import (HINT_ROWS, animate_open, draw_hint_row,
+from xefm.dialog_geometry import (panel_size, HINT_ROWS, animate_open, draw_hint_row,
                                   draw_title_bar)
 from xefm.hint_bar import click_hint, hints_width, key, per_language
 from xefm.i18n import core as _tr
@@ -107,7 +107,7 @@ class OptionsDialog(Widget):
 
     def show(self, panel: Any, *, z: int = 90) -> None:
         self._panel = panel
-        sw, sh = panel.backend.size_units
+        sw, sh = panel_size(panel)
         prop = Style(font=Font())
         measure = lambda t: panel.backend.measure_text(t, prop)  # noqa: E731
         pitch = self._row_pitch(panel.backend.capabilities.supports("vector_shapes"))

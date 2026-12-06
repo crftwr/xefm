@@ -171,6 +171,7 @@
 "custom" = "Personnalisé"
 "tools.ssh_session" = "Session SSH…"
 "tools.advanced.ssh_key" = "Clé publique SSH…"
+"tools.advanced.gamepad" = "Manette…"
 
 [title]
 "command_palette" = "Palette de commandes"
@@ -312,6 +313,7 @@
 "xefmctl.ask.end_session" = "Terminer la session ?"
 "xefmctl.confirm" = "Confirmer"
 "dlg.ssh_session" = "Session SSH"
+"dlg.gamepad_setup.title" = "Manette"
 
 [action]
 "common.quit" = "Quitter XeFM, ou fermer la visionneuse ouverte"
@@ -689,6 +691,7 @@
 "help.quit" = "Quitter XeFM"
 "filer.ssh_session" = "Ouvrir une session SSH vers un hôte de ~/.ssh/config"
 "filer.show_ssh_key" = "Afficher votre clé publique SSH (créée d'abord s'il n'y en a pas) et la copier dans le presse-papiers"
+"common.setup_gamepad" = "Configurer la manette : où se trouve A, et si A ou B valide"
 
 [label]
 "help.version" = "Version {version}"
@@ -1682,6 +1685,16 @@
 "xefmctl.ask.session_shell_in" = "{asker} veut démarrer un shell dans une nouvelle session de terminal.\n\ndans {cwd}"
 "xefmctl.ask.end_session" = "{asker} veut terminer la session de terminal {name}."
 "log.ssh_session.no_hosts" = "Aucun hôte dans ~/.ssh/config"
+"gamepad_setup.bottom" = "Appuyez sur le bouton du **bas** parmi les quatre à droite de la manette."
+"gamepad_setup.confirm" = "Appuyez sur le bouton qui sert à valider : **A** ou **B**."
+"gamepad_setup.not_bottom" = "C'était {letter}. Appuyez sur celui du bas parmi les quatre."
+"gamepad_setup.not_a_or_b" = "C'était {letter}. Appuyez sur A ou B."
+"gamepad_setup.later_hint" = "**Outils > Avancé > Manette…** repose la question à tout moment."
+"gamepad_setup.where_bottom" = "A en bas"
+"gamepad_setup.where_right" = "A à droite"
+"log.gamepad_setup.done" = "Manette : {where}, {confirm} valide"
+"log.gamepad_setup.later" = "Configuration de la manette reportée - la question sera reposée au prochain lancement"
+"log.gamepad_setup.configured" = "{settings} dans config.py décide à la place de ces réponses"
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "Mettre à jour"
@@ -1747,6 +1760,7 @@
 "similar.scan_this" = "Analyser ce panneau"
 "control_panel.keyboard" = "Clavier"
 "dlg.ssh_key.ok" = "OK"
+"gamepad_setup.later" = "Plus tard"
 
 [prompt]
 "dlg.agent_chat_close_request.message" = "{name} est en train de travailler. L’arrêter et fermer la session ?"

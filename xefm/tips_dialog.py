@@ -34,7 +34,7 @@ from puikit.widgets import Checkbox
 from puikit.widgets.base import Widget
 from puikit.widgets.markdown_view import MarkdownView
 
-from xefm.dialog_geometry import (animate_open, draw_hint_row, draw_title_bar,
+from xefm.dialog_geometry import (panel_size, animate_open, draw_hint_row, draw_title_bar,
                                   hint_content_bottom)
 from xefm.hint_bar import click_hint, hints_width, key, per_language
 from xefm.i18n import core as _tr
@@ -90,7 +90,7 @@ class TipsDialog(FocusContainer, Widget):
 
     def show(self, panel: Any, *, z: int = 70) -> None:
         self._panel = panel
-        sw, sh = panel.backend.size_units
+        sw, sh = panel_size(panel)
         # A fixed, content-independent size: tips differ in length, and a box
         # that resized on every Left/Right would jitter. Wide enough for the
         # hint band (keys + counter) and the checkbox; the body scrolls if a tip

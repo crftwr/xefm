@@ -69,7 +69,7 @@ from typing import Any, Callable, Iterator, Sequence
 
 from puikit.backend import Style
 from puikit.color import LC_LARGE
-from puikit.event import Event, EventType
+from puikit.event import Event, EventType, aimed_at_focus
 from puikit.focus import FocusContainer, focus_on_click
 from puikit.panel import Rect
 from puikit.layout import SizeRequest
@@ -82,7 +82,7 @@ from xefm import search_match
 from xefm.actions import FILTER_LIST
 from xefm.config import (format_key_for_display, get_keys_for_action,
                          is_action_for_event)
-from xefm.dialog_geometry import (animate_open, draw_hint_row, draw_title_bar,
+from xefm.dialog_geometry import (panel_size, animate_open, draw_hint_row, draw_title_bar,
                                   hint_content_bottom, hint_style,
                                   pane_anchored_box)
 from xefm.hint_bar import click_hint, key
@@ -743,6 +743,11 @@ class FilterListDialog(FocusContainer, Widget):
             EventType.MOUSE_DOWN, EventType.MOUSE_UP, EventType.MOUSE_CLICK,
             EventType.MOUSE_DRAG, EventType.MOUSE_SCROLL,
         ):
+            if aimed_at_focus(event):
+                # A gamepad stick's scroll has no position: it is aimed at the
+                # focus, as a key is, and the list is what scrolls.
+                self.list.handle_event(event)
+                return True
             if event.x is not None and self._list_rect.contains(event.x, event.y):
                 local = event.translated(-self._list_rect.x, -self._list_rect.y)
                 self.list.handle_event(local)
@@ -855,7 +860,7 @@ def show_filter_list(
         to_right=to_right, to_marks=to_marks, to_detail=to_detail, to_help=to_help,
         placeholder=placeholder, field_label=field_label,
     )
-    sw, sh = panel.backend.size_units
+    sw, sh = panel_size(panel)
     w, h = _filter_list_size(sw, sh)
     hints: dict[str, Any] = {"shadow": True, "w": w, "h": h}
     reflow = None

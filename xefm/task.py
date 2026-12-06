@@ -34,7 +34,7 @@ from puikit.event import Event, EventType
 from puikit.widgets import BusyIndicator, Button, ProgressBar, show_message_box
 from puikit.widgets.base import Widget
 
-from xefm.dialog_geometry import OPEN_MS_VIEWER, animate_open
+from xefm.dialog_geometry import panel_size, OPEN_MS_VIEWER, animate_open
 from xefm import i18n as _i18n
 from xefm.i18n import core as _tr
 from xefm.log_manager import getLogger
@@ -759,7 +759,7 @@ class ProgressDialog(Widget):
     def show(self, panel: Any, z: int = 70) -> None:
         self._panel = panel
         self._z = z
-        sw, _sh = panel.backend.size_units
+        sw, _sh = panel_size(panel)
         w = float(max(44, min(70, int(sw) - 4)))
         # title + primary bar/label + either (current item + secondary bar/label)
         # or up to four per-file transfer rows. The rows are reserved whether or

@@ -171,6 +171,7 @@
 "custom" = "Özel"
 "tools.ssh_session" = "SSH oturumu…"
 "tools.advanced.ssh_key" = "SSH ortak anahtarı…"
+"tools.advanced.gamepad" = "Oyun kumandası…"
 
 [title]
 "command_palette" = "Komut paleti"
@@ -312,6 +313,7 @@
 "xefmctl.ask.end_session" = "Oturum sonlandırılsın mı?"
 "xefmctl.confirm" = "Onayla"
 "dlg.ssh_session" = "SSH oturumu"
+"dlg.gamepad_setup.title" = "Oyun kumandası"
 
 [action]
 "common.quit" = "XeFM’den çık veya açık görüntüleyiciyi kapat"
@@ -689,6 +691,7 @@
 "help.quit" = "XeFM’den çık"
 "filer.ssh_session" = "~/.ssh/config içindeki bir ana bilgisayara SSH oturumu aç"
 "filer.show_ssh_key" = "SSH ortak anahtarını göster (yoksa önce oluşturulur) ve panoya kopyala"
+"common.setup_gamepad" = "Oyun kumandasını ayarla: A'nın yeri ve onay için A mı B mi"
 
 [label]
 "help.version" = "Sürüm {version}"
@@ -1682,6 +1685,16 @@
 "xefmctl.ask.session_shell_in" = "{asker}, yeni bir terminal oturumunda kabuk başlatmak istiyor.\n\nkonum: {cwd}"
 "xefmctl.ask.end_session" = "{asker}, {name} terminal oturumunu sonlandırmak istiyor."
 "log.ssh_session.no_hosts" = "~/.ssh/config içinde sunucu yok"
+"gamepad_setup.bottom" = "Kumandanın sağındaki dört düğmeden **alttakine** basın."
+"gamepad_setup.confirm" = "Onaylamak için kullandığınız düğmeye basın: **A** veya **B**."
+"gamepad_setup.not_bottom" = "Bu {letter} idi. Dördünden alttakine basın."
+"gamepad_setup.not_a_or_b" = "Bu {letter} idi. A veya B'ye basın."
+"gamepad_setup.later_hint" = "**Araçlar > Gelişmiş > Oyun kumandası…** istediğiniz zaman yeniden sorar."
+"gamepad_setup.where_bottom" = "A altta"
+"gamepad_setup.where_right" = "A sağda"
+"log.gamepad_setup.done" = "Oyun kumandası: {where}, {confirm} onaylar"
+"log.gamepad_setup.later" = "Oyun kumandası ayarı ertelendi - bir sonraki açılışta yeniden sorulacak"
+"log.gamepad_setup.configured" = "Bu yanıtlar yerine config.py içindeki {settings} geçerli"
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "Güncelle"
@@ -1747,6 +1760,7 @@
 "similar.scan_this" = "Bu bölmeyi tara"
 "control_panel.keyboard" = "Klavye"
 "dlg.ssh_key.ok" = "OK"
+"gamepad_setup.later" = "Daha sonra"
 
 [prompt]
 "dlg.agent_chat_close_request.message" = "{name} çalışıyor. Durdurup oturum kapatılsın mı?"

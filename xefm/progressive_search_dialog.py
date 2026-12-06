@@ -69,7 +69,7 @@ import threading
 from typing import Any, Callable, Iterator
 
 from puikit.backend import Style
-from puikit.event import Event, EventType
+from puikit.event import Event, EventType, aimed_at_focus
 from puikit.focus import FocusContainer, focus_on_click
 from puikit.panel import Rect
 from puikit.text import elide
@@ -81,7 +81,7 @@ from xefm.actions import FILTER_LIST, SEARCH
 from xefm.candidate_list import ROW_PAD_L, CandidateListOverlay, overlay_geometry
 from xefm.config import (format_key_for_display, get_keys_for_action,
                          is_action_for_event)
-from xefm.dialog_geometry import (animate_open, draw_hint_row, draw_title_bar,
+from xefm.dialog_geometry import (panel_size, animate_open, draw_hint_row, draw_title_bar,
                                   hint_content_bottom, pane_anchored_box)
 from xefm.hint_bar import click_hint, hints_width, key
 from xefm.i18n import core as _tr
@@ -472,7 +472,7 @@ class ProgressiveSearchDialog(FocusContainer, Widget):
             return
         ox, oy = self._screen_origin
         a = self._popup_anchor
-        sw, sh = self._panel.backend.size_units
+        sw, sh = panel_size(self._panel)
         row_h = ctx.line_height()
         slot.rect = Rect(*overlay_geometry(
             ox + a.x, oy + a.y, a.h, ox + a.x + ROW_PAD_L, self._popup.candidates,
@@ -844,6 +844,11 @@ class ProgressiveSearchDialog(FocusContainer, Widget):
             EventType.MOUSE_DOWN, EventType.MOUSE_UP, EventType.MOUSE_CLICK,
             EventType.MOUSE_DRAG, EventType.MOUSE_SCROLL,
         ):
+            if aimed_at_focus(event):
+                # A gamepad stick's scroll has no position: it is aimed at the
+                # focus, as a key is, and the list is what scrolls.
+                self.list.handle_event(event)
+                return True
             if self._popup is not None:
                 if self._popup_click(event):
                     return True
@@ -941,7 +946,7 @@ def show_progressive_search(
         modes=modes, mode_names=mode_names, can_search=can_search,
         history=history, on_history_remove=on_history_remove,
     )
-    sw, sh = panel.backend.size_units
+    sw, sh = panel_size(panel)
     w = max(36.0, min(sw * 0.6, 72.0))
     h = max(8.0, sh * 0.6)
     hints: dict[str, Any] = {"shadow": True, "w": w, "h": h}
