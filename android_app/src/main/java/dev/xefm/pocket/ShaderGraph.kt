@@ -246,6 +246,12 @@ class ShaderGraph(private val msg: JSONObject) {
                     GLES30.glRenderbufferStorage(GLES30.GL_RENDERBUFFER, GLES30.GL_DEPTH_COMPONENT24, nw, nh)
                     GLES30.glFramebufferRenderbuffer(GLES30.GL_FRAMEBUFFER, GLES30.GL_DEPTH_ATTACHMENT,
                                                      GLES30.GL_RENDERBUFFER, t.rbo)
+                    val st = GLES30.glCheckFramebufferStatus(GLES30.GL_FRAMEBUFFER)
+                    val bits = IntArray(1)
+                    GLES30.glGetFramebufferAttachmentParameteriv(GLES30.GL_FRAMEBUFFER,
+                        GLES30.GL_DEPTH_ATTACHMENT, GLES30.GL_FRAMEBUFFER_ATTACHMENT_DEPTH_SIZE, bits, 0)
+                    Log.w(TAG, "depth target ${nw}x$nh: status 0x${Integer.toHexString(st)}, " +
+                          "${bits[0]} depth bits, error 0x${Integer.toHexString(GLES30.glGetError())}")
                 }
             }
         }
