@@ -85,8 +85,12 @@ class ScaleCalibration {
             return
         }
         settleAt = null; settling = false
-        if (!adaptive) {   // Shader.adaptive_scale off: not measured, whole, shown at once
-            key = k; fadeIn = false; measuring = false; ease = null; doneAt = null
+        if (!adaptive) {
+            // Shader.adaptive_scale off: not measured, drawn whole. A new scene
+            // still appears over FADE_IN from now, as a measured one does once
+            // measured (Shinagawa's wave); a resize shows it at once.
+            key = k; fadeIn = fade; measuring = false; ease = null
+            doneAt = if (fade) now else null
             factor = 1.0; cur = 1.0; model = null
             return
         }
