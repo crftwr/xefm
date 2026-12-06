@@ -2067,15 +2067,78 @@ _LITE_SUBS = (
 )
 
 
-def crystal_meshlite(fields: dict, grid: int = MESHLOOK_GRID) -> dict:
+#: The grit back as a detail map: the scene's three octaves of value noise
+#: (160, 420 and a ridged 90 a unit), baked once into a DETAIL_MAP square
+#: that tiles (32, 80 and 18 cells across it), laid DETAIL_REPEAT times over
+#: the rock's surface map (about 4.8 units across its middle) and read with
+#: one wrapped bilinear fetch - where meshlite had dropped the grit for the
+#: 3D noise's cache misses. The bump comes from its screen derivatives as
+#: before, and fades with the pixel's footprint as the scene's does.
+DETAIL_MAP = 512
+DETAIL_REPEAT = 24.0
+
+_DETAIL = r"""
+uniform sampler2D puikit_s2_xmdet;
+float xm_dcell(vec2 i, float n) { return hash13(vec3(mod(i, n), n)); }
+float xm_dnoise(vec2 uv, float n) {
+    vec2 x = uv * n, i = floor(x), f = fract(x);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(xm_dcell(i, n), xm_dcell(i + vec2(1.0, 0.0), n), f.x),
+               mix(xm_dcell(i + vec2(0.0, 1.0), n), xm_dcell(i + vec2(1.0, 1.0), n), f.x), f.y);
+}
+vec4 xm_detail_bake(vec4 pos) {
+    vec2 uv = floor(pos.xy) / pass_target.xy;
+    return vec4(xm_dnoise(uv, 80.0), xm_dnoise(uv, 32.0),
+                1.0 - abs(2.0 * xm_dnoise(uv, 18.0) - 1.0), 1.0);
+}
+vec3 xm_detail(vec2 u) {
+    vec2 x = u * %(n)d.0 - 0.5, f = fract(x);
+    ivec2 i = ivec2(floor(x)), m = ivec2(%(n)d - 1);
+    ivec2 a = i & m, b = (i + 1) & m;
+    vec3 s00 = texelFetch(puikit_s2_xmdet, ivec2(a.x, a.y), 0).rgb;
+    vec3 s10 = texelFetch(puikit_s2_xmdet, ivec2(b.x, a.y), 0).rgb;
+    vec3 s01 = texelFetch(puikit_s2_xmdet, ivec2(a.x, b.y), 0).rgb;
+    vec3 s11 = texelFetch(puikit_s2_xmdet, ivec2(b.x, b.y), 0).rgb;
+    return mix(mix(s00, s10, f.x), mix(s01, s11, f.x), f.y);
+}
+"""
+
+
+def crystal_meshlite(fields: dict, grid: int = MESHLOOK_GRID, detail: bool = True) -> dict:
+    """meshlook from meshes and 2D maps alone (above); ``detail``: the grit
+    from a tiling 2D detail map (:data:`DETAIL_MAP`)."""
+    from dataclasses import replace
     out = crystal_meshlook(fields, grid)
     glsl = out["source_glsl"]
-    for old, new in _LITE_SUBS:
+    subs = list(_LITE_SUBS)
+    if detail:
+        subs[0] = (subs[0][0],
+                   "    vec3 xm_d = xm_detail(xm_ruv(Pg) * %r);\n"
+                   "    float hg = 0.55 * f1 * xm_d.g + 0.3 * f2 * xm_d.r + 0.15 * f1 * xm_d.b;"
+                   % DETAIL_REPEAT)
+    for old, new in subs:
         # The last occurrence: meshlook's own code follows the scene's.
         i = glsl.rfind(old)
         assert i >= 0, old[:40]
         glsl = glsl[:i] + new + glsl[i + len(old):]
-    return {**out, "source_glsl": glsl}
+    if not detail:
+        return {**out, "source_glsl": glsl}
+    floor = "vec4 ml_floor(vec4 pos) {"
+    i = glsl.rfind(floor)
+    # Ahead of ml_floor, inside its #ifndef: hash13 and xm_ruv come before it.
+    glsl = glsl[:i] + _DETAIL % dict(n=DETAIL_MAP) + glsl[i:]
+    passes = list(out["passes"])
+    fi = next(k for k, p in enumerate(passes) if p.entry == "ml_floor")
+    ins = list(passes[fi].inputs)
+    # The 3D noise's slot: ml_floor reads it no more without the grit.
+    assert ins[2] == "xmn3"
+    ins[2] = "xmdet"
+    passes[fi] = replace(passes[fi], inputs=tuple(ins))
+    last_once = max(k for k, p in enumerate(passes) if p.once)
+    passes.insert(last_once + 1, Pass("xm_detail_bake", "xmdet", once=True))
+    return {**out, "source_glsl": glsl, "passes": tuple(passes),
+            "targets": (*out["targets"], Target("xmdet", size=(DETAIL_MAP, DETAIL_MAP),
+                                                format="rgba8"))}
 
 
 #: "meshlite8": meshlite with the shaded image and the quarter-size blur in
