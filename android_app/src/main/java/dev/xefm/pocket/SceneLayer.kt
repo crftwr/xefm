@@ -361,7 +361,19 @@ class SceneLayer(private val context: Context, private val name: String, z: Int,
 
         /** drawBackground at [f], timed to the GPU's end while measuring. */
         private fun timedDraw(fbo: Int, bw: Int, bh: Int, f: Float, now: Double) {
-            if (!cal.measuring) { drawBackground(fbo, bw, bh, f); return }
+            if (!cal.measuring) {
+                if (name == "background" && Perf.timeThisScene()) {
+                    GLES30.glFinish()
+                    val t0 = System.nanoTime()
+                    drawBackground(fbo, bw, bh, f)
+                    GLES30.glFinish()
+                    Perf.scene((System.nanoTime() - t0) / 1e6, f, "${bw}x$bh")
+                } else {
+                    drawBackground(fbo, bw, bh, f)
+                    if (name == "background") Perf.scene(-1.0, f, "${bw}x$bh")
+                }
+                return
+            }
             GLES30.glFinish()
             val t0 = System.nanoTime()
             drawBackground(fbo, bw, bh, f)

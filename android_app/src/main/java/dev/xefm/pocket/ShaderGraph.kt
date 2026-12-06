@@ -29,7 +29,7 @@ class ShaderGraph(private val msg: JSONObject) {
         private val decoder = Executors.newSingleThreadExecutor { r -> Thread(r, "bg-textures") }
     }
 
-    private class Program(val id: Int, val loc: IntArray)
+    private class Program(val id: Int, val loc: IntArray, val mesh: Boolean = false)
 
     private class Target(val scale: Float, val size: IntArray?, val half: Boolean) {
         var tex = 0
@@ -38,8 +38,11 @@ class ShaderGraph(private val msg: JSONObject) {
         val is3d get() = size != null && size.size == 3
     }
 
+    /** A pass; [vertices] > 0 with a mesh program draws geometry (PuiKit's
+     *  Pass.vertex, @preview): that many vertices x [instances], blended by [blend]. */
     private class Step(val program: Int, val output: Int, val inputs: List<Pair<Boolean, Int>>,
-                       val params: FloatArray)
+                       val params: FloatArray, val vertices: Int = 3, val instances: Int = 1,
+                       val primitive: String = "triangles", val blend: String = "replace")
 
     private val programs = ArrayList<Program>()
     private val targets = ArrayList<Target>()
@@ -83,7 +86,9 @@ class ShaderGraph(private val msg: JSONObject) {
         if (!halfFloat) Log.w(TAG, "no float render targets: the scene renders in 8 bits")
         val sources = msg.getJSONArray("programs")
         for (i in 0 until sources.length()) {
-            val p = link(sources.getString(i)) ?: run { failed = true; return false }
+            val o = sources.get(i)
+            val p = (if (o is JSONObject) link(o.getString("fragment"), o.getString("vertex"))
+                     else link(o as String)) ?: run { failed = true; return false }
             programs += p
         }
         val ts = msg.getJSONArray("targets")
@@ -101,7 +106,9 @@ class ShaderGraph(private val msg: JSONObject) {
                 }
                 val pa = s.getJSONArray("params")
                 into += Step(s.getInt("program"), if (s.isNull("output")) -1 else s.getInt("output"),
-                             refs, FloatArray(4) { pa.optDouble(it, 0.0).toFloat() })
+                             refs, FloatArray(4) { pa.optDouble(it, 0.0).toFloat() },
+                             s.optInt("vertices", 3), s.optInt("instances", 1),
+                             s.optString("primitive", "triangles"), s.optString("blend", "replace"))
             }
         }
         steps(msg.getJSONArray("once"), once)
@@ -126,8 +133,8 @@ class ShaderGraph(private val msg: JSONObject) {
     private val uniformNames = arrayOf("resolution", "time", "opacity", "ink", "backdrop", "seed",
         "seed_prev", "seed_mix", "pixel_scale", "pass_params", "pass_target", "pass_inputs")
 
-    private fun link(fragment: String): Program? {
-        val vs = compile(GLES30.GL_VERTEX_SHADER, VERT)
+    private fun link(fragment: String, vertex: String? = null): Program? {
+        val vs = compile(GLES30.GL_VERTEX_SHADER, vertex ?: VERT)
         val fs = compile(GLES30.GL_FRAGMENT_SHADER, fragment)
         if (vs == 0 || fs == 0) return null
         val p = GLES30.glCreateProgram()
@@ -155,7 +162,7 @@ class ShaderGraph(private val msg: JSONObject) {
             val m = Regex("^puikit_s(\\d)_").find(name) ?: continue
             GLES30.glUniform1i(GLES30.glGetUniformLocation(p, name), m.groupValues[1].toInt())
         }
-        return Program(p, loc)
+        return Program(p, loc, vertex != null)
     }
 
     /** Textures decoded on the worker go to the GPU here, on the GL thread. */
@@ -316,10 +323,30 @@ class ShaderGraph(private val msg: JSONObject) {
             }
         }
         if (l[11] >= 0) GLES30.glUniform4fv(l[11], 8, sizes, 0)
-        GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, vbo)
-        GLES30.glEnableVertexAttribArray(0)
-        GLES30.glVertexAttribPointer(0, 2, GLES30.GL_FLOAT, false, 0, 0)
-        GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
+        if (p.mesh) {
+            // Geometry from gl_VertexID / gl_InstanceID; no attributes.
+            GLES30.glDisableVertexAttribArray(0)
+            when (s.blend) {
+                "over" -> { GLES30.glEnable(GLES30.GL_BLEND)
+                    GLES30.glBlendFuncSeparate(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA, GLES30.GL_ZERO, GLES30.GL_ONE) }
+                "add" -> { GLES30.glEnable(GLES30.GL_BLEND)
+                    GLES30.glBlendFuncSeparate(GLES30.GL_ONE, GLES30.GL_ONE, GLES30.GL_ZERO, GLES30.GL_ONE) }
+            }
+            val mode = when (s.primitive) {
+                "triangle_strip" -> GLES30.GL_TRIANGLE_STRIP
+                "lines" -> GLES30.GL_LINES
+                "line_strip" -> GLES30.GL_LINE_STRIP
+                "points" -> GLES30.GL_POINTS
+                else -> GLES30.GL_TRIANGLES
+            }
+            GLES30.glDrawArraysInstanced(mode, 0, s.vertices, s.instances)
+            GLES30.glDisable(GLES30.GL_BLEND)
+        } else {
+            GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, vbo)
+            GLES30.glEnableVertexAttribArray(0)
+            GLES30.glVertexAttribPointer(0, 2, GLES30.GL_FLOAT, false, 0, 0)
+            GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
+        }
         // Unbind the inputs, so the next pass may render into one of them.
         for (i in s.inputs.indices) {
             GLES30.glActiveTexture(GLES30.GL_TEXTURE0 + i)

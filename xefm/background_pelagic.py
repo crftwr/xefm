@@ -57,6 +57,9 @@ import re
 from dataclasses import replace
 
 from .background_lens import Look, lens_shader
+from .log_manager import getLogger
+
+logger = getLogger("Pelagic")
 
 #: Options a theme's ``animation`` dict may carry for this scene.
 OPTIONS = ("jellyfish", "exposure", "brightness")
@@ -691,6 +694,30 @@ INL float3 snow(float3 ro, float3 rd, float tEnd, float t, Water W) {
     return acc;
 }
 
+// --- god rays: single-scatter march along the view ray ------------------------
+INL float3 godRays(float3 ro, float3 rd, float tEnd, float t, float jit, Water W) {
+    float3 L = SUN_W;
+    float tm = min(tEnd, GOD_RANGE);
+    float dt = tm / float(GOD_STEPS);
+    float mu = dot(rd, L);
+    float g = 0.72; float hg = (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * mu, 1.5) / (4.0 * PI);
+    float g2 = 0.94; hg = 0.65 * hg + 0.35 * (1.0 - g2 * g2) / pow(1.0 + g2 * g2 - 2.0 * g2 * mu, 1.5) / (4.0 * PI);
+    float3 acc = F3(0.0);
+    // The ray stays under the surface, so the sunlight reaching a point times
+    // the attenuation back to the eye, sunCol(p) * exp(-sig * tt), is an
+    // exponential in tt: start it at the first sample, multiply per step.
+    float slope = 1.0 - rd.y / SUN_W.y;
+    float3 light = float3(1.0, 0.97, 0.9) * 5.0
+                 * exp(-W.sig * ((SURF - ro.y) / SUN_W.y + jit * dt * slope));
+    float3 stepMul = exp(-W.sig * (dt * slope));
+    LOOP for (int i = 0; i < GOD_STEPS; i++) {
+        float tt = (float(i) + jit) * dt;
+        acc += light * lightPat(ro + rd * tt, t) * dt;
+        light *= stepMul;
+    }
+    return acc * (0.0025 + 0.10 * hg) * W.ray;
+}
+
 // --- the frame ---------------------------------------------------------------------
 // ``presence`` is the idle fade (1 in use, easing to 0 when the app parks): the
 // jellyfish and the surface fade out with it, so what is left standing still
@@ -772,24 +799,8 @@ INL float4 pelagic(float2 pos, float2 res, float t, float presence) {
     // god rays: single-scatter march along the view ray
     {
         float tm = min(tEnd, GOD_RANGE);
-        float dt = tm / float(GOD_STEPS);
         float mu = dot(rd, L);
-        float g = 0.72; float hg = (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * mu, 1.5) / (4.0 * PI);
-        float g2 = 0.94; hg = 0.65 * hg + 0.35 * (1.0 - g2 * g2) / pow(1.0 + g2 * g2 - 2.0 * g2 * mu, 1.5) / (4.0 * PI);
-        float3 acc = F3(0.0);
-        // The ray stays under the surface, so the sunlight reaching a point times
-        // the attenuation back to the eye, sunCol(p) * exp(-sig * tt), is an
-        // exponential in tt: start it at the first sample, multiply per step.
-        float slope = 1.0 - rd.y / SUN_W.y;
-        float3 light = float3(1.0, 0.97, 0.9) * 5.0
-                     * exp(-W.sig * ((SURF - ro.y) / SUN_W.y + jit * dt * slope));
-        float3 stepMul = exp(-W.sig * (dt * slope));
-        LOOP for (int i = 0; i < GOD_STEPS; i++) {
-            float tt = (float(i) + jit) * dt;
-            acc += light * lightPat(ro + rd * tt, t) * dt;
-            light *= stepMul;
-        }
-        col += acc * (0.0025 + 0.10 * hg) * W.ray;
+        col += godRays(ro, rd, tEnd, t, jit, W);
         // the diffuse glow of the sun through the water column
         float mp = max(mu, 0.0);
         float halo = pow(mp, 6.0) * 0.35 + pow(mp, 40.0) * 1.2 + pow(mp, 300.0) * 3.0;
@@ -831,6 +842,92 @@ float4 puikit_bg_fragment(float4 pos : SV_Position) : SV_Target {
 """
 
 
+#: The value noise as a baked tile (``noise_tex``): ``vn`` is periodic over
+#: :data:`NOISE_PERIOD` lattice cells, baked at :data:`NOISE_RES` texels a cell
+#: into a target one texel wider than the period, whose last row and column
+#: repeat the first - so a clamp-to-edge bilinear fetch wraps without a seam.
+#: One fetch replaces four hashes and a smoothstep blend; fbm, the shafts, the
+#: floor, the sky's mottling and the turtle all go through it.
+NOISE_PERIOD = 64
+NOISE_RES = 4
+NOISE_SIZE = NOISE_PERIOD * NOISE_RES + 1
+NOISE_TARGET = "pnoise"
+
+_VN_PROCEDURAL = """INL float vn(float2 p) {
+    float2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(h21(i), h21(i + float2(1.0, 0.0)), f.x),
+               mix(h21(i + float2(0.0, 1.0)), h21(i + float2(1.0, 1.0)), f.x), f.y);
+}"""
+
+_VN_BAKED = """INL float h21p(float2 i) { return h21(i - NOISE_P * floor(i / NOISE_P)); }
+INL float vnP(float2 p) {
+    float2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(h21p(i), h21p(i + float2(1.0, 0.0)), f.x),
+               mix(h21p(i + float2(0.0, 1.0)), h21p(i + float2(1.0, 1.0)), f.x), f.y);
+}
+INL float vn(float2 p) {
+    float2 uv = (fract(p / NOISE_P) * (NOISE_P * NOISE_R) + 0.5) / NOISE_N;
+    return NOISE_FETCH(uv);
+}"""
+
+_NOISE_HLSL = f"""
+static const float NOISE_P = {float(NOISE_PERIOD)!r};
+static const float NOISE_R = {float(NOISE_RES)!r};
+static const float NOISE_N = {float(NOISE_SIZE)!r};
+Texture2D pnoise : register(t0);
+SamplerState pnoise_s : register(s0);
+#define NOISE_FETCH(uv) pnoise.SampleLevel(pnoise_s, (uv), 0).r
+"""
+
+_BAKE_HLSL = """
+float4 pelagic_bake_noise(float4 pos : SV_Position) : SV_Target {
+    return float4(vnP(floor(pos.xy) / NOISE_R), 0.0, 0.0, 1.0);
+}
+"""
+
+
+GOD_TARGET = "pgod"
+
+#: The god-ray pass (``god_scale``): the shafts integrated per pixel of a
+#: smaller target, from the ray and where it meets the surface or the floor
+#: (the turtle is not an occluder here: it passes rarely and the shafts
+#: behind it are faint), then read back bilinearly by the scene pass. The
+#: shafts are soft, so a quarter of the pixels hardly shows.
+_GOD_HLSL = """
+float4 pelagic_god(float4 pos : SV_Position) : SV_Target {
+    float2 res = pass_target.xy;
+    float t = time + START;
+    Water W = water(t);
+    float2 uv = float2(2.0 * pos.x - res.x, res.y - 2.0 * pos.y) / res.y;
+    Cam cm = camera(t);
+    float3 ro = cm.ro;
+    float3 fw = normalize(cm.ta - ro), rt = normalize(cross(fw, float3(0.0, 1.0, 0.0))), up = cross(rt, fw);
+    float3 rd = normalize(uv.x * rt + uv.y * up + FOCAL * fw);
+    float tEnd = 90.0;
+    if (rd.y > 0.0) tEnd = min(tEnd, (SURF - ro.y) / rd.y);
+    if (rd.y < 0.0) tEnd = min(tEnd, (FLOOR_Y - ro.y) / rd.y);
+    return float4(godRays(ro, rd, tEnd, t, h21(pos.xy), W), 1.0);
+}
+"""
+
+
+def _god_fetch_hlsl(slot: int) -> str:
+    return f"""
+Texture2D pgod : register(t{slot});
+SamplerState pgod_s : register(s{slot});
+INL float3 godFetch(float2 pos, float2 res) {{
+    float4 info = pass_inputs[{slot}];
+    float s = info.w > 0.0 ? info.w : 1.0;
+    float2 h = 0.5 / max(info.xy, float2(1.0, 1.0));
+    return pgod.SampleLevel(pgod_s, clamp(pos / res, h, 1.0 - h) * s, 0).rgb;
+}}
+"""
+
+
+_GOD_CALL = "col += godRays(ro, rd, tEnd, t, jit, W);"
+_GOD_READ = "col += godFetch(pos, res);"
+
+
 def _dialect(text: str, dialect: str) -> str:
     """Spell the common body in ``dialect`` ("msl" or "hlsl")."""
     if dialect == "msl":
@@ -855,11 +952,53 @@ def _tables() -> str:
                           sun_air=_f3(air), sun_water=_f3(water))
 
 
-def source(dialect: str, jellyfish=DEFAULT_JELLYFISH, exposure=DEFAULT_EXPOSURE) -> str:
-    """The scene's source in ``dialect`` with the options baked in."""
+_BAKE_MSL_STUB = """
+fragment float4 pelagic_bake_noise(float4 pos [[position]],
+                                   constant BackgroundUniforms &u [[buffer(0)]],
+                                   constant PassUniforms &p [[buffer(1)]]) {
+    return float4(0.0);
+}
+"""
+
+
+_GOD_MSL_STUB = """
+fragment float4 pelagic_god(float4 pos [[position]],
+                            constant BackgroundUniforms &u [[buffer(0)]],
+                            constant PassUniforms &p [[buffer(1)]]) {
+    return float4(0.0);
+}
+"""
+
+
+def source(dialect: str, jellyfish=DEFAULT_JELLYFISH, exposure=DEFAULT_EXPOSURE,
+           noise_tex=False, consts=None, god_pass=False) -> str:
+    """The scene's source in ``dialect`` with the options baked in.
+
+    ``noise_tex`` (HLSL, and so GLSL, only for now) reads ``vn`` from the baked
+    tile (:data:`NOISE_TARGET`); ``consts`` overrides ``CONST int`` tunables
+    by name (``{"GOD_STEPS": 12}``)."""
+    body = BODY
+    for name, value in (consts or {}).items():
+        body, n = re.subn(rf"(CONST int\s+{name}\s*=\s*)\d+;", rf"\g<1>{int(value)};", body)
+        if not n:
+            raise ValueError(f"no CONST int {name} in the Pelagic body")
+    baked = noise_tex and dialect == "hlsl"
+    if baked:
+        assert _VN_PROCEDURAL in body
+        body = body.replace(_VN_PROCEDURAL, _VN_BAKED)
+    god = god_pass and dialect == "hlsl"
+    if god:
+        assert _GOD_CALL in body
+        body = body.replace(_GOD_CALL, _GOD_READ)
     text = (_OPTIONS.format(jellyfish=int(jellyfish), exposure=repr(float(exposure)))
-            + _tables() + BODY)
-    return _dialect(text, dialect) + (_ENTRY_MSL if dialect == "msl" else _ENTRY_HLSL)
+            + _tables() + (_NOISE_HLSL if baked else "")
+            + (_god_fetch_hlsl(1 if baked else 0) if god else "") + body)
+    out = _dialect(text, dialect) + (_ENTRY_MSL if dialect == "msl" else _ENTRY_HLSL)
+    if noise_tex:
+        out += _BAKE_HLSL if dialect == "hlsl" else _BAKE_MSL_STUB
+    if god_pass:
+        out += _GOD_HLSL if dialect == "hlsl" else _GOD_MSL_STUB
+    return out
 
 
 #: The lens, matched against the prototype's post pass on its own HDR frames
@@ -883,16 +1022,92 @@ def pelagic_look(brightness=None) -> Look:
     return replace(LENS, level=_clamped(brightness, DEFAULT_BRIGHTNESS, 0.0, 1.0))
 
 
+#: A device's experiment switches (XeFM Pocket tuning; see
+#: :func:`_experiment`). Absent on every machine but a test device.
+EXPERIMENT_PATH = "~/.xefm/pelagic_experiment.json"
+
+
+def _experiment() -> dict:
+    """The experiment switches from :data:`EXPERIMENT_PATH`, or ``{}``:
+    ``noise_tex`` (bool), ``consts`` ({name: int}), ``jellyfish`` (int),
+    ``lens_levels`` (int, 2..6), ``subs`` (HLSL text -> replacement) and ``fields`` (Shader fields set over the
+    scene's own, e.g. ``pixel_density``, ``adaptive_scale``)."""
+    import json
+    import os
+    path = os.path.expanduser(EXPERIMENT_PATH)
+    if not os.path.exists(path):
+        return {}
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError) as e:
+        logger.warning(f"Pelagic experiment file unreadable, ignored: {path}: {e}")
+        return {}
+    logger.info(f"Pelagic experiment: {data}")
+    return data if isinstance(data, dict) else {}
+
+
+def _fewer_bloom_levels(fields: dict, levels: int) -> dict:
+    """The lens's bloom ``levels`` deep instead of :data:`LEVELS`: the deepest
+    kept ``up`` pass reads the deepest kept ``down`` level."""
+    from .background_lens import LEVELS
+    if levels >= LEVELS or levels < 2:
+        return fields
+    keep = {f"down{i}" for i in range(levels)} | {f"up{i}" for i in range(levels - 1)}
+    passes = []
+    for p in fields["passes"]:
+        out = p.output or ""
+        if (out.startswith("down") or out.startswith("up")) and out not in keep:
+            continue
+        if out == f"up{levels - 2}":
+            p = replace(p, inputs=(f"down{levels - 1}", *p.inputs[1:]))
+        passes.append(p)
+    targets = tuple(t for t in fields["targets"]
+                    if not ((t.name.startswith("down") or t.name.startswith("up"))
+                            and t.name not in keep))
+    return {**fields, "passes": tuple(passes), "targets": targets}
+
+
 def pelagic_shader(jellyfish=None, exposure=None, brightness=None) -> dict:
     """The ``Shader`` fields for the Pelagic scene with a theme's options applied:
     ``jellyfish`` (0..6, 6 as tuned), ``exposure`` (0.1..4, 1 as tuned) and
     ``brightness`` (the picture's ceiling, 0..1, default 0.7). Bad values fall
     back to the defaults."""
-    count = int(round(_clamped(jellyfish, DEFAULT_JELLYFISH, 0, 6)))
+    from puikit.background import Pass, Target
+    ex = _experiment()
+    if ex.get("mesh"):
+        # The tuned geometry version (Fire tablet, full density, >60 fps): the
+        # noise baked, the shafts at an eighth, the bells marched at half size
+        # in 16 steps. Each can still be set by the experiment file.
+        ex = {"noise_tex": True, "god_scale": 0.125, "jelly_scale": 0.5, **ex,
+              "consts": {"BELL_STEPS": 16, **(ex.get("consts") or {})}}
+    count = int(round(_clamped(ex.get("jellyfish", jellyfish), DEFAULT_JELLYFISH, 0, 6)))
     exp_ = _clamped(exposure, DEFAULT_EXPOSURE, 0.1, 4.0)
-    return {
-        **lens_shader(source("msl", count, exp_), source("hlsl", count, exp_),
-                      pelagic_look(brightness)),
+    tex = bool(ex.get("noise_tex"))
+    consts = dict(ex.get("consts") or {})
+    mesh = bool(ex.get("mesh"))
+    mesh_count = count
+    if mesh:
+        # The jellyfish and the snow leave the scene pass for geometry.
+        count = 0
+        consts["SNOW_CELLS"] = 0
+    god = float(ex.get("god_scale") or 0.0)
+    inputs, targets, before = [], [], []
+    if tex:
+        inputs.append(NOISE_TARGET)
+        targets.append(Target(NOISE_TARGET, size=(NOISE_SIZE, NOISE_SIZE)))
+        before.append(Pass("pelagic_bake_noise", NOISE_TARGET, once=True))
+    if god:
+        inputs.append(GOD_TARGET)
+        targets.append(Target(GOD_TARGET, scale=god))
+        before.append(Pass("pelagic_god", GOD_TARGET,
+                           inputs=(NOISE_TARGET,) if tex else ()))
+    scene = dict(scene_inputs=tuple(inputs), scene_targets=tuple(targets),
+                 scene_once=tuple(before))
+    fields = {
+        **lens_shader(source("msl", count, exp_, tex, consts, bool(god)),
+                      source("hlsl", count, exp_, tex, consts, bool(god)),
+                      pelagic_look(brightness), **scene),
         "resolution_scale": RESOLUTION_SCALE,
         "pixel_density": PIXEL_DENSITY,
         "frame_rate": FRAME_RATE,
@@ -901,3 +1116,47 @@ def pelagic_shader(jellyfish=None, exposure=None, brightness=None) -> dict:
         # it, and parks on the still water, shafts and floor.
         "idle": "fade",
     }
+    for old, new in (ex.get("subs") or {}).items():
+        if old not in fields["source_hlsl"]:
+            logger.warning(f"Pelagic experiment: not in the source: {old!r}")
+        fields["source_hlsl"] = fields["source_hlsl"].replace(old, new)
+    if ex.get("lens_levels"):
+        fields = _fewer_bloom_levels(fields, int(ex["lens_levels"]))
+    if ex.get("no_lens"):
+        # Timing only: the scene pass draws to the screen, no lens at all.
+        keep = [p for p in fields["passes"] if p.entry in ("pelagic_bake_noise", "pelagic_god")]
+        keep.append(Pass("puikit_bg_fragment", None, inputs=tuple(inputs)))
+        fields["passes"] = tuple(keep)
+        fields["targets"] = tuple(t for t in fields["targets"] if t.name in inputs)
+    if mesh:
+        from puikit.background import glsl_from_hlsl
+        from .background_pelagic_mesh import (JELLY_COMPOSITE, JELLY_FETCH_HLSL, JELLY_TARGET,
+                                              bell_passes, mesh_glsl, mesh_passes)
+        bell = str(ex.get("mesh_bell", "volume"))
+        vin = (NOISE_TARGET,) if tex else ()
+        passes = list(fields["passes"])
+        at = next(i for i, p in enumerate(passes) if p.entry == "puikit_bg_fragment")
+        if bell == "volume" and mesh_count:
+            # The bells marched at a fraction of the size, laid over by the scene pass.
+            slot = len(passes[at].inputs)
+            fields["targets"] = (*fields["targets"],
+                                 Target(JELLY_TARGET, scale=float(ex.get("jelly_scale", 0.5))))
+            scene_pass = replace(passes[at], inputs=(*passes[at].inputs, JELLY_TARGET))
+            hl = fields["source_hlsl"]
+            assert JELLY_COMPOSITE[0] in hl
+            hl = hl.replace(JELLY_COMPOSITE[0], JELLY_COMPOSITE[1], 1)
+            body_at = hl.index("float4 pelagic(")
+            hl = hl[:body_at] + JELLY_FETCH_HLSL.format(slot=slot) + hl[body_at:]
+            fields["source_hlsl"] = hl
+            passes = passes[:at] + list(bell_passes(vin, mesh_count)) + [scene_pass] + passes[at + 1:]
+            at += 2
+        geo = mesh_passes(vin, mesh_count, snow=bool(ex.get("mesh_snow", True)), bell=bell)
+        fields["passes"] = tuple(passes[:at + 1] + list(geo) + passes[at + 1:])
+        glsl = mesh_glsl(mesh_count)
+        for old, new in (ex.get("glsl_subs") or {}).items():
+            if old not in glsl:
+                logger.warning(f"Pelagic experiment: not in the mesh GLSL: {old!r}")
+            glsl = glsl.replace(old, new)
+        fields["source_glsl"] = glsl_from_hlsl(fields["source_hlsl"]) + glsl
+    fields.update(ex.get("fields") or {})
+    return fields
