@@ -737,11 +737,225 @@ def blocks_faster(fields: dict) -> dict:
             "passes": tuple(passes)}
 
 
+# --- crystal ---------------------------------------------------------------------------
+
+#: Crystal's rock is static and seen from above, so its exact normal - four
+#: evaluations of the full-detail noise per pixel, half the frame - and its
+#: occlusion are baked once into a normal + AO map: the rock's surface seen
+#: from the middle of the floor, in a frame scaled to the rock's shape, the
+#: upper hemisphere laid onto a square by stereographic projection (the
+#: steep sides near the floor get twice the texels of the top). A rock point
+#: well clear of the crystals reads it; the crystals and their roots keep the
+#: exact normal.
+ROCK_MAP = 1536
+
+_CRYSTAL_ROCK = r"""
+uniform sampler2D puikit_s%(slot)d_xmrock;
+const vec3 XM_RS = vec3(0.9, 0.56, 0.7);
+vec2 xm_ruv(vec3 p) {
+    vec3 q = normalize(p / XM_RS);
+    return (q.xz / (1.0 + max(q.y, 0.0))) * 0.5 + 0.5;
+}
+vec4 xm_rock_bake(vec4 pos) {
+    vec2 d = (pos.xy / pass_target.xy) * 2.0 - 1.0;
+    float r2 = dot(d, d);
+    vec3 q = vec3(2.0 * d.x, 1.0 - r2, 2.0 * d.y) / (1.0 + r2);
+    if (q.y < 0.0) return vec4(0.0, 1.0, 0.0, 1.0);
+    vec3 w = normalize(q * XM_RS);
+    float t = 1.4;
+    for (int i = 0; i < 40; i++) {
+        float f = rockTex(w * t, VOL_ARGS);
+        if (f < 0.003) break;
+        t -= f * 0.9;
+    }
+    for (int i = 0; i < 6; i++) t -= rockBase(w * t, 5) * 0.42 * 0.9;
+    vec3 p = w * max(t, 0.0);
+    const vec2 e = vec2(1.0, -1.0) * 0.0008;
+    vec3 n = normalize(e.xyy * rockBase(p + e.xyy, 5) + e.yyx * rockBase(p + e.yyx, 5)
+                     + e.yxy * rockBase(p + e.yxy, 5) + e.xxx * rockBase(p + e.xxx, 5));
+    return vec4(n, calcAO(p, n, VOL_ARGS));
+}
+"""
+
+#: The depth of field gathered at half size: its 40 taps per pixel were a
+#: quarter of the frame. The composite keeps the full-size picture where the
+#: circle of confusion is under a pixel or two and takes the half-size gather
+#: where it is wider - blurred there anyway.
+_CRYSTAL_DOF = r"""
+uniform sampler2D puikit_s3_xmdof;
+vec4 xm_dof(vec4 pos) {
+    LensLook L = lens_look();
+    vec4 le = L.r[11];
+    vec2 uv = pos.xy / pass_target.xy;
+    return vec4(lens_depth_of_field(uv, uv * resolution, le.x, le.y), 1.0);
+}
+vec3 xm_dof_mix(vec2 uv, float dof, float range) {
+    float asp = resolution.x / resolution.y;
+    float inv = 0.0, wsum = 0.0;
+    for (int i = 0; i < 5; i++) {
+        float a = float(i) * 1.5708;
+        vec2 o = i == 0 ? vec2(0.0) : vec2(cos(a) / asp, sin(a)) * LENS_FOCUS_SPREAD;
+        float w = i == 0 ? 2.0 : 1.0;
+        inv += w * textureLod(puikit_s0_lens_t0, lens_fit(0, vec2(0.5) + o), 0.0).a;
+        wsum += w;
+    }
+    float focus = wsum / max(inv, 1e-4);
+    vec4 c0 = textureLod(puikit_s0_lens_t0, lens_fit(0, uv), 0.0);
+    float r0 = clamp(abs(1.0 - focus * c0.a) * range, 0.0, 1.0) * dof * resolution.y;
+    vec3 blur = textureLod(puikit_s3_xmdof, lens_fit(3, uv), 0.0).rgb;
+    return mix(c0.rgb, blur, smoothstep(1.5, 4.0, r0));
+}
+"""
+
+
+def crystal_fast(fields: dict) -> dict:
+    """Crystal with the rock's normal and occlusion from a baked map and the
+    depth of field gathered at half size."""
+    from dataclasses import replace
+
+    from puikit.background import glsl_from_hlsl
+    glsl = glsl_from_hlsl(fields["source_hlsl"])
+    passes = list(fields["passes"])
+    at = next(i for i, p in enumerate(passes) if p.entry == "puikit_bg_fragment")
+    slot = len(passes[at].inputs)
+    entry = "vec4 puikit_bg_fragment("
+    glsl = glsl.replace(entry, _CRYSTAL_ROCK % dict(slot=slot) + "\n" + entry, 1)
+    subs = (
+        ("    int kind = 0;", "    int kind = 0;\n    bool xm_rm = false; vec4 xm_m = vec4(0.0);"),
+        ("        N = calcNormal(P, VOL_ARGS);",
+         "        xm_rm = cryField(P, 5, VOL_ARGS) > 0.06;\n"
+         f"        if (xm_rm) {{ xm_m = texture(puikit_s{slot}_xmrock, xm_ruv(P)); N = normalize(xm_m.xyz); }}\n"
+         "        else N = calcNormal(P, VOL_ARGS);"),
+        ("if (kind == 1 || length(P.xz) < 1.8) ao = calcAO(P, N, VOL_ARGS);",
+         "if (kind == 1 && xm_rm) ao = xm_m.w;\n"
+         "        else if (kind == 1 || length(P.xz) < 1.8) ao = calcAO(P, N, VOL_ARGS);"),
+    )
+    for old, new in subs:
+        assert old in glsl, old[:40]
+        glsl = glsl.replace(old, new, 1)
+    comp = "vec4 lens_composite("
+    dof_call = "col = lens_depth_of_field(uvG, pos.xy, le.x, le.y) * lens_in_frame(uvG);"
+    assert comp in glsl and dof_call in glsl
+    glsl = glsl.replace(comp, _CRYSTAL_DOF + "\n" + comp, 1)
+    glsl = glsl.replace(dof_call, "col = xm_dof_mix(uvG, le.x, le.y) * lens_in_frame(uvG);", 1)
+    head = passes[at].inputs
+    passes[at] = replace(passes[at], inputs=(*head, "xmrock"))
+    last_once = max(i for i, p in enumerate(passes) if p.once)
+    passes.insert(last_once + 1, Pass("xm_rock_bake", "xmrock", inputs=head, once=True))
+    ci = next(i for i, p in enumerate(passes) if p.entry == "lens_composite")
+    comp_in = passes[ci].inputs
+    assert len(comp_in) == 3
+    passes[ci] = replace(passes[ci], inputs=(*comp_in, "xmdof"))
+    passes.insert(ci, Pass("xm_dof", "xmdof", inputs=(comp_in[0],)))
+    return {**fields, "source_glsl": glsl,
+            "targets": (*fields["targets"], Target("xmrock", size=(ROCK_MAP, ROCK_MAP)),
+                        Target("xmdof", scale=0.5)),
+            "passes": tuple(passes)}
+
+
+#: The rock's grit (three octaves of value noise, five times per pixel for its
+#: gradient - 15 noise evaluations) from a 3D noise tile: the lattice values
+#: baked once into a 65^3 target whose last layer repeats the first, read with
+#: the smoothstep folded into the coordinate, so one trilinear fetch is the
+#: same smooth value noise. The same statistics as the scene's hash noise, not
+#: the same pattern - so only the grit reads it; the rock's shape keeps its own.
+NOISE3_PERIOD = 64
+
+_CRYSTAL_GRIT = r"""
+uniform sampler3D puikit_s%(slot)d_xmn3;
+vec4 xm_noise3_bake(vec4 pos) {
+    vec3 i = vec3(floor(pos.xy), pass_target.w);
+    return vec4(hash13(mod(i, %(p)d.0)), 0.0, 0.0, 1.0);
+}
+float xm_vnoise(vec3 p) {
+    vec3 i = floor(p), f = fract(p);
+    vec3 x = mod(i, %(p)d.0) + f * f * (3.0 - 2.0 * f);
+    return textureLod(puikit_s%(slot)d_xmn3, (x + 0.5) / %(n)d.0, 0.0).r;
+}
+"""
+
+
+def crystal_faster(fields: dict) -> dict:
+    """:func:`crystal_fast` with the grit from a baked 3D noise tile."""
+    from dataclasses import replace
+    out = crystal_fast(fields)
+    glsl = out["source_glsl"]
+    passes = list(out["passes"])
+    at = next(i for i, p in enumerate(passes) if p.entry == "puikit_bg_fragment")
+    slot = len(passes[at].inputs)
+    grit = "float grit(vec3 q, float f1, float f2) {"
+    assert grit in glsl
+    glsl = glsl.replace(grit, _CRYSTAL_GRIT % dict(slot=slot, p=NOISE3_PERIOD, n=NOISE3_PERIOD + 1)
+                        + "\n" + grit, 1)
+    i = glsl.index(grit)
+    j = glsl.index("}", i)
+    glsl = glsl[:i] + glsl[i:j].replace("vnoise(", "xm_vnoise(") + glsl[j:]
+    passes[at] = replace(passes[at], inputs=(*passes[at].inputs, "xmn3"))
+    passes.insert(0, Pass("xm_noise3_bake", "xmn3", once=True))
+    n = NOISE3_PERIOD + 1
+    return {**out, "source_glsl": glsl,
+            "targets": (*out["targets"], Target("xmn3", size=(n, n, n))),
+            "passes": tuple(passes)}
+
+
+#: The sun's light through the air, sun_att(p, L) - two Chapman optical depths
+#: and an exponential, asked by each cloud shell and the ground - depends on
+#: the height and the sun's angle alone: a once pass bakes it over heights to
+#: 80 km and the angle measured up from the horizon (so the ground's shadow
+#: stays a clean edge, zero below it, never blended across).
+TRANS_SIZE = (256, 128)
+
+_EARTH_TRANS = r"""
+uniform sampler2D puikit_s%(slot)d_xmtr;
+const float XM_TR_H = 80.0;
+float xm_horizon(float r) { return -sqrt(max(1.0 - (RE / r) * (RE / r), 0.0)); }
+vec4 xm_trans_bake(vec4 pos) {
+    vec2 uv = pos.xy / pass_target.xy;
+    float r = RE + uv.y * XM_TR_H;
+    float mh = xm_horizon(r);
+    float mu = mh + uv.x * (1.0 - mh);
+    vec3 L = vec3(sqrt(max(1.0 - mu * mu, 0.0)), mu, 0.0);
+    return vec4(xm_sun_att_calc(vec3(0.0, r, 0.0), L), 1.0);
+}
+vec3 sun_att(vec3 p, vec3 L) {
+    float r = length(p);
+    float h = r - RE;
+    if (h < 0.0 || h > XM_TR_H) return xm_sun_att_calc(p, L);
+    float mu = dot(p, L) / r;
+    float mh = xm_horizon(r);
+    if (mu < mh) return vec3(0.0);
+    return texture(puikit_s%(slot)d_xmtr, vec2((mu - mh) / (1.0 - mh), h / XM_TR_H)).rgb;
+}
+"""
+
+
+def earth_faster(fields: dict) -> dict:
+    """:func:`earth_fast` with the sun's transmittance from a baked LUT."""
+    from dataclasses import replace
+    out = earth_fast(fields)
+    glsl = out["source_glsl"]
+    passes = list(out["passes"])
+    at = next(i for i, p in enumerate(passes) if p.entry == "puikit_bg_fragment")
+    slot = len(passes[at].inputs)
+    sig = "vec3 sun_att(vec3 p, vec3 L) {"
+    assert sig in glsl
+    i = glsl.index(sig)
+    end = glsl.index("}", i) + 1
+    calc = glsl[i:end].replace(sig, "vec3 xm_sun_att_calc(vec3 p, vec3 L) {")
+    glsl = glsl[:i] + calc + "\n" + _EARTH_TRANS % dict(slot=slot) + glsl[end:]
+    passes[at] = replace(passes[at], inputs=(*passes[at].inputs, "xmtr"))
+    passes.insert(0, Pass("xm_trans_bake", "xmtr", once=True))
+    return {**out, "source_glsl": glsl,
+            "targets": (*out["targets"], Target("xmtr", size=TRANS_SIZE)),
+            "passes": tuple(passes)}
+
+
 #: Variants by scene type and name (background_experiment.json's "variant").
 VARIANTS = {
     "starfield": {"mesh": starfield_mesh},
     "hologram": {"mesh": hologram_mesh},
     "wave": {"mesh": wave_mesh},
-    "earth": {"cam": earth_cam, "atmo": earth_atmo, "fast": earth_fast},
+    "earth": {"cam": earth_cam, "atmo": earth_atmo, "fast": earth_fast, "faster": earth_faster},
     "blocks": {"fast": blocks_fast, "faster": blocks_faster},
+    "crystal": {"fast": crystal_fast, "faster": crystal_faster},
 }
