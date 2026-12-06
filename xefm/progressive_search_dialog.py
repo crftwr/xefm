@@ -460,7 +460,7 @@ class ProgressiveSearchDialog(FocusContainer, Widget):
         ox, oy = self._screen_origin
         if not slot.rect.contains(event.x + ox, event.y + oy):
             return False
-        if event.type is EventType.MOUSE_CLICK:
+        if event.type in (EventType.MOUSE_CLICK, EventType.MOUSE_SCROLL):
             self._popup.handle_event(event.translated(ox - slot.rect.x, oy - slot.rect.y))
         return True
 

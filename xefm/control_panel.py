@@ -56,6 +56,10 @@ WINDOW_WIDTH = 60
 #: it takes nothing. KEYBOARD_HEIGHT (base units) where no screen is reported.
 DOCKED_KEYBOARD_SHARE = 0.42
 KEYBOARD_HEIGHT = 10
+#: Held sideways the screen is short, and the keyboard's top row (Esc, Tab,
+#: the editing keys) goes down its sides instead (_SIDE_KEYS): one row fewer,
+#: so the keyboard is that much lower - five rows' worth of the six.
+LANDSCAPE_KEYBOARD_SHARE = DOCKED_KEYBOARD_SHARE * 5 / 6
 #: The keyboard button's width at a status bar's right end, in base units.
 KEYBOARD_BUTTON_WIDTH = 5.0
 #: The main window's menu bar on one touch screen, and a status bar on any
@@ -178,6 +182,17 @@ _KEYBOARD_ROWS: tuple[tuple[tuple[str, str, str, float], ...], ...] = (
      ("", "char", " ", 6.375), ("←", "key", "left", 1.125),
      ("↓", "key", "down", 1.125), ("→", "key", "right", 1.125)),
 )
+#: The landscape keyboard (one screen held sideways): the rows under the top
+#: one, between two columns holding the top row's keys - its left half down
+#: the left side, its right half down the right - each column's keys sharing
+#: the keyboard's height. A column is this many key units wide.
+_SIDE_KEYS: tuple[tuple[tuple[str, str, str, float], ...], ...] = (
+    (("Esc", "key", "escape", 1), ("Tab", "key", "tab", 1),
+     ("Home", "key", "home", 1), ("End", "key", "end", 1)),
+    (("⌫", "key", "backspace", 1), ("Del", "key", "delete", 1),
+     ("PgUp", "key", "pageup", 1), ("PgDn", "key", "pagedown", 1)),
+)
+_SIDE_UNITS = 1.75
 #: Two taps on a modifier within this long (seconds) lock it on until it is
 #: tapped again; one tap holds it for the next key only.
 MOD_LOCK_TAP = 0.35
@@ -463,7 +478,20 @@ class ControlPanel:
             self._resize(KEYBOARD_HEIGHT)
             return
         _x, _y, w, h = frames[0][0]
-        self.window.resize_to_px(w, DOCKED_KEYBOARD_SHARE * min(w, h))
+        share = LANDSCAPE_KEYBOARD_SHARE if self.landscape else DOCKED_KEYBOARD_SHARE
+        self.window.resize_to_px(w, share * min(w, h))
+
+    @property
+    def landscape(self) -> bool:
+        """One screen held sideways (wider than tall): the keyboard's top row
+        goes down its sides (_SIDE_KEYS) and the keyboard is lower."""
+        if not self.single:
+            return False
+        frames = getattr(self.app.backend, "screen_frames", lambda: [])()
+        if not frames:
+            return False
+        _x, _y, w, h = frames[0][0]
+        return w > h
 
     def set_expanded(self, on: bool) -> None:
         """Show the docked keyboard, or put it away."""
@@ -764,8 +792,13 @@ class _ControlPanelView(Widget):
             if text is not None:
                 top = self._draw_field(ctx, w, top, text[0], text[1])
             # Its share of the window, at the bottom under the thumbs; less
-            # when the rows above leave less.
-            self._draw_keyboard(ctx, w, max(top, bottom - rows.keyboard_h), bottom)
+            # when the rows above leave less. Held sideways, the top row goes
+            # down the sides.
+            if self.owner.landscape:
+                self._draw_keyboard(ctx, w, max(top, bottom - rows.keyboard_h), bottom,
+                                    rows=_KEYBOARD_ROWS[1:], sides=_SIDE_KEYS)
+            else:
+                self._draw_keyboard(ctx, w, max(top, bottom - rows.keyboard_h), bottom)
 
     def _draw_sessions(self, ctx, w: float, rows: Layout) -> None:
         """The window's tabs (concept 5.3): the file manager and each session;
@@ -956,7 +989,9 @@ class _ControlPanelView(Widget):
         return top + 1.6
 
     def _draw_keyboard(self, ctx, w: float, top: float, bottom: float,
-                       rows: tuple = _KEYBOARD_ROWS) -> None:
+                       rows: tuple = _KEYBOARD_ROWS, sides: tuple = ()) -> None:
+        """``rows`` of keys from ``top`` to ``bottom``; with ``sides`` (left,
+        right), a column of keys down each side of them, _SIDE_UNITS wide."""
         theme = ctx.theme
         gap = 0.3
         row_h = (bottom - top - gap * (len(rows) - 1)) / len(rows)
@@ -980,43 +1015,55 @@ class _ControlPanelView(Widget):
                     line_h = row_h
                 fonts[scale] = (font, line_h)
             return fonts[scale]
+        def draw_key(x: float, y: float, kw: float, kh: float,
+                     cap: str, kind: str, value: str) -> None:
+            lit = (kind == "mod" and value in self.mods) or (kind == "ime" and self.owner.ime_on)
+            bg = theme.accent if lit else theme.button_secondary_bg
+            if self._pressed == (x, y, kw, kh):
+                bg = _pressed_face(theme, bg)
+            ctx.round_rect(x, y, kw, kh, Style(bg=bg), radius=KEY_RADIUS,
+                           hints={"fill": True})
+            # The face is the theme's secondary button, light on some
+            # themes (Pelagic's shell white): the cap is inked against it.
+            fg = ctx.ink(theme.button_text, on=bg)
+            if kind == "mod" and value in self.locked_mods:
+                # Locked: a bar along the bottom, as a Caps Lock light.
+                ctx.round_rect(x + kw * 0.3, y + kh - 0.35, kw * 0.4, 0.15,
+                               Style(bg=fg), radius=2.0,
+                               hints={"fill": True})
+            label = cap
+            if kind == "char":
+                label = _glyph(value, shift) if value != " " else ""
+            font, line_h = cap_font(_CAP_SCALE.get(label, 1.0))
+            style = Style(fg=fg, font=font)
+            label = _elide_end(ctx, label, kw - 0.2, style)
+            tw = ctx.measure_text(label, style)
+            ty = y + (kh - line_h) / 2 - _CAP_RAISE.get(label, 0.0) * line_h
+            ctx.draw_text(x + max(0.0, (kw - tw) / 2), ty, label, style)
+            self._hits.append((x, y, kw, kh, ("keyboard", (kind, value))))
+
+        side_units = _SIDE_UNITS if sides else 0.0
         for r, row in enumerate(rows):
-            units = sum(k[3] for k in row)
+            units = sum(k[3] for k in row) + 2 * side_units
             # A key of width k spans k units and the k - 1 gaps inside it, so
             # a key starts at the same x on every row of equal units.
             unit_w = (w - hgap * (units + 1)) / units
-            x = hgap
+            side_w = unit_w * side_units + hgap * (side_units - 1) if sides else 0.0
+            x = hgap + (side_w + hgap if sides else 0.0)
             y = top + r * (row_h + gap)
             for cap, kind, value, width in row:
                 kw = unit_w * width + hgap * (width - 1)
-                if kind == "gap":
-                    x += kw + hgap
-                    continue
-                lit = (kind == "mod" and value in self.mods) or (kind == "ime" and self.owner.ime_on)
-                bg = theme.accent if lit else theme.button_secondary_bg
-                if self._pressed == (x, y, kw, row_h):
-                    bg = _pressed_face(theme, bg)
-                ctx.round_rect(x, y, kw, row_h, Style(bg=bg), radius=KEY_RADIUS,
-                               hints={"fill": True})
-                # The face is the theme's secondary button, light on some
-                # themes (Pelagic's shell white): the cap is inked against it.
-                fg = ctx.ink(theme.button_text, on=bg)
-                if kind == "mod" and value in self.locked_mods:
-                    # Locked: a bar along the bottom, as a Caps Lock light.
-                    ctx.round_rect(x + kw * 0.3, y + row_h - 0.35, kw * 0.4, 0.15,
-                                   Style(bg=fg), radius=2.0,
-                                   hints={"fill": True})
-                label = cap
-                if kind == "char":
-                    label = _glyph(value, shift) if value != " " else ""
-                font, line_h = cap_font(_CAP_SCALE.get(label, 1.0))
-                style = Style(fg=fg, font=font)
-                label = _elide_end(ctx, label, kw - 0.2, style)
-                tw = ctx.measure_text(label, style)
-                ty = y + (row_h - line_h) / 2 - _CAP_RAISE.get(label, 0.0) * line_h
-                ctx.draw_text(x + max(0.0, (kw - tw) / 2), ty, label, style)
-                self._hits.append((x, y, kw, row_h, ("keyboard", (kind, value))))
+                if kind != "gap":
+                    draw_key(x, y, kw, row_h, cap, kind, value)
                 x += kw + hgap
+        if sides:
+            # Each column's keys share the keyboard's height, the gaps
+            # between them as between rows.
+            for column, left in zip(sides, (hgap, w - hgap - side_w)):
+                n = len(column)
+                kh = (bottom - top - gap * (n - 1)) / n
+                for i, (cap, kind, value, _width) in enumerate(column):
+                    draw_key(left, top + i * (kh + gap), side_w, kh, cap, kind, value)
 
     def _press_key(self, kind: str, value: str) -> None:
         """A key of the keyboard went down: into the main window."""
@@ -1219,8 +1266,48 @@ def _glyph(value: str, shift: bool) -> str:
     return value
 
 
+def backdrop(theme) -> tuple:
+    """What the window looks like behind its surfaces: the theme's animated
+    background on the whole (its ``ambient`` colour) where it has one, else
+    its page colour - what a surface drawn without the scene under it stands
+    on, so it looks of a piece with the main window."""
+    ambient = theme.extras.get("ambient")
+    if ambient is not None:
+        return tuple(ambient)[:3]
+    return tuple(theme.surface_bg("content") or (30, 30, 38))[:3]
+
+
+def seen_color(theme, color) -> tuple:
+    """``color``, filled on the main window, as it is seen: over the
+    background at the theme's ``opacity`` where the theme has one (the bars
+    are translucent over the scene); else as it is."""
+    color = tuple(color or theme.surface_bg("content") or (30, 30, 38))[:3]
+    opacity = theme.extras.get("opacity", 1.0)
+    if theme.extras.get("background") is None or opacity >= 1.0:
+        return color
+    under = backdrop(theme)
+    return tuple(round(u + (c - u) * opacity) for u, c in zip(under, color))
+
+
+def menu_bar_color(theme) -> tuple:
+    """The menu bar as it is seen: what the band under Android's status bar
+    is filled with, so the two read as one. Two fills make it - its slot's
+    ``header`` surface, then PuiKit's MenuBar's own ``popup_bg`` over that -
+    each translucent over the scene at the theme's ``opacity``."""
+    header = seen_color(theme, theme.surface_bg("header"))
+    opacity = theme.extras.get("opacity", 1.0)
+    if theme.extras.get("background") is None or opacity >= 1.0:
+        return tuple(theme.popup_bg)[:3]
+    top = tuple(theme.popup_bg)[:3]
+    return tuple(round(u + (c - u) * opacity) for u, c in zip(header, top))
+
+
 def _surface(theme) -> tuple:
-    return theme.surface_bg("content") or (30, 30, 38)
+    """The control panel's fill: the main window's background as seen, so the
+    keyboard (docked under the panes, or on a screen of its own) looks of a
+    piece with it - on a theme with a scene, its ambient colour rather than
+    the page colour the scene covers."""
+    return backdrop(theme)
 
 
 def _inside(rect, x: float, y: float) -> bool:

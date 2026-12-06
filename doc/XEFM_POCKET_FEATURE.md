@@ -36,12 +36,15 @@ panel on the flat half, as on a dual-screen handheld.
 
 ## One screen
 
-On a phone or a tablet the screen is laid out as any app is: the menu bar and
-the tabs at the top, the panes under them, the status bar at the bottom. The
+On a phone or a tablet the screen is laid out as any app is: Android's own
+status bar (the clock, notifications, signal and battery) along the top, on
+the menu bar's color, then the menu bar and the tabs, the panes under them,
+the status bar at the bottom. The
 keyboard button at the right end of the status bar shows the control panel's
 keyboard under the panes and puts it away - in a viewer too; it also comes up
 by itself for typing and goes away after. With a physical keyboard attached
-it steps out of the way. See
+it steps out of the way. Held sideways, the keyboard's top row (Esc, Tab, the
+editing keys) runs down its sides instead, so it takes less of the height. See
 [Control Panel](CONTROL_PANEL_FEATURE.md#one-screen-the-keyboard).
 
 ## The status bar
@@ -49,7 +52,11 @@ it steps out of the way. See
 On a touch screen the status bar at the bottom - the file manager's, a
 terminal's, a viewer's - is a row of buttons, taller than on the desktop:
 what the keys there do, each with an icon and its name (**copy**, **search**,
-**close**). A tap does what the key does. Swipe the row sideways to reach the
+**close**). A tap does what the key does. Over the file list the row keeps to
+what a finger reaches for often - parent, select, copy, move, rename, delete,
+new folder, find and **commands** (the command palette, there on every
+screen); help and the rest are in the menus, opening is a double tap and
+switching panes a tap on the other one. Swipe the row sideways to reach the
 buttons the screen is too narrow to show at once. An error or a warning, the
 file clipboard and a running job still show there as they do on the desktop.
 A dialog's keys along its bottom edge are buttons the same way, with the
@@ -69,8 +76,11 @@ on the right works the same way.
 ## Touch
 
 On either screen: tap to click, press and hold for the context menu, drag
-up or down to scroll (flick to keep it going). A button shows that it is held while your finger is on
-it, and a touch that turns into a scroll runs nothing.
+up or down to scroll (flick to keep it going) - lists, dialogs and the
+completion list alike. A button shows that it is held while your finger is on
+it, and a touch that turns into a scroll or a long press runs nothing and
+closes nothing: a dialog stays open while it is scrolled, and holding a menu
+item chooses it rather than reaching what is under the menu.
 
 ## Typing
 
@@ -134,6 +144,7 @@ Every theme looks as it does on the desktop: its colors, its animated
 background behind the panes (Earth, Blocks, Crystal and Pelagic included), and
 its screen effects - the glow of Sci-Fi and Cyber, the text shadow of the
 picture themes ([Background animations](COLOR_SCHEMES_FEATURE.md#background-animations)).
+The keyboard stands on the background's own color.
 
 ## About and licenses
 

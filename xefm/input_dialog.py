@@ -255,7 +255,7 @@ class InputDialog(FocusContainer, Widget):
         dx, dy, _dw, _dh = self._dialog_rect
         if not slot.rect.contains(event.x + dx, event.y + dy):
             return False
-        if event.type is EventType.MOUSE_CLICK:
+        if event.type in (EventType.MOUSE_CLICK, EventType.MOUSE_SCROLL):
             self._overlay.handle_event(event.translated(dx - slot.rect.x, dy - slot.rect.y))
         return True
 

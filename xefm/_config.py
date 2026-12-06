@@ -210,6 +210,10 @@ class Config:
     #   #   background behind them shows through. A single per-theme value, separate
     #   #   from the background so it applies to any kind. 1 = fully opaque UI.
     #   #     'opacity': 0.6
+    #   # --- the background's colour on the whole (XeFM Pocket) ---
+    #   #   What the animation looks like on average, where that is far from
+    #   #   'background': the on-screen keyboard is filled with it.
+    #   #     'ambient': (20, 70, 90)
     #   # --- a scene in front of the panes (GUI backend only) ---
     #   #   Drawn over the listing and the post effect; takes no clicks or keys.
     #   #   ('foreground' is the text colour, so the scene has its own key.)

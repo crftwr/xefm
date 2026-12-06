@@ -264,8 +264,10 @@ class PocketView(context: Context, private val windowName: String) : SurfaceView
         synchronized(layerLock) {
             val surface = uiSurface ?: return
             if (!surface.isValid) return
+            val t0 = System.nanoTime()
             val canvas = try { surface.lockHardwareCanvas() } catch (e: Exception) { null } ?: return
             try { draw(canvas) } finally { surface.unlockCanvasAndPost(canvas) }
+            Perf.ui((System.nanoTime() - t0) / 1e6)
         }
         postedThisRefresh = true
         armRefresh()

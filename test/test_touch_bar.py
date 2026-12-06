@@ -43,7 +43,18 @@ def test_a_tap_on_a_button_runs_its_action(narrow, monkeypatch):
     x = x0 + (first.x0 + first.x1) / 2
     _gesture(app, (EventType.MOUSE_DOWN, x), (EventType.MOUSE_UP, x),
              (EventType.MOUSE_CLICK, x))
-    assert ran == ["help"]
+    assert ran == ["go_parent"]
+
+
+def test_the_file_lists_buttons_are_the_ones_used_often(narrow):
+    # Not help or quit (the menu bar has them); rename and commands are
+    # there whether or not a key is bound to them.
+    app = narrow
+    actions = [a for a, _label in app.status._TOUCH_HINTS]
+    assert "help" not in actions and "quit" not in actions
+    assert "rename" in actions and "command_palette" in actions
+    labels = [h.label for h in app.status._parts()]
+    assert "rename" in labels and "commands" in labels and "help" not in labels
 
 
 def test_a_swipe_scrolls_the_buttons_and_runs_nothing(narrow, monkeypatch):
