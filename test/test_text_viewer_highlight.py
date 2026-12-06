@@ -118,3 +118,31 @@ def test_colors_for_replaced_lines_are_dropped(py_file):
     v._take_highlight()
     assert not _colored(v)
     assert v._highlight_done_for is None
+
+
+def test_colors_found_by_a_frame_are_drawn_by_that_frame(py_file, monkeypatch):
+    """A worker's colors that a frame finds before the main-thread post runs
+    are drawn by that frame, which does not ask for another one: a render from
+    inside draw() nested in the frame, cleared what it had drawn - the clips it
+    had pushed - and left its pops for the next frame, which popped AppKit's
+    own graphics state and aborted XeFM on macOS (SIGTRAP)."""
+    monkeypatch.setattr(text_viewer, "_SYNC_HIGHLIGHT_CHARS", 0)
+    backend = MemoryBackend(width=80, height=24, capabilities=PROFILE_GUI_DESKTOP)
+    posted = []
+    monkeypatch.setattr(backend, "call_on_main_thread", posted.append, raising=False)
+    panel = Panel(backend)
+    v = show_text_viewer(panel, py_file)
+    panel.render()
+    assert _wait(lambda: v._highlight_ready is not None, lambda: None)
+
+    nested = []
+    render = panel.render
+
+    def watched():
+        nested.append(panel._rendering)
+        render()
+
+    monkeypatch.setattr(panel, "render", watched)
+    panel.render()                     # the frame finds the colors first
+    assert _colored(v)
+    assert nested == [False]           # no render from inside the frame

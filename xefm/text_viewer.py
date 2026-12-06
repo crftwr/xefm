@@ -821,7 +821,10 @@ class TextViewer(Widget):
         on a worker thread whose result :meth:`_take_highlight` applies on the
         UI thread (the raw view draws plain meanwhile)."""
         if self._highlight_ready is not None:
-            self._take_highlight()
+            # Called from draw(): the frame being drawn shows the colors, so
+            # no frame is asked for - one from here would nest inside this
+            # one and drop the clips it has pushed.
+            self._take_highlight(render=False)
         lines = self.lines
         if self._highlight_for is lines or self.is_error:
             return
@@ -852,9 +855,11 @@ class TextViewer(Widget):
 
         threading.Thread(target=work, name="xefm-viewer-highlight", daemon=True).start()
 
-    def _take_highlight(self) -> None:
+    def _take_highlight(self, render: bool = True) -> None:
         """UI thread: adopt the worker's colors if they are for the lines still
-        shown (an encoding change or a reload since then made them stale)."""
+        shown (an encoding change or a reload since then made them stale), and
+        draw a frame with them unless ``render`` is False (a frame is being
+        drawn already)."""
         ready, self._highlight_ready = self._highlight_ready, None
         if ready is None:
             return
@@ -864,7 +869,8 @@ class TextViewer(Widget):
         self._highlight_done_for = lines
         if result is not None:
             self.highlighted = result
-            self._render()
+            if render:
+                self._render()
 
     def _highlight_tick(self) -> bool:
         """Tick on a backend without main-thread dispatch: apply the worker's
