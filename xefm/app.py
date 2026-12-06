@@ -397,7 +397,8 @@ def _theme(bg, fg, muted, accent, surface, selection, *, accent2=None,
            pane_frame=None, pane_dim=None, text_effect=None,
            dialog_effect=None, appearance=None, theme_fields=None,
            foreground_animation=None, animation_budget=None,
-           foreground_animation_budget=None, ambient=None) -> Theme:
+           foreground_animation_budget=None, pocket_animation_budget=None,
+           ambient=None) -> Theme:
     ac2 = accent if accent2 is None else accent2
     p = {"bg": bg, "fg": fg, "muted": muted, "accent": accent, "accent2": ac2,
          "surface": surface}
@@ -479,6 +480,11 @@ def _theme(bg, fg, muted, accent, surface, selection, *, accent2=None,
         extras["scene_budget"] = (_budget(animation_budget) if animation_budget is not None else _SCENE_BUDGET,
                                   _budget(foreground_animation_budget)
                                   if foreground_animation_budget is not None else _SCENE_BUDGET)
+    # The background's share on XeFM Pocket, where it takes the place of
+    # animation_budget: a handheld's GPU needs more of its time for the same
+    # scene, and a fixed share would draw it far softer than on a desktop.
+    if pocket_animation_budget is not None:
+        extras["pocket_scene_budget"] = _budget(pocket_animation_budget)
     # Whether the OS draws its part of the window (the title bar; on macOS the
     # native menus too) light or dark, pushed by ``XeFMApp._apply_appearance``.
     # The background's polarity unless the theme says otherwise: Pelagic's white
@@ -873,6 +879,9 @@ _THEME_SPECS: list[tuple[str, dict]] = [
                              "comment": (138, 151, 159), "number": (255, 214, 150),
                              "operator": (196, 176, 255), "builtin": (140, 222, 170)},
                      post_effect={"drop_shadow": 0.5},
+                     # On XeFM Pocket the scene may take 60% of the GPU: at a quarter the
+                     # handheld drew it at its softest (Fire tablet, 2026-12-06).
+                     pocket_animation_budget=0.6,
                      # Tuned at speed 1: one orbit of the rock is about 140 s.
                      animation={"type": "crystal", "color": (88, 199, 222), "speed": 1.0,
                                 "opacity": 1.0},
@@ -956,6 +965,7 @@ _THEME_OVERRIDE_MAP = {
     "foreground_animation": "foreground_animation",
     "animation_budget": "animation_budget",
     "foreground_animation_budget": "foreground_animation_budget",
+    "pocket_animation_budget": "pocket_animation_budget",
 }
 
 #: Sub-dict theme keys that deep-merge (the user recolors only the entries they
@@ -9576,6 +9586,8 @@ class XeFMApp:
         """Push each scene's share of the GPU (``animation_budget``,
         ``foreground_animation_budget``; a quarter each unless the theme says)."""
         bg, fg = theme.extras.get("scene_budget", (_SCENE_BUDGET, _SCENE_BUDGET))
+        if sys.platform == "android" and "pocket_scene_budget" in theme.extras:
+            bg = theme.extras["pocket_scene_budget"]
         # A test device's override (xefm.background_experiment; absent elsewhere).
         from xefm.background_experiment import budget as _experiment_budget
         override = _experiment_budget()

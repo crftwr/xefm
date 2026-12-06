@@ -531,6 +531,14 @@ theme says otherwise.
 Lower it to save battery; raise it on a fast machine where the look matters more.
 The screen effect (scanlines and the rest) is not counted.
 
+On XeFM Pocket, `pocket_animation_budget` takes the place of `animation_budget`
+for the background, where a theme sets it: a phone's or a tablet's graphics
+needs more of its time for the same scene. The Crystal theme sets it to 0.6.
+
+```python
+'pocket_animation_budget': 0.6,      # the background on XeFM Pocket
+```
+
 ## Motion & text effects
 
 XeFM animates a few things on a GUI backend — dialogs arriving, the Sci-Fi theme's
