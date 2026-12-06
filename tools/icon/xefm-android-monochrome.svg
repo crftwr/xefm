@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="432" height="432" viewBox="0 0 108 108">
+  <!-- XeFM Pocket themed-icon (monochrome) layer: only the alpha counts; the
+       launcher tints it. The folder and file stop short of the badge. -->
+  <g transform="translate(54 55) scale(0.9) translate(-54 -55)">
+  <clipPath id="outside-badge">
+      <path clip-rule="evenodd" d="M0 0h108v108H0z M28.5 50h51v35H28.5z"/>
+    </clipPath>
+    <g fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" clip-path="url(#outside-badge)">
+      <path d="M28 34a3 3 0 0 1 3-3h7.5l3.5 4h9a3 3 0 0 1 3 3v17a3 3 0 0 1-3 3h-20a3 3 0 0 1-3-3z"/>
+      <path d="M61 29h11l8 8v18a3 3 0 0 1-3 3h-16a3 3 0 0 1-3-3v-23a3 3 0 0 1 3-3z"/>
+      <path d="M72 29v6a2 2 0 0 0 2 2h6"/>
+    </g>
+    <rect x="33.5" y="56.5" width="41" height="23" rx="5.5" fill="none" stroke="#FFFFFF" stroke-width="2.2"/>
+    <path fill="#FFFFFF" stroke="#FFFFFF" stroke-width="0.8" transform="translate(54 68) scale(0.4) translate(-130.47 -117.38)" d="M132.90 135.48 119.82 116.52 132.29 98.52H126.67L117.13 113.02L107.65 98.52H101.93L114.19 116.52L101.12 135.48H106.84L116.98 120.07L127.07 135.48Z M159.82 123.41C159.82 119.56 159.52 117.13 158.76 115.15C157.03 110.79 152.98 108.15 148.01 108.15C140.61 108.15 135.84 113.63 135.84 122.35C135.84 131.07 140.45 136.24 147.910 136.24C153.99 136.24 158.20 132.79 159.26 127.42H155.00C153.84 130.92 151.46 132.34 148.06 132.34C143.65 132.34 140.35 129.50 140.25 123.41ZM155.31 119.66C155.31 119.66 155.31 119.86 155.26 119.97H140.35C140.71 115.25 143.70 112.06 147.96 112.06C152.11 112.06 155.31 115.50 155.31 119.66Z"/>
+  </g>
+</svg>

@@ -16,8 +16,17 @@ Outputs (all committed, so neither platform's build needs a rasterizer):
   ``windows_app/resources/XeFM.ico``          Windows launcher icon (7 sizes, per-size art)
   ``windows_app/resources/XeFM-1024.png``     detailed master for the large MSIX tiles
   ``windows_app/resources/XeFM-small-256.png`` simplified master for the small MSIX tiles
-  ``android_app/src/main/res/mipmap-*/ic_launcher.png``  XeFM Pocket's launcher icon
-                                              (one PNG per screen density, full-bleed)
+
+XeFM Pocket (Android) has its own, simpler art -- a line-drawn folder and file under
+an "Xe" badge -- drawn as adaptive-icon layers on the 108-unit canvas:
+
+  ``xefm-android-foreground.svg``  the colored foreground (background is a flat color)
+  ``xefm-android-monochrome.svg``  the themed-icon layer (alpha only; the launcher tints it)
+
+  ``android_app/src/main/res/mipmap-*/ic_launcher_{foreground,monochrome}.png``
+                                              one PNG per screen density; the
+                                              ``mipmap-anydpi`` XML stacks them
+  ``android_app/src/main/ic_launcher-playstore.png``  the 512px Play Store icon
 
 Rasterization uses AppKit's native SVG support (macOS 13+), so this script only runs
 on macOS -- which is fine, since the assets it produces are checked in.
@@ -48,9 +57,17 @@ PNG_OUT = REPO_ROOT / "windows_app" / "resources" / "XeFM-1024.png"
 PNG_SMALL_OUT = REPO_ROOT / "windows_app" / "resources" / "XeFM-small-256.png"
 ANDROID_RES = REPO_ROOT / "android_app" / "src" / "main" / "res"
 
-# XeFM Pocket's launcher icon: a plain (not adaptive) icon, one PNG per density -
-# the desktop art as it is. 48 dp, so 48 px at mdpi.
-ANDROID_LAUNCHER_PX = {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}
+# XeFM Pocket's launcher icon is an adaptive icon: background + foreground +
+# monochrome layers, each 108 dp square (so 108 px at mdpi), of which the launcher
+# shows the middle 72 dp through its mask. minSdk is 29, so no legacy PNG is needed.
+SVG_ANDROID_FG = ICON_DIR / "xefm-android-foreground.svg"
+SVG_ANDROID_MONO = ICON_DIR / "xefm-android-monochrome.svg"
+ANDROID_LAYER_PX = {"mdpi": 108, "hdpi": 162, "xhdpi": 216, "xxhdpi": 324, "xxxhdpi": 432}
+# Must match res/values/ic_launcher_background.xml.
+ANDROID_BACKGROUND = "#1B2429"
+# The Play Store icon: the whole 108 dp canvas, full-bleed (the Store applies its own mask).
+ANDROID_PLAYSTORE_OUT = REPO_ROOT / "android_app" / "src" / "main" / "ic_launcher-playstore.png"
+ANDROID_PLAYSTORE_PX = 512
 
 # At or below this pixel size the simplified master is used instead of the detailed one.
 SIMPLE_MAX_PX = 64
@@ -147,6 +164,17 @@ def _render(size: int) -> bytes:
 def _render_macos(size: int) -> bytes:
     """Render a ``size`` px .icns slot: the art on the macOS icon grid's tile."""
     return _render_png(_master_for(size), size, round(size * MACOS_TILE_FRACTION))
+
+
+def _build_android_playstore() -> bytes:
+    """The foreground layer composited over the flat background, full-bleed, as PNG."""
+    from PIL import Image
+    fg = Image.open(io.BytesIO(_render_png(SVG_ANDROID_FG, ANDROID_PLAYSTORE_PX))).convert("RGBA")
+    out = Image.new("RGBA", fg.size, ANDROID_BACKGROUND)
+    out.alpha_composite(fg)
+    buf = io.BytesIO()
+    out.convert("RGB").save(buf, format="PNG")
+    return buf.getvalue()
 
 
 def _build_icns() -> bytes:
@@ -273,7 +301,7 @@ def _write(path: Path, data: bytes, check: bool, decode=None) -> bool:
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Regenerate XeFM desktop icon assets from tools/icon/*.svg")
+        description="Regenerate XeFM icon assets (desktop + Android) from tools/icon/*.svg")
     parser.add_argument("--check", action="store_true",
                         help="verify the committed assets match the SVG masters")
     args = parser.parse_args()
@@ -283,7 +311,7 @@ def main() -> int:
               "The generated assets are committed, so only run it when the SVGs change.")
         return 1
 
-    for svg in (SVG_DETAILED, SVG_SIMPLE):
+    for svg in (SVG_DETAILED, SVG_SIMPLE, SVG_ANDROID_FG, SVG_ANDROID_MONO):
         if not svg.exists():
             print(f"[ERROR] Missing SVG master: {svg}")
             return 1
@@ -294,9 +322,11 @@ def main() -> int:
     ok &= _write(PNG_OUT, _render_png(SVG_DETAILED, MASTER_PNG_PX), args.check, _decode_png)
     ok &= _write(PNG_SMALL_OUT, _render_png(SVG_SIMPLE, MASTER_SMALL_PNG_PX), args.check,
                  _decode_png)
-    for density, px in ANDROID_LAUNCHER_PX.items():
-        ok &= _write(ANDROID_RES / f"mipmap-{density}" / "ic_launcher.png", _render(px),
-                     args.check, _decode_png)
+    for density, px in ANDROID_LAYER_PX.items():
+        for layer, svg in (("foreground", SVG_ANDROID_FG), ("monochrome", SVG_ANDROID_MONO)):
+            ok &= _write(ANDROID_RES / f"mipmap-{density}" / f"ic_launcher_{layer}.png",
+                         _render_png(svg, px), args.check, _decode_png)
+    ok &= _write(ANDROID_PLAYSTORE_OUT, _build_android_playstore(), args.check, _decode_png)
 
     if not ok:
         print("[ERROR] Icon assets are stale; run: make icons")
