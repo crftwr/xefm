@@ -1503,6 +1503,26 @@ vec4 ml_rock_vs(int vid, int iid) {
     mv0 = cv0;
     return c;
 }
+// The rock grid as one triangle strip, row by row, joined by two degenerate
+// vertices: about a third of the list's vertex work.
+vec4 ml_rock_strip_vs(int vid, int iid) {
+    int G = %(grid)d;
+    int S = 2 * (G + 1) + 2;
+    int r = vid / S, i = vid - r * S;
+    vec2 k;
+    if (i < 2 * (G + 1)) k = vec2(float(i / 2), float(r + (i - (i / 2) * 2)));
+    else if (i == 2 * (G + 1)) k = vec2(float(G), float(r + 1));
+    else k = vec2(0.0, float(r + 1));
+    float t = texelFetch(puikit_s3_xmrrad, ivec2(k), 0).r;
+    vec2 d = k / float(G) * 2.0 - 1.0;
+    float r2 = dot(d, d);
+    if (r2 > 1.0) d /= sqrt(r2);
+    r2 = min(r2, 1.0);
+    vec3 q = vec3(2.0 * d.x, 1.0 - r2, 2.0 * d.y) / (1.0 + r2);
+    vec3 P = normalize(q * XM_RS) * t;
+    mv0 = vec4(P, 0.0);
+    return xm_cclip(P);
+}
 // A band of a map, an eighth of it, the band moving on 24 times a second.
 vec4 ml_band_vs(int vid, int iid) {
     float k = mod(floor(time * 24.0), 8.0);
@@ -1609,7 +1629,23 @@ vec3 ml_shadeSurf(vec3 p, vec3 n, vec3 rd, vec3 alb, float rough, int row, float
     col += ml_env(reflect(rd, n), row, lut) * fr * ao * mix(vec3(1.0), tr, 0.5) * mix(1.0, 0.2, rough);
     return col;
 }
-vec3 ml_shade_rock(vec3 P, vec3 ro, vec2 frag) {
+vec3 ml_dpx = vec3(0.0), ml_dpy = vec3(0.0);
+// The grit's bump from screen-space derivatives of its height (one height,
+// three noise reads) instead of five heights for a gradient (fifteen): the
+// surface gradient of h (Mikkelsen's bump mapping without tangents), with
+// the scene's own strength.
+vec3 ml_grit_normal(vec3 N, vec3 dpx, vec3 dpy, float dhx, float dhy, float f1) {
+    if (f1 <= 0.0) return N;
+    vec3 r1 = cross(dpy, N), r2 = cross(N, dpx);
+    float det = dot(dpx, r1);
+    if (abs(det) < 1e-12) return N;
+    vec3 grad = (dhx * r1 + dhy * r2) / det;
+    grad = grad - N * dot(grad, N);
+    float gl = length(grad);
+    if (gl > 400.0) grad *= 400.0 / gl;          // a silhouette pixel's step is no slope
+    return normalize(N - 0.0036 * grad);
+}
+vec3 ml_shade_rock(vec3 P, vec3 ro, vec2 frag, vec4 gd) {
     vec3 rd = normalize(P - ro);
     vec2 ru = xm_ruv(P);
     vec4 m = texture(puikit_s1_xmrock, ru);
@@ -1621,8 +1657,8 @@ vec3 ml_shade_rock(vec3 P, vec3 ro, vec2 frag) {
     vec2 g = vec2(ma.w, mb.w);
     vec3 rockC = vec3(0.0), clearC = vec3(0.0), coatC = vec3(0.0);
     if (g.x < 0.99) {
-        vec4 gn = gritNormal(P, N, L);
-        rockC = ml_shadeSurf(P, gn.xyz, rd, ma.rgb * (0.6 + 0.8 * gn.w), 0.58, 1, 0.04, tr, ao, L, puikit_s0_mlenv);
+        vec3 gnn = ml_grit_normal(N, ml_dpx, ml_dpy, gd.y, gd.z, gd.w);
+        rockC = ml_shadeSurf(P, gnn, rd, ma.rgb * (0.6 + 0.8 * gd.x), 0.58, 1, 0.04, tr, ao, L, puikit_s0_mlenv);
     }
     if (g.x > 0.01) {
         if (g.y < 0.99) clearC = glassGrain(N, rd, L);
@@ -1693,7 +1729,8 @@ vec4 ml_cry_fs(vec4 pos) {
     return vec4(max(col * EXPOSURE, 0.0), 1.0 / length(p - ro));
 }
 #endif
-// The floor and the studio where no mesh was drawn; the meshes copied as drawn.
+// The floor and the studio where no mesh was drawn; the rock shaded (deferred).
+#ifndef PUIKIT_VERTEX_STAGE
 vec4 ml_floor(vec4 pos) {
     vec4 m = texelFetch(puikit_s3_mlmo, ivec2(pos.xy), 0);
     vec3 ro, ww, uu, vv;
@@ -1701,9 +1738,19 @@ vec4 ml_floor(vec4 pos) {
     vec2 res = pass_target.xy;
     vec2 uv = vec2(pos.x - 0.5 * res.x, 0.5 * res.y - pos.y) / res.y;
     vec3 rd = normalize(uv.x * uu + uv.y * vv + 2.2 * ww);
+    // The grit's height and its screen derivatives, taken by every pixel (uniform
+    // control flow, as derivatives need) on whatever it sees.
+    float tg = m.z > 0.5 ? m.x + m.y : (rd.y < 0.0 ? -ro.y / rd.y : 10.0);
+    vec3 Pg = ro + rd * tg;
+    float pxw = tg / (2.2 * res.y);
+    float f1 = 1.0 - smoothstep(0.25, 0.6, pxw * 160.0);
+    float f2 = 1.0 - smoothstep(0.25, 0.6, pxw * 420.0);
+    float hg = grit(Pg, f1, f2);
+    ml_dpx = dFdx(Pg); ml_dpy = dFdy(Pg);
+    vec4 gd = vec4(hg, dFdx(hg), dFdy(hg), f1);
     if (m.z > 0.5) {
         float t = m.x + m.y;
-        vec3 col = ml_shade_rock(ro + rd * t, ro, pos.xy);
+        vec3 col = ml_shade_rock(ro + rd * t, ro, pos.xy, gd);
         return vec4(max(col * EXPOSURE, 0.0), 1.0 / t);
     }
     vec3 bg = vec3(0.006, 0.007, 0.008) + vec3(0.024, 0.029, 0.033) * smoothstep(-0.2, 0.6, rd.y);
@@ -1718,6 +1765,7 @@ vec4 ml_floor(vec4 pos) {
     vec3 col = mix(bg, floorBase(P, tr, ao, L), fade);
     return vec4(max(col * EXPOSURE, 0.0), 1.0 / depth);
 }
+#endif
 vec4 ml_pick(vec2 uv) {
     // Nearest, not bilinear: the mesh target holds the rock's raw G-buffer
     // beside the crystals' colour, and blending the two at an edge drew a fringe.
@@ -1782,7 +1830,7 @@ def crystal_meshlook(fields: dict, grid: int = MESHLOOK_GRID) -> dict:
     base = crystal_mesh(fields, grid)
     glsl = (base["source_glsl"] + _MESHONLY.split("uniform sampler2D puikit_s0_mo;")[0]
             + _CRYSTAL_SHADOW % dict(fh=FLOOR_HALF)
-            + _MESHLOOK % dict(level=float(DEFAULT_BRIGHTNESS)))
+            + _MESHLOOK % dict(level=float(DEFAULT_BRIGHTNESS), grid=grid))
     once = [p for p in base["passes"] if p.once]
     once.append(Pass("xm_srad_bake", "xmsrad", inputs=("rock",), once=True))
     once.append(Pass("ml_mat_a", "mlma", inputs=("rock", "xmrock", "xmn3", "xmsrad"), once=True))
@@ -1799,8 +1847,9 @@ def crystal_meshlook(fields: dict, grid: int = MESHLOOK_GRID) -> dict:
     passes = once + [
         Pass("xm_shadow_rock", "xmsh", inputs=(*head, "xmsrad"), vertex="ml_band_vs", vertices=6),
         Pass("xm_shadow_floor", "xmshf", inputs=head, vertex="ml_band_vs", vertices=6),
-        Pass("ml_rock_gb", "mo", inputs=(*head, "xmrrad"), vertex="ml_rock_vs",
-             vertices=grid * grid * 6, depth=True, clear=True),
+        Pass("ml_rock_gb", "mo", inputs=(*head, "xmrrad"), vertex="ml_rock_strip_vs",
+             vertices=grid * (2 * (grid + 1) + 2) - 2, primitive="triangle_strip",
+             depth=True, clear=True),
         Pass("ml_env_lut", "mlenv"),
         Pass("ml_floor", "mobg", inputs=("mlenv", "xmrock", "xmn3", "mo", "xmsh", "xmshf", "mlma", "mlmb")),
         Pass("ml_cry_fs", "mo", inputs=(*head, "mobg"), vertex="ml_cry_vs", vertices=54,
@@ -1809,6 +1858,77 @@ def crystal_meshlook(fields: dict, grid: int = MESHLOOK_GRID) -> dict:
         Pass("ml_final", None, inputs=("mo", "mobg", "moq")),
     ]
     return {**base, "source_glsl": glsl, "targets": targets, "passes": tuple(passes)}
+
+
+#: "meshlite": meshlook from meshes and 2D maps alone - no 3D texture read per
+#: pixel. The grit (a 3D noise tile, read at frequencies that miss every
+#: cache) goes - the rock's relief is in the normal map, its colour in the
+#: material map, its albedo modulation at the grit's mean - and the
+#: crystals' inclusions (four reads of the volume) go, their milkiness at
+#: the mean. Only the shadow maps' bands still read the volume.
+_LITE_SUBS = (
+    ("    float hg = grit(Pg, f1, f2);", "    float hg = 0.5; f1 = 0.0;"),
+    ("        vec2 ci = VOL_SAMPLE(clamp((q - RB_MIN) / RB_SIZE, 0.0, 1.0)).ba;",
+     "        vec2 ci = vec2(0.0, 0.5);"),
+)
+
+
+def crystal_meshlite(fields: dict, grid: int = MESHLOOK_GRID) -> dict:
+    out = crystal_meshlook(fields, grid)
+    glsl = out["source_glsl"]
+    for old, new in _LITE_SUBS:
+        # The last occurrence: meshlook's own code follows the scene's.
+        i = glsl.rfind(old)
+        assert i >= 0, old[:40]
+        glsl = glsl[:i] + new + glsl[i + len(old):]
+    return {**out, "source_glsl": glsl}
+
+
+#: "meshlite8": meshlite with the shaded image and the quarter-size blur in
+#: 8-bit targets - half the bandwidth of the full-screen passes, which were
+#: what was left. Colour is stored as c / (1 + c) (HDR squashed into 0..1,
+#: decoded where read), the inverse depth the depth of field reads as
+#: 1 / (1 + depth).
+_LITE8_SUBS = (
+    # ml_floor's three returns (rock, studio, floor)
+    ("        return vec4(max(col * EXPOSURE, 0.0), 1.0 / t);\n    }",
+     "        return ml_enc(max(col * EXPOSURE, 0.0), t);\n    }"),
+    ("    if (rd.y >= 0.0) return vec4(bg * EXPOSURE, 0.0);",
+     "    if (rd.y >= 0.0) return vec4(ml_sq(bg * EXPOSURE), 0.0);"),
+    ("    vec3 col = mix(bg, floorBase(P, tr, ao, L), fade);\n    return vec4(max(col * EXPOSURE, 0.0), 1.0 / depth);",
+     "    vec3 col = mix(bg, floorBase(P, tr, ao, L), fade);\n    return ml_enc(max(col * EXPOSURE, 0.0), depth);"),
+    # readers of mobg / moq
+    ("    return a.a > 0.0 ? a : texelFetch(puikit_s1_mlB, k, 0);   // a crystal, else the shaded rock / floor",
+     "    return a.a > 0.0 ? a : ml_dec(texelFetch(puikit_s1_mlB, k, 0));   // a crystal, else the shaded rock / floor"),
+    ("    vec3 behind = texture(puikit_s3_mlbg, clamp(buv, 0.0, 1.0)).rgb / EXPOSURE;",
+     "    vec3 behind = ml_unsq(texture(puikit_s3_mlbg, clamp(buv, 0.0, 1.0)).rgb) / EXPOSURE;"),
+    ("    return vec4(min(c, vec3(24.0)), 1.0);", "    return vec4(ml_sq(min(c, vec3(24.0))), 1.0);"),
+)
+_LITE8_CODEC = """
+vec3 ml_sq(vec3 c) { return c / (1.0 + c); }
+vec3 ml_unsq(vec3 s) { s = min(s, vec3(0.996)); return s / (1.0 - s); }
+vec4 ml_enc(vec3 c, float depth) { return vec4(ml_sq(c), 1.0 / (1.0 + depth)); }
+vec4 ml_dec(vec4 e) { return vec4(ml_unsq(e.rgb), e.a > 0.0 ? e.a / max(1.0 - e.a, 1e-3) : 0.0); }
+#define ML_Q(uv) ml_unsq(texture(puikit_s2_mlQ, uv).rgb)
+"""
+
+
+def crystal_meshlite8(fields: dict, grid: int = MESHLOOK_GRID) -> dict:
+    out = crystal_meshlite(fields, grid)
+    glsl = out["source_glsl"]
+    anchor = "vec4 ml_pick(vec2 uv) {"
+    glsl = glsl.replace("vec3 ml_shade_rock(", _LITE8_CODEC + "vec3 ml_shade_rock(", 1)
+    for old, new in _LITE8_SUBS:
+        i = glsl.rfind(old)
+        assert i >= 0, old[:50]
+        glsl = glsl[:i] + new + glsl[i + len(old):]
+    # The final pass's quarter-size reads, decoded.
+    i = glsl.rfind("vec4 ml_final(vec4 pos) {")
+    glsl = glsl[:i] + glsl[i:].replace("texture(puikit_s2_mlQ, ", "ML_Q(").replace(").rgb", ")")
+    assert anchor in glsl
+    targets = tuple(Target(t.name, scale=t.scale, size=t.size, format="rgba8", depth=t.depth)
+                    if t.name in ("mobg", "moq") else t for t in out["targets"])
+    return {**out, "source_glsl": glsl, "targets": targets}
 
 
 #: Variants by scene type and name (background_experiment.json's "variant").
@@ -1820,5 +1940,6 @@ VARIANTS = {
     "blocks": {"fast": blocks_fast, "faster": blocks_faster},
     "crystal": {"fast": crystal_fast, "faster": crystal_faster, "mesh": crystal_mesh,
                 "geotest": geotest, "shadow": crystal_shadow, "shadow2": crystal_shadow2,
-                "meshonly": crystal_meshonly, "meshlook": crystal_meshlook},
+                "meshonly": crystal_meshonly, "meshlook": crystal_meshlook,
+                "meshlite": crystal_meshlite, "meshlite8": crystal_meshlite8},
 }

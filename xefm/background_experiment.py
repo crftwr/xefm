@@ -58,7 +58,7 @@ def apply(kind: str, fields: dict[str, Any], rebuild=None) -> dict[str, Any]:
         if build is None:
             logger.warning(f"Background experiment ({kind}): no variant {variant!r}")
         else:
-            out = build(out)
+            out = build(out, **(spec.get("variant_options") or {}))
             skip = set(spec.get("skip_passes") or ())
             if skip and "passes" in out:
                 out["passes"] = tuple(p for p in out["passes"] if p.entry not in skip)

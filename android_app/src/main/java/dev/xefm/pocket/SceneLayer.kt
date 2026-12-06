@@ -426,6 +426,9 @@ class SceneLayer(private val context: Context, private val name: String, z: Int,
                 lastSource = null
                 graphMsg = msg
                 graph = ShaderGraph(msg).takeIf { it.build() }
+                // Debug: per-pass GPU times when files/.xefm/passtime exists.
+                graph?.timePasses = Perf.enabled &&
+                    java.io.File(context.filesDir, ".xefm/passtime").exists()
             }
             pending?.let { (source, i, b) ->
                 pending = null

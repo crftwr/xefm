@@ -45,7 +45,8 @@ class ShaderGraph(private val msg: JSONObject) {
     private class Step(val program: Int, val output: Int, val inputs: List<Pair<Boolean, Int>>,
                        val params: FloatArray, val vertices: Int = 3, val instances: Int = 1,
                        val primitive: String = "triangles", val blend: String = "replace",
-                       val depth: Boolean = false, val clear: Boolean = false)
+                       val depth: Boolean = false, val clear: Boolean = false,
+                       val name: String = "")
 
     private val programs = ArrayList<Program>()
     private val targets = ArrayList<Target>()
@@ -113,7 +114,8 @@ class ShaderGraph(private val msg: JSONObject) {
                              refs, FloatArray(4) { pa.optDouble(it, 0.0).toFloat() },
                              s.optInt("vertices", 3), s.optInt("instances", 1),
                              s.optString("primitive", "triangles"), s.optString("blend", "replace"),
-                             s.optBoolean("depth", false), s.optBoolean("clear", false))
+                             s.optBoolean("depth", false), s.optBoolean("clear", false),
+                             s.optString("entry", ""))
             }
         }
         steps(msg.getJSONArray("once"), once)
@@ -288,9 +290,34 @@ class ShaderGraph(private val msg: JSONObject) {
             baked = true
         }
         part = fraction
-        for (s in frame) run(s, w, h, u, vbo, 0)
+        if (timePasses) {
+            // Debug: each pass to its GPU end, logged as averages every few seconds.
+            GLES30.glFinish()
+            for ((i, s) in frame.withIndex()) {
+                val t0 = System.nanoTime()
+                run(s, w, h, u, vbo, 0)
+                GLES30.glFinish()
+                passMs[i] += (System.nanoTime() - t0) / 1e6
+            }
+            passFrames++
+            val now = android.os.SystemClock.uptimeMillis()
+            if (now - passSince > 3000 && passFrames > 0) {
+                Log.w("PassTime", frame.indices.joinToString(" | ") { i ->
+                    "${frame[i].name}:%.2f".format(passMs[i] / passFrames) })
+                passMs.fill(0.0); passFrames = 0; passSince = now
+            }
+        } else {
+            for (s in frame) run(s, w, h, u, vbo, 0)
+        }
         part = 1f
     }
+
+    /** Debug: time every frame pass (set by the scene layer when Perf is on and
+     *  the experiment asks for it). */
+    @Volatile var timePasses = false
+    private val passMs by lazy { DoubleArray(frame.size) }
+    private var passFrames = 0
+    private var passSince = 0L
 
     /** Where the last pass draws: the window, or the post effect's input. */
     private var screen = 0
