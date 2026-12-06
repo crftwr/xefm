@@ -1034,9 +1034,11 @@ def _experiment() -> dict:
     scene's own, e.g. ``pixel_density``, ``adaptive_scale``)."""
     import json
     import os
+    import sys
     path = os.path.expanduser(EXPERIMENT_PATH)
     if not os.path.exists(path):
-        return {}
+        # XeFM Pocket draws the tuned geometry version.
+        return {"mesh": True} if sys.platform == "android" else {}
     try:
         with open(path, encoding="utf-8") as f:
             data = json.load(f)

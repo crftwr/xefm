@@ -9,13 +9,15 @@ scene type to what to change in its ``Shader`` fields before it is built::
 ``subs`` replace text in every source dialect the scene carries; ``fields``
 are set over the scene's own. Read each time a theme's background is
 resolved, so a restart picks a change up without a build. Absent on every
-machine but a test device; with no file nothing changes.
+machine but a test device. With no file nothing changes, except on XeFM
+Pocket, which draws each scene's handheld version (``POCKET_DEFAULTS``).
 """
 
 from __future__ import annotations
 
 import json
 import os
+import sys
 from typing import Any
 
 from xefm.log_manager import getLogger
@@ -25,6 +27,19 @@ logger = getLogger("BgExperiment")
 PATH = os.path.join("~", ".xefm", "background_experiment.json")
 
 _SOURCES = ("source", "source_hlsl", "source_glsl")
+
+#: What XeFM Pocket draws with no file: each scene's handheld version
+#: (xefm.background_mobile), as measured on the Fire tablet. A scene the file
+#: names takes the file's entry instead. Crystal targets 30 fps (its theme's
+#: ``pocket_animation_budget`` gives it 60% of the frame).
+POCKET_DEFAULTS: dict[str, dict] = {
+    "starfield": {"variant": "mesh"},
+    "hologram": {"variant": "mesh"},
+    "wave": {"variant": "mesh"},
+    "earth": {"variant": "faster"},
+    "blocks": {"variant": "faster"},
+    "crystal": {"variant": "meshlite", "fields": {"frame_rate": 30}},
+}
 
 
 def _table() -> dict:
@@ -45,7 +60,10 @@ def apply(kind: str, fields: dict[str, Any], rebuild=None) -> dict[str, Any]:
     ``kind`` applied, or ``fields`` itself when there are none. ``rebuild``
     (the scene's options builder, SCENE_OPTIONS) takes the file's
     ``options`` (e.g. Earth's ``shot``) first."""
-    spec = _table().get(kind)
+    table = _table()
+    spec = table.get(kind)
+    if spec is None and sys.platform == "android":
+        spec = POCKET_DEFAULTS.get(kind)
     if not isinstance(spec, dict):
         return fields
     out = dict(fields)
@@ -72,7 +90,8 @@ def apply(kind: str, fields: dict[str, Any], rebuild=None) -> dict[str, Any]:
         if not found:
             logger.warning(f"Background experiment ({kind}): not in any source: {old!r}")
     out.update(spec.get("fields") or {})
-    logger.info(f"Background experiment applied to {kind}")
+    if kind in table:
+        logger.info(f"Background experiment applied to {kind}")
     return out
 
 
