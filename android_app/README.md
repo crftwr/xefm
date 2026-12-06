@@ -25,6 +25,7 @@ bash android_app/build_openssh.sh
 bash android_app/build_micro.sh       # the text editor (fetches its own Go)
 bash android_app/build.sh               # the APK: build/outputs/apk/debug/XeFMPocket-debug.apk
 bash android_app/run_app.sh             # install it, start XeFM, print its log
+make android-install                    # or only install it (ANDROID_SERIAL=... with several devices)
 bash android_app/screenshot.sh first    # temp/android_shots/first-{top,bottom}.png
 adb emu kill                            # stop the emulator
 ```
@@ -63,6 +64,7 @@ checkout of `make install-puikit`).
 | `stage_native.sh <jniLibs dir> [abi ...]` | Copies the built libghostty-vt, OpenSSH programs and micro into `<jniLibs dir>/<abi>/` (`build.sh` passes `build/stage/jniLibs`), and downloads libarchive there - a pinned [xefm-bin-deps](https://github.com/crftwr/xefm-bin-deps) release asset, cached in `$ANDROID_DEV_ROOT/libarchive/` |
 | `build.sh [debug\|release\|bundle]` | Stages the native parts and the Python packages into `build/stage/`, then runs Gradle; an APK lands in `build/outputs/apk/<variant>/`, `bundle`'s AAB (for Google Play) in `build/outputs/bundle/release/` |
 | `run_app.sh [mode] [wait_s]` | Installs the debug APK on the running emulator or device, starts it (`mode` defaults to `xefm`; extra `am start` options in `AM_EXTRA`) and prints its log |
+| `install_app.sh [debug\|release]` | Installs the built APK on the one attached device, or on `ANDROID_SERIAL`'s when several are (it lists them otherwise), without starting it; `make android-install` runs it |
 | `build_openssh.sh [abi ...]` | Builds OpenSSH 10.6p2 for Android (arm64-v8a, x86_64) (no OpenSSL, `openssh-android.patch` for bionic): `ssh`, `ssh-keygen`, `sftp` for the app, and a test server; output `openssh/bin/` |
 | `build_micro.sh [abi ...]` | Builds the micro text editor 2.0.15 (MIT) for Android with a pinned Go 1.27.4 fetched into `$ANDROID_DEV_ROOT/go` and the NDK's clang; output `micro/bin/<abi>/micro`, shipped as `libmicro.so` and linked onto PATH as `micro` |
 | `run_test_sshd.sh [package]` | Starts that server in the emulator (adb's shell user, `127.0.0.1:2222`), gives the app a key and the host alias `pocket-test`: `ssh://pocket-test/data/local/tmp` in a pane, `ssh pocket-test` in the terminal |
