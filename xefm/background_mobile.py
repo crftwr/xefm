@@ -1375,6 +1375,94 @@ def crystal_shadow2(fields: dict) -> dict:
     return {**out, "source_glsl": out["source_glsl"].replace(old, new, 1)}
 
 
+#: An experiment: Crystal as nothing but coarse geometry - the rock mesh (from
+#: the baked radius map) lit with the baked normal and occlusion maps, the
+#: crystals as plain hexagonal prisms with pointed tops, flat-shaded; no
+#: march, no shadow, no glass, no grit, no lens. Not the scene's look: the
+#: ceiling of what drawing precomputed meshes costs on a handheld GPU.
+_MESHONLY = r"""
+#ifdef PUIKIT_VERTEX_STAGE
+out vec4 mv0;
+#elif defined(PUIKIT_MESH)
+in vec4 mv0;
+#endif
+uniform sampler2D puikit_s0_mo;
+vec3 mo_key() {
+    float s = time + START;
+    float A = 2.25 + 0.55 * sin(s * 0.1);
+    return normalize(vec3(cos(A) * 0.85, 0.85, sin(A) * 0.85));
+}
+#ifdef PUIKIT_VERTEX_STAGE
+vec4 mo_rock_vs(int vid, int iid) {
+    vec4 c = xm_rock_vs(vid, iid);
+    mv0 = cv0;
+    return c;
+}
+// A crystal: six side quads of the prism (36) and the six faces of its point (18).
+vec4 mo_cry_vs(int vid, int iid) {
+    vec3 sz = CRY_SIZE[iid];
+    float R = sz.x / 0.8660254;
+    vec3 lp;
+    if (vid < 36) {
+        int f = vid / 6, c = vid - f * 6;
+        int k = f + ((c == 1 || c == 4 || c == 5) ? 1 : 0);
+        float up = (c == 2 || c == 3 || c == 5) ? 1.0 : 0.0;
+        float a = 0.5235988 + 1.0471976 * float(k);
+        lp = vec3(R * cos(a), mix(-0.35, sz.y, up), R * sin(a));
+    } else {
+        int v = vid - 36, f = v / 3, c = v - f * 3;
+        if (c == 2) lp = vec3(0.0, sz.y + sz.z, 0.0);
+        else { float a = 0.5235988 + 1.0471976 * float(f + c); lp = vec3(R * cos(a), sz.y, R * sin(a)); }
+    }
+    vec3 P = CRY_POS[iid].xyz + lp.x * CRY_R0[iid] + lp.y * CRY_R1[iid] + lp.z * CRY_R2[iid];
+    mv0 = vec4(P, 0.0);
+    return xm_cclip(P);
+}
+#endif
+#ifdef PUIKIT_MESH
+vec4 mo_rock_fs(vec4 pos) {
+    vec4 m = texture(puikit_s1_xmrock, xm_ruv(mv0.xyz));
+    vec3 N = normalize(m.xyz);
+    vec3 alb = vec3(0.10, 0.10, 0.095);
+    vec3 c = alb * (0.25 + 2.2 * max(dot(N, mo_key()), 0.0)) * m.w;
+    return vec4(c, 1.0);
+}
+vec4 mo_cry_fs(vec4 pos) {
+    vec3 N = normalize(cross(dFdx(mv0.xyz), dFdy(mv0.xyz)));
+    vec3 ro, ww, uu, vv;
+    xm_ccam(ro, ww, uu, vv);
+    if (dot(N, mv0.xyz - ro) > 0.0) N = -N;
+    vec3 tint = ink.rgb;
+    float l = 0.2 + 0.8 * max(dot(N, mo_key()), 0.0);
+    return vec4(tint * 0.35 * l + vec3(0.02, 0.025, 0.03), 1.0);
+}
+#endif
+vec4 mo_copy(vec4 pos) {
+    vec4 c = texelFetch(puikit_s0_mo, ivec2(pos.xy), 0);
+    vec3 bg = vec3(0.006, 0.007, 0.008);
+    return vec4(pow(c.a > 0.5 ? c.rgb : bg, vec3(1.0 / 2.2)), 1.0);
+}
+"""
+
+
+def crystal_meshonly(fields: dict) -> dict:
+    """Crystal reduced to coarse meshes and baked maps (see above)."""
+    out = crystal_mesh(fields)
+    glsl = out["source_glsl"] + _MESHONLY
+    once = [p for p in out["passes"] if p.once]
+    keep = {"rock", "xmrock", "xmn3", "xmrrad"}
+    targets = tuple(t for t in out["targets"] if t.name in keep) + (Target("mo", depth=True),)
+    gin = ("rock", "xmrock", "xmn3", "xmrrad")
+    passes = once + [
+        Pass("mo_rock_fs", "mo", inputs=gin, vertex="mo_rock_vs",
+             vertices=ROCK_GRID * ROCK_GRID * 6, depth=True, clear=True),
+        Pass("mo_cry_fs", "mo", inputs=gin, vertex="mo_cry_vs", vertices=54,
+             instances=12, depth=True),
+        Pass("mo_copy", None, inputs=("mo",)),
+    ]
+    return {**out, "source_glsl": glsl, "targets": targets, "passes": tuple(passes)}
+
+
 #: Variants by scene type and name (background_experiment.json's "variant").
 VARIANTS = {
     "starfield": {"mesh": starfield_mesh},
@@ -1383,5 +1471,6 @@ VARIANTS = {
     "earth": {"cam": earth_cam, "atmo": earth_atmo, "fast": earth_fast, "faster": earth_faster},
     "blocks": {"fast": blocks_fast, "faster": blocks_faster},
     "crystal": {"fast": crystal_fast, "faster": crystal_faster, "mesh": crystal_mesh,
-                "geotest": geotest, "shadow": crystal_shadow, "shadow2": crystal_shadow2},
+                "geotest": geotest, "shadow": crystal_shadow, "shadow2": crystal_shadow2,
+                "meshonly": crystal_meshonly},
 }
