@@ -577,10 +577,171 @@ def earth_fast(fields: dict) -> dict:
             "passes": tuple(passes)}
 
 
+# --- blocks ---------------------------------------------------------------------------
+
+#: Blocks paid per pixel for its camera spline, the three leak targets (more
+#: splines) and the swell - the same for every pixel - and, at every cell a
+#: ray crossed, for that column's height (six hashes and ten sines), which
+#: depends on the cell and the time alone. Here one pass computes the frame's
+#: values once (the camera split into high and low halves, as Earth's), and
+#: one computes the heights of the 128 x 128 cells round the camera - all a
+#: ray can reach before MAX_T - which the march reads instead.
+BLOCKS_TOPS = 128
+
+_BLOCKS = r"""
+uniform sampler2D puikit_s%(sf)d_xmbf;
+uniform sampler2D puikit_s%(st)d_xmbt;
+vec4 xm_bframe(vec4 pos) {
+    float t = time;
+    Cam c = camera(t, resolution.x / resolution.y);
+    float v[26];
+    v[0] = c.ro.x; v[1] = c.ro.y; v[2] = c.ro.z;
+    v[3] = c.fw.x; v[4] = c.fw.y; v[5] = c.fw.z;
+    v[6] = c.rt.x; v[7] = c.rt.y; v[8] = c.rt.z;
+    v[9] = c.up.x; v[10] = c.up.y; v[11] = c.up.z;
+    v[12] = c.focal;
+    v[13] = c.target.x; v[14] = c.target.y; v[15] = c.target.z;
+    for (int f = 0; f < 3; f++) {
+        float off = float(f) / 3.0;
+        vec3 tg = target_at((floor(t / LEAK_PERIOD + off) - off) * LEAK_PERIOD);
+        v[16 + 3 * f] = tg.x; v[17 + 3 * f] = tg.y; v[18 + 3 * f] = tg.z;
+    }
+    v[25] = swell(t);
+    int k = int(pos.x);
+    float a = v[2 * k], b = v[2 * k + 1];
+    return vec4(xm_hi(a), a - xm_hi(a), xm_hi(b), b - xm_hi(b));
+}
+float xm_bv(int i) {
+    vec4 q = texelFetch(puikit_s%(sf)d_xmbf, ivec2(i / 2, 0), 0);
+    return (i - (i / 2) * 2) == 0 ? q.x + q.y : q.z + q.w;
+}
+vec3 xm_bv3(int i) { return vec3(xm_bv(i), xm_bv(i + 1), xm_bv(i + 2)); }
+void xm_bread(out Cam c, out vec3 t0, out vec3 t1, out vec3 t2, out float sw) {
+    c.ro = xm_bv3(0); c.fw = xm_bv3(3); c.rt = xm_bv3(6); c.up = xm_bv3(9);
+    c.focal = xm_bv(12); c.target = xm_bv3(13);
+    t0 = xm_bv3(16); t1 = xm_bv3(19); t2 = xm_bv3(22);
+    sw = xm_bv(25);
+}
+const float XM_TN = %(n)d.0;
+vec2 xm_torigin(vec3 ro) { return floor(ro.xz + 0.5) - floor(XM_TN * 0.5); }
+vec4 xm_btops(vec4 pos) {
+    Cam c; vec3 a, b, d; float sw;
+    xm_bread(c, a, b, d, sw);
+    float top = column_top(xm_torigin(c.ro) + floor(pos.xy), time, sw);
+    return vec4(xm_hi(top), top - xm_hi(top), 0.0, 1.0);
+}
+float xm_top(vec2 cell, vec3 ro, float t, float sw) {
+    vec2 k = cell - xm_torigin(ro);
+    if (k.x < 0.0 || k.y < 0.0 || k.x >= XM_TN || k.y >= XM_TN) return column_top(cell, t, sw);
+    vec4 q = texelFetch(puikit_s%(st)d_xmbt, ivec2(k), 0);
+    return q.x + q.y;
+}
+"""
+
+_XM_HI = """
+float xm_hi(float x) {
+    float m = abs(x);
+    if (m < 6.2e-5) return 0.0;
+    float sc = exp2(10.0 - floor(log2(m)));
+    return sign(x) * floor(m * sc) / sc;
+}
+"""
+
+_BLOCKS_SUBS = (
+    ("    Cam cam = camera(t, resolution.x / resolution.y);",
+     "    Cam cam; vec3 xm_t0, xm_t1, xm_t2; float xm_sw;\n"
+     "    xm_bread(cam, xm_t0, xm_t1, xm_t2, xm_sw);"),
+    ("    float sw = swell(t);", "    float sw = xm_sw;"),
+    ("    for (int f = 0; f < 3; f++) {\n        float off = float(f) / 3.0;\n"
+     "        targets[f] = target_at((floor(t / LEAK_PERIOD + off) - off) * LEAK_PERIOD);\n    }",
+     "    targets[0] = xm_t0; targets[1] = xm_t1; targets[2] = xm_t2;"),
+    ("float top = column_top(cell, time, sw);", "float top = xm_top(cell, ro, time, sw);"),
+)
+
+
+def blocks_fast(fields: dict) -> dict:
+    """Blocks with its frame values once a frame and the column heights from
+    a per-frame map."""
+    from dataclasses import replace
+
+    from puikit.background import glsl_from_hlsl
+    glsl = glsl_from_hlsl(fields["source_hlsl"])
+    passes = list(fields["passes"])
+    at = next(i for i, p in enumerate(passes) if p.entry == "puikit_bg_fragment")
+    sf = len(passes[at].inputs)
+    before = "Hit trace("
+    assert before in glsl
+    glsl = glsl.replace(before, _XM_HI + _BLOCKS % dict(sf=sf, st=sf + 1, n=BLOCKS_TOPS)
+                        + "\n" + before, 1)
+    for old, new in _BLOCKS_SUBS:
+        assert old in glsl, old[:40]
+        glsl = glsl.replace(old, new, 1)
+    head = passes[at].inputs
+    passes[at] = replace(passes[at], inputs=(*head, "xmbf", "xmbt"))
+    passes = (passes[:at] + [Pass("xm_bframe", "xmbf", inputs=head),
+                             Pass("xm_btops", "xmbt", inputs=(*head, "xmbf"))] + passes[at:])
+    return {**fields, "source_glsl": glsl,
+            "targets": (Target("xmbf", size=(13, 1)),
+                        Target("xmbt", size=(BLOCKS_TOPS, BLOCKS_TOPS)), *fields["targets"]),
+            "passes": tuple(passes)}
+
+
+#: The leaks, mapped too: leak(j, t, targets) - which of the half-integer
+#: junctions glows, and how - depends on the junction and the frame alone,
+#: and a column's side asked it of 16 junctions, the floor of 25. A pass maps
+#: the 128 x 128 junctions round the camera each frame; leak() reads the map
+#: where it covers the junction and computes it elsewhere.
+_LEAKS = r"""
+uniform sampler2D puikit_s%(sl)d_xmbl;
+vec2 xm_lorigin = vec2(0.0);
+bool xm_luse = false;
+vec4 xm_bleaks(vec4 pos) {
+    Cam c; vec3 t0, t1, t2; float sw;
+    xm_bread(c, t0, t1, t2, sw);
+    vec3 tg[3]; tg[0] = t0; tg[1] = t1; tg[2] = t2;
+    return vec4(xm_leak_calc(xm_torigin(c.ro) + floor(pos.xy) + 0.5, time, tg), 0.0, 1.0);
+}
+vec2 leak(vec2 j, float t, vec3 targets[3]) {
+    vec2 k = j - 0.5 - xm_lorigin;
+    if (!xm_luse || k.x < 0.0 || k.y < 0.0 || k.x >= XM_TN || k.y >= XM_TN)
+        return xm_leak_calc(j, t, targets);
+    return texelFetch(puikit_s%(sl)d_xmbl, ivec2(k), 0).xy;
+}
+"""
+
+
+def blocks_faster(fields: dict) -> dict:
+    """:func:`blocks_fast` with the leaks mapped as well."""
+    from dataclasses import replace
+    out = blocks_fast(fields)
+    glsl = out["source_glsl"]
+    passes = list(out["passes"])
+    at = next(i for i, p in enumerate(passes) if p.entry == "puikit_bg_fragment")
+    sl = len(passes[at].inputs)
+    sig = "vec2 leak(vec2 j, float t, vec3 targets[3]) {"
+    assert sig in glsl
+    glsl = glsl.replace(sig, "vec2 xm_leak_calc(vec2 j, float t, vec3 targets[3]) {", 1)
+    # After the calculation (and xm_bread, which sits ahead of trace()), ahead of
+    # the shading that asks for it.
+    anchor = "vec3 environment("
+    assert anchor in glsl
+    glsl = glsl.replace(anchor, _LEAKS % dict(sl=sl) + "\n" + anchor, 1)
+    start = "    xm_bread(cam, xm_t0, xm_t1, xm_t2, xm_sw);"
+    glsl = glsl.replace(start, start + "\n    xm_lorigin = xm_torigin(cam.ro); xm_luse = true;", 1)
+    head = passes[at].inputs
+    passes[at] = replace(passes[at], inputs=(*head, "xmbl"))
+    frame_inputs = tuple(i for i in head if i not in ("xmbt",))
+    passes.insert(at, Pass("xm_bleaks", "xmbl", inputs=frame_inputs))
+    return {**out, "source_glsl": glsl,
+            "targets": (*out["targets"], Target("xmbl", size=(BLOCKS_TOPS, BLOCKS_TOPS))),
+            "passes": tuple(passes)}
+
+
 #: Variants by scene type and name (background_experiment.json's "variant").
 VARIANTS = {
     "starfield": {"mesh": starfield_mesh},
     "hologram": {"mesh": hologram_mesh},
     "wave": {"mesh": wave_mesh},
     "earth": {"cam": earth_cam, "atmo": earth_atmo, "fast": earth_fast},
+    "blocks": {"fast": blocks_fast, "faster": blocks_faster},
 }
