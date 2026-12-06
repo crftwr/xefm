@@ -1724,7 +1724,8 @@ vec4 ml_cry_fs(vec4 pos) {
     vec3 col = mix(mix(own, milkCol, mk), refl, F);
     // What lies behind, where the exit point lands on screen.
     vec2 buv = ml_screen(p + rdi * t, ro, ww, uu, vv);
-    vec3 behind = texture(puikit_s3_mlbg, clamp(buv, 0.0, 1.0)).rgb / EXPOSURE;
+    float bf = pass_inputs[3].w > 0.0 ? pass_inputs[3].w : 1.0;
+    vec3 behind = texture(puikit_s3_mlbg, clamp(buv, 0.0, 1.0) * bf).rgb / EXPOSURE;
     col += trans * (1.0 - mk) * (1.0 - F) * behind;
     return vec4(max(col * EXPOSURE, 0.0), 1.0 / length(p - ro));
 }
@@ -1769,7 +1770,8 @@ vec4 ml_floor(vec4 pos) {
 vec4 ml_pick(vec2 uv) {
     // Nearest, not bilinear: the mesh target holds the rock's raw G-buffer
     // beside the crystals' colour, and blending the two at an edge drew a fringe.
-    ivec2 sz = textureSize(puikit_s0_mlA, 0);
+    // The part of the targets in use (adaptive scale draws a fraction of them).
+    ivec2 sz = ivec2(max(pass_inputs[0].xy, vec2(1.0)));
     ivec2 k = clamp(ivec2(uv * vec2(sz)), ivec2(0), sz - 1);
     vec4 a = texelFetch(puikit_s0_mlA, k, 0);
     return a.a > 0.0 ? a : texelFetch(puikit_s1_mlB, k, 0);   // a crystal, else the shaded rock / floor
@@ -1782,6 +1784,11 @@ vec4 ml_down(vec4 pos) {
            + (ml_pick(uv + vec2(0.35, 0.35) * tx).rgb + ml_pick(uv + vec2(-0.35, 0.35) * tx).rgb
             + ml_pick(uv + vec2(0.35, -0.35) * tx).rgb + ml_pick(uv + vec2(-0.35, -0.35) * tx).rgb) * 0.1875;
     return vec4(min(c, vec3(24.0)), 1.0);
+}
+vec3 ml_q(vec2 uv) {
+    float f = pass_inputs[2].w > 0.0 ? pass_inputs[2].w : 1.0;
+    vec2 h = 0.5 / max(pass_inputs[2].xy, vec2(1.0));
+    return texture(puikit_s2_mlQ, clamp(uv, h, 1.0 - h) * f).rgb;
 }
 vec4 ml_final(vec4 pos) {
     vec2 res = pass_target.xy;
@@ -1799,13 +1806,13 @@ vec4 ml_final(vec4 pos) {
     float focus = wsum / max(inv, 1e-4);
     float r = clamp(abs(1.0 - focus * s.a) * 2.6, 0.0, 1.0) * 0.014 * res.y;
     vec2 qt = 4.0 / res;
-    vec3 blur = (texture(puikit_s2_mlQ, uv).rgb * 2.0 + texture(puikit_s2_mlQ, uv + vec2(qt.x, 0.0)).rgb
-               + texture(puikit_s2_mlQ, uv - vec2(qt.x, 0.0)).rgb + texture(puikit_s2_mlQ, uv + vec2(0.0, qt.y)).rgb
-               + texture(puikit_s2_mlQ, uv - vec2(0.0, qt.y)).rgb) / 6.0;
+    vec3 blur = (ml_q(uv) * 2.0 + ml_q(uv + vec2(qt.x, 0.0))
+               + ml_q(uv - vec2(qt.x, 0.0)) + ml_q(uv + vec2(0.0, qt.y))
+               + ml_q(uv - vec2(0.0, qt.y))) / 6.0;
     vec3 col = mix(s.rgb, blur, smoothstep(1.0, 6.0, r));
     // Bloom: what is genuinely bright in the blur, spread.
-    vec3 wide = (texture(puikit_s2_mlQ, uv + 2.5 * qt).rgb + texture(puikit_s2_mlQ, uv - 2.5 * qt).rgb
-               + texture(puikit_s2_mlQ, uv + vec2(2.5, -2.5) * qt).rgb + texture(puikit_s2_mlQ, uv + vec2(-2.5, 2.5) * qt).rgb) * 0.25;
+    vec3 wide = (ml_q(uv + 2.5 * qt) + ml_q(uv - 2.5 * qt)
+               + ml_q(uv + vec2(2.5, -2.5) * qt) + ml_q(uv + vec2(-2.5, 2.5) * qt)) * 0.25;
     vec3 bl = max(wide - 0.75, 0.0) + max(blur - 0.75, 0.0);
     col += bl * 1.4 * 0.07;
     col = clamp((col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14), 0.0, 1.0);
@@ -1900,8 +1907,8 @@ _LITE8_SUBS = (
     # readers of mobg / moq
     ("    return a.a > 0.0 ? a : texelFetch(puikit_s1_mlB, k, 0);   // a crystal, else the shaded rock / floor",
      "    return a.a > 0.0 ? a : ml_dec(texelFetch(puikit_s1_mlB, k, 0));   // a crystal, else the shaded rock / floor"),
-    ("    vec3 behind = texture(puikit_s3_mlbg, clamp(buv, 0.0, 1.0)).rgb / EXPOSURE;",
-     "    vec3 behind = ml_unsq(texture(puikit_s3_mlbg, clamp(buv, 0.0, 1.0)).rgb) / EXPOSURE;"),
+    ("    vec3 behind = texture(puikit_s3_mlbg, clamp(buv, 0.0, 1.0) * bf).rgb / EXPOSURE;",
+     "    vec3 behind = ml_unsq(texture(puikit_s3_mlbg, clamp(buv, 0.0, 1.0) * bf).rgb) / EXPOSURE;"),
     ("    return vec4(min(c, vec3(24.0)), 1.0);", "    return vec4(ml_sq(min(c, vec3(24.0))), 1.0);"),
 )
 _LITE8_CODEC = """

@@ -9576,6 +9576,11 @@ class XeFMApp:
         """Push each scene's share of the GPU (``animation_budget``,
         ``foreground_animation_budget``; a quarter each unless the theme says)."""
         bg, fg = theme.extras.get("scene_budget", (_SCENE_BUDGET, _SCENE_BUDGET))
+        # A test device's override (xefm.background_experiment; absent elsewhere).
+        from xefm.background_experiment import budget as _experiment_budget
+        override = _experiment_budget()
+        if override is not None:
+            bg = override
         self.backend.set_scene_budget(background=bg, foreground=fg)
 
     def _apply_surface_opacity(self, theme: Theme) -> None:

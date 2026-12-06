@@ -74,3 +74,13 @@ def apply(kind: str, fields: dict[str, Any], rebuild=None) -> dict[str, Any]:
     out.update(spec.get("fields") or {})
     logger.info(f"Background experiment applied to {kind}")
     return out
+
+
+def budget() -> float | None:
+    """The background scene's GPU share from the file's ``_budget`` (e.g. 0.6),
+    or None to keep the theme's."""
+    value = _table().get("_budget")
+    try:
+        return min(1.0, max(0.01, float(value))) if value is not None else None
+    except (TypeError, ValueError):
+        return None
