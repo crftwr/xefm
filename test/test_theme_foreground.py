@@ -107,6 +107,9 @@ def test_a_foreground_scene_is_premultiplied(kind):
         assert max(b, g, rr) <= a + 1           # no colour where nothing covers
 
 
+# Compiling HLSL with a cold cache runs past the 10 s default in a Windows
+# guest, as it does for the backgrounds (test_background_shaders).
+@pytest.mark.timeout(240)
 def test_a_foreground_scene_compiles_as_hlsl():
     import sys
     if sys.platform != "win32":

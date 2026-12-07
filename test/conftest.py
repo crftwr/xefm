@@ -153,6 +153,74 @@ def restore_ssl():
 
 
 @pytest.fixture(autouse=True)
+def close_state_databases():
+    """Close every state database a test opened. A StateManager keeps its
+    SQLite connection (three file descriptors) for its life, and the
+    managers a test's XeFMApp leaves behind live until a GC pass: a worker
+    went past 1024 descriptors, where select() refuses one. The connections
+    are closed too: on the free-threaded build one a dropped manager held in
+    another thread was still open when its directory was deleted.
+
+    A database also closes before a test deletes it or the directory it is
+    in (a TemporaryDirectory's cleanup, a tearDown's rmtree): Windows
+    refuses to delete a file that is open. XeFM itself never deletes its
+    state database; only tests do."""
+    import weakref
+    from xefm import state_manager
+    opened = weakref.WeakSet()
+    real_open = state_manager.StateManager._open
+    real_rmtree, real_remove, real_unlink = shutil.rmtree, os.remove, os.unlink
+
+    connections = []   # (path, connection): a dropped manager's may outlive it
+
+    def recording_open(self):
+        opened.add(self)
+        conn = real_open(self)
+        connections.append((str(self.db_path), conn))
+        return conn
+
+    def under(db, top):
+        db = os.path.normcase(os.path.abspath(db))
+        return db == top or db.startswith(top.rstrip(os.sep) + os.sep)
+
+    def close_under(path):
+        try:
+            top = os.path.normcase(os.path.abspath(os.fspath(path)))
+        except TypeError:
+            return
+        for manager in list(opened):
+            if under(str(manager.db_path), top):
+                manager.close()
+        for db, conn in connections:
+            if under(db, top):
+                conn.close()
+
+    def rmtree(path, *args, **kwargs):
+        close_under(path)
+        return real_rmtree(path, *args, **kwargs)
+
+    def remove(path, *args, **kwargs):
+        close_under(path)
+        return real_remove(path, *args, **kwargs)
+
+    def unlink(path, *args, **kwargs):
+        close_under(path)
+        return real_unlink(path, *args, **kwargs)
+
+    state_manager.StateManager._open = recording_open
+    shutil.rmtree, os.remove, os.unlink = rmtree, remove, unlink
+    try:
+        yield
+    finally:
+        shutil.rmtree, os.remove, os.unlink = real_rmtree, real_remove, real_unlink
+        state_manager.StateManager._open = real_open
+        for manager in list(opened):
+            manager.close()
+        for _db, conn in connections:
+            conn.close()
+
+
+@pytest.fixture(autouse=True)
 def reset_s3_clients():
     """Hand every test a clean S3 client registry.
 
