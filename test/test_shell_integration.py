@@ -190,7 +190,7 @@ def _app(monkeypatch, *, desktop=True):
     monkeypatch.setattr(app_mod, "in_terminal", lambda: not desktop)
     app = SimpleNamespace(_sessions=SessionRegistry(), logged=[])
     app.panel = SimpleNamespace(render=lambda: None)
-    app.log_info = app.logged.append
+    app.log_info = app.log_warning = app.log_error = app.logged.append
     app._LONG_COMMAND_S = 10.0
     for name in ("_session_prompt", "_session_notification", "_session_progress",
                  "_session_parts"):

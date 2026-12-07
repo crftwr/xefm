@@ -204,6 +204,9 @@ class Tab:
     mark: str = ""
     icon: str = ""
     closable: bool = False
+    #: The mark's colour (the Activity tab's: its unseen alerts' level), else
+    #: the label's.
+    mark_color: "tuple | None" = None
 
     @property
     def lead(self) -> str:
@@ -448,7 +451,10 @@ class TabStrip:
                 off = (lead_w - ctx.measure_text(tab.lead)) / 2
                 if not ctx.vector_shapes:
                     off = float(int(off))
-                ctx.draw_text(cx + off, ty, tab.lead, quiet, ink=False)
+                lead_style = quiet
+                if tab.mark and tab.mark_color is not None:
+                    lead_style = Style(fg=ctx.ink(tab.mark_color, on=chip), bg=chip)
+                ctx.draw_text(cx + off, ty, tab.lead, lead_style, ink=False)
                 cx += lead_w + sep
             ctx.draw_text(cx, ty, shown, style, ink=False)
             if tab.closable:

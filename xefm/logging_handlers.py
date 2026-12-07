@@ -9,6 +9,7 @@ logging framework with XeFM's unique requirements:
 - FileLoggingHandler: Writes messages to a log file
 """
 
+import re
 import sys
 import threading
 import logging
@@ -52,6 +53,18 @@ def format_logger_message(record: logging.LogRecord) -> str:
     # Pad logger name to 6 chars if shorter, keep as-is if longer
     logger_name = record.name.ljust(6) if len(record.name) < 6 else record.name
     return f"{timestamp} [{logger_name}] {record.levelname}: {record.getMessage()}"
+
+
+#: The ``HH:MM:SS `` that :func:`format_logger_message` puts first.
+_TIMESTAMP = re.compile(r"\d{2}:\d{2}:\d{2} ")
+
+
+def without_timestamp(line: str) -> str:
+    """``line`` without the time :func:`format_logger_message` led it with -
+    for a place it is shown only for a moment (the status line), where the
+    time is noise."""
+    match = _TIMESTAMP.match(line)
+    return line[match.end():] if match else line
 
 
 class LogPaneHandler(logging.Handler):

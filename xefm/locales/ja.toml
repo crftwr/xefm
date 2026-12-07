@@ -1216,6 +1216,11 @@
 "xefmctl.asker.shell" = "シェル"
 "task.busy.searching" = "検索中…"
 "task.busy.working" = "処理中..."
+"similar.why.list" = "このペインは一覧"
+"similar.why.not_local" = "ローカルフォルダーのみ対象（マウントした共有も可）— これは {path}"
+"similar.why.needs_package" = "similar-files 0.2 以降が必要: pip install 'similar-files>=0.2'"
+"similar.why.broken" = "similar-files が方式の一覧を返せない: {error}"
+"similar.why.no_method" = "この similar-files に '{method}' 方式なし"
 
 [message]
 "help.libarchive_missing" = "7z、RAR、ISO、CAB、cpio、RPM は **libarchive** が扱いますが、この環境では使えません（{reason}）。"
@@ -1715,6 +1720,17 @@
 "log.gamepad_setup.done" = "ゲームパッド: {where}、{confirm} で決定"
 "log.gamepad_setup.later" = "ゲームパッドの設定を後回しにしました — 次回の起動時にもう一度聞きます"
 "log.gamepad_setup.configured" = "これらの答えではなく config.py の {settings} で決まります"
+"log.drop.refused_results" = "ドロップできない: 検索結果のペイン"
+"log.drop.refused_archive" = "ドロップできない: 読み取り専用アーカイブ"
+"log.drop.already_here" = "コピー不要: すでにこのフォルダーにある"
+"log.drop.no_link" = "リンクとしてのドロップは未対応 — リンクのキーを押さずにドロップしてコピーまたは移動"
+"log.extract.not_a_file" = "ファイルではない: {name}"
+"log.extract.not_an_archive" = "対応していないアーカイブ: '{name}'"
+"log.index_search.not_local" = "{engine} の検索はローカルフォルダーのみ — このペインは {scope}"
+"log.ctx_diff.not_a_file" = "比較: {path} はファイルではない"
+"log.os_index.no_index" = "このプラットフォームに OS の検索インデックスなし"
+"log.os_index.no_mdfind" = "mdfind が見つからない"
+"log.os_index.needs_comtypes" = "Windows Search の検索には comtypes が必要: pip install comtypes"
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "更新"

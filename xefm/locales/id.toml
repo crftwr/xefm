@@ -1196,6 +1196,11 @@
 "xefmctl.asker.shell" = "Sebuah shell"
 "task.busy.searching" = "Mencari…"
 "task.busy.working" = "Memproses..."
+"similar.why.list" = "panel ini menampilkan daftar"
+"similar.why.not_local" = "memindai folder lokal (share yang dipasang termasuk); ini {path}"
+"similar.why.needs_package" = "memerlukan similar-files 0.2 atau lebih baru: pip install 'similar-files>=0.2'"
+"similar.why.broken" = "similar-files tidak dapat mencantumkan metodenya: {error}"
+"similar.why.no_method" = "similar-files ini tidak memiliki metode '{method}'"
 
 [message]
 "help.libarchive_missing" = "7z, RAR, ISO, CAB, cpio, dan RPM disediakan oleh **libarchive**, yang tidak tersedia di sini ({reason})."
@@ -1695,6 +1700,17 @@
 "log.gamepad_setup.done" = "Gamepad: {where}, {confirm} untuk konfirmasi"
 "log.gamepad_setup.later" = "Pengaturan gamepad ditunda - akan ditanyakan lagi saat peluncuran berikutnya"
 "log.gamepad_setup.configured" = "{settings} di config.py yang menentukan, bukan jawaban ini"
+"log.drop.refused_results" = "Tidak dapat meletakkan di sini: panel ini adalah tampilan hasil pencarian"
+"log.drop.refused_archive" = "Tidak dapat meletakkan di sini: ini arsip hanya-baca"
+"log.drop.already_here" = "Tidak ada yang disalin (sudah ada di folder ini)"
+"log.drop.no_link" = "Meletakkan sebagai tautan tidak didukung; letakkan tanpa tombol tautan untuk menyalin atau memindahkan"
+"log.extract.not_a_file" = "{name} bukan file"
+"log.extract.not_an_archive" = "'{name}' bukan arsip yang didukung"
+"log.index_search.not_local" = "{engine} mencari di folder lokal; panel ini menampilkan {scope}"
+"log.ctx_diff.not_a_file" = "Bandingkan: {path} bukan file"
+"log.os_index.no_index" = "Tidak ada indeks pencarian OS di platform ini"
+"log.os_index.no_mdfind" = "mdfind tidak ditemukan"
+"log.os_index.needs_comtypes" = "Mencari dengan Windows Search memerlukan comtypes: pip install comtypes"
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "Perbarui"

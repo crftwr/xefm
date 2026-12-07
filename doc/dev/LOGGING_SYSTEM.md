@@ -65,8 +65,8 @@ process has none). That was the state through XeFM 1.1.0, and it silently discar
 every `logger.info` in the codebase (issue #358).
 
 The handler formats the record with `format_logger_message()` and calls the installed
-sink with `(source, line)`, where `source` is `LOG_SOURCE` or — for `WARNING` and above
-— `LOG_ERROR_SOURCE`. `XeFMApp` installs `_enqueue_log` as the sink in `__init__`,
+sink with `(source, line)`, where `source` is `LOG_SOURCE`, `LOG_WARNING_SOURCE` for
+`WARNING`, or `LOG_ERROR_SOURCE` for `ERROR` and above. `XeFMApp` installs `_enqueue_log` as the sink in `__init__`,
 right where it swaps `sys.stdout` / `sys.stderr` for `_StreamToLog`, and drops it again
 in `_restore_streams()`.
 
@@ -131,6 +131,43 @@ returns `not getattr(record, 'is_stream_capture', False)`:
 - **Stream-capture records** (from `print()` / subprocess output routed through
   `LogCapture`) are emitted **raw**, with no timestamp or prefix, so external program
   output looks exactly as it would in a normal terminal.
+
+## Telling the user vs. logging
+
+The log pane takes lines from two kinds of writer, and choosing between them is
+choosing the reader:
+
+| | `XeFMApp.log_info` / `log_warning` / `log_error` | `getLogger(...).info` / `.warning` / `.error` |
+|---|---|---|
+| Reader | the user | a developer, a bug report |
+| Text | translated: `_tr.message("log.<method>.<words>", ...)` | English |
+| In the pane | the message alone | `HH:MM:SS [Name] LEVEL: message` |
+| Filtered by log levels | never | yes |
+
+Use the app's methods for what the user asked for and should hear about, and pick
+the level by what happened to it:
+
+- `log_info` - it happened, or there was nothing to do (`Copied 3 files`,
+  `No file to rename`, `Not found: foo`).
+- `log_warning` - it cannot be done here, or was only partly done: a read-only
+  archive, no program configured, a program not installed, some items failed
+  (`_log_op_summary` makes a file operation's summary a warning when anything in
+  it failed).
+- `log_error` - it failed: an `OSError`, a command that would not start, a save
+  that did not happen.
+
+Use a logger for what the user did not ask for and cannot act on: an unexpected
+exception (the `except Exception` next to the expected ones the user is told
+about), a background save or restore, a stall report. A worker thread may call
+any of them; the app's methods queue the line for the UI thread as the sink does.
+
+Warnings and errors from either writer are drawn in red and, while the log is
+out of view (XeFM Pocket's Activity screen), shown on the status line for a few
+seconds - without a record's time - and counted on the Activity tab, whose `⚠`
+takes the worst unseen level's colour (`XeFMApp._ALERT_COLORS`: red for an
+error, orange for a warning). `log_info` and a logger's `INFO` never flag.
+
+Extensions have only `ctx.message()`, which is `log_info`.
 
 ## Using the logger
 

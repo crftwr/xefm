@@ -27,7 +27,7 @@ sys.path.insert(0, os.path.join(_HERE, ".."))
 
 from xefm import app as xefm_app  # noqa: E402
 from xefm import log_manager  # noqa: E402
-from xefm.log_manager import (LOG_ERROR_SOURCE, LOG_SOURCE, clear_log_sink,  # noqa: E402
+from xefm.log_manager import (LOG_ERROR_SOURCE, LOG_SOURCE, LOG_WARNING_SOURCE, clear_log_sink,  # noqa: E402
                               getLogger, set_log_sink)
 from xefm.state_manager import XeFMStateManager  # noqa: E402
 from puikit.backends import create_backend  # noqa: E402
@@ -72,14 +72,14 @@ class TestLoggersAreHandled(LogSinkBase):
         self.assertIn("[SinkB2] INFO: ", line)
         self.assertTrue(line.endswith("Loaded configuration from: /home/u/.xefm/config.py"))
 
-    def test_warning_and_error_are_tagged_as_errors(self):
+    def test_warning_and_error_are_tagged_by_level(self):
         seen = []
         set_log_sink(lambda source, line: seen.append((source, line)))
         log = getLogger("SinkC3")
         log.warning("degraded")
         log.error("Error loading configuration: boom")
 
-        self.assertEqual([s for s, _ in seen], [LOG_ERROR_SOURCE, LOG_ERROR_SOURCE])
+        self.assertEqual([s for s, _ in seen], [LOG_WARNING_SOURCE, LOG_ERROR_SOURCE])
 
     def test_clear_log_sink_stops_delivery(self):
         seen = []
@@ -211,3 +211,17 @@ class TestRecordsReachTheLogPane(LogSinkBase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestWithoutTimestamp(unittest.TestCase):
+    """The status line shows a record without the time it was logged at."""
+
+    def test_the_formatted_records_time_is_left_out(self):
+        from xefm.logging_handlers import format_logger_message, without_timestamp
+        record = logging.LogRecord("Main", logging.ERROR, __file__, 1, "it broke", None, None)
+        self.assertEqual(without_timestamp(format_logger_message(record)),
+                         "[Main  ] ERROR: it broke")
+
+    def test_a_line_with_no_time_is_kept(self):
+        from xefm.logging_handlers import without_timestamp
+        self.assertEqual(without_timestamp("Cannot paste here"), "Cannot paste here")

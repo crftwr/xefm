@@ -1256,7 +1256,8 @@ class ActionContext:
         from xefm import os_index
         why = os_index.unavailable()
         if why:
-            raise OSError(why)
+            from xefm.i18n import english
+            raise OSError(english(why))
         if _path_schemes.is_uri(str(root)):
             raise OSError(f"{os_index.engine()} searches local folders, not {root}")
         cancel = cancel if cancel is not None else _threading.Event()
@@ -1482,7 +1483,8 @@ class ActionContext:
                                  f"(a mounted share counts), not {p}")
         why = _scan.unavailable(method)
         if why:
-            raise OSError(why)
+            from xefm.i18n import english
+            raise OSError(english(why))
         cancel = cancel if cancel is not None else _threading.Event()
         job = _scan.start(_scan.merge_roots([str(p) for p in paths]), method,
                           threshold=None if threshold is None else float(threshold))
@@ -2109,7 +2111,8 @@ class ActionContext:
             except OSError:
                 is_file = False
             if not is_file:
-                self._app.log_info(f"Compare: {path} is not a file")
+                from xefm.i18n import core as _tr
+                self._app.log_warning(_tr.message("log.ctx_diff.not_a_file", path=path))
                 return
         self._app.open_diff(paths[0], paths[1], titles=(left_title, right_title),
                             on_close=_guard("diff callback", on_close, arity=0))

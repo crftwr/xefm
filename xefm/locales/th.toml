@@ -1196,6 +1196,11 @@
 "xefmctl.asker.shell" = "เชลล์"
 "task.busy.searching" = "กำลังค้นหา…"
 "task.busy.working" = "กำลังทำงาน..."
+"similar.why.list" = "บานหน้าต่างนี้แสดงรายการ"
+"similar.why.not_local" = "สแกนเฉพาะโฟลเดอร์ภายในเครื่อง (รวมโฟลเดอร์แชร์ที่เมานต์) นี่คือ {path}"
+"similar.why.needs_package" = "ต้องใช้ similar-files 0.2 ขึ้นไป: pip install 'similar-files>=0.2'"
+"similar.why.broken" = "similar-files แสดงรายการวิธีของตนไม่ได้: {error}"
+"similar.why.no_method" = "similar-files นี้ไม่มีวิธี '{method}'"
 
 [message]
 "help.libarchive_missing" = "7z, RAR, ISO, CAB, cpio และ RPM มาจาก **libarchive** ซึ่งไม่มีในที่นี้ ({reason})"
@@ -1695,6 +1700,17 @@
 "log.gamepad_setup.done" = "เกมแพด: {where}, {confirm} ยืนยัน"
 "log.gamepad_setup.later" = "เลื่อนการตั้งค่าเกมแพด - จะถามอีกครั้งเมื่อเปิดครั้งถัดไป"
 "log.gamepad_setup.configured" = "{settings} ใน config.py เป็นตัวกำหนดแทนคำตอบเหล่านี้"
+"log.drop.refused_results" = "วางที่นี่ไม่ได้: บานหน้าต่างนี้เป็นมุมมองผลการค้นหา"
+"log.drop.refused_archive" = "วางที่นี่ไม่ได้: นี่คือไฟล์บีบอัดแบบอ่านอย่างเดียว"
+"log.drop.already_here" = "ไม่มีอะไรให้คัดลอก (อยู่ในโฟลเดอร์นี้แล้ว)"
+"log.drop.no_link" = "ไม่รองรับการวางเป็นลิงก์ ให้วางโดยไม่กดปุ่มลิงก์เพื่อคัดลอกหรือย้าย"
+"log.extract.not_a_file" = "{name} ไม่ใช่ไฟล์"
+"log.extract.not_an_archive" = "'{name}' ไม่ใช่ไฟล์บีบอัดที่รองรับ"
+"log.index_search.not_local" = "{engine} ค้นหาในโฟลเดอร์ภายในเครื่อง บานหน้าต่างนี้แสดง {scope}"
+"log.ctx_diff.not_a_file" = "เปรียบเทียบ: {path} ไม่ใช่ไฟล์"
+"log.os_index.no_index" = "แพลตฟอร์มนี้ไม่มีดัชนีการค้นหาของระบบปฏิบัติการ"
+"log.os_index.no_mdfind" = "ไม่พบ mdfind"
+"log.os_index.needs_comtypes" = "การค้นหาด้วย Windows Search ต้องใช้ comtypes: pip install comtypes"
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "อัปเดต"

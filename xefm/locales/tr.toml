@@ -1196,6 +1196,11 @@
 "xefmctl.asker.shell" = "Bir kabuk"
 "task.busy.searching" = "Aranıyor…"
 "task.busy.working" = "Çalışıyor..."
+"similar.why.list" = "bu bölme bir liste gösteriyor"
+"similar.why.not_local" = "yerel klasörleri tarar (bağlanmış bir paylaşım da sayılır); bu {path}"
+"similar.why.needs_package" = "similar-files 0.2 veya üstü gerekir: pip install 'similar-files>=0.2'"
+"similar.why.broken" = "similar-files yöntemlerini listeleyemedi: {error}"
+"similar.why.no_method" = "bu similar-files içinde '{method}' yöntemi yok"
 
 [message]
 "help.libarchive_missing" = "7z, RAR, ISO, CAB, cpio ve RPM **libarchive** ile gelir, ancak burada kullanılamıyor ({reason})."
@@ -1695,6 +1700,17 @@
 "log.gamepad_setup.done" = "Oyun kumandası: {where}, {confirm} onaylar"
 "log.gamepad_setup.later" = "Oyun kumandası ayarı ertelendi - bir sonraki açılışta yeniden sorulacak"
 "log.gamepad_setup.configured" = "Bu yanıtlar yerine config.py içindeki {settings} geçerli"
+"log.drop.refused_results" = "Buraya bırakılamaz: bu bölme bir arama sonuçları görünümü"
+"log.drop.refused_archive" = "Buraya bırakılamaz: bu salt okunur bir arşiv"
+"log.drop.already_here" = "Kopyalanacak bir şey yok (zaten bu klasörde)"
+"log.drop.no_link" = "Bağlantı olarak bırakma desteklenmiyor; kopyalamak veya taşımak için bağlantı tuşları olmadan bırakın"
+"log.extract.not_a_file" = "{name} bir dosya değil"
+"log.extract.not_an_archive" = "'{name}' desteklenen bir arşiv değil"
+"log.index_search.not_local" = "{engine} yerel klasörlerde arar; bu bölme {scope} gösteriyor"
+"log.ctx_diff.not_a_file" = "Karşılaştır: {path} bir dosya değil"
+"log.os_index.no_index" = "Bu platformda işletim sisteminin arama dizini yok"
+"log.os_index.no_mdfind" = "mdfind eksik"
+"log.os_index.needs_comtypes" = "Windows Search ile aramak için comtypes gerekir: pip install comtypes"
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "Güncelle"

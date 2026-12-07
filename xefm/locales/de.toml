@@ -1196,6 +1196,11 @@
 "xefmctl.asker.shell" = "Eine Shell"
 "task.busy.searching" = "Suche …"
 "task.busy.working" = "In Arbeit ..."
+"similar.why.list" = "dieser Bereich zeigt eine Liste"
+"similar.why.not_local" = "es durchsucht lokale Ordner (eine eingebundene Freigabe zählt dazu); dies ist {path}"
+"similar.why.needs_package" = "benötigt similar-files 0.2 oder neuer: pip install 'similar-files>=0.2'"
+"similar.why.broken" = "similar-files konnte seine Methoden nicht auflisten: {error}"
+"similar.why.no_method" = "dieses similar-files hat keine Methode '{method}'"
 
 [message]
 "help.libarchive_missing" = "7z, RAR, ISO, CAB, cpio und RPM stammen von **libarchive**, das hier nicht verfügbar ist ({reason})."
@@ -1695,6 +1700,17 @@
 "log.gamepad_setup.done" = "Gamepad: {where}, {confirm} bestätigt"
 "log.gamepad_setup.later" = "Gamepad-Einrichtung verschoben - beim nächsten Start wird erneut gefragt"
 "log.gamepad_setup.configured" = "{settings} in config.py entscheidet statt dieser Antworten"
+"log.drop.refused_results" = "Hier kann nicht abgelegt werden: dieser Bereich ist eine Suchergebnisansicht"
+"log.drop.refused_archive" = "Hier kann nicht abgelegt werden: dies ist ein schreibgeschütztes Archiv"
+"log.drop.already_here" = "Nichts zu kopieren (bereits in diesem Ordner)"
+"log.drop.no_link" = "Ablegen als Verknüpfung wird nicht unterstützt; ohne die Verknüpfungstasten ablegen, um zu kopieren oder zu verschieben"
+"log.extract.not_a_file" = "{name} ist keine Datei"
+"log.extract.not_an_archive" = "'{name}' ist kein unterstütztes Archiv"
+"log.index_search.not_local" = "{engine} durchsucht lokale Ordner; dieser Bereich zeigt {scope}"
+"log.ctx_diff.not_a_file" = "Vergleich: {path} ist keine Datei"
+"log.os_index.no_index" = "Auf dieser Plattform gibt es keinen Suchindex des Betriebssystems"
+"log.os_index.no_mdfind" = "mdfind fehlt"
+"log.os_index.needs_comtypes" = "Die Suche mit Windows Search benötigt comtypes: pip install comtypes"
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "Aktualisieren"

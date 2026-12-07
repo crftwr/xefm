@@ -1196,6 +1196,11 @@
 "xefmctl.asker.shell" = "Un shell"
 "task.busy.searching" = "Recherche…"
 "task.busy.working" = "En cours..."
+"similar.why.list" = "ce panneau affiche une liste"
+"similar.why.not_local" = "il analyse les dossiers locaux (un partage monté compte) ; ceci est {path}"
+"similar.why.needs_package" = "nécessite similar-files 0.2 ou plus récent : pip install 'similar-files>=0.2'"
+"similar.why.broken" = "similar-files n'a pas pu lister ses méthodes : {error}"
+"similar.why.no_method" = "ce similar-files n'a pas de méthode '{method}'"
 
 [message]
 "help.libarchive_missing" = "7z, RAR, ISO, CAB, cpio et RPM sont fournis par **libarchive**, qui n’est pas disponible ici ({reason})."
@@ -1695,6 +1700,17 @@
 "log.gamepad_setup.done" = "Manette : {where}, {confirm} valide"
 "log.gamepad_setup.later" = "Configuration de la manette reportée - la question sera reposée au prochain lancement"
 "log.gamepad_setup.configured" = "{settings} dans config.py décide à la place de ces réponses"
+"log.drop.refused_results" = "Impossible de déposer ici : ce panneau est une vue de résultats de recherche"
+"log.drop.refused_archive" = "Impossible de déposer ici : c'est une archive en lecture seule"
+"log.drop.already_here" = "Rien à copier (déjà dans ce dossier)"
+"log.drop.no_link" = "Le dépôt en tant que lien n'est pas pris en charge ; déposez sans les touches de lien pour copier ou déplacer"
+"log.extract.not_a_file" = "{name} n'est pas un fichier"
+"log.extract.not_an_archive" = "'{name}' n'est pas une archive prise en charge"
+"log.index_search.not_local" = "{engine} recherche dans les dossiers locaux ; ce panneau affiche {scope}"
+"log.ctx_diff.not_a_file" = "Comparer : {path} n'est pas un fichier"
+"log.os_index.no_index" = "Il n'y a pas d'index de recherche du système sur cette plateforme"
+"log.os_index.no_mdfind" = "mdfind est introuvable"
+"log.os_index.needs_comtypes" = "La recherche avec Windows Search nécessite comtypes : pip install comtypes"
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "Mettre à jour"

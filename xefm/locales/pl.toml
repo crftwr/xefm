@@ -1196,6 +1196,11 @@
 "xefmctl.asker.shell" = "Powłoka"
 "task.busy.searching" = "Wyszukiwanie…"
 "task.busy.working" = "Pracuję..."
+"similar.why.list" = "ten panel pokazuje listę"
+"similar.why.not_local" = "skanuje foldery lokalne (zamontowany udział się liczy); to jest {path}"
+"similar.why.needs_package" = "wymaga similar-files 0.2 lub nowszego: pip install 'similar-files>=0.2'"
+"similar.why.broken" = "similar-files nie mógł wyświetlić swoich metod: {error}"
+"similar.why.no_method" = "ten similar-files nie ma metody '{method}'"
 
 [message]
 "help.libarchive_missing" = "7z, RAR, ISO, CAB, cpio i RPM obsługuje **libarchive**, która nie jest tu dostępna ({reason})."
@@ -1695,6 +1700,17 @@
 "log.gamepad_setup.done" = "Gamepad: {where}, {confirm} zatwierdza"
 "log.gamepad_setup.later" = "Konfigurację gamepada odłożono - pytanie wróci przy następnym uruchomieniu"
 "log.gamepad_setup.configured" = "Zamiast tych odpowiedzi decyduje {settings} w config.py"
+"log.drop.refused_results" = "Nie można tu upuścić: ten panel to widok wyników wyszukiwania"
+"log.drop.refused_archive" = "Nie można tu upuścić: to archiwum tylko do odczytu"
+"log.drop.already_here" = "Nic do skopiowania (już jest w tym folderze)"
+"log.drop.no_link" = "Upuszczanie jako łącze nie jest obsługiwane; upuść bez klawiszy łącza, aby skopiować lub przenieść"
+"log.extract.not_a_file" = "{name} nie jest plikiem"
+"log.extract.not_an_archive" = "'{name}' nie jest obsługiwanym archiwum"
+"log.index_search.not_local" = "{engine} przeszukuje foldery lokalne; ten panel pokazuje {scope}"
+"log.ctx_diff.not_a_file" = "Porównanie: {path} nie jest plikiem"
+"log.os_index.no_index" = "Na tej platformie nie ma systemowego indeksu wyszukiwania"
+"log.os_index.no_mdfind" = "Brak mdfind"
+"log.os_index.needs_comtypes" = "Wyszukiwanie w Windows Search wymaga comtypes: pip install comtypes"
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "Aktualizuj"

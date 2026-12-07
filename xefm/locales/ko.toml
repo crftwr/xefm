@@ -1196,6 +1196,11 @@
 "xefmctl.asker.shell" = "셸"
 "task.busy.searching" = "검색 중…"
 "task.busy.working" = "작업 중..."
+"similar.why.list" = "이 창은 목록을 표시함"
+"similar.why.not_local" = "로컬 폴더만 검사 (마운트된 공유 포함) — 이것은 {path}"
+"similar.why.needs_package" = "similar-files 0.2 이상 필요: pip install 'similar-files>=0.2'"
+"similar.why.broken" = "similar-files가 방식 목록을 가져오지 못함: {error}"
+"similar.why.no_method" = "이 similar-files에는 '{method}' 방식이 없음"
 
 [message]
 "help.libarchive_missing" = "7z, RAR, ISO, CAB, cpio, RPM은 **libarchive**가 제공하지만 여기서는 사용할 수 없습니다 ({reason})."
@@ -1695,6 +1700,17 @@
 "log.gamepad_setup.done" = "게임패드: {where}, {confirm}로 확인"
 "log.gamepad_setup.later" = "게임패드 설정을 미뤘습니다 - 다음 실행 때 다시 묻습니다"
 "log.gamepad_setup.configured" = "이 답 대신 config.py의 {settings}이(가) 적용됩니다"
+"log.drop.refused_results" = "여기에 놓을 수 없음: 이 창은 검색 결과 보기임"
+"log.drop.refused_archive" = "여기에 놓을 수 없음: 읽기 전용 압축 파일임"
+"log.drop.already_here" = "복사할 항목 없음 (이미 이 폴더에 있음)"
+"log.drop.no_link" = "링크로 놓기는 지원되지 않음 — 링크 키 없이 놓아 복사하거나 이동"
+"log.extract.not_a_file" = "{name}은(는) 파일이 아님"
+"log.extract.not_an_archive" = "'{name}'은(는) 지원되는 압축 파일이 아님"
+"log.index_search.not_local" = "{engine}은(는) 로컬 폴더만 검색 — 이 창은 {scope} 표시 중"
+"log.ctx_diff.not_a_file" = "비교: {path}은(는) 파일이 아님"
+"log.os_index.no_index" = "이 플랫폼에는 OS 검색 색인이 없음"
+"log.os_index.no_mdfind" = "mdfind 없음"
+"log.os_index.needs_comtypes" = "Windows Search 검색에는 comtypes 필요: pip install comtypes"
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "업그레이드"

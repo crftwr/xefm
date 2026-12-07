@@ -1196,6 +1196,11 @@
 "xefmctl.asker.shell" = "Оболочка"
 "task.busy.searching" = "Поиск…"
 "task.busy.working" = "Выполняется..."
+"similar.why.list" = "эта панель показывает список"
+"similar.why.not_local" = "сканирует локальные папки (подключённый общий ресурс тоже); это {path}"
+"similar.why.needs_package" = "нужен similar-files 0.2 или новее: pip install 'similar-files>=0.2'"
+"similar.why.broken" = "similar-files не смог перечислить свои методы: {error}"
+"similar.why.no_method" = "в этом similar-files нет метода '{method}'"
 
 [message]
 "help.libarchive_missing" = "7z, RAR, ISO, CAB, cpio и RPM обеспечивает **libarchive**, которая здесь недоступна ({reason})."
@@ -1695,6 +1700,17 @@
 "log.gamepad_setup.done" = "Геймпад: {where}, {confirm} подтверждает"
 "log.gamepad_setup.later" = "Настройка геймпада отложена - вопрос повторится при следующем запуске"
 "log.gamepad_setup.configured" = "Вместо этих ответов действует {settings} в config.py"
+"log.drop.refused_results" = "Нельзя перетащить сюда: эта панель — результаты поиска"
+"log.drop.refused_archive" = "Нельзя перетащить сюда: это архив только для чтения"
+"log.drop.already_here" = "Нечего копировать (уже в этой папке)"
+"log.drop.no_link" = "Перетаскивание как ссылки не поддерживается; перетащите без клавиш ссылки, чтобы скопировать или переместить"
+"log.extract.not_a_file" = "{name} — не файл"
+"log.extract.not_an_archive" = "'{name}' — неподдерживаемый архив"
+"log.index_search.not_local" = "{engine} ищет в локальных папках; эта панель показывает {scope}"
+"log.ctx_diff.not_a_file" = "Сравнение: {path} — не файл"
+"log.os_index.no_index" = "На этой платформе нет поискового индекса ОС"
+"log.os_index.no_mdfind" = "mdfind отсутствует"
+"log.os_index.needs_comtypes" = "Для поиска через Windows Search нужен comtypes: pip install comtypes"
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "Обновить"

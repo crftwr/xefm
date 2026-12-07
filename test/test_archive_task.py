@@ -544,7 +544,7 @@ class ArchiveFlowOutcomes(unittest.TestCase):
 
         app = xefm_app.XeFMApp.__new__(xefm_app.XeFMApp)
         app.logs = []
-        app.log_info = app.logs.append
+        app.log_info = app.log_warning = app.log_error = app.logs.append
         app.panel = types.SimpleNamespace(render=lambda: None)
         app._active_pane_region = lambda: (0.0, 80.0)
         app.config = types.SimpleNamespace()

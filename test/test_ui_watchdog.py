@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.join(_HERE, ".."))
 
 from xefm import log_manager  # noqa: E402
 from xefm.app import create_parser, main  # noqa: E402
-from xefm.log_manager import (LOG_ERROR_SOURCE, clear_log_sink,  # noqa: E402
+from xefm.log_manager import (LOG_WARNING_SOURCE, clear_log_sink,  # noqa: E402
                               route_library_logger, set_log_sink)
 from puikit import _watchdog  # noqa: E402
 
@@ -112,7 +112,7 @@ class TestPuiKitLogsReachThePane(LogRouteBase):
 
         self.assertEqual(len(seen), 1)
         source, line = seen[0]
-        self.assertEqual(source, LOG_ERROR_SOURCE)
+        self.assertEqual(source, LOG_WARNING_SOURCE)
         self.assertIn("[puikit._watchdog] WARNING: ", line)
         self.assertTrue(line.endswith("UI thread blocked 312 ms in key 'f5'"))
 

@@ -100,7 +100,9 @@ class EditConfig(ConfigReloadBase):
              patch("subprocess.run") as run, \
              patch("subprocess.Popen") as popen, \
              patch.object(self.app, "reload_config") as reload, \
-             patch.object(self.app, "log_info") as log:
+             patch.object(self.app, "log_info") as log, \
+             patch.object(self.app, "log_warning", log), \
+             patch.object(self.app, "log_error", log):
             self.app.edit_config()
         # Detached, never waited for: `code --wait` must not freeze us (#644).
         run.assert_not_called()
@@ -118,7 +120,9 @@ class EditConfig(ConfigReloadBase):
         """)
         with patch("xefm.app.in_terminal", return_value=False), \
              patch("subprocess.Popen", side_effect=FileNotFoundError), \
-             patch.object(self.app, "log_info") as log:
+             patch.object(self.app, "log_info") as log, \
+             patch.object(self.app, "log_warning", log), \
+             patch.object(self.app, "log_error", log):
             self.app.edit_config()
         logged = [str(c.args[0]) for c in log.call_args_list]
         self.assertTrue(any(m.startswith("Command not found: ") for m in logged))
@@ -181,7 +185,9 @@ class ReloadConfig(ConfigReloadBase):
             class Config:
                 DEFAULT_SORT_MODE = 'bogus'
         """)
-        with patch.object(self.app, "log_info") as log:
+        with patch.object(self.app, "log_info") as log, \
+             patch.object(self.app, "log_warning", log), \
+             patch.object(self.app, "log_error", log):
             self.app.reload_config()
         logged = " ".join(str(c.args[0]) for c in log.call_args_list)
         self.assertIn("Config warning", logged)
@@ -202,7 +208,9 @@ class ReloadConfig(ConfigReloadBase):
         """)
         with patch.object(type(self.backend), "capabilities",
                           new=property(lambda _self: CapabilityProfile(caps))), \
-             patch.object(self.app, "log_info") as log:
+             patch.object(self.app, "log_info") as log, \
+             patch.object(self.app, "log_warning", log), \
+             patch.object(self.app, "log_error", log):
             self.app.reload_config()
         return " ".join(str(c.args[0]) for c in log.call_args_list)
 

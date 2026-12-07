@@ -221,7 +221,7 @@ class TestTerminalOption(RunProgramBase):
         """No libghostty: nothing opens, and the log says so"""
         program = {'name': 'Less', 'command': ['less'],
                    'options': {'terminal': True}}
-        with patch.object(self.app, 'log_info') as log, \
+        with patch.object(self.app, 'log_warning') as log, \
                 patch.object(self.app, '_terminal_unavailable',
                              return_value='libghostty-vt is missing'), \
                 patch('xefm.app.subprocess.Popen') as popen, \

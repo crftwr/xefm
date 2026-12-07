@@ -175,7 +175,7 @@ def _desktop_app(monkeypatch, *, desktop=True, size=12):
     app.backend.capabilities = types.SimpleNamespace(supports=lambda name: desktop and name == "fonts")
     app.config = _cfg(None, size)
     app.logged = []
-    app.log_info = app.logged.append
+    app.log_info = app.log_warning = app.log_error = app.logged.append
     return app
 
 

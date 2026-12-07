@@ -693,6 +693,8 @@ _pending_loggers: Dict[str, logging.Logger] = {}
 #: Log-pane source tags for records carried by the sink, mirroring the "STDOUT" /
 #: "STDERR" tags of captured streams: the app maps them to a style.
 LOG_SOURCE = "LOG"
+#: A record at WARNING, and one at ERROR or above.
+LOG_WARNING_SOURCE = "LOGWARN"
 LOG_ERROR_SOURCE = "LOGERR"
 
 #: Ceiling on lines held before a sink is installed. Startup produces a few dozen;
@@ -723,7 +725,8 @@ class _LogSinkHandler(logging.Handler):
                                 text=record.getMessage(),
                                 traceback="".join(traceback.format_exception(
                                     *record.exc_info)))
-            source = (LOG_ERROR_SOURCE if record.levelno >= logging.WARNING
+            source = (LOG_ERROR_SOURCE if record.levelno >= logging.ERROR
+                      else LOG_WARNING_SOURCE if record.levelno >= logging.WARNING
                       else LOG_SOURCE)
             with _sink_lock:
                 if _log_sink is None:
@@ -769,7 +772,8 @@ def set_log_sink(sink: Callable[[str, str], None]) -> None:
     """Route log records to ``sink(source, line)`` and replay what was buffered.
 
     Called by the app once its log pane and drain queue exist. ``source`` is
-    :data:`LOG_SOURCE` or :data:`LOG_ERROR_SOURCE`; ``line`` is fully formatted.
+    :data:`LOG_SOURCE`, :data:`LOG_WARNING_SOURCE` or :data:`LOG_ERROR_SOURCE`;
+    ``line`` is fully formatted.
     The sink is called from whichever thread logged, so it must be thread-safe -
     the app's is a queue put picked up by the UI thread's pump."""
     global _log_sink

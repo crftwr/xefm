@@ -139,6 +139,8 @@ def test_a_folder_or_missing_file_is_not_compared(app, monkeypatch, name):
     calls = _spy(monkeypatch, app)
     logged = []
     monkeypatch.setattr(app, "log_info", logged.append)
+    monkeypatch.setattr(app, "log_warning", logged.append)
+    monkeypatch.setattr(app, "log_error", logged.append)
     ActionContext(app).diff(os.path.join(app.root, name),
                             os.path.join(app.root, "a.txt"))
     assert calls == []
