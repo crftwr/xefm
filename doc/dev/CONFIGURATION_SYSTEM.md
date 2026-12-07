@@ -200,6 +200,8 @@ config to pick up newly added settings.
 1. Add the field to the `Config` class in `xefm/_config.py`.
 2. That's it — the field is copied into existing user configs on next launch.
    There is no second class to update.
+3. If the setting does nothing on some platforms, wrap its comment and
+   assignment in a platform block (below), so a new config there leaves it out.
 
 The copy is logged at `debug` (`Added missing config field: <NAME>`), not
 `info`: a field the user's config never set takes its default, which is the
@@ -207,6 +209,36 @@ normal case, not something to report on every launch. Many fields only matter
 on one platform or device (`GAMEPAD_*`, `CONTROL_PANEL`,
 `TERMINAL_CTRL_CLIPBOARD`), and at `info` an older config listed them all in
 the log at each start.
+
+### Platform blocks
+
+`create_default_config()` does not copy `_config.py` verbatim: it passes it
+through `template_for_platform()`, which drops each block whose platform list
+does not include this one:
+
+```python
+    # @platform: windows macos
+    # Connect to Server ...
+    NETWORK_SERVERS = []
+
+    # @end
+```
+
+The names are the values of `TEMPLATE_PLATFORMS` (`windows`, `macos`, `linux`,
+`android`, from `sys.platform`); a platform not in that table keeps every
+block. The marker lines are dropped everywhere, blocks do not nest, and a
+malformed block raises `ValueError` (`test/test_config_template_platforms.py`
+runs the template through every platform). Only the *new file* is filtered:
+the template class still holds every field, so a config without one gets its
+default through `_copy_missing_fields` like any other missing field.
+
+Mark a block only when the setting has no effect at all on the left-out
+platforms (`GAMEPAD_*` outside Android, `TERMINAL_CTRL_CLIPBOARD` outside
+Windows), or when its only use there is trying out another platform's UI
+(`CONTROL_PANEL = True` opens XeFM Pocket's control panel as a window of its
+own on the desktop) - not by how often it is used there. `LOG_PLACEMENT`
+stays everywhere: its `'tab'` gives the panes the whole window on any backend. The split is by OS, never by
+terminal vs. desktop: one `config.py` serves both backends on a machine.
 
 ## Configuration Management
 

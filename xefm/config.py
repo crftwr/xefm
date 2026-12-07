@@ -734,6 +734,57 @@ class KeyBindings:
         return '-'.join(mods + [base_disp])
 
 
+#: The platforms a ``# @platform:`` block of ``_config.py`` can name, by
+#: ``sys.platform``. A platform not listed here keeps every block.
+TEMPLATE_PLATFORMS = {
+    'win32': 'windows',
+    'darwin': 'macos',
+    'linux': 'linux',
+    'android': 'android',
+}
+
+_PLATFORM_MARK = '# @platform:'
+_END_MARK = '# @end'
+
+
+def template_for_platform(text, platform_name):
+    """``_config.py``'s text as a new ``config.py`` on *platform_name* (a
+    value of :data:`TEMPLATE_PLATFORMS`, or None for every block).
+
+    A block between ``# @platform: <name> [<name>...]`` and ``# @end`` lines
+    is dropped on the platforms it does not name - settings that do nothing
+    there, which only make a new config longer to read. The marker lines are
+    dropped everywhere. The fields stay in the template's ``Config``, so a
+    config without them still gets their defaults (:func:`_copy_missing_fields`).
+    Blocks do not nest; a malformed one raises ``ValueError``."""
+    out = []
+    keep = True
+    in_block = False
+    for number, line in enumerate(text.splitlines(keepends=True), 1):
+        mark = line.strip()
+        if mark.startswith(_PLATFORM_MARK):
+            if in_block:
+                raise ValueError(f"_config.py:{number}: nested {_PLATFORM_MARK} block")
+            names = mark[len(_PLATFORM_MARK):].split()
+            unknown = set(names) - set(TEMPLATE_PLATFORMS.values())
+            if not names or unknown:
+                raise ValueError(f"_config.py:{number}: bad platform list {names!r}")
+            in_block = True
+            keep = platform_name is None or platform_name in names
+            continue
+        if mark == _END_MARK:
+            if not in_block:
+                raise ValueError(f"_config.py:{number}: {_END_MARK} without a block")
+            in_block = False
+            keep = True
+            continue
+        if keep:
+            out.append(line)
+    if in_block:
+        raise ValueError(f"_config.py: unterminated {_PLATFORM_MARK} block")
+    return ''.join(out)
+
+
 def _load_template_config():
     """
     Load the Config class from _config.py template.
@@ -923,7 +974,10 @@ class ConfigManager:
             # Read the template file
             with open(template_file, 'r', encoding='utf-8') as f:
                 template_content = f.read()
-            
+            # Leave out the settings that do nothing on this platform.
+            template_content = template_for_platform(
+                template_content, TEMPLATE_PLATFORMS.get(sys.platform))
+
             # Write to user config file
             with open(self.config_file, 'w', encoding='utf-8') as f:
                 f.write(template_content)
