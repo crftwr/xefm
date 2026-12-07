@@ -188,7 +188,7 @@ config to pick up newly added settings.
   returns `None` on failure.
 - **`_copy_missing_fields(user_config, template_config_class)`** — copies public
   (non-`_`) attributes present on the template but missing on the user config,
-  logging each addition and the total count.
+  logging each addition and the total count at `debug` level.
 - **`KeyBindings`** — key-binding lookup and parsing
   (`find_action_for_event`, `get_keys_for_action`, `format_key_for_display`).
 
@@ -198,8 +198,15 @@ config to pick up newly added settings.
 ### Adding a New Option
 
 1. Add the field to the `Config` class in `xefm/_config.py`.
-2. That's it — the field is copied into existing user configs on next launch and
-   logged (`Added missing config field: <NAME>`). There is no second class to update.
+2. That's it — the field is copied into existing user configs on next launch.
+   There is no second class to update.
+
+The copy is logged at `debug` (`Added missing config field: <NAME>`), not
+`info`: a field the user's config never set takes its default, which is the
+normal case, not something to report on every launch. Many fields only matter
+on one platform or device (`GAMEPAD_*`, `CONTROL_PANEL`,
+`TERMINAL_CTRL_CLIPBOARD`), and at `info` an older config listed them all in
+the log at each start.
 
 ## Configuration Management
 
