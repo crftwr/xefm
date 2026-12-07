@@ -19,6 +19,32 @@ val releaseKey: Properties? = keystoreProperties.takeIf { it.isFile }?.let { f -
     Properties().apply { f.inputStream().use { load(it) } }
 }
 
+// The version is XeFM's: __version__ in xefm/__init__.py, the one literal
+// every other build reads too. versionCode is worked out from it, since
+// Android (and Google Play) take an update only with a higher one:
+// X.Y.Z -> XXYYZZSS, where SS orders the pre-releases of X.Y.Z below it -
+// .devN 0-19, aN 20-39, bN 40-59, rcN 60-79, the release itself 99.
+// 1.19.0rc2 -> 1190062, 1.19.0 -> 1190099.
+val xefmVersion: String = Regex("""^__version__\s*=\s*"([^"]+)"""", RegexOption.MULTILINE)
+    .find(file("../xefm/__init__.py").readText())?.groupValues?.get(1)
+    ?: error("no __version__ in xefm/__init__.py")
+
+fun versionCodeOf(version: String): Int {
+    val m = Regex("""(\d+)\.(\d+)\.(\d+)(?:(\.dev|a|b|rc)(\d+))?""").matchEntire(version)
+        ?: error("versionCode: cannot read XeFM version $version")
+    val (x, y, z) = m.groupValues.subList(1, 4).map { it.toInt() }
+    val n = m.groupValues[5].ifEmpty { "0" }.toInt()
+    require(y < 100 && z < 100 && n < 20) { "versionCode: $version does not fit XXYYZZSS" }
+    val slot = when (m.groupValues[4]) {
+        ".dev" -> n
+        "a" -> 20 + n
+        "b" -> 40 + n
+        "rc" -> 60 + n
+        else -> 99
+    }
+    return ((x * 100 + y) * 100 + z) * 100 + slot
+}
+
 android {
     namespace = "dev.xefm.pocket"
     compileSdk = 36
@@ -26,10 +52,8 @@ android {
         applicationId = "dev.xefm.pocket"
         minSdk = 29  // Typeface.CustomFallbackBuilder
         targetSdk = 36
-        // gradle.properties; Google Play takes each upload only with a
-        // versionCode higher than the last.
-        versionCode = (findProperty("pocketVersionCode") as String).toInt()
-        versionName = findProperty("pocketVersionName") as String
+        versionCode = versionCodeOf(xefmVersion)
+        versionName = xefmVersion
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
     signingConfigs {
