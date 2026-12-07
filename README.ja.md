@@ -77,6 +77,10 @@ https://github.com/user-attachments/assets/f121401d-990b-445d-aa79-526d34e4a44e
 - **カスタマイズ性** - キーバインド、設定項目、外部プログラムの起動をすべて自由に変更可能。コマンドパレットからは、すべてのアクションを名前で探せます
 - **拡張機能** - アクション、テーマ、フィルター、シンタックスハイライトなどを追加するパッケージをインストール（[一覧を見る](https://github.com/crftwr/xefm/wiki/Extensions)）。XeFM スキルを使えば AI エージェントに書かせることもできます
 
+## 近日公開
+
+- **Android 版の XeFM** - ペイン、ターミナル、SFTP、AI エージェント、`config.py` まで、同じ XeFM が Android で動きます。AYN Thor や Retroid Pocket Duo のような、画面が 2 つあるゲームパッド付きの携帯機向けで、スマートフォンやタブレットでも使えます。まずプレビュー版の APK を [GitHub のリリース](https://github.com/crftwr/xefm/releases)で公開し、Google Play での公開はその後の予定です（[詳細](doc/XEFM_POCKET_FEATURE.ja.md)）
+
 ## クイックスタート
 
 ### インストール
