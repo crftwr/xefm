@@ -92,6 +92,7 @@ class TryHome:
             state = StateManager(self.xefm / "state.db")
             state.set_state("tips.enabled", False)
             state.set_state("keymap.preset", keymap_presets.canonical(keymap))
+            state.close()   # the trial's XeFM opens its own; and remove() deletes it
             layout = ext.Layout(self.xefm)
             #: The installed packages' manifests, in the order given.
             self.manifests = [ext.install(str(source), layout) for source in packages]

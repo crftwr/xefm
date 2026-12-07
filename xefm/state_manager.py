@@ -47,16 +47,73 @@ class StateManager:
         # Ensure the directory exists
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         
-        # Thread lock for database operations
+        # Thread lock for database operations; it also guards the connection.
         self._lock = threading.RLock()
-        
+
         # Connection settings for better concurrency
         self._connection_timeout = 30.0  # 30 seconds
         self._retry_attempts = 3
         self._retry_delay = 0.1  # 100ms
-        
+
+        # One connection, opened on first use and kept. Opening and closing
+        # one per call cost a WAL checkpoint and the -wal/-shm files deleted
+        # and made again each time: ~1 ms on macOS, but 45 ms a call in a
+        # Windows guest, and a 9-10 s stall now and then under load (the
+        # 1.19.0 release-test). Kept open, a write is ~0.1 ms there.
+        self._conn: Optional[sqlite3.Connection] = None
+
         # Initialize database
         self._initialize_database()
+
+    @property
+    def db_path(self) -> Path:
+        return self._db_path
+
+    @db_path.setter
+    def db_path(self, path) -> None:
+        # A new path drops the kept connection, which is to the old file.
+        self._db_path = Path(path)
+        if getattr(self, "_lock", None) is not None:
+            self.close()
+
+    def close(self) -> None:
+        """Close the kept connection. Safe at any time: the next call opens
+        another. Call it before deleting the database's directory (Windows
+        will not delete a file that is open)."""
+        with self._lock:
+            conn, self._conn = self._conn, None
+            if conn is not None:
+                try:
+                    conn.close()
+                except sqlite3.Error as e:
+                    self.logger.warning(f"Could not close state database: {e}")
+
+    def _open(self) -> sqlite3.Connection:
+        """A new connection, with the retry for a database another XeFM
+        holds locked while it is opened."""
+        for attempt in range(self._retry_attempts):
+            conn = None
+            try:
+                conn = sqlite3.connect(
+                    str(self.db_path),
+                    timeout=self._connection_timeout,
+                    isolation_level=None,     # Autocommit mode
+                    check_same_thread=False,  # shared under self._lock
+                )
+                # Enable WAL mode for better concurrency
+                conn.execute('PRAGMA journal_mode=WAL')
+                conn.execute('PRAGMA synchronous=NORMAL')
+                conn.execute('PRAGMA temp_store=MEMORY')
+                conn.execute('PRAGMA mmap_size=268435456')  # 256MB
+                return conn
+            except sqlite3.OperationalError as e:
+                if conn is not None:
+                    conn.close()
+                if "database is locked" in str(e).lower() and attempt < self._retry_attempts - 1:
+                    time.sleep(self._retry_delay * (2 ** attempt))  # Exponential backoff
+                    continue
+                raise
+        raise sqlite3.OperationalError("database is locked")  # not reached
     
     def _initialize_database(self):
         """Initialize the database with required tables."""
@@ -99,40 +156,21 @@ class StateManager:
     @contextmanager
     def _get_connection(self):
         """
-        Get a database connection with proper error handling and retry logic.
-        
+        The kept database connection, held under the lock for the block.
+        A database error inside the block drops the connection, so the next
+        call starts on a fresh one rather than on one left in a bad state.
+
         Yields:
             sqlite3.Connection: Database connection
         """
-        conn = None
-        for attempt in range(self._retry_attempts):
+        with self._lock:
+            if self._conn is None:
+                self._conn = self._open()
             try:
-                conn = sqlite3.connect(
-                    str(self.db_path),
-                    timeout=self._connection_timeout,
-                    isolation_level=None  # Autocommit mode
-                )
-                
-                # Enable WAL mode for better concurrency
-                conn.execute('PRAGMA journal_mode=WAL')
-                conn.execute('PRAGMA synchronous=NORMAL')
-                conn.execute('PRAGMA temp_store=MEMORY')
-                conn.execute('PRAGMA mmap_size=268435456')  # 256MB
-                
-                yield conn
-                return
-                
-            except sqlite3.OperationalError as e:
-                if "database is locked" in str(e).lower() and attempt < self._retry_attempts - 1:
-                    time.sleep(self._retry_delay * (2 ** attempt))  # Exponential backoff
-                    continue
-                else:
-                    raise
-            except Exception as e:
+                yield self._conn
+            except sqlite3.DatabaseError:
+                self.close()
                 raise
-            finally:
-                if conn:
-                    conn.close()
     
     def _serialize_value(self, value: Any) -> str:
         """
@@ -899,4 +937,5 @@ def cleanup_state_manager():
     global _state_manager
     if _state_manager is not None:
         _state_manager.cleanup_session()
+        _state_manager.close()
         _state_manager = None
