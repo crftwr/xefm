@@ -803,10 +803,10 @@ def _copy_missing_fields(user_config, template_config_class):
         if not hasattr(user_config, name):
             setattr(user_config, name, value)
             copied_count += 1
-            logger.info(f"Added missing config field: {name}")
+            logger.debug(f"Added missing config field: {name}")
     
     if copied_count > 0:
-        logger.info(f"Copied {copied_count} missing fields from template config")
+        logger.debug(f"Copied {copied_count} missing fields from template config")
 
 
 class ConfigManager:
