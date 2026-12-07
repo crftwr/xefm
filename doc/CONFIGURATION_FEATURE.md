@@ -10,6 +10,10 @@ external-program integration. Every option below is a real attribute of the
 config class — see `xefm/_config.py` for the authoritative, fully-commented
 template.
 
+The file XeFM creates leaves out the settings that do nothing on your platform
+(the gamepad settings outside XeFM Pocket, for example). They still have their
+defaults, and you can add any of them from the template.
+
 ## Configuration File Location
 
 XeFM stores its configuration in:
@@ -478,7 +482,8 @@ rm ~/.xefm/config.py   # XeFM recreates it from the template on next run
 
 ### Can't find an option
 Check `xefm/_config.py` — it is the authoritative, fully-commented list of every
-available setting.
+available setting, including those your `config.py` left out because they do
+nothing on your platform.
 
 ## Related Documentation
 

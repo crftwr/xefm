@@ -210,10 +210,12 @@ class Config:
     #   #   background behind them shows through. A single per-theme value, separate
     #   #   from the background so it applies to any kind. 1 = fully opaque UI.
     #   #     'opacity': 0.6
+    # @platform: android
     #   # --- the background's colour on the whole (XeFM Pocket) ---
     #   #   What the animation looks like on average, where that is far from
     #   #   'background': the on-screen keyboard is filled with it.
     #   #     'ambient': (20, 70, 90)
+    # @end
     #   # --- a scene in front of the panes (GUI backend only) ---
     #   #   Drawn over the listing and the post effect; takes no clicks or keys.
     #   #   ('foreground' is the text colour, so the scene has its own key.)
@@ -224,7 +226,9 @@ class Config:
     #   #   scene a little softer on a slower card to keep within it.
     #   #     'animation_budget': 0.25
     #   #     'foreground_animation_budget': 0.25
+    # @platform: android
     #   #     'pocket_animation_budget': 0.4   # the background on XeFM Pocket (0.6)
+    # @end
     #
     # Example:
     #
@@ -1028,6 +1032,7 @@ class Config:
     # ]
     DRIVE_LOCATIONS = None
 
+    # @platform: windows macos
     # Connect to Server (Shift-D) - network servers you connect to often.
     # macOS and Windows only; on Linux the dialog is not offered.
     #
@@ -1049,6 +1054,7 @@ class Config:
     # ]
     NETWORK_SERVERS = []
 
+    # @end
     # Performance settings
     MAX_LOG_MESSAGES = 1000
 
@@ -1182,6 +1188,7 @@ class Config:
     # 'auto': 'tab' while the control panel is open, else 'pane'.
     LOG_PLACEMENT = 'auto'
 
+    # @platform: android
     # A gamepad's buttons that act as modifiers: held, they change what the
     # next button does; tapped alone, each is a button of its own. Any of
     # 'L1', 'R1', 'L2', 'R2', 'THUMB_L', 'THUMB_R'. The gamepad's keys follow:
@@ -1200,6 +1207,8 @@ class Config:
     # the gamepad setup was answered (A until then).
     GAMEPAD_CONFIRM = None
 
+    # @end
+    # @platform: windows
     # Ctrl+C and Ctrl+V in the desktop app's terminal on Windows.
     # True: as in Windows Terminal, Ctrl+C copies the selected text (with
     # nothing selected it interrupts, as always) and Ctrl+V pastes.
@@ -1209,6 +1218,7 @@ class Config:
     # the program's.
     TERMINAL_CTRL_CLIPBOARD = True
 
+    # @end
     # AI agent sessions (Tools > Go to AI Agent / New AI Agent Here / Ask AI Agent;
     # agent, new_agent and ask_agent). Each entry names an agent CLI you installed and signed in
     # to; XeFM runs it on a screen of its own in the active pane's folder -
