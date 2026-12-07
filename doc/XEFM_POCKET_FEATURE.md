@@ -6,9 +6,14 @@ XeFM Pocket is XeFM on Android, made for dual-screen gamepad handhelds such
 as the AYN Thor and the Retroid Pocket Duo, and usable on a single-screen
 phone or tablet too. It is the same XeFM - the panes, the terminal, SFTP,
 the AI agents, your `config.py` - with a [control panel](CONTROL_PANEL_FEATURE.md)
-for touch and a gamepad's buttons for the keys.
+for touch and a gamepad's buttons for the keys. "XeFM Pocket" only tells it
+apart from the desktop app in these pages: on the device it is called XeFM.
 
-It is in development: there is no published app yet.
+It is a preview. There is no store listing yet: each
+[XeFM release](https://github.com/crftwr/xefm/releases) carries the app as
+`XeFM-<version>-android.apk` (Android 10 or later). Open it on
+the device and allow installing from that source when Android asks; a later
+APK installs over it and keeps your settings.
 
 ## Two screens
 

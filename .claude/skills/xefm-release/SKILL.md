@@ -1,6 +1,6 @@
 ---
 name: xefm-release
-description: Release a new version of XeFM — confirm the version bump, run the pre-tag checks, cut the tag, publish the GitHub Release with a hand-written note, attach the PyPI sdist + wheel, macOS DMG, and Windows x64 + arm64 zips, bump the Homebrew tap (crftwr/homebrew-tap), and submit the MSIX to the Microsoft Store. Use when the user says "release XeFM", "release a patch/minor/major version of XeFM", or "ship xefm X.Y.Z" — and also on the Windows machine afterwards, when they say "finish the XeFM release on Windows" or "attach the Windows artifacts" (step 6: no new tag — the Windows zips and the Store MSIX bundle at the existing tag) — and for the Homebrew formula, which goes out a day later, when they say "is the formula out yet", "check the Homebrew tap" or "publish the brew formula" (step 7).
+description: Release a new version of XeFM — confirm the version bump, run the pre-tag checks, cut the tag, publish the GitHub Release with a hand-written note, attach the PyPI sdist + wheel, macOS DMG, XeFM Pocket APK (Android preview), and Windows x64 + arm64 zips, bump the Homebrew tap (crftwr/homebrew-tap), and submit the MSIX to the Microsoft Store. Use when the user says "release XeFM", "release a patch/minor/major version of XeFM", or "ship xefm X.Y.Z" — and also on the Windows machine afterwards, when they say "finish the XeFM release on Windows" or "attach the Windows artifacts" (step 6: no new tag — the Windows zips and the Store MSIX bundle at the existing tag) — and for the Homebrew formula, which goes out a day later, when they say "is the formula out yet", "check the Homebrew tap" or "publish the brew formula" (step 7).
 ---
 
 # Releasing XeFM
@@ -126,6 +126,7 @@ make release-github      # open the GitHub Release (auto body — replaced in st
 make release-whl         # HEAD must sit exactly on the tag; sdist + wheel
                          # → PyPI, both also attached to the Release
 make release-macos-dmg   # macOS: build, sign and notarize the DMG, attach it
+make release-android-apk # macOS: signed XeFM Pocket APK (preview), attach it
 make release-status      # read-only: GitHub assets + PyPI published?
 ```
 
@@ -161,6 +162,11 @@ if the user develops against them.
   checkout, so they act on the release the checkout is on; pass `VERSION=` to
   target an older release (and for `release-whl`, check out its tag first —
   HEAD must sit on it).
+- `release-android-apk` needs android_app/'s toolchain (android_app/README.md)
+  and `android_app/keystore.properties`; it bundles PuiKit from PyPI itself,
+  so the editable-PuiKit swap above is not needed for it. It prints the
+  signing certificate's SHA-256: it must be the same digest as the last
+  release's APK - a different one means users cannot update; stop and ask.
 - Prereqs: `[pypi]` token in `~/.pypirc`, authenticated `gh`,
   `macos_app/signing.env` for sign/notarize, and for the Store submission the
   configured `msstore` CLI plus `windows_app/store.env` (the Partner Center
@@ -215,6 +221,7 @@ gh release edit vX.Y.Z --notes-file <scratch>/release-note-x.y.z.md
   only must be added to that block by hand: autobump resolves on Ubuntu and
   never sees it. See `doc/dev/RELEASE_SYSTEM.md`, "The Homebrew tap".
 - `make release-status` must show all of it: `XeFM-<ver>-macos.dmg`,
+  `XeFM-<ver>-android.apk`,
   `XeFM-<ver>-win-x64.zip`, `XeFM-<ver>-win-arm64.zip`, the sdist + wheel, and
   "PyPI: published".
 - The Store submission never appears there — it is not a Release asset. Its

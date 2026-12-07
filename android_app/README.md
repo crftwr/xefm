@@ -64,6 +64,7 @@ checkout of `make install-puikit`).
 | `stage_native.sh <jniLibs dir> [abi ...]` | Copies the built libghostty-vt, OpenSSH programs and micro into `<jniLibs dir>/<abi>/` (`build.sh` passes `build/stage/jniLibs`), and downloads libarchive there - a pinned [xefm-bin-deps](https://github.com/crftwr/xefm-bin-deps) release asset, cached in `$ANDROID_DEV_ROOT/libarchive/` |
 | `build.sh [debug\|release\|bundle]` | Stages the native parts and the Python packages into `build/stage/`, then runs Gradle; an APK lands in `build/outputs/apk/<variant>/`, `bundle`'s AAB (for Google Play) in `build/outputs/bundle/release/` |
 | `run_app.sh [mode] [wait_s]` | Installs the debug APK on the running emulator or device, starts it (`mode` defaults to `xefm`; extra `am start` options in `AM_EXTRA`) and prints its log |
+| `release_apk.sh <out.apk>` | The signed APK a release attaches, built with PuiKit from PyPI (below); `make android-apk` / `make release-android-apk` run it |
 | `install_app.sh [debug\|release]` | Installs the built APK on the one attached device, or on `ANDROID_SERIAL`'s when several are (it lists them otherwise), without starting it; `make android-install` runs it |
 | `push_demo_files.sh [dest]` | Copies a test/demo file set - text in several encodings, images, audio, video, archives, two trees to compare, many files, a 256 MB file, odd names - to `Documents/XeFM-Demo` on the SD card, or in the app user's internal storage without one (the app's home `~/XeFM-Demo` through `run-as` when that user's storage is out of adb's reach, as a Fire tablet's profile is); `demo_files.py` builds it once into `temp/pocket_demo/` (`REBUILD=1` again; needs Pillow and ffmpeg); `make android-demo-files` runs it |
 | `build_openssh.sh [abi ...]` | Builds OpenSSH 10.6p2 for Android (arm64-v8a, x86_64) (no OpenSSL, `openssh-android.patch` for bionic): `ssh`, `ssh-keygen`, `sftp` for the app, and a test server; output `openssh/bin/` |
@@ -85,25 +86,45 @@ repository - `android_app/keystore.properties`, or the file
 `POCKET_KEYSTORE_PROPERTIES` points at:
 
 ```properties
-storeFile=xefm-pocket-upload.jks    # relative to this file
+# storeFile: absolute, or relative to this file
+storeFile=/Users/you/Keys/xefm-android.jks
 storePassword=...
-keyAlias=upload
+keyAlias=xefm
 keyPassword=...
 ```
 
 Without one they come out unsigned (`XeFMPocket-release-unsigned.apk`).
-`keystore.properties`, `*.jks` and `*.keystore` are in `.gitignore`. For Google
-Play this is the *upload* key: Play App Signing holds the key the app is
-finally signed with, so a lost upload key can be reset through Play Console.
-Make one with the JDK's `keytool` (after `source android_app/env.sh`):
+`keystore.properties`, `*.jks` and `*.keystore` are in `.gitignore`. Keep the
+`.jks` outside the checkout, so that a `git clean -xdf` or a fresh clone
+cannot take it with the build files; only `keystore.properties` sits here.
+A properties file takes no comment after a value: put it on a line of its own.
+Make the key with the JDK's `keytool` (after `source android_app/env.sh`):
 
 ```bash
-keytool -genkeypair -keystore xefm-pocket-upload.jks -alias upload \
+keytool -genkeypair -keystore ~/Keys/xefm-android.jks -alias xefm \
     -keyalg RSA -keysize 4096 -validity 10000
 ```
 
-The version is `pocketVersionCode` / `pocketVersionName` in
-`gradle.properties`; Play takes an upload only with a higher versionCode than
-the last.
+The version is XeFM's own, `__version__` in `xefm/__init__.py`;
+`build.gradle.kts` works versionCode out from it (`X.Y.Z` -> `XXYYZZSS`, the
+pre-releases of a version below it), so every release is higher than the last,
+as Android and Play require.
+
+The key in `keystore.properties` is the app's for good: Android installs an
+update only over an app signed with the same key. Keep a backup of the `.jks`
+and its passwords outside this machine. When the app goes to Google Play, give
+Play App Signing this same key (Play Console's "use an existing key"), so the
+GitHub APK and the Play app update each other.
+
+### The APK a release attaches
+
+`make release-android-apk` (macOS, at the release tag, after
+`make release-github`) runs `release_apk.sh`, which builds `build.sh release`
+with the PuiKit wheel PyPI has for the version the venv imports - not the
+`../puikit` checkout, which may hold unreleased changes - refuses to go on
+without a signing key, prints the signing certificate's digest, and writes
+`build/XeFM-<version>-android.apk`; the target then attaches it to the
+GitHub Release. `make android-apk` builds the same file without publishing.
+`doc/dev/RELEASE_SYSTEM.md` has its place in the pipeline.
 
 What the app bundles and under which licenses: [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).

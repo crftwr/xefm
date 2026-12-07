@@ -1,6 +1,6 @@
 # XeFM Makefile
 
-.PHONY: api-snapshot api-compat release-review check-docs check-locales fix-docs skill-zip skill-references release-skill qa help banner run run-gui run-web run-linux run-linux-musl run-linux-shell linux-musl-image test test-quick test-linux test-linux-musl test-vm run-vm shell-vm release-test clean clean-python install uninstall dev-install lint format demo build publish-testpypi tag release-github release-whl release-macos-dmg release-windows-zip release-status icons icons-check android-app android-install android-demo-files clean-android macos-app clean-macos macos-refresh-icon macos-dmg install-macos-dmg uninstall-macos-dmg windows-toolchain windows-app clean-windows clean-windows-cache windows-zip install-windows-zip uninstall-windows-zip windows-msix windows-msixbundle install-windows-msix uninstall-windows-msix install-config keymap-reset venv clean-venv check-venv install-puikit
+.PHONY: api-snapshot api-compat release-review check-docs check-locales fix-docs skill-zip skill-references release-skill qa help banner run run-gui run-web run-linux run-linux-musl run-linux-shell linux-musl-image test test-quick test-linux test-linux-musl test-vm run-vm shell-vm release-test clean clean-python install uninstall dev-install lint format demo build publish-testpypi tag release-github release-whl release-macos-dmg release-android-apk release-windows-zip release-status icons icons-check android-app android-apk android-install android-demo-files clean-android macos-app clean-macos macos-refresh-icon macos-dmg install-macos-dmg uninstall-macos-dmg windows-toolchain windows-app clean-windows clean-windows-cache windows-zip install-windows-zip uninstall-windows-zip windows-msix windows-msixbundle install-windows-msix uninstall-windows-msix install-config keymap-reset venv clean-venv check-venv install-puikit
 
 # Python interpreter selection
 # All Python is run through the project virtual environment (.venv). There is no
@@ -117,6 +117,7 @@ help:
 	@echo "  qa                 - quality-loop: every scenario against the skill (SCENARIO=name for one)"
 	@echo "  release-whl        - Upload sdist + wheel to PyPI, and to the Release"
 	@echo "  release-macos-dmg  - (on macOS)   attach XeFM-<ver>-macos.dmg to the Release"
+	@echo "  release-android-apk - (on macOS)  attach XeFM-<ver>-android.apk to the Release"
 	@echo "  release-windows-zip- (on Windows) attach the -win-x64 and -win-arm64 zips to the Release"
 	@echo "  release-windows-msix - (on Windows) submit the x64+arm64 .msixbundle to the Microsoft Store"
 	@echo "  release-status     - Show which artifacts have landed so far"
@@ -138,6 +139,7 @@ help:
 	@echo "macOS App Bundle:"
 	@echo "  android-app         - Build the XeFM Pocket APK (android_app/README.md)"
 	@echo "  android-install     - Install that APK on a device (ANDROID_SERIAL=... with several)"
+	@echo "  android-apk         - Build the signed release APK a release attaches"
 	@echo "  android-demo-files  - Copy test/demo files to a device's Documents/XeFM-Demo"
 	@echo "  clean-android       - Remove android_app/build/ and Gradle's caches there"
 	@echo "  macos-app           - Build native macOS application bundle"
@@ -666,6 +668,7 @@ tag: check-venv
 	@echo "  make release-github          # open the GitHub Release at v$(VERSION)"
 	@echo "  make release-whl             # here:       sdist + wheel -> PyPI"
 	@echo "  make release-macos-dmg       # on macOS:   XeFM-$(VERSION)-macos.dmg"
+	@echo "  make release-android-apk     # on macOS:   XeFM-$(VERSION)-android.apk (preview)"
 	@echo "  make release-windows-zip     # on Windows: XeFM-$(VERSION)-win-x64.zip, -win-arm64.zip"
 	@echo "  make release-windows-msix    # on Windows: submit the MSIX bundle to the Microsoft Store"
 
@@ -869,6 +872,39 @@ android-demo-files:
 clean-android:
 	@rm -rf android_app/build/ android_app/.gradle/ android_app/.kotlin/
 	@echo "Android build artifacts removed"
+
+# --- release-android-apk: publish the XeFM Pocket APK (a preview) ------------
+# A signed release APK for sideloading, attached to the GitHub Release like
+# the DMG. Built on macOS (Apple Silicon), where android_app/'s toolchain
+# lives, so it is a step of the macOS session. release_apk.sh bundles the
+# PuiKit wheel PyPI has for the version the venv imports - never the ../puikit
+# checkout - and refuses to make an unsigned APK. The APK's version is
+# XeFM's own (build.gradle.kts).
+ANDROID_APK := android_app/build/XeFM-$(XEFM_VERSION)-android.apk
+
+android-apk:
+	@bash android_app/release_apk.sh "$(ANDROID_APK)"
+
+# File target, as $(MACOS_DMG) is: built when missing, never rebuilt, so the
+# re-upload is the bytes that were checked; `make android-apk` forces one.
+$(ANDROID_APK):
+	@echo "APK not found at $@; building it first..."
+	@$(MAKE) android-apk
+
+# The APK bundles the xefm/ tree as it is on disk, so - as for release-whl -
+# HEAD must sit on the tag and the tree be clean when it is built and sent.
+release-android-apk:
+	@$(call check_release_exists)
+	@test "$$(git rev-parse HEAD)" = "$$(git rev-parse -q --verify "v$(XEFM_VERSION)^{commit}")" || { \
+		echo "ERROR: HEAD is not at tag v$(XEFM_VERSION); the APK would not match the tag."; \
+		echo "       Check the tag out first: git checkout v$(XEFM_VERSION)"; \
+		exit 1; \
+	}
+	@test -z "$$(git status --porcelain)" || { echo "ERROR: the working tree is not clean; the APK would not match the tag."; exit 1; }
+	@$(MAKE) --no-print-directory "$(ANDROID_APK)"
+	@echo "Uploading $(ANDROID_APK) to GitHub Release v$(XEFM_VERSION)..."
+	gh release upload v$(XEFM_VERSION) "$(ANDROID_APK)" --clobber
+	@echo "Uploaded $(notdir $(ANDROID_APK)) to release v$(XEFM_VERSION) ✓"
 
 # Everything macos_app/build/ holds, which is more than `macos-app` wrote: the
 # .app and its compiled executable, plus the DMG from macos-dmg and any mount

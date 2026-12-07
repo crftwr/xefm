@@ -13,9 +13,9 @@ builds and signing"). The app itself: [ANDROID_APP_SYSTEM.md](ANDROID_APP_SYSTEM
 | Item | State |
 |---|---|
 | Signed AAB | Ready: `build.sh bundle`, key from `keystore.properties` (~81 MB, both ABIs) |
-| Upload key | **To make** (the user; README has the `keytool` line) |
+| Signing key | **To make** (the user; README has the `keytool` line). The GitHub preview APKs are signed with it, so Play App Signing must be given this same key (§7) |
 | targetSdk | 36 (#1082), what Play requires since 2026-08-31; native libraries 16 KB-aligned |
-| Version | `pocketVersionCode` / `pocketVersionName` in `gradle.properties` (1 / 0.1) |
+| Version | XeFM's `__version__`; versionCode worked out from it (`build.gradle.kts`, android_app/README.md) |
 | App icon | Desktop icon in `res/mipmap-*`; Play wants a 512x512 PNG too (`tools/make_icons.py` can render it) |
 | All files access declaration | Draft below (§2) |
 | Foreground service declaration | Draft below (§3); the app now handles Android 15's dataSync timeout |
@@ -160,8 +160,11 @@ not.
   ads: none, news app: no, government app: no.
 - Data safety (§4), permissions declarations (§2, §3), privacy policy URL (§5).
 - App access: no login, nothing to provide.
-- Play App Signing: on (default for new apps); the key in
-  `keystore.properties` is the upload key.
+- Play App Signing: on, with **the existing key** - the one in
+  `keystore.properties` that signs the APKs on the GitHub Releases - not a
+  key Play generates; otherwise a user who sideloaded the preview cannot
+  update to the Play app without uninstalling it. A separate upload key can
+  be registered next to it.
 
 ## Open questions
 

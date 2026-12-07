@@ -27,13 +27,13 @@ so they act on the release the checkout is on — pass `VERSION=x.y.z` to overri
 
 Targets are named `<verb>-<artifact>`, and the verb says how far the thing goes:
 
-| Verb | Reach | macOS | Windows | Windows Store | Python |
-|------|-------|-------|---------|---------------|--------|
-| *(none)* — build | your build dir | `macos-dmg` | `windows-zip` | `windows-msix` | `build` |
-| `install-` | your machine | `install-macos-dmg` | `install-windows-zip` | `install-windows-msix` | — |
-| `uninstall-` | your machine | `uninstall-macos-dmg` | `uninstall-windows-zip` | `uninstall-windows-msix` | — |
-| `release-` | the public | `release-macos-dmg` | `release-windows-zip` | never | `release-whl` |
-| `clean-` | your build dir | `clean-macos` | `clean-windows` | (same) | — |
+| Verb | Reach | macOS | Windows | Windows Store | Python | Android |
+|------|-------|-------|---------|---------------|--------|---------|
+| *(none)* — build | your build dir | `macos-dmg` | `windows-zip` | `windows-msix` | `build` | `android-apk` |
+| `install-` | your machine | `install-macos-dmg` | `install-windows-zip` | `install-windows-msix` | — | — |
+| `uninstall-` | your machine | `uninstall-macos-dmg` | `uninstall-windows-zip` | `uninstall-windows-msix` | — | — |
+| `release-` | the public | `release-macos-dmg` | `release-windows-zip` | never | `release-whl` | `release-android-apk` |
+| `clean-` | your build dir | `clean-macos` | `clean-windows` | (same) | — | `clean-android` |
 
 Each names its **artifact**, not its platform's app bundle, so the rows line up:
 `macos-dmg`, `windows-zip` and `windows-msix` are siblings, and each takes
@@ -60,7 +60,7 @@ neither a tag nor a GitHub Release and publishes nothing permanent.
 
 ## What a finished release looks like
 
-Four artifacts that all name the same version and cannot drift apart:
+Five artifacts that all name the same version and cannot drift apart:
 
 1. **A git tag** `vX.Y.Z` (annotated), pushed to `origin` — `tag`.
 2. **A GitHub Release** at that tag with auto-generated notes — `release-github`,
@@ -72,6 +72,9 @@ Four artifacts that all name the same version and cannot drift apart:
    GitHub Release — `release-macos-dmg` / `release-windows-zip`. The Windows
    machine also submits both architectures to the Microsoft Store as one
    `.msixbundle` (`release-windows-msix`).
+5. **XeFM Pocket, a preview** — `XeFM-<ver>-android.apk`, signed,
+   attached to the GitHub Release from the macOS machine —
+   `release-android-apk`. Not on Google Play yet.
 
 Downstream of those, the Homebrew tap's cask and formula point at the DMG and
 the sdist. They are bumped by hand, so they *can* drift; see
@@ -120,6 +123,7 @@ release:
 | GitHub Release | opened as a **pre-release**: not "Latest", so the docs' `/releases/latest` links, the agent skill's install lookup and the cask's `:github_latest` livecheck stay on the stable release |
 | PyPI sdist + wheel | uploaded; pip skips pre-releases unless asked (`pip install --pre xefm`, or `xefm==1.17.0rc1`) |
 | macOS DMG | built and attached; `CFBundleVersion` is cut to `1.17.0` (Apple allows only numbers there), `CFBundleShortVersionString` and the DMG name keep `1.17.0rc1` |
+| XeFM Pocket APK | built and attached; versionName keeps `1.17.0rc1`, versionCode sorts it below `1.17.0` |
 | Windows zips | built and attached; the exe's numeric version resource drops the suffix (`1.17.0.0`), its strings keep it |
 | Microsoft Store MSIX | **not submitted**: a Store version is four numbers, and the Store would keep `1.17.0.0` for good, so `build_msix.ps1` refuses a pre-release in the unsigned bundle it submits. On this machine (a pack, a self-signed install, an uninstall) it packages one as `1.17.0.0` |
 | Homebrew cask | **not bumped** |
@@ -226,6 +230,20 @@ artifact to remember.
 4. `gh release upload --clobber` attaches the same two files to the Release.
 
 The name is for the headline artifact; the sdist rides along in the same step.
+
+### `make release-android-apk`
+
+On macOS (Apple Silicon), with android_app/'s toolchain installed
+(android_app/README.md). Like `release-whl` it refuses unless `HEAD` sits on
+`vX.Y.Z` with a clean tree: the APK bundles the `xefm/` tree from disk.
+`android_app/release_apk.sh` builds it - PuiKit from the PyPI wheel of the
+version the venv imports, so an editable `../puikit` needs no reinstall and
+cannot leak unreleased changes in; the other Python packages come from PyPI
+through Chaquopy's pip anyway. It stops without `android_app/keystore.properties`
+(an unsigned APK will not install) and prints the certificate digest, which
+must be the same every release: Android updates an app only over one signed
+with the same key. An existing APK is not rebuilt; `make android-apk` forces
+one.
 
 ### `make release-macos-dmg` / `make release-windows-zip`
 
@@ -444,11 +462,13 @@ comparison and says so.
 | `make release-github` | the Release | open the GitHub Release at that tag, with the agent skill zip attached |
 | `make release-whl` | PyPI + Release | sdist + wheel → PyPI, and attached to the Release |
 | `make release-macos-dmg` | Release | attach the macOS DMG (macOS only) |
+| `make release-android-apk` | Release | attach the signed XeFM Pocket APK (macOS only) |
 | `make release-windows-zip` | Release | attach the Windows portable zip (Windows only) |
 | `make release-status` | — | list the Release's assets and whether PyPI has the version |
 | `make release-review` | — | review the last tag..`origin/main` against the core's rules |
 | `make build` | — | sdist + wheel into `dist/`, plus `twine check` |
 | `make macos-dmg` | — | build the DMG locally (macOS only) |
+| `make android-apk` | — | build the signed release APK locally (macOS only) |
 | `make windows-zip` | — | build the portable zip locally (Windows only) |
 | `make install-macos-dmg` | — | install this machine's copy from the DMG (macOS only) |
 | `make install-windows-zip` | — | install this machine's copy from the zip (Windows only) |

@@ -10,7 +10,7 @@
     <!-- Focus back to the panes after a window opens on the other screen
          (MainActivity.takeFocusBack). -->
     <uses-permission android:name="android.permission.REORDER_TASKS" />
-    <application android:label="XeFM Pocket" android:icon="@mipmap/ic_launcher">
+    <application android:label="XeFM" android:icon="@mipmap/ic_launcher">
         <activity android:name=".MainActivity" android:exported="true"
             android:launchMode="singleTask"
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen"

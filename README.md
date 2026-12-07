@@ -108,6 +108,10 @@ account or its model.
 - **Customizable** - Fully configurable key bindings, settings, and external program launchers; a command palette finds every action by name
 - **Extensions** - Install packages that add actions, themes, filters, syntax highlighting and more — [browse the list](https://github.com/crftwr/xefm/wiki/Extensions) — or let an AI agent write one with the XeFM skill
 
+## Coming Soon
+
+- **XeFM on Android** - The same XeFM - panes, terminal, SFTP, AI agents, your `config.py` - on Android, made for dual-screen gamepad handhelds such as the AYN Thor and the Retroid Pocket Duo, and usable on a phone or tablet too. A preview APK will come with the [GitHub Releases](https://github.com/crftwr/xefm/releases) first, Google Play later ([details](doc/XEFM_POCKET_FEATURE.md))
+
 ## Quick Start
 
 ### Installation

@@ -70,7 +70,7 @@ def test_extension_updates_python_packages_and_update_check_do_nothing(pocket_ap
     app.check_for_updates()
     assert not app._ext_updates_busy and not app._python_packages_syncing
     assert not app._update_check_busy
-    assert len(logged) == 3 and all("XeFM Pocket" in m for m in logged)
+    assert len(logged) == 3 and all("XeFM for Android" in m for m in logged)
 
 
 def test_the_menus_leave_out_what_would_fetch(pocket_app):
