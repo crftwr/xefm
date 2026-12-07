@@ -15,6 +15,8 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
 
+import pytest
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from test_extensions import _Home, _config  # noqa: E402
@@ -219,6 +221,8 @@ class Cli(_Fixture):
 
 @unittest.skipIf(subprocess.run([sys.executable, "-m", "pip", "--version"],
                                 capture_output=True).returncode != 0, "no pip")
+# A real pip subprocess can run past the 10 s default on a busy Windows guest.
+@pytest.mark.timeout(120)
 class RealPip(_Fixture):
     """Through the real pip, offline: requirements.txt points pip at a local
     wheel folder, and the extension asks for the project by name."""

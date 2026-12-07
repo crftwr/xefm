@@ -77,7 +77,9 @@ def test_only_what_descend_allows_is_listed(concurrency):
 
 def test_listings_overlap_when_the_backend_allows():
     """The point of it: a tree of 1 + 4 + 16 directories at 50 ms a listing is
-    over a second one at a time, and a fraction of that eight at once."""
+    over a second one at a time, and a fraction of that eight at once. Half is
+    the bar: three levels make the ideal about a sixth, and a busy Windows
+    guest came in at 0.38 once, so a third was too tight to hold."""
     tree = _tree(2, 4)
     start = time.monotonic()
     _names(1, tree, delay=0.05)
@@ -86,7 +88,7 @@ def test_listings_overlap_when_the_backend_allows():
     _names(8, tree, delay=0.05)
     parallel = time.monotonic() - start
     assert sequential > 1.0
-    assert parallel < sequential / 3
+    assert parallel < sequential / 2
 
 
 def test_a_walk_keeps_no_more_listings_queued_than_the_pool_has_workers():
