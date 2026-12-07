@@ -90,7 +90,7 @@ while IFS= read -r line; do
 done < <(python3 "$ROOT/tools/fetch_libghostty.py" --print-notices)
 SCANS=()
 for d in "$BUILD/python/pip/$VARIANT"/*/; do SCANS+=(--scan "$d"); done
-python3 "$ROOT/tools/generate_third_party_notices.py" --title "XeFM Pocket" \
+python3 "$ROOT/tools/generate_third_party_notices.py" --title "XeFM (Android)" \
     "${SCANS[@]}" "${NOTICES_EXTRAS[@]}" --output "$PY/xefm/THIRD_PARTY_NOTICES.txt"
 ./gradlew "$TASK" --console=plain -q
 if [ "$TASK" = bundleRelease ]; then
