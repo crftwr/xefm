@@ -255,6 +255,18 @@ def test_validation_reports_without_registering(clean_schemes):
     assert not path_schemes.is_uri('reg://x')
 
 
+def test_revalidating_a_loaded_scheme_is_not_an_override(clean_schemes):
+    """A reload validates the new config while the old one's schemes are still
+    registered. A scheme the config itself added last time is not a built-in,
+    so finding it there is not an override (the git extension's ``git://``
+    warned on every reload)."""
+    config = config_with(PATH_SCHEMES={'reg': RegistryPathImpl})
+    warnings, count = load(PATH_SCHEMES={'reg': RegistryPathImpl})
+    assert (warnings, count) == ([], 1)
+    assert user_api.validate_user_entries(config) == []
+    assert user_api.load_user_entries(config).warnings == []
+
+
 # --------------------------------------------------------------------------- #
 # A backend that raises
 # --------------------------------------------------------------------------- #

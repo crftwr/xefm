@@ -2919,7 +2919,10 @@ def _build_path_scheme(name, spec) -> tuple[type | None, str | None]:
                       f"{spec.__name__} does not implement "
                       f"{', '.join(missing)}")
 
-    if name in _path_schemes.schemes() and not override:
+    # Built-ins only: on a reload, validate_config checks the new config while
+    # the old one's 'user' schemes are still registered, and those are not
+    # what this refusal protects.
+    if name in _path_schemes.schemes("builtin") and not override:
         return None, (f"PATH_SCHEMES['{name}'] would replace the built-in "
                       f"'{name}://' backend and was ignored - pass "
                       f"{{'class': ..., 'override': True}} if that is intended")
