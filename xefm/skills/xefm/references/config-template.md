@@ -1187,6 +1187,7 @@ class Config:
     # than it is wide (a phone held upright).
     PANE_ARRANGEMENT = 'side_by_side'
 
+    # @platform: android
     # A second window of touch controls for the file manager: the window's
     # tabs, the menu bar's menus as buttons, a keyboard. On a dual-screen
     # device it takes the other screen; on a single touch screen it sits
@@ -1197,6 +1198,7 @@ class Config:
     # False: never.
     CONTROL_PANEL = 'auto'
 
+    # @end
     # Where the log goes.
     # 'pane': under the file panes.
     # 'tab': on the Activity tab, with the background jobs - a tab of the

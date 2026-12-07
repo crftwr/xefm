@@ -44,6 +44,10 @@ def test_fields_by_platform():
 
     assert 'GAMEPAD_MODIFIERS' in fields('android')
     assert 'GAMEPAD_MODIFIERS' not in fields('macos')
+    assert 'CONTROL_PANEL' in fields('android')
+    assert 'CONTROL_PANEL' not in fields('windows')
+    # LOG_PLACEMENT's 'tab' works on every backend.
+    assert 'LOG_PLACEMENT' in fields('macos')
     assert 'TERMINAL_CTRL_CLIPBOARD' in fields('windows')
     assert 'TERMINAL_CTRL_CLIPBOARD' not in fields('linux')
     assert 'NETWORK_SERVERS' in fields('macos')

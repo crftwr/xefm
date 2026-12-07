@@ -234,7 +234,10 @@ default through `_copy_missing_fields` like any other missing field.
 
 Mark a block only when the setting has no effect at all on the left-out
 platforms (`GAMEPAD_*` outside Android, `TERMINAL_CTRL_CLIPBOARD` outside
-Windows), not by how often it is used there. The split is by OS, never by
+Windows), or when its only use there is trying out another platform's UI
+(`CONTROL_PANEL = True` opens XeFM Pocket's control panel as a window of its
+own on the desktop) - not by how often it is used there. `LOG_PLACEMENT`
+stays everywhere: its `'tab'` gives the panes the whole window on any backend. The split is by OS, never by
 terminal vs. desktop: one `config.py` serves both backends on a machine.
 
 ## Configuration Management
