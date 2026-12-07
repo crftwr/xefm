@@ -14,6 +14,8 @@ import zipfile
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from unittest import mock
 
+import pytest
+
 from xefm import deps_cli
 from xefm import python_packages as pp
 
@@ -380,6 +382,8 @@ def _wheel(directory: Path, name: str, version: str, module: str) -> Path:
 
 @unittest.skipIf(subprocess.run([sys.executable, "-m", "pip", "--version"],
                                 capture_output=True).returncode != 0, "no pip")
+# A real pip subprocess can run past the 10 s default on a busy Windows guest.
+@pytest.mark.timeout(120)
 class RealPipTest(_Fixture):
     """The whole sync through the real pip, offline: a local wheel and
     ``--no-index``."""

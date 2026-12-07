@@ -269,6 +269,7 @@ def test_show_ssh_key_copies_the_public_key(app, monkeypatch, tmp_path):
     (home / ".ssh").mkdir(parents=True)
     (home / ".ssh" / "id_ed25519.pub").write_text("ssh-ed25519 AAAA test\n")
     monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))   # what expanduser reads on Windows
     copied = []
     monkeypatch.setattr(app.backend, "set_clipboard", copied.append, raising=False)
     app.dispatch("show_ssh_key")
