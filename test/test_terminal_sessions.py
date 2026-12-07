@@ -103,7 +103,7 @@ def _app(monkeypatch, *, desktop=True):
                           _screens=ScreenManager(panel))
     app.pm = SimpleNamespace(left_pane="L", right_pane="R")
     app.config = SimpleNamespace(SUBSHELL=["/bin/zsh"])
-    app.log_info = app.logged.append
+    app.log_info = app.log_warning = app.log_error = app.logged.append
     app.active_pane = lambda: {"path": "/tmp"}
     app._is_local = lambda p: True
     app._terminal_unavailable = lambda: None

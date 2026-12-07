@@ -1196,6 +1196,11 @@
 "xefmctl.asker.shell" = "Een shell"
 "task.busy.searching" = "Zoeken…"
 "task.busy.working" = "Bezig..."
+"similar.why.list" = "dit paneel toont een lijst"
+"similar.why.not_local" = "het scant lokale mappen (een gekoppelde share telt mee); dit is {path}"
+"similar.why.needs_package" = "vereist similar-files 0.2 of nieuwer: pip install 'similar-files>=0.2'"
+"similar.why.broken" = "similar-files kon zijn methoden niet weergeven: {error}"
+"similar.why.no_method" = "deze similar-files heeft geen methode '{method}'"
 
 [message]
 "help.libarchive_missing" = "7z, RAR, ISO, CAB, cpio en RPM komen van **libarchive**, dat hier niet beschikbaar is ({reason})."
@@ -1695,6 +1700,17 @@
 "log.gamepad_setup.done" = "Gamepad: {where}, {confirm} bevestigt"
 "log.gamepad_setup.later" = "Gamepad instellen uitgesteld - bij de volgende start wordt het opnieuw gevraagd"
 "log.gamepad_setup.configured" = "{settings} in config.py beslist in plaats van deze antwoorden"
+"log.drop.refused_results" = "Kan hier niet neerzetten: dit paneel is een weergave van zoekresultaten"
+"log.drop.refused_archive" = "Kan hier niet neerzetten: dit is een alleen-lezen archief"
+"log.drop.already_here" = "Niets te kopiëren (staat al in deze map)"
+"log.drop.no_link" = "Neerzetten als koppeling wordt niet ondersteund; zet neer zonder de koppelingstoetsen om te kopiëren of te verplaatsen"
+"log.extract.not_a_file" = "{name} is geen bestand"
+"log.extract.not_an_archive" = "'{name}' is geen ondersteund archief"
+"log.index_search.not_local" = "{engine} zoekt in lokale mappen; dit paneel toont {scope}"
+"log.ctx_diff.not_a_file" = "Vergelijken: {path} is geen bestand"
+"log.os_index.no_index" = "Er is geen zoekindex van het besturingssysteem op dit platform"
+"log.os_index.no_mdfind" = "mdfind ontbreekt"
+"log.os_index.needs_comtypes" = "Zoeken met Windows Search vereist comtypes: pip install comtypes"
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "Bijwerken"

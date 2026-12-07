@@ -830,7 +830,7 @@ def test_view_files_sends_each_file_by_its_rule(app_with):
     app._open_viewer = lambda entry, *a, **k: opened.append(entry.name)
     app._launch_associated = lambda entries, command, terminal=None: launched.append(
         (command[0], [e.name for e in entries])) or True
-    app.log_info = logged.append
+    app.log_info = app.log_warning = app.log_error = logged.append
     pane = app.active_pane()
     _mark(pane, "a.txt", "b.docx", "c.docx", "d.pdf", "sub")
     app.view_files()
@@ -1007,7 +1007,7 @@ def test_reload_config_installs_the_edited_actions_and_hooks(app_with, tmp_path)
 def test_the_preview_notice_reaches_the_log_pane(app_with):
     lines = []
     app, _ = app_with(EVENT_HOOKS={"startup": lambda ctx, event: None})
-    app.log_info = lines.append          # replaced after startup logged its own
+    app.log_info = app.log_warning = app.log_error = lines.append          # replaced after startup logged its own
     app._load_user_entries(app.config)
     assert any("Preview" in line and "event hook" in line for line in lines)
 
@@ -1015,7 +1015,7 @@ def test_the_preview_notice_reaches_the_log_pane(app_with):
 def test_a_config_on_the_stable_tables_gets_no_preview_notice(app_with):
     lines = []
     app, _ = app_with(ACTIONS={"mine": lambda ctx: None})
-    app.log_info = lines.append
+    app.log_info = app.log_warning = app.log_error = lines.append
     # The developer's installed extensions report their own Preview use.
     with patch.object(config_manager, "extension_report", None):
         app._load_user_entries(app.config)
@@ -1025,7 +1025,7 @@ def test_a_config_on_the_stable_tables_gets_no_preview_notice(app_with):
 def test_a_config_that_uses_none_of_it_says_nothing(app_with):
     lines = []
     app, _ = app_with()
-    app.log_info = lines.append
+    app.log_info = app.log_warning = app.log_error = lines.append
     # The developer's installed extension packages are reported here too, and
     # so is their ~/.xefm Python-packages sync (which goes stale whenever the
     # venv's own packages change); this test is about a config.py that uses

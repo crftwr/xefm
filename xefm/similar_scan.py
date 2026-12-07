@@ -100,23 +100,24 @@ def scans_dir() -> _StdPath:
 
 
 def unavailable(method: str) -> Optional[str]:
-    """Why ``method`` cannot run here — what to install — or None when it can."""
+    """Why ``method`` cannot run here — what to install — or None when it can,
+    in the UI's language: a caller that does not draw it (the API) takes
+    ``i18n.english`` of it."""
     try:
         import similar_files  # noqa: F401
         import similar_files.status  # noqa: F401 — 0.2's --status / --stop-file
         import similar_files.tree  # noqa: F401 — 0.2's --format tree
     except ImportError:
-        return ("needs similar-files 0.2 or later: "
-                "pip install 'similar-files>=0.2'")
+        return _tr.label("similar.why.needs_package")
     if method == IDENTICAL:
         return None
     try:
         from similar_files.registry import extractors
         cls = extractors().get(method)
     except Exception as e:  # noqa: BLE001 — a broken install says so, not crashes
-        return f"similar-files could not list its methods: {e}"
+        return _tr.label("similar.why.broken", error=e)
     if cls is None:
-        return f"this similar-files has no '{method}' method"
+        return _tr.label("similar.why.no_method", method=method)
     if not cls.is_available():
         return cls.install_hint()
     return None

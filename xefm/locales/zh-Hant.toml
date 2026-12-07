@@ -1196,6 +1196,11 @@
 "xefmctl.asker.shell" = "某個 shell"
 "task.busy.searching" = "正在搜尋…"
 "task.busy.working" = "處理中..."
+"similar.why.list" = "此窗格顯示的是清單"
+"similar.why.not_local" = "只掃描本機資料夾（已掛載的共用也算）；這是 {path}"
+"similar.why.needs_package" = "需要 similar-files 0.2 或更新版本：pip install 'similar-files>=0.2'"
+"similar.why.broken" = "similar-files 無法列出其方法：{error}"
+"similar.why.no_method" = "此 similar-files 沒有 '{method}' 方法"
 
 [message]
 "help.libarchive_missing" = "7z、RAR、ISO、CAB、cpio 和 RPM 由 **libarchive** 提供，但此處無法使用（{reason}）。"
@@ -1695,6 +1700,17 @@
 "log.gamepad_setup.done" = "遊戲控制器：{where}，{confirm} 確認"
 "log.gamepad_setup.later" = "已延後遊戲控制器設定 - 下次啟動時會再次詢問"
 "log.gamepad_setup.configured" = "由 config.py 中的 {settings} 決定，而非這些回答"
+"log.drop.refused_results" = "無法放到此處：此窗格是搜尋結果檢視"
+"log.drop.refused_archive" = "無法放到此處：這是唯讀壓縮檔"
+"log.drop.already_here" = "無需複製（已在此資料夾中）"
+"log.drop.no_link" = "不支援作為連結放下；不按連結鍵放下即可複製或移動"
+"log.extract.not_a_file" = "{name} 不是檔案"
+"log.extract.not_an_archive" = "'{name}' 不是支援的壓縮檔"
+"log.index_search.not_local" = "{engine} 只搜尋本機資料夾；此窗格顯示的是 {scope}"
+"log.ctx_diff.not_a_file" = "比較：{path} 不是檔案"
+"log.os_index.no_index" = "此平台上沒有作業系統搜尋索引"
+"log.os_index.no_mdfind" = "缺少 mdfind"
+"log.os_index.needs_comtypes" = "使用 Windows Search 搜尋需要 comtypes：pip install comtypes"
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "升級"

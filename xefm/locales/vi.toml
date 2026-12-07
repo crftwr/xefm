@@ -1196,6 +1196,11 @@
 "xefmctl.asker.shell" = "Một shell"
 "task.busy.searching" = "Đang tìm…"
 "task.busy.working" = "Đang xử lý..."
+"similar.why.list" = "ngăn này hiển thị một danh sách"
+"similar.why.not_local" = "chỉ quét thư mục cục bộ (thư mục chia sẻ đã gắn cũng tính); đây là {path}"
+"similar.why.needs_package" = "cần similar-files 0.2 trở lên: pip install 'similar-files>=0.2'"
+"similar.why.broken" = "similar-files không liệt kê được các phương pháp: {error}"
+"similar.why.no_method" = "similar-files này không có phương pháp '{method}'"
 
 [message]
 "help.libarchive_missing" = "7z, RAR, ISO, CAB, cpio và RPM do **libarchive** cung cấp, nhưng ở đây không có ({reason})."
@@ -1695,6 +1700,17 @@
 "log.gamepad_setup.done" = "Tay cầm: {where}, {confirm} để xác nhận"
 "log.gamepad_setup.later" = "Đã hoãn thiết lập tay cầm - sẽ hỏi lại ở lần khởi động sau"
 "log.gamepad_setup.configured" = "{settings} trong config.py quyết định thay cho các câu trả lời này"
+"log.drop.refused_results" = "Không thể thả vào đây: ngăn này là chế độ xem kết quả tìm kiếm"
+"log.drop.refused_archive" = "Không thể thả vào đây: đây là tệp nén chỉ đọc"
+"log.drop.already_here" = "Không có gì để sao chép (đã có trong thư mục này)"
+"log.drop.no_link" = "Không hỗ trợ thả dưới dạng liên kết; thả mà không nhấn phím liên kết để sao chép hoặc di chuyển"
+"log.extract.not_a_file" = "{name} không phải là tệp"
+"log.extract.not_an_archive" = "'{name}' không phải là tệp nén được hỗ trợ"
+"log.index_search.not_local" = "{engine} tìm trong thư mục cục bộ; ngăn này đang hiển thị {scope}"
+"log.ctx_diff.not_a_file" = "So sánh: {path} không phải là tệp"
+"log.os_index.no_index" = "Nền tảng này không có chỉ mục tìm kiếm của hệ điều hành"
+"log.os_index.no_mdfind" = "Thiếu mdfind"
+"log.os_index.needs_comtypes" = "Tìm bằng Windows Search cần comtypes: pip install comtypes"
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "Cập nhật"

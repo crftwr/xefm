@@ -1196,6 +1196,11 @@
 "xefmctl.asker.shell" = "Una shell"
 "task.busy.searching" = "Ricerca…"
 "task.busy.working" = "In corso..."
+"similar.why.list" = "questo pannello mostra un elenco"
+"similar.why.not_local" = "analizza cartelle locali (una condivisione montata conta); questo è {path}"
+"similar.why.needs_package" = "richiede similar-files 0.2 o successivo: pip install 'similar-files>=0.2'"
+"similar.why.broken" = "similar-files non è riuscito a elencare i suoi metodi: {error}"
+"similar.why.no_method" = "questo similar-files non ha il metodo '{method}'"
 
 [message]
 "help.libarchive_missing" = "7z, RAR, ISO, CAB, cpio e RPM vengono da **libarchive**, che qui non è disponibile ({reason})."
@@ -1695,6 +1700,17 @@
 "log.gamepad_setup.done" = "Gamepad: {where}, {confirm} conferma"
 "log.gamepad_setup.later" = "Configurazione del gamepad rimandata: verrà richiesta al prossimo avvio"
 "log.gamepad_setup.configured" = "{settings} in config.py decide al posto di queste risposte"
+"log.drop.refused_results" = "Impossibile rilasciare qui: questo pannello è una vista di risultati di ricerca"
+"log.drop.refused_archive" = "Impossibile rilasciare qui: è un archivio di sola lettura"
+"log.drop.already_here" = "Niente da copiare (già in questa cartella)"
+"log.drop.no_link" = "Il rilascio come collegamento non è supportato; rilascia senza i tasti di collegamento per copiare o spostare"
+"log.extract.not_a_file" = "{name} non è un file"
+"log.extract.not_an_archive" = "'{name}' non è un archivio supportato"
+"log.index_search.not_local" = "{engine} cerca nelle cartelle locali; questo pannello mostra {scope}"
+"log.ctx_diff.not_a_file" = "Confronta: {path} non è un file"
+"log.os_index.no_index" = "Su questa piattaforma non c'è un indice di ricerca del sistema"
+"log.os_index.no_mdfind" = "mdfind non è presente"
+"log.os_index.needs_comtypes" = "La ricerca con Windows Search richiede comtypes: pip install comtypes"
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "Aggiorna"

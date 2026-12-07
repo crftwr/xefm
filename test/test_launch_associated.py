@@ -39,6 +39,8 @@ def app(app_with, monkeypatch):
         monkeypatch.setattr(real, "_is_local", lambda entry: local)
         real.logged = []
         monkeypatch.setattr(real, "log_info", real.logged.append)
+        monkeypatch.setattr(real, "log_warning", real.logged.append)
+        monkeypatch.setattr(real, "log_error", real.logged.append)
         real.ran_in_terminal = None
 
         def hand_over(argv, cwd=None, env=None, pause_on_error=False):

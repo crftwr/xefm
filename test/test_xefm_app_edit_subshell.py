@@ -134,7 +134,9 @@ class EditFile(EditSubshellBase):
         self.app.config.TEXT_EDITOR = "no-such-editor"
         with patch("xefm.app.in_terminal", return_value=False), \
              patch("subprocess.Popen", side_effect=FileNotFoundError), \
-             patch.object(self.app, "log_info") as log:
+             patch.object(self.app, "log_info") as log, \
+             patch.object(self.app, "log_warning", log), \
+             patch.object(self.app, "log_error", log):
             self.app.edit_files()
         logged = [str(c.args[0]) for c in log.call_args_list]
         self.assertEqual(logged, ["Command not found: no-such-editor"])

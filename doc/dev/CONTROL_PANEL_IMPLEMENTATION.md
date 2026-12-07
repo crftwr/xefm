@@ -311,8 +311,13 @@ start, when the panel opens or closes, and on a config reload.
   so the palette lists those actions and no file action.
 - `_log_alert`: an error or warning while the log is on the Activity screen
   and another screen is on counts in `activity_unread` - the tab's lead is
-  `⚠` (the status bar's attention mark) until the screen is shown - and
-  shows on the status line for `_ALERT_SECONDS`.
+  `⚠` (the status bar's attention mark) until the screen is shown, coloured
+  by `activity_unread_level`, the worst level unseen (`Tab.mark_color`) - and
+  shows on the status line for `_ALERT_SECONDS` in its own level's colour,
+  a logger record without its time. What flags and at which level is
+  `_ALERT_LEVELS`, by queue source: `log_warning` / `log_error` and the
+  logger's `WARNING` / `ERROR` records, and captured stderr as an error
+  (`doc/dev/LOGGING_SYSTEM.md`, "Telling the user vs. logging").
 
 ## Touch: pressed feedback
 

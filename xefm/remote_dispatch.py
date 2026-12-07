@@ -763,7 +763,8 @@ def _c_index_search(app, req):
     from xefm import os_index
     why = os_index.unavailable()
     if why:
-        raise _Refused(why, FAILED)
+        from xefm.i18n import english
+        raise _Refused(english(why), FAILED)
     roots = _roots(app, req)
     query = req["args"]["query"]
     for root in roots:  # refused before anything is searched

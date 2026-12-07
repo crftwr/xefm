@@ -1217,6 +1217,11 @@
 "xefmctl.asker.shell" = "A shell"
 "task.busy.searching" = "Searching…"
 "task.busy.working" = "Working..."
+"similar.why.list" = "this pane shows a list"
+"similar.why.not_local" = "it scans local folders (a mounted share counts); this is {path}"
+"similar.why.needs_package" = "needs similar-files 0.2 or later: pip install 'similar-files>=0.2'"
+"similar.why.broken" = "similar-files could not list its methods: {error}"
+"similar.why.no_method" = "this similar-files has no '{method}' method"
 
 [message]
 "dlg.ssh_key" = "The public key, now on the clipboard - add it to the server's ~/.ssh/authorized_keys:\n\n`{key}`\n\n({path})"
@@ -1716,6 +1721,17 @@
 "xefmctl.ask.session_shell_in" = "{asker} wants to start a shell in a new terminal session.\n\nin {cwd}"
 "xefmctl.ask.end_session" = "{asker} wants to end the terminal session {name}."
 "log.ssh_session.no_hosts" = "No hosts in ~/.ssh/config"
+"log.drop.refused_results" = "Cannot drop here: this pane is a search-results view"
+"log.drop.refused_archive" = "Cannot drop here: this is a read-only archive"
+"log.drop.already_here" = "Nothing to copy (already in this folder)"
+"log.drop.no_link" = "Dropping as a link is not supported; drop without the link keys to copy or move"
+"log.extract.not_a_file" = "{name} is not a file"
+"log.extract.not_an_archive" = "'{name}' is not a supported archive"
+"log.index_search.not_local" = "{engine} searches local folders; this pane is showing {scope}"
+"log.ctx_diff.not_a_file" = "Compare: {path} is not a file"
+"log.os_index.no_index" = "There is no OS search index on this platform"
+"log.os_index.no_mdfind" = "mdfind is missing"
+"log.os_index.needs_comtypes" = "Searching Windows Search needs comtypes: pip install comtypes"
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "Upgrade"

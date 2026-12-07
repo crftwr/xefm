@@ -81,9 +81,9 @@ While the control panel is open, the log is not under the panes: it is on the
 **Activity** tab, with the [background jobs](BACKGROUND_JOBS_FEATURE.md) that
 are running over it (tap one to open the jobs list). The tab stays beside the
 file manager's and cannot be closed. While another tab is showing, an error or
-a warning shows on the status line for a few seconds, in the log's colour for
-them, and marks the tab with
-**⚠** until you look; a job running marks it with **…**.
+a warning shows on the status line for a few seconds and marks the tab with
+**⚠** until you look - red for an error, orange for a warning; the mark keeps
+the red while an error waits unseen. A job running marks the tab with **…**.
 
 On the Activity tab the keys act on the log and the window, never on the
 panes behind it: the arrows, Page Up and Page Down scroll the log, and the

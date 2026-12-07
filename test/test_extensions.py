@@ -1225,9 +1225,9 @@ class AppInstall(_Home):
     def test_a_source_that_is_not_there_is_logged(self):
         from xefm.config import config_manager
         with patch.object(config_manager, "config_dir", self.home), \
-             patch.object(self.app, "log_info") as log_info:
+             patch.object(self.app, "log_error") as log_error:
             self._enter("no-such-package")
-        self.assertIn("not a directory, a zip", log_info.call_args.args[0])
+        self.assertIn("not a directory, a zip", log_error.call_args.args[0])
         self.assertFalse(self.app._ext_fetch_busy)
 
 

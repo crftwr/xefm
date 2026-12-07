@@ -1196,6 +1196,11 @@
 "xefmctl.asker.shell" = "Ett skal"
 "task.busy.searching" = "Söker…"
 "task.busy.working" = "Arbetar..."
+"similar.why.list" = "den här panelen visar en lista"
+"similar.why.not_local" = "den söker igenom lokala mappar (en monterad delning räknas); detta är {path}"
+"similar.why.needs_package" = "kräver similar-files 0.2 eller senare: pip install 'similar-files>=0.2'"
+"similar.why.broken" = "similar-files kunde inte lista sina metoder: {error}"
+"similar.why.no_method" = "denna similar-files har ingen metod '{method}'"
 
 [message]
 "help.libarchive_missing" = "7z, RAR, ISO, CAB, cpio och RPM kommer från **libarchive**, som inte är tillgängligt här ({reason})."
@@ -1695,6 +1700,17 @@
 "log.gamepad_setup.done" = "Handkontroll: {where}, {confirm} bekräftar"
 "log.gamepad_setup.later" = "Inställningen av handkontrollen skjuts upp - frågan kommer igen vid nästa start"
 "log.gamepad_setup.configured" = "{settings} i config.py avgör i stället för de här svaren"
+"log.drop.refused_results" = "Kan inte släppa här: den här panelen är en vy med sökresultat"
+"log.drop.refused_archive" = "Kan inte släppa här: detta är ett skrivskyddat arkiv"
+"log.drop.already_here" = "Inget att kopiera (finns redan i den här mappen)"
+"log.drop.no_link" = "Att släppa som länk stöds inte; släpp utan länktangenterna för att kopiera eller flytta"
+"log.extract.not_a_file" = "{name} är inte en fil"
+"log.extract.not_an_archive" = "'{name}' är inte ett arkiv som stöds"
+"log.index_search.not_local" = "{engine} söker i lokala mappar; den här panelen visar {scope}"
+"log.ctx_diff.not_a_file" = "Jämför: {path} är inte en fil"
+"log.os_index.no_index" = "Det finns inget sökindex i operativsystemet på den här plattformen"
+"log.os_index.no_mdfind" = "mdfind saknas"
+"log.os_index.needs_comtypes" = "Sökning med Windows Search kräver comtypes: pip install comtypes"
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "Uppdatera"

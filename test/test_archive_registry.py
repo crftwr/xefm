@@ -180,7 +180,7 @@ def test_create_refuses_a_readable_format_with_no_writer(isolated_registry, tmp_
 
     app = xefm_app.XeFMApp.__new__(xefm_app.XeFMApp)
     app.logs = []
-    app.log_info = app.logs.append
+    app.log_info = app.log_warning = app.log_error = app.logs.append
     app.panel = types.SimpleNamespace(render=lambda: None)
     app.active_pane = lambda: {}
     app._selected_or_focused = lambda pane: [Path(str(src))]

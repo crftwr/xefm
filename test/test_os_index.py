@@ -220,3 +220,21 @@ class InTheApp(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WhyInTheUIsLanguage(unittest.TestCase):
+    """unavailable() is drawn in the UI's language; the API and xefmctl take
+    its English."""
+
+    def tearDown(self):
+        from xefm import i18n
+        i18n.set_language(i18n.SOURCE)
+
+    def test_the_reason_is_translated_and_keeps_its_english(self):
+        from unittest import mock
+        from xefm import i18n
+        i18n.set_language("ja")
+        with mock.patch.object(os_index, "engine", return_value=None):
+            why = os_index.unavailable()
+        self.assertNotEqual(str(why), "There is no OS search index on this platform")
+        self.assertEqual(i18n.english(why), "There is no OS search index on this platform")

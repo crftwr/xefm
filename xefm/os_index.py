@@ -30,6 +30,7 @@ import sys
 from dataclasses import dataclass, field
 from typing import Callable, Optional
 
+from xefm.i18n import core as _tr
 from xefm.log_manager import getLogger
 
 logger = getLogger("OsIndex")
@@ -57,18 +58,20 @@ def engine() -> Optional[str]:
 
 
 def unavailable() -> Optional[str]:
-    """Why the OS index cannot be searched here, or None when it can."""
+    """Why the OS index cannot be searched here, or None when it can - in the
+    UI's language: a caller that does not draw it (the API, xefmctl) takes
+    ``i18n.english`` of it."""
     name = engine()
     if name is None:
-        return "There is no OS search index on this platform"
+        return _tr.message("log.os_index.no_index")
     if name == "Spotlight":
         if not os.path.exists("/usr/bin/mdfind"):
-            return "mdfind is missing"
+            return _tr.message("log.os_index.no_mdfind")
         return None
     try:
         import comtypes.client  # noqa: F401
     except ImportError:
-        return "Searching Windows Search needs comtypes: pip install comtypes"
+        return _tr.message("log.os_index.needs_comtypes")
     return None
 
 

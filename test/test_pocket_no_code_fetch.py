@@ -38,6 +38,8 @@ def pocket_app(tmp_path, monkeypatch):
         app.file_monitor.enabled = False
         logged = []
         monkeypatch.setattr(app, "log_info", logged.append)
+        monkeypatch.setattr(app, "log_warning", logged.append)
+        monkeypatch.setattr(app, "log_error", logged.append)
         yield app, logged
     finally:
         backend.close()

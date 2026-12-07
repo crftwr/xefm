@@ -168,6 +168,60 @@ def test_an_error_out_of_view_marks_the_tab_until_it_is_seen(app, placement):
     assert app._window_tabs()[0][1].lead == "≡"
 
 
+def test_the_status_line_leaves_out_a_records_time(app, placement):
+    from xefm.app import LOG_ERROR_SOURCE
+    placement()
+    app._log_queue.put((LOG_ERROR_SOURCE, "12:00:00 [Test] ERROR: it broke"))
+    app._drain_captured_output()
+    assert "[Test] ERROR: it broke" in app.status._text()
+    assert "12:00:00" not in app.status._text()
+
+
+def test_log_warning_and_log_error_flag_what_log_info_does_not(app, placement):
+    placement()
+    app.log_info("Copied 3 files")
+    assert app.activity_unread == 0 and "Copied" not in app.status._text()
+    app.log_warning("Cannot paste here")
+    assert app.activity_unread == 1 and "Cannot paste here" in app.status._text()
+    app.log_error("Failed to rename 'a'")
+    assert app.activity_unread == 2 and "Failed to rename" in app.status._text()
+
+
+def test_a_log_error_from_a_worker_thread_flags_once_drained(app, placement):
+    import threading
+    placement()
+    worker = threading.Thread(target=lambda: app.log_error("Extraction failed: boom"))
+    worker.start()
+    worker.join()
+    assert app.activity_unread == 0  # queued: the UI thread appends it
+    app._drain_captured_output()
+    assert app.activity_unread == 1 and "Extraction failed" in app.status._text()
+
+
+def test_the_activity_mark_takes_the_worst_unseen_level(app, placement):
+    from xefm.app import LOG_WARNING_SOURCE
+    activity = placement()
+
+    def mark_color():
+        return app._window_tabs()[0][1].mark_color
+
+    assert mark_color() is None
+    app._log_queue.put((LOG_WARNING_SOURCE, "12:00:00 [Test] WARNING: degraded"))
+    app._drain_captured_output()
+    assert mark_color() == app._ALERT_COLORS["warning"]
+    assert app._alert_color() == app._ALERT_COLORS["warning"]
+    app.log_error("Failed to open a.txt")
+    assert mark_color() == app._ALERT_COLORS["error"]
+    app.log_warning("Cannot paste here")
+    # A later warning neither lowers the tab's mark nor the error it holds...
+    assert mark_color() == app._ALERT_COLORS["error"]
+    # ...while the status line shows the latest alert in its own colour.
+    assert app._alert_color() == app._ALERT_COLORS["warning"]
+    app._show_screen(activity)
+    assert app.activity_unread_level is None
+    assert app._window_tabs()[0][1].mark_color is None
+
+
 def test_an_error_with_the_log_in_view_marks_nothing(app):
     from xefm.app import LOG_ERROR_SOURCE
     app._log_queue.put((LOG_ERROR_SOURCE, "12:00:00 [Test] ERROR: it broke"))

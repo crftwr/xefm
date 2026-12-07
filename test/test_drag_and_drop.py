@@ -222,7 +222,7 @@ class AppDragDrop(unittest.TestCase):
         existing = self._write(self.src, "already.txt")
         calls = self._capture_copy()
         logs = []
-        self.app.log_info = lambda m: logs.append(m)
+        self.app.log_info = self.app.log_warning = self.app.log_error = lambda m: logs.append(m)
         # Use the pane entry's (resolved) path so its parent matches dest_dir.
         self.app._list_pane("left")
         self.app._settle_listings()
@@ -249,7 +249,7 @@ class AppDragDrop(unittest.TestCase):
 
         calls = self._capture_copy()
         logs = []
-        self.app.log_info = lambda m: logs.append(m)
+        self.app.log_info = self.app.log_warning = self.app.log_error = lambda m: logs.append(m)
         # Release back onto the same pane's own directory (index -1).
         self.app._on_drop("left", -1, [str(pane["files"][idx])])
         self.assertEqual(calls, [])
@@ -294,7 +294,7 @@ class AppDragDrop(unittest.TestCase):
         pane["virtual"] = {"mode": "filename", "query": "x"}
         calls = self._capture_copy()
         logs = []
-        self.app.log_info = lambda m: logs.append(m)
+        self.app.log_info = self.app.log_warning = self.app.log_error = lambda m: logs.append(m)
         self.app._on_drop("left", -1, ["/x/f.txt"])
         self.assertEqual(calls, [])
         self.assertTrue(any("search-results" in m for m in logs))

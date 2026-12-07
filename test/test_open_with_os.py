@@ -38,6 +38,8 @@ class FakeApp:
     def log_info(self, message):
         self.logged.append(message)
 
+    log_warning = log_error = log_info
+
     def active_pane(self):
         return {}
 

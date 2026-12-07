@@ -1196,6 +1196,11 @@
 "xefmctl.asker.shell" = "Оболонка"
 "task.busy.searching" = "Пошук…"
 "task.busy.working" = "Виконується..."
+"similar.why.list" = "ця панель показує список"
+"similar.why.not_local" = "сканує локальні теки (підключений спільний ресурс теж); це {path}"
+"similar.why.needs_package" = "потрібен similar-files 0.2 або новіший: pip install 'similar-files>=0.2'"
+"similar.why.broken" = "similar-files не зміг перелічити свої методи: {error}"
+"similar.why.no_method" = "у цьому similar-files немає методу '{method}'"
 
 [message]
 "help.libarchive_missing" = "7z, RAR, ISO, CAB, cpio і RPM забезпечує **libarchive**, яка тут недоступна ({reason})."
@@ -1695,6 +1700,17 @@
 "log.gamepad_setup.done" = "Геймпад: {where}, {confirm} підтверджує"
 "log.gamepad_setup.later" = "Налаштування геймпада відкладено - запитання повториться під час наступного запуску"
 "log.gamepad_setup.configured" = "Замість цих відповідей діє {settings} у config.py"
+"log.drop.refused_results" = "Не можна перетягнути сюди: ця панель — результати пошуку"
+"log.drop.refused_archive" = "Не можна перетягнути сюди: це архів лише для читання"
+"log.drop.already_here" = "Нічого копіювати (вже в цій теці)"
+"log.drop.no_link" = "Перетягування як посилання не підтримується; перетягніть без клавіш посилання, щоб скопіювати або перемістити"
+"log.extract.not_a_file" = "{name} — не файл"
+"log.extract.not_an_archive" = "'{name}' — непідтримуваний архів"
+"log.index_search.not_local" = "{engine} шукає в локальних теках; ця панель показує {scope}"
+"log.ctx_diff.not_a_file" = "Порівняння: {path} — не файл"
+"log.os_index.no_index" = "На цій платформі немає пошукового індексу ОС"
+"log.os_index.no_mdfind" = "mdfind відсутній"
+"log.os_index.needs_comtypes" = "Для пошуку через Windows Search потрібен comtypes: pip install comtypes"
 
 [button]
 "dlg.pump_extension_updates.button.upgrade" = "Оновити"

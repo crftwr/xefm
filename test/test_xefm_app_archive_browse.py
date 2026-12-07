@@ -81,7 +81,7 @@ def _app():
     """A bare XeFMApp with just the collaborators the tested methods touch."""
     app = xefm_app.XeFMApp.__new__(xefm_app.XeFMApp)
     app.logs = []
-    app.log_info = app.logs.append
+    app.log_info = app.log_warning = app.log_error = app.logs.append
     app._refresh_calls = []
     app._refresh = lambda pane, on_ready=None: app._refresh_calls.append((pane, on_ready))
     app._remember_cursor = lambda pane: None
