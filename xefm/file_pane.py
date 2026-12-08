@@ -35,6 +35,9 @@ from puikit.backend import Style, TextAttribute, TRANSPARENT
 from puikit.color import (LC_BODY, LC_LARGE, LC_MIN_NONTEXT, apca_lc, ensure_text_headroom,
                           legible_ink, oklab_distance, oklab_to_rgb, rgb_to_oklab)
 from puikit.event import Event, EventType
+
+#: A touch screen's long press (PuiKit 1.50); None before it.
+_CONTEXT_MENU = getattr(EventType, "CONTEXT_MENU", None)
 from puikit.font import Font
 from puikit.text import elide
 from puikit.widgets.base import Widget
@@ -1520,6 +1523,9 @@ class FilePane(Widget):
         self.offset = max(0.0, min(1.0, pos)) * max(0.0, count - h) / self._pitch
 
     def handle_event(self, event: Event) -> bool:
+        if event.type is _CONTEXT_MENU:
+            # A long press asks for the menu a right click opens.
+            event = replace(event, type=EventType.MOUSE_CLICK, button="right")
         if event.type is EventType.MOUSE_SCROLL:
             # A precise (trackpad) scroll carries a sub-unit delta; a plain wheel
             # moves one row per notch. The viewport moves; the cursor does not.

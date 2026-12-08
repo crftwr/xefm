@@ -160,3 +160,16 @@ def test_an_empty_panes_line_is_a_whole_row(pane):
     view._draw_message(ctx, "(empty)", 0.0, 1.0, 0.0)
     assert ("fill", 1.0, 2.0) in calls
     assert ("text", 1.5, "(empty)") in calls
+
+
+def test_a_long_press_opens_the_rows_context_menu(pane):
+    """A long press (PuiKit's CONTEXT_MENU) asks the pane for the menu a
+    right click opens, on the row under the finger."""
+    if not hasattr(EventType, "CONTEXT_MENU"):
+        pytest.skip("PuiKit before CONTEXT_MENU")
+    view = _drawn(pane, _TouchBackend(width=60, height=12, capabilities=TOUCH))
+    asked = []
+    view.on_context = lambda index, x, y: asked.append(index)
+    my = view._margin_y
+    assert view.handle_event(Event(EventType.CONTEXT_MENU, x=5.0, y=my + 2.5))
+    assert asked == [1]

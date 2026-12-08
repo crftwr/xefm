@@ -329,6 +329,8 @@ class PocketView(context: Context, private val windowName: String) : SurfaceView
             }
             "frame" -> onFrameText(msg.toString())
             "asset" -> loadAsset(msg.getString("id"), msg.getString("path"), msg.optBoolean("temp"))
+            // A long press something took (a context menu opened).
+            "haptic" -> post { performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS) }
         }
     }
 
@@ -1080,7 +1082,9 @@ half4 main(float2 xy) {
     // once the finger has moved past the touch slop:
     //   tap        -> left press + release where it landed (two quick taps are
     //                 the app's double click)
-    //   long press -> right press + release (a context menu)
+    //   long press -> a context-menu request where it rests; only what has a
+    //                 menu there acts on it (PuiKit's CONTEXT_MENU), and the
+    //                 vibration comes back from Python when something did
     //   vertical   -> wheel scrolling that follows the finger, then a fling
     //   horizontal -> a left drag (a swipe a widget can read: page turning)
     //
@@ -1123,10 +1127,8 @@ half4 main(float2 xy) {
     private val longPress = Runnable {
         if (gesture == Gesture.PENDING) {
             gesture = Gesture.LONG
-            performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
             cancelPress()
-            mouse("down", downX, downY, "right")
-            mouse("up", downX, downY, "right")
+            mouse("context_menu", downX, downY)
         }
     }
 
@@ -1174,9 +1176,9 @@ half4 main(float2 xy) {
                 velocity?.recycle()
                 velocity = android.view.VelocityTracker.obtain().also { it.addMovement(e) }
                 postDelayed(prePress, tapTimeout)
-                // A long press is a right click - a context menu - in the main
-                // window only: on the control panel a key held down repeats,
-                // and a right click there typed it once more.
+                // A long press asks for a context menu in the main window
+                // only: on the control panel a key held down repeats, and the
+                // press the long press cancels would stop it.
                 if (windowName == "top")
                     postDelayed(longPress, android.view.ViewConfiguration.getLongPressTimeout().toLong())
             }
