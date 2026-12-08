@@ -1013,6 +1013,7 @@ class Config:
     # file's directory with the cursor on the file. Nothing needs to say which
     # it is - XeFM finds out when you select the row.
     #
+    # @platform: windows macos linux
     # The four below are the ones almost every machine has. Delete what you do
     # not use - a favorite you never selected costs nothing, but it is a row
     # between you and the one you want.
@@ -1028,13 +1029,35 @@ class Config:
         # {'name': 'NAS', 'path': '/Volumes/share'},
         # {'name': 'Dev Server', 'path': 'ssh://devbox/var/www'},
     ]
+    # @end
+    # @platform: android
+    # The shared storage folders every Android device has (/sdcard is the
+    # internal shared storage, whichever user you are), then XeFM's home -
+    # the app's own folder, where this config.py lives. Delete what you do
+    # not use - a favorite you never selected costs nothing, but it is a row
+    # between you and the one you want.
+    FAVORITES = [
+        {'name': 'Download', 'path': '/sdcard/Download'},
+        {'name': 'Documents', 'path': '/sdcard/Documents'},
+        {'name': 'Camera', 'path': '/sdcard/DCIM/Camera'},
+        {'name': 'Pictures', 'path': '/sdcard/Pictures'},
+        {'name': 'Internal storage', 'path': '/sdcard'},
+        {'name': 'XeFM home', 'path': '~'},
+        # Add your own favorites here:
+        # {'name': 'Music', 'path': '/sdcard/Music'},
+        # {'name': 'Todo', 'path': '/sdcard/Documents/todo.md'},
+        # {'name': 'Dev Server', 'path': 'ssh://devbox/var/www'},
+    ]
+    # @end
     
     # Drives dialog (D) - the fixed locations listed above everything the picker
     # discovers on its own (Windows drive letters, /Volumes, /media, /mnt, the
     # hosts in ~/.ssh/config, and your S3 buckets when AWS credentials are set).
     #
     # None = XeFM's built-in set: Home, Root (POSIX only), and whichever of
-    # Documents / Downloads / Desktop exist in your home directory. Define a list
+    # Documents / Downloads / Desktop exist in your home directory (on Android:
+    # the internal shared storage and whichever of its Download, Documents,
+    # DCIM, Pictures, Music and Movies folders exist, then XeFM's home). Define a list
     # to replace that set entirely; [] removes the fixed rows and leaves the
     # picker showing only the discovered ones.
     #
@@ -1536,6 +1559,7 @@ class Config:
     # on an error so the output stays readable; the desktop app runs it in a
     # terminal session of its own. ('options': {'terminal': True} is the older
     # spelling and still works; 'auto_return' there is ignored.)
+    # @platform: windows macos linux
     PROGRAMS = [
         {'name': 'Open in VSCode', 'command': [xefm_python, xefm_tool('vscode.py')]},
         {'name': 'Open in Kiro', 'command': [xefm_python, xefm_tool('kiro.py')]},
@@ -1559,4 +1583,21 @@ class Config:
         # {'name': 'Windows Terminal here',
         #  'command': [xefm_python, '-c', "import subprocess; subprocess.Popen(['wt.exe', '-d', '.'])"]},
     ]
+    # @end
+    # @platform: android
+    # Android runs the programs the system ships (toybox: ls, du, sha256sum,
+    # ...) and the ones XeFM brings (micro, ssh). There is no Python
+    # interpreter to run a script with, so no xefm_tool() scripts here.
+    PROGRAMS = [
+        {'name': 'Disk Usage', 'command': ['du', '-sh']},
+        {'name': 'Details (ls -la)', 'command': ['ls', '-la']},
+
+        # Add your own programs here:
+        # {'name': 'Checksums', 'command': ['sha256sum']},
+
+        # Full-screen / interactive programs need a terminal:
+        # {'name': 'Edit with micro', 'command': ['micro'], 'terminal': True},
+        # {'name': 'Top', 'command': ['top'], 'terminal': True},
+    ]
+    # @end
 ```

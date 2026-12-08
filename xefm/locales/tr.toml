@@ -313,6 +313,7 @@
 "xefmctl.ask.end_session" = "Oturum sonlandırılsın mı?"
 "xefmctl.confirm" = "Onayla"
 "dlg.ssh_session" = "SSH oturumu"
+"dlg.ssh_session.no_hosts" = "SSH sunucusu yok"
 "dlg.gamepad_setup.title" = "Oyun kumandası"
 
 [action]
@@ -1690,6 +1691,7 @@
 "xefmctl.ask.session_shell_in" = "{asker}, yeni bir terminal oturumunda kabuk başlatmak istiyor.\n\nkonum: {cwd}"
 "xefmctl.ask.end_session" = "{asker}, {name} terminal oturumunu sonlandırmak istiyor."
 "log.ssh_session.no_hosts" = "~/.ssh/config içinde sunucu yok"
+"ssh_session.no_hosts.body" = "**{menu}**, `{path}` içinde tanımlı sunucuları listeler ve henüz hiç sunucu yok. Her sunucu için aşağıdaki gibi bir `Host` girdisi ekleyin ve menü öğesini yeniden seçin. Aynı sunucular Sürücüler iletişim kutusunda da görünür, böylece onlara bir bölmede göz atabilirsiniz."
 "gamepad_setup.bottom" = "Kumandanın sağındaki dört düğmeden **alttakine** basın."
 "gamepad_setup.confirm" = "Onaylamak için kullandığınız düğmeye basın: **A** veya **B**."
 "gamepad_setup.not_bottom" = "Bu {letter} idi. Dördünden alttakine basın."

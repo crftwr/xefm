@@ -408,6 +408,15 @@ def _targets(ctx, hint: Hint, runs, widths, x, y, base) -> list[HintHit]:
     return hits
 
 
+def _arrow_pair(hint: Hint) -> bool:
+    """Whether ``hint`` is a pair of arrows (``↑/↓ select``): keys that do
+    opposite things, not two names of one key (``q/Esc``) - so a touch strip
+    gives each its own button, as it does a cluster's, instead of one button
+    that only presses the first."""
+    return all(len(base) == 1 and base in _ARROWS
+               for base in (_split_mods(k.press or k.text)[1] for k in hint.keys))
+
+
 def _target(k: Key):
     """What a click on ``k`` runs: its callable, or the key event it presses
     (None: not a target)."""
@@ -618,7 +627,7 @@ class HintStrip:
                 items.append(("note", hint.label, hint.color or "", None,
                               ctx.measure_text(hint.label, style)))
                 continue
-            if not hint.joiner and len(hint.keys) > 1:
+            if len(hint.keys) > 1 and (not hint.joiner or _arrow_pair(hint)):
                 for k in hint.keys:
                     # Its icon alone where one is drawn; else its name.
                     icon = k.icon or key_icon(k.press or k.text)

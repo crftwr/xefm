@@ -313,6 +313,7 @@
 "xefmctl.ask.end_session" = "¿Terminar la sesión?"
 "xefmctl.confirm" = "Confirmar"
 "dlg.ssh_session" = "Sesión SSH"
+"dlg.ssh_session.no_hosts" = "No hay hosts SSH"
 "dlg.gamepad_setup.title" = "Mando"
 
 [action]
@@ -1690,6 +1691,7 @@
 "xefmctl.ask.session_shell_in" = "{asker} quiere iniciar una shell en una nueva sesión de terminal.\n\nen {cwd}"
 "xefmctl.ask.end_session" = "{asker} quiere terminar la sesión de terminal {name}."
 "log.ssh_session.no_hosts" = "No hay hosts en ~/.ssh/config"
+"ssh_session.no_hosts.body" = "**{menu}** muestra los hosts definidos en `{path}`, y aún no hay ninguno. Añade una entrada `Host` para cada servidor, como la de abajo, y vuelve a elegir el elemento del menú. Los mismos hosts aparecen en el diálogo Unidades, para explorarlos en un panel."
 "gamepad_setup.bottom" = "Pulsa el botón **inferior** de los cuatro de la derecha del mando."
 "gamepad_setup.confirm" = "Pulsa el botón con el que confirmas: **A** o **B**."
 "gamepad_setup.not_bottom" = "Ese era {letter}. Pulsa el inferior de los cuatro."

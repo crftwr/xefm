@@ -313,6 +313,7 @@
 "xefmctl.ask.end_session" = "세션을 종료할까요?"
 "xefmctl.confirm" = "확인"
 "dlg.ssh_session" = "SSH 세션"
+"dlg.ssh_session.no_hosts" = "SSH 호스트 없음"
 "dlg.gamepad_setup.title" = "게임패드"
 
 [action]
@@ -1690,6 +1691,7 @@
 "xefmctl.ask.session_shell_in" = "{asker}이(가) 새 터미널 세션에서 셸을 시작하려고 합니다.\n\n위치: {cwd}"
 "xefmctl.ask.end_session" = "{asker}이(가) 터미널 세션 {name}을(를) 종료하려고 합니다."
 "log.ssh_session.no_hosts" = "~/.ssh/config에 호스트 없음"
+"ssh_session.no_hosts.body" = "**{menu}**은(는) `{path}`에 적힌 호스트를 나열하지만, 아직 하나도 없습니다. 아래 예처럼 서버마다 `Host` 항목을 추가한 뒤 메뉴 항목을 다시 선택하세요. 같은 호스트가 드라이브 대화 상자에도 나타나 창에서 탐색할 수 있습니다."
 "gamepad_setup.bottom" = "게임패드 오른쪽 네 버튼 중 **아래쪽** 버튼을 누르세요."
 "gamepad_setup.confirm" = "확인에 사용할 버튼을 누르세요: **A** 또는 **B**."
 "gamepad_setup.not_bottom" = "방금 누른 것은 {letter}입니다. 네 개 중 아래쪽 버튼을 누르세요."

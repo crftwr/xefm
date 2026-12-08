@@ -125,7 +125,11 @@ Three rules live in `get_drive_locations()`:
 
 - `None` means the built-in set (`_default_drive_locations()`): Home, Root on
   POSIX only — on Windows the drive letters already cover it — and whichever of
-  Documents / Downloads / Desktop exist.
+  Documents / Downloads / Desktop exist. On Android (`_android_drive_locations()`)
+  home is the app's own folder, so the set is the internal shared storage
+  (`$EXTERNAL_STORAGE` with its links followed: `/storage/emulated/<user>`) and
+  its standard folders, then home last, and no Root. `_local_drives` scans
+  `/storage` there for removable volumes, skipping `emulated` and `self`.
 - A local path is dropped unless it exists and is a directory. Missing *default*
   folders are silent (no Desktop is normal); a missing *configured* one warns,
   because a hand-written path that isn't there is a typo.

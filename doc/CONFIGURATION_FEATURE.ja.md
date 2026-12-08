@@ -217,7 +217,7 @@ FAVORITES = [
 ## ドライブの場所
 
 ```python
-DRIVE_LOCATIONS = None   # built-in: Home, Root, Documents, Downloads, Desktop
+DRIVE_LOCATIONS = None   # built-in: Home, Root, Documents, Downloads, Desktop (Android: shared storage folders)
 ```
 
 ドライブダイアログ（**移動 → ドライブ…**（Go → Drives…））の上部に並ぶ固定の場所です。リストを設定すると独自の場所に置き換わり、`[]` にするとマウント済みのボリュームだけが表示されます。

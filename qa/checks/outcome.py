@@ -87,7 +87,12 @@ def fixture_config(kind: str = "template") -> str:
         return BARE
     if kind != "template":
         raise ValueError(f"unknown fixture {kind!r}")
-    text = TEMPLATE.read_text(encoding="utf-8")
+    # The config.py a new user gets here: the template's ``# @platform:``
+    # blocks for this platform only, as ConfigManager writes it (FAVORITES
+    # is set once for the desktop and once for Android).
+    from xefm.config import TEMPLATE_PLATFORMS, template_for_platform
+    text = template_for_platform(TEMPLATE.read_text(encoding="utf-8"),
+                                 TEMPLATE_PLATFORMS.get(sys.platform))
     lines = text.split("\n")
     for anchor, replacement in _USER_EDITS:
         hits = [i for i, line in enumerate(lines) if line == anchor]

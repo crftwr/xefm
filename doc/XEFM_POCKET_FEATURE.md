@@ -125,7 +125,11 @@ background and keeps running; open it again from the launcher or Recents.
 ## Files and other apps
 
 XeFM asks for **All files access** at first start, so the panes can reach your
-shared storage by plain paths. **Open** with the system's default hands a
+shared storage by plain paths. The panes first open there, with its Download
+folder on the left. The favorites and the Drives dialog list its usual folders
+(Download, Documents, the camera's pictures), an SD card or a USB drive when one
+is in, and XeFM's own home - the app's folder, where your `config.py` and
+`~/.ssh` live ([Navigation dialogs](NAVIGATION_DIALOGS_FEATURE.md)). **Open** with the system's default hands a
 file to the Android app you choose. **Edit** opens it in micro, the text editor
 that comes with XeFM Pocket, in a terminal session: `Ctrl-S` saves and `Ctrl-Q`
 closes it, and a tap moves the cursor. To use an editor app instead, open the
@@ -162,6 +166,7 @@ The keyboard stands on the background's own color.
 
 ## About and licenses
 
-Run `about` from the command palette for XeFM's version; its **Third-party
+Run `about` from the command palette for XeFM's version, with the Android
+version and the device it runs on - what a bug report needs; its **Third-party
 notices** link opens the licenses of everything the app bundles
 ([About dialog](HELP_DIALOG_FEATURE.md#about-dialog)).

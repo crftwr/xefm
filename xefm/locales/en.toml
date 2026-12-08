@@ -325,6 +325,7 @@
 "xefmctl.ask.end_session" = "End session?"
 "xefmctl.confirm" = "Confirm"
 "dlg.ssh_session" = "SSH Session"
+"dlg.ssh_session.no_hosts" = "No SSH Hosts"
 
 [action]
 "common.quit" = "Quit XeFM — or close the open viewer"
@@ -1721,6 +1722,7 @@
 "xefmctl.ask.session_shell_in" = "{asker} wants to start a shell in a new terminal session.\n\nin {cwd}"
 "xefmctl.ask.end_session" = "{asker} wants to end the terminal session {name}."
 "log.ssh_session.no_hosts" = "No hosts in ~/.ssh/config"
+"ssh_session.no_hosts.body" = "**{menu}** lists the hosts named in `{path}`, and it names none yet. Add a `Host` entry for each server - like the one below - and choose the menu item again. The same hosts appear in the Drives dialog, to browse them in a pane."
 "log.drop.refused_results" = "Cannot drop here: this pane is a search-results view"
 "log.drop.refused_archive" = "Cannot drop here: this is a read-only archive"
 "log.drop.already_here" = "Nothing to copy (already in this folder)"

@@ -258,10 +258,19 @@ def test_ssh_session_says_so_when_there_are_no_hosts(app, monkeypatch):
     from xefm import ssh_config
     monkeypatch.setattr(app, "_terminal_ready", lambda: True)
     monkeypatch.setattr(ssh_config.SSHConfigParser, "parse", lambda self: {})
-    logged = []
+    logged, shown = [], []
     monkeypatch.setattr(app, "log_info", logged.append)
+    import xefm.app as app_mod
+    monkeypatch.setattr(app_mod, "show_markdown",
+                        lambda panel, source, title: shown.append((str(title), source)))
     app.dispatch("ssh_session")
     assert logged == ["No hosts in ~/.ssh/config"]
+    # The log may be out of sight (the Activity tab): a dialog says why, and
+    # how to add a host.
+    [(title, source)] = shown
+    assert title == "No SSH Hosts"
+    assert ".ssh/config" in source and "Host myserver" in source
+    assert "SSH Session" in source and "…" not in source
 
 
 def test_show_ssh_key_copies_the_public_key(app, monkeypatch, tmp_path):

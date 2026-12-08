@@ -128,6 +128,8 @@ favorite rows. Finding files by tag is a search, not a place to go, so it is
 
 XeFM ships with four — Home, Documents, Downloads and Desktop — and they are
 yours to edit from the first run; your `~/.xefm/config.py` holds its own copy.
+XeFM Pocket (Android) ships with the shared storage's Download, Documents,
+camera and Pictures folders, the shared storage itself, and XeFM's home.
 
 Each entry is shown with the path you wrote (with `~` expanded), e.g.:
 
@@ -217,7 +219,10 @@ macOS and Windows its first row is **Connect to Server…**, which opens the
 The list opens with a few fixed locations — Home (`~`), Root (`/`) on macOS and
 Linux, and Desktop, Documents and Downloads when they exist — followed by
 whatever the machine has mounted: drive letters on Windows, `/Volumes` on macOS,
-`/media` and `/mnt` on Linux.
+`/media` and `/mnt` on Linux. On Android (XeFM Pocket) the fixed locations are
+the internal shared storage and whichever of its Download, Documents, DCIM,
+Pictures, Music and Movies folders exist, then XeFM's home; an SD card or a USB
+drive follows them.
 
 ### Choosing your own fixed locations
 

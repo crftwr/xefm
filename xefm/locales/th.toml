@@ -313,6 +313,7 @@
 "xefmctl.ask.end_session" = "จบเซสชันไหม"
 "xefmctl.confirm" = "ยืนยัน"
 "dlg.ssh_session" = "เซสชัน SSH"
+"dlg.ssh_session.no_hosts" = "ไม่มีโฮสต์ SSH"
 "dlg.gamepad_setup.title" = "เกมแพด"
 
 [action]
@@ -1690,6 +1691,7 @@
 "xefmctl.ask.session_shell_in" = "{asker} ต้องการเริ่มเชลล์ในเซสชันเทอร์มินัลใหม่\n\nใน {cwd}"
 "xefmctl.ask.end_session" = "{asker} ต้องการจบเซสชันเทอร์มินัล {name}"
 "log.ssh_session.no_hosts" = "ไม่มีโฮสต์ใน ~/.ssh/config"
+"ssh_session.no_hosts.body" = "**{menu}** แสดงรายการโฮสต์ที่ระบุใน `{path}` แต่ยังไม่มีเลย เพิ่มรายการ `Host` สำหรับแต่ละเซิร์ฟเวอร์ตามตัวอย่างด้านล่าง แล้วเลือกรายการเมนูนี้อีกครั้ง โฮสต์เดียวกันจะปรากฏในกล่องโต้ตอบไดรฟ์ด้วย เพื่อเรียกดูในบานหน้าต่าง"
 "gamepad_setup.bottom" = "กดปุ่ม**ล่าง**ของปุ่มทั้งสี่ทางด้านขวาของเกมแพด"
 "gamepad_setup.confirm" = "กดปุ่มที่คุณใช้ยืนยัน: **A** หรือ **B**"
 "gamepad_setup.not_bottom" = "นั่นคือ {letter} กดปุ่มล่างของทั้งสี่ปุ่ม"

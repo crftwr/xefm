@@ -313,6 +313,7 @@
 "xefmctl.ask.end_session" = "Завершить сеанс?"
 "xefmctl.confirm" = "Подтверждение"
 "dlg.ssh_session" = "Сеанс SSH"
+"dlg.ssh_session.no_hosts" = "Нет SSH-хостов"
 "dlg.gamepad_setup.title" = "Геймпад"
 
 [action]
@@ -1690,6 +1691,7 @@
 "xefmctl.ask.session_shell_in" = "{asker} хочет запустить оболочку в новом сеансе терминала.\n\nв {cwd}"
 "xefmctl.ask.end_session" = "{asker} хочет завершить сеанс терминала {name}."
 "log.ssh_session.no_hosts" = "В ~/.ssh/config нет хостов"
+"ssh_session.no_hosts.body" = "**{menu}** показывает хосты из `{path}`, но там пока нет ни одного. Добавьте запись `Host` для каждого сервера, как в примере ниже, и снова выберите этот пункт меню. Те же хосты появляются в диалоге «Диски», чтобы просматривать их в панели."
 "gamepad_setup.bottom" = "Нажмите **нижнюю** из четырёх кнопок справа на геймпаде."
 "gamepad_setup.confirm" = "Нажмите кнопку, которой подтверждаете: **A** или **B**."
 "gamepad_setup.not_bottom" = "Это была {letter}. Нажмите нижнюю из четырёх."

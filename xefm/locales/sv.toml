@@ -313,6 +313,7 @@
 "xefmctl.ask.end_session" = "Avsluta sessionen?"
 "xefmctl.confirm" = "Bekräfta"
 "dlg.ssh_session" = "SSH-session"
+"dlg.ssh_session.no_hosts" = "Inga SSH-värdar"
 "dlg.gamepad_setup.title" = "Handkontroll"
 
 [action]
@@ -1690,6 +1691,7 @@
 "xefmctl.ask.session_shell_in" = "{asker} vill starta ett skal i en ny terminalsession.\n\ni {cwd}"
 "xefmctl.ask.end_session" = "{asker} vill avsluta terminalsessionen {name}."
 "log.ssh_session.no_hosts" = "Inga värdar i ~/.ssh/config"
+"ssh_session.no_hosts.body" = "**{menu}** listar värdarna i `{path}`, och där finns ännu ingen. Lägg till en `Host`-post för varje server, som den nedan, och välj menyalternativet igen. Samma värdar visas i dialogrutan Enheter, så att du kan bläddra i dem i en panel."
 "gamepad_setup.bottom" = "Tryck på den **nedersta** av de fyra knapparna till höger på handkontrollen."
 "gamepad_setup.confirm" = "Tryck på knappen du bekräftar med: **A** eller **B**."
 "gamepad_setup.not_bottom" = "Det var {letter}. Tryck på den nedersta av de fyra."
