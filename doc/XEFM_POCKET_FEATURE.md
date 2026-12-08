@@ -95,6 +95,9 @@ is held while your finger is on it, and a touch that turns into a scroll or a
 long press runs nothing and closes nothing: a dialog stays open while it is
 scrolled.
 
+The path above each pane is a row of places to go: every folder in it but
+the one you are in has a faint backing, and a tap on one goes there.
+
 Press and hold opens a context menu where there is one: on a file in the
 file list (or on its empty space, for the directory's menu), and in the
 terminal, where it copies the selection or pastes. You feel a short vibration

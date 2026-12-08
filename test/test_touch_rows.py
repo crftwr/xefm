@@ -173,3 +173,40 @@ def test_a_long_press_opens_the_rows_context_menu(pane):
     my = view._margin_y
     assert view.handle_event(Event(EventType.CONTEXT_MENU, x=5.0, y=my + 2.5))
     assert asked == [1]
+
+
+def test_a_touch_headers_path_names_are_spaced_chips_but_the_current_one():
+    """With no hover on a touch screen, every name of the header's path that
+    is a place to go is a chip, with room inside it and around the
+    separators; the directory you are in has none, and a tap lands on the
+    chip it sees (#1155)."""
+    from xefm.app import PaneHeader, _breadcrumbs, _crumb_spacing, _spaced_layout, _spaced_measure
+    from puikit.theme import DEFAULT_THEME
+    path = Path("/a/b/c")
+    text = "/a/b/c"
+    chips, texts = [], []
+    ctx = SimpleNamespace(
+        theme=DEFAULT_THEME, background=(20, 20, 30), surface_opacity=1.0,
+        base_size=(10, 20), measure_text=lambda t, s=None: float(len(t)),
+        pointer_in=lambda *a: False, set_cursor=lambda c: None,
+        round_rect=lambda x, y, w, h, style, **kw: chips.append((x, x + w)),
+        draw_text=lambda x, y, t, style: texts.append((x, t)))
+    header = PaneHeader.__new__(PaneHeader)
+    spans = []
+    crumbs = _breadcrumbs(text, path, 0.0, ctx.measure_text, spans)
+    layout = {a: (x0, x1) for a, _b, x0, x1, _t in _spaced_layout(ctx, text, ctx.measure_text)}
+    header._crumbs = [(*layout[a], t, c) for (_x0, _x1, t, c), (a, _b) in zip(crumbs, spans)]
+    header._draw_spaced_path(ctx, text, spans, path, 0.0, 0.0, None)
+    pad, gap = _crumb_spacing(ctx)
+    assert len(chips) == 2                                  # "a", "b" - not "c"
+    by_text = {t: x for x, t in texts if t != "/"}
+    for (x0, x1), name in zip(sorted(chips), "ab"):
+        assert by_text[name] == pytest.approx(x0 + pad)     # room inside the chip
+        assert x1 == pytest.approx(x0 + 1.0 + 2 * pad)
+    assert sorted(chips)[1][0] - sorted(chips)[0][1] == pytest.approx(1.0 + 2 * gap)
+    # The directory you are in: no chip, so no room of its own either -
+    # just the separator's gap before it, and the whole path measures so.
+    assert by_text["c"] == pytest.approx(sorted(chips)[1][1] + 1.0 + 2 * gap)
+    assert _spaced_measure(ctx, ctx.measure_text)(text) == pytest.approx(by_text["c"] + 1.0)
+    hit = {str(t): (x0, x1) for x0, x1, t, _c in header._crumbs}
+    assert hit["/a"] == pytest.approx(sorted(chips)[0])     # a tap lands on what is seen
