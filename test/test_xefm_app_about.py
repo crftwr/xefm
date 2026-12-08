@@ -173,3 +173,29 @@ def test_without_notices_the_about_box_has_no_link(about_app, monkeypatch):
     about_app.show_about()
     box = about_app.panel._layers[-1].widget
     assert xefm_app.XeFMApp._NOTICES_LINK not in box.message
+
+
+class SystemText(unittest.TestCase):
+    """The system on its own row, for bug reports (XeFM Pocket's device)."""
+
+    def test_android_names_the_release_api_and_device(self):
+        from types import SimpleNamespace
+        info = SimpleNamespace(release="15", api_level=35, manufacturer="Retroid",
+                               model="Retroid Pocket Duo", device="sun", is_emulator=False)
+        self.assertEqual(xefm_app.XeFMApp._system_text("android", info),
+                         "Android 15 (API 35) - Retroid Pocket Duo")
+        emu = SimpleNamespace(release="16", api_level=36, manufacturer="", model="",
+                              device="", is_emulator=True)
+        self.assertEqual(xefm_app.XeFMApp._system_text("android", emu),
+                         "Android 16 (API 36) - emulator")
+
+    def test_the_maker_is_named_once(self):
+        from types import SimpleNamespace
+        info = SimpleNamespace(release="14", api_level=34, manufacturer="Google",
+                               model="Pixel 8", device="shiba", is_emulator=False)
+        self.assertEqual(xefm_app.XeFMApp._system_text("android", info),
+                         "Android 14 (API 34) - Google Pixel 8")
+
+    def test_the_about_text_has_it_on_its_own_row(self):
+        text = xefm_app.XeFMApp._about_text()
+        self.assertIn("\\\n" + xefm_app.XeFMApp._system_text() + "\\\n", text)

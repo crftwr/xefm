@@ -313,6 +313,7 @@
 "xefmctl.ask.end_session" = "结束会话？"
 "xefmctl.confirm" = "确认"
 "dlg.ssh_session" = "SSH 会话"
+"dlg.ssh_session.no_hosts" = "没有 SSH 主机"
 "dlg.gamepad_setup.title" = "游戏手柄"
 
 [action]
@@ -1690,6 +1691,7 @@
 "xefmctl.ask.session_shell_in" = "{asker} 想要在新的终端会话中启动 shell。\n\n位置：{cwd}"
 "xefmctl.ask.end_session" = "{asker} 想要结束终端会话 {name}。"
 "log.ssh_session.no_hosts" = "~/.ssh/config 中没有主机"
+"ssh_session.no_hosts.body" = "**{menu}** 会列出 `{path}` 中写明的主机，但其中还没有任何主机。请像下面的示例那样为每台服务器添加一个 `Host` 条目，然后再次选择该菜单项。同样的主机也会出现在驱动器对话框中，可在窗格中浏览。"
 "gamepad_setup.bottom" = "请按手柄右侧四个按键中**下方**的那个。"
 "gamepad_setup.confirm" = "请按你用来确认的按键：**A** 或 **B**。"
 "gamepad_setup.not_bottom" = "刚才按的是 {letter}。请按四个中下方的那个。"

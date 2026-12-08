@@ -313,6 +313,7 @@
 "xefmctl.ask.end_session" = "Akhiri sesi?"
 "xefmctl.confirm" = "Konfirmasi"
 "dlg.ssh_session" = "Sesi SSH"
+"dlg.ssh_session.no_hosts" = "Tidak ada host SSH"
 "dlg.gamepad_setup.title" = "Gamepad"
 
 [action]
@@ -1690,6 +1691,7 @@
 "xefmctl.ask.session_shell_in" = "{asker} ingin memulai shell di sesi terminal baru.\n\ndi {cwd}"
 "xefmctl.ask.end_session" = "{asker} ingin mengakhiri sesi terminal {name}."
 "log.ssh_session.no_hosts" = "Tidak ada host di ~/.ssh/config"
+"ssh_session.no_hosts.body" = "**{menu}** menampilkan host yang tercantum di `{path}`, dan belum ada satu pun. Tambahkan entri `Host` untuk setiap server, seperti contoh di bawah, lalu pilih item menu itu lagi. Host yang sama juga muncul di dialog Drive, untuk dijelajahi di panel."
 "gamepad_setup.bottom" = "Tekan tombol **bawah** dari empat tombol di sisi kanan gamepad."
 "gamepad_setup.confirm" = "Tekan tombol yang Anda pakai untuk mengonfirmasi: **A** atau **B**."
 "gamepad_setup.not_bottom" = "Itu tadi {letter}. Tekan yang paling bawah dari keempatnya."

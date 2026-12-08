@@ -313,6 +313,7 @@
 "xefmctl.ask.end_session" = "Kết thúc phiên?"
 "xefmctl.confirm" = "Xác nhận"
 "dlg.ssh_session" = "Phiên SSH"
+"dlg.ssh_session.no_hosts" = "Không có máy chủ SSH"
 "dlg.gamepad_setup.title" = "Tay cầm"
 
 [action]
@@ -1690,6 +1691,7 @@
 "xefmctl.ask.session_shell_in" = "{asker} muốn mở một shell trong phiên terminal mới.\n\ntại {cwd}"
 "xefmctl.ask.end_session" = "{asker} muốn kết thúc phiên terminal {name}."
 "log.ssh_session.no_hosts" = "Không có máy chủ trong ~/.ssh/config"
+"ssh_session.no_hosts.body" = "**{menu}** liệt kê các máy chủ có trong `{path}`, nhưng hiện chưa có máy chủ nào. Hãy thêm một mục `Host` cho mỗi máy chủ, như ví dụ bên dưới, rồi chọn lại mục menu này. Các máy chủ đó cũng xuất hiện trong hộp thoại Ổ đĩa để duyệt trong một ngăn."
 "gamepad_setup.bottom" = "Nhấn nút **dưới** trong bốn nút bên phải tay cầm."
 "gamepad_setup.confirm" = "Nhấn nút bạn dùng để xác nhận: **A** hoặc **B**."
 "gamepad_setup.not_bottom" = "Đó là {letter}. Hãy nhấn nút dưới trong bốn nút."

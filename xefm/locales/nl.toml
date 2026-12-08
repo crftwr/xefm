@@ -313,6 +313,7 @@
 "xefmctl.ask.end_session" = "Sessie beëindigen?"
 "xefmctl.confirm" = "Bevestigen"
 "dlg.ssh_session" = "SSH-sessie"
+"dlg.ssh_session.no_hosts" = "Geen SSH-hosts"
 "dlg.gamepad_setup.title" = "Gamepad"
 
 [action]
@@ -1690,6 +1691,7 @@
 "xefmctl.ask.session_shell_in" = "{asker} wil een shell starten in een nieuwe terminalsessie.\n\nin {cwd}"
 "xefmctl.ask.end_session" = "{asker} wil de terminalsessie {name} beëindigen."
 "log.ssh_session.no_hosts" = "Geen hosts in ~/.ssh/config"
+"ssh_session.no_hosts.body" = "**{menu}** toont de hosts uit `{path}`, en daar staat er nog geen. Voeg voor elke server een `Host`-item toe zoals hieronder en kies het menu-item opnieuw. Dezelfde hosts verschijnen in het dialoogvenster Stations, om ze in een paneel te bekijken."
 "gamepad_setup.bottom" = "Druk op de **onderste** van de vier knoppen rechts op de gamepad."
 "gamepad_setup.confirm" = "Druk op de knop waarmee je bevestigt: **A** of **B**."
 "gamepad_setup.not_bottom" = "Dat was {letter}. Druk op de onderste van de vier."

@@ -313,6 +313,7 @@
 "xefmctl.ask.end_session" = "Terminer la session ?"
 "xefmctl.confirm" = "Confirmer"
 "dlg.ssh_session" = "Session SSH"
+"dlg.ssh_session.no_hosts" = "Aucun hôte SSH"
 "dlg.gamepad_setup.title" = "Manette"
 
 [action]
@@ -1690,6 +1691,7 @@
 "xefmctl.ask.session_shell_in" = "{asker} veut démarrer un shell dans une nouvelle session de terminal.\n\ndans {cwd}"
 "xefmctl.ask.end_session" = "{asker} veut terminer la session de terminal {name}."
 "log.ssh_session.no_hosts" = "Aucun hôte dans ~/.ssh/config"
+"ssh_session.no_hosts.body" = "**{menu}** liste les hôtes définis dans `{path}`, et il n'y en a encore aucun. Ajoutez une entrée `Host` pour chaque serveur, comme celle ci-dessous, puis choisissez à nouveau l'élément de menu. Les mêmes hôtes apparaissent dans la boîte de dialogue Lecteurs, pour les parcourir dans un panneau."
 "gamepad_setup.bottom" = "Appuyez sur le bouton du **bas** parmi les quatre à droite de la manette."
 "gamepad_setup.confirm" = "Appuyez sur le bouton qui sert à valider : **A** ou **B**."
 "gamepad_setup.not_bottom" = "C'était {letter}. Appuyez sur celui du bas parmi les quatre."

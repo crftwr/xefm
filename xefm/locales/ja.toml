@@ -323,6 +323,7 @@
 "xefmctl.ask.end_session" = "セッションの終了"
 "xefmctl.confirm" = "確認"
 "dlg.ssh_session" = "SSH セッション"
+"dlg.ssh_session.no_hosts" = "SSH ホストなし"
 "dlg.gamepad_setup.title" = "ゲームパッド"
 
 [action]
@@ -1710,6 +1711,7 @@
 "xefmctl.ask.session_shell_in" = "{asker} が新しいターミナルセッションでシェルを開こうとしています。\n\n場所: {cwd}"
 "xefmctl.ask.end_session" = "{asker} がターミナルセッション {name} を終了しようとしています。"
 "log.ssh_session.no_hosts" = "~/.ssh/config にホストなし"
+"ssh_session.no_hosts.body" = "**{menu}** は `{path}` に書かれたホストを一覧にしますが、まだ1つも書かれていません。下の例のように、サーバーごとに `Host` の項目を追加してから、もう一度このメニュー項目を選んでください。同じホストはドライブダイアログにも並び、ペインで中を見られます。"
 "gamepad_setup.bottom" = "ゲームパッド右側の 4 つのボタンのうち、**下**のボタンを押してください。"
 "gamepad_setup.confirm" = "決定に使うボタンを押してください：**A** または **B**。"
 "gamepad_setup.not_bottom" = "今のは {letter} です。4 つのうち下のボタンを押してください。"

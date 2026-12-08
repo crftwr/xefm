@@ -8277,20 +8277,32 @@ class XeFMApp:
         idle = [s for s in rows if not s.busy]
         close_idle = object()
         files = self._screens.files
-        items = [files, *rows, *([close_idle] if idle else [])]
+        # The Activity screen (the log and the jobs, LOG_PLACEMENT 'tab') is a
+        # screen like the file manager's: listed to go to, never closed.
+        activity = self._screens.activity
+        fixed = [files, *([activity] if activity is not None else [])]
+        items = [*fixed, *rows, *([close_idle] if idle else [])]
+
+        def is_fixed(item) -> bool:
+            return any(item is screen for screen in fixed)
 
         short = [s.label for s in rows]
         labels = {s: (s.full_label if short.count(s.label) > 1 else s.label) for s in rows}
 
         def screen_of(item):
-            return item if item is files else item.screen
+            return item if is_fixed(item) else item.screen
 
         def label(item) -> str:
             if item is close_idle:
                 n = len(idle)
                 return (_tr.label("screens.close_idle_one") if n == 1
                         else _tr.label("screens.close_idle_many", count=n))
-            text = _tr.label("screens.file_manager") if item is files else labels.get(item, item.label)
+            if item is files:
+                text = _tr.label("screens.file_manager")
+            elif item is activity:
+                text = _tr.label("screens.activity_tab")
+            else:
+                text = labels.get(item, item.label)
             screen = screen_of(item)
             if screen is not None:
                 on_top = self._screen_top_text(screen)
@@ -8302,7 +8314,7 @@ class XeFMApp:
             if item is close_idle:
                 return ""
             shown = screen_of(item) is current
-            if item is files:
+            if is_fixed(item):
                 return "shown" if shown else ""
             kind = "AI" if item.group == GROUP_AGENT else "shell"
             when = "shown" if shown else ago(item.last_used_at)
@@ -8318,14 +8330,14 @@ class XeFMApp:
             self.panel.render()
 
         def remove(item) -> bool:
-            if item is files or item is close_idle:
+            if is_fixed(item) or item is close_idle:
                 return False
             self._close_session(item)
             self.log_info(_tr.message("log.remove.closed_terminal_session", name=item.name))
             return True
 
         def rename(item) -> bool:
-            if item is files or item is close_idle:
+            if is_fixed(item) or item is close_idle:
                 self.screens()
                 return False
             self._rename_screen(item, back=self.screens)
@@ -8336,7 +8348,7 @@ class XeFMApp:
                                   on_remove=remove, remove_label=_tr.label("hint.screens.close"), on_rename=rename,
                                   z=70)
         # The screen used last that is not on now: where you most likely go.
-        shown = [files, *rows]
+        shown = [*fixed, *rows]
         start = next((i for i, s in enumerate(self._screens.recent())
                       if s is not current), None)
         target = self._screens.recent()[start] if start is not None else None
@@ -16386,6 +16398,7 @@ class XeFMApp:
             hosts = []
         if not hosts:
             self.log_info(_tr.message("log.ssh_session.no_hosts"))
+            self._explain_no_ssh_hosts()
             self.panel.render()
             return
 
@@ -16395,6 +16408,22 @@ class XeFMApp:
             self.panel.render()
         self._user_ctx.choose(_tr.title("dlg.ssh_session"), hosts, on_result=picked)
         self.panel.render()
+
+    #: The ``~/.ssh/config`` entry the no-hosts dialog shows, to copy.
+    _SSH_HOST_EXAMPLE = ("Host myserver\n"
+                         "    HostName server.example.com\n"
+                         "    User me\n")
+
+    def _explain_no_ssh_hosts(self) -> None:
+        """Say why ``ssh_session`` offers nothing, and how to add a host: a
+        log line alone goes unseen where the log is on the Activity tab
+        (XeFM Pocket), and the user asked for something."""
+        from xefm.user_api import md_code_block
+        path = os.path.expanduser("~/.ssh/config")
+        menu = str(_tr.menu("tools.ssh_session")).rstrip(".…")
+        body = str(_tr.message("ssh_session.no_hosts.body", menu=menu, path=path))
+        show_markdown(self.panel, body + "\n\n" + md_code_block(self._SSH_HOST_EXAMPLE),
+                      title=_tr.title("dlg.ssh_session.no_hosts"))
 
     def show_ssh_key(self) -> None:
         """``show_ssh_key``: the public key a server needs (made first, with
@@ -16736,6 +16765,7 @@ class XeFMApp:
         from xefm.const import VERSION, GITHUB_URL
         text = (f"XeFM — a dual-pane file manager for desktop and terminal\\\n"
                 f"Version {VERSION}\\\n"
+                f"{XeFMApp._system_text()}\\\n"
                 f"{XeFMApp._python_text()}\n\n"
                 f"{GITHUB_URL}")
         if notices:
@@ -16763,6 +16793,36 @@ class XeFMApp:
             if os.path.isfile(path):
                 return path
         return None
+
+    @staticmethod
+    def _system_text(platform_name: str | None = None, android: object = None) -> str:
+        """The system XeFM runs on, for the About box - what a bug report
+        needs and a user cannot easily look up on a handheld: on Android the
+        release, the API level and the device (``Android 15 (API 35) -
+        Retroid Pocket Duo``). The arguments stand in for the running system
+        in tests."""
+        if platform_name is None:
+            platform_name = sys.platform
+        try:
+            if platform_name == "android":
+                info = android if android is not None else platform.android_ver()
+                maker, model = info.manufacturer or "", info.model or ""
+                # The model often carries the maker's name already.
+                if model.lower().startswith(maker.lower()):
+                    maker = ""
+                device = " ".join(p for p in (maker, model) if p)
+                text = f"Android {info.release} (API {info.api_level})"
+                if info.is_emulator:
+                    device = f"{device} emulator".strip()
+                return f"{text} - {device}" if device else text
+            if platform_name == "darwin":
+                return f"macOS {platform.mac_ver()[0]}"
+            if platform_name == "win32":
+                return f"Windows {platform.release()} ({platform.version()})"
+            return f"{platform.system()} {platform.release()}"
+        except Exception as e:  # noqa: BLE001 - the box opens whatever the system says
+            getLogger("Main").warning(f"Reading the system version failed: {e}")
+            return platform.platform(terse=True)
 
     @staticmethod
     def _python_text(version: str | None = None, free_threaded: bool | None = None,

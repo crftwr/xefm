@@ -174,3 +174,24 @@ def test_every_bar_builds_its_line_from_parts():
     from xefm.tips_dialog import TipsDialog
     for line in (SortDialog._HINT, TipsDialog._HINT):
         assert all(isinstance(h, Hint) for h in line)
+
+
+def test_a_touch_strip_gives_each_arrow_of_a_pair_its_own_button():
+    # "↑/↓ select" on a touch bar (XeFM Pocket): one button pressing only ↑
+    # left ↓ out. Each arrow is a button, as a cluster's are; a pair naming
+    # one key twice ("q/Esc") stays one button.
+    from xefm.hint_bar import HintStrip
+
+    class Touch(_Ctx):
+        images = True
+
+    strip = HintStrip()
+    items = strip._items(Touch(vector=True), [key("↑/↓", "select"), key("q/Esc", "close")],
+                         False, MUTED)
+    kinds = [(kind, icon) for kind, _text, icon, _target, _w in items]
+    assert kinds == [("button", "arrow_upward"), ("button", "arrow_downward"),
+                     ("note", ""), ("button", "")]
+    up, down = items[0][3], items[1][3]
+    assert (up.key, down.key) == ("up", "down")
+    assert items[2][1] == "select"
+    assert items[3][1] == "close"

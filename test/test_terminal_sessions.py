@@ -905,6 +905,22 @@ def test_xefmctl_parses_by_the_table():
     assert caught.value.code == 0 and "--focus" in str(caught.value)
 
 
+
+def test_screens_lists_the_activity_screen_but_never_closes_it(monkeypatch):
+    # The Activity tab (LOG_PLACEMENT 'tab', XeFM Pocket) is a screen like the
+    # file manager's: Screens goes to it, and offers no close or rename.
+    app = _app(monkeypatch)
+    switcher = _Switcher(monkeypatch)
+    activity = app._screens.add_activity()
+    app.screens()
+    assert switcher.labels() == ["File manager", "Activity"]
+    kw = switcher.last.kw
+    assert kw["to_right"](activity) == ""
+    assert kw["on_remove"](activity) is False
+    app._show_screen = lambda screen: setattr(app, "went", screen)
+    kw["on_accept"](activity)
+    assert app.went is activity
+
 _AGENT_METHODS = ("open_agent", "ask_agent", "run_skill", "_pick_agent", "_agent_request",
                   "_start_agent", "_agents_ready", "_agent_installed")
 
