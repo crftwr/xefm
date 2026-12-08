@@ -11221,8 +11221,14 @@ class XeFMApp:
             for root in self._windows_drive_roots():
                 drives.append({"name": root.rstrip("\\/"), "path": root})
         else:
+            skip = ()
             if system == "Darwin":
                 vol_roots = ["/Volumes"]
+            elif sys.platform == "android":
+                # An SD card or a USB drive is /storage/<its id>; the internal
+                # storage (emulated, and its per-user alias self) is a fixed row.
+                vol_roots = ["/storage"]
+                skip = ("emulated", "self")
             else:
                 vol_roots = [f"/media/{os.environ.get('USER', '')}", "/media", "/mnt"]
             for root in vol_roots:
@@ -11230,7 +11236,7 @@ class XeFMApp:
                     rp = Path(root)
                     if rp.exists() and rp.is_dir():
                         for v in rp.iterdir():
-                            if v.is_dir():
+                            if v.name not in skip and v.is_dir():
                                 drives.append({"name": v.name, "path": str(v)})
                 except Exception:
                     pass

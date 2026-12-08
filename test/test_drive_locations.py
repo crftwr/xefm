@@ -98,3 +98,26 @@ def test_local_drives_starts_from_the_configured_rows(with_drive_locations):
 
     assert rows[0] == {"name": "Work", "path": tmp}
     assert "Home" not in [r["name"] for r in rows]
+
+
+def test_android_default_is_the_shared_storage(with_drive_locations, tmp_path, monkeypatch):
+    # XeFM Pocket: home is the app's own folder, where almost nothing a user
+    # handles lives. The shared storage and its standard folders come first
+    # (the ones there are), home last, and no Root.
+    import sys
+    storage = tmp_path / "emulated" / "0"
+    for name in ("Download", "DCIM", "Music"):
+        (storage / name).mkdir(parents=True)
+    os.symlink(storage, tmp_path / "sdcard")
+    monkeypatch.setattr(sys, "platform", "android")
+    monkeypatch.setenv("EXTERNAL_STORAGE", str(tmp_path / "sdcard"))
+    with_drive_locations(None)
+    rows = get_drive_locations()
+    real = os.path.realpath(storage)
+    assert rows == [
+        {"name": "Internal storage", "path": real},
+        {"name": "Download", "path": os.path.join(real, "Download")},
+        {"name": "DCIM", "path": os.path.join(real, "DCIM")},
+        {"name": "Music", "path": os.path.join(real, "Music")},
+        {"name": "XeFM home", "path": str(Path.home())},
+    ]

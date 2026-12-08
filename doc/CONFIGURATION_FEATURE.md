@@ -315,7 +315,7 @@ Open favorites with **Go → Go to Favorite…** (`favorites`). See [Navigation 
 ## Drive Locations
 
 ```python
-DRIVE_LOCATIONS = None   # built-in: Home, Root, Documents, Downloads, Desktop
+DRIVE_LOCATIONS = None   # built-in: Home, Root, Documents, Downloads, Desktop (Android: shared storage folders)
 ```
 
 The fixed locations at the top of the drives dialog (**Go → Drives…**). Set a list to replace

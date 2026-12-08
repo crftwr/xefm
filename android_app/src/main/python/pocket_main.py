@@ -164,15 +164,20 @@ def _pane_args(home, storage, left, right):
     """The panes' startup folders. A folder the intent names wins; otherwise
     XeFM restores where the panes were last time, as on a desktop - a folder
     given on the command line would replace that on every launch. Only the
-    first launch, with nothing saved yet, starts at home and shared storage."""
+    first launch, with nothing saved yet, starts in shared storage: its
+    Download folder on the left (where files arriving on the device land)
+    and the storage itself on the right. Home - the app's own folder - holds
+    nothing a user brought; it is a favorite and a drive to go to."""
     import os
     state = os.path.join(home or os.path.expanduser("~"), ".xefm", "state.db")
     first = not os.path.exists(state)
+    download = os.path.join(storage, "Download") if storage else None
     args = []
     if left or first:
-        args += ["--left", left or home or "/"]
+        args += ["--left", left or (download if download and os.path.isdir(download)
+                                    else storage or home or "/")]
     if right or first:
-        args += ["--right", right or storage or "/system"]
+        args += ["--right", right or storage or home or "/"]
     return args
 
 

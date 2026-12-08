@@ -72,7 +72,7 @@ XeFM のディレクトリ移動用のダイアログは、どれも 1 つの検
 
 ### 既定のお気に入り
 
-XeFM には Home、Documents、Downloads、Desktop の 4 つが最初から入っていて、最初の起動から自由に編集できます。`~/.xefm/config.py` がその独自のコピーを持っています。
+XeFM には Home、Documents、Downloads、Desktop の 4 つが最初から入っていて、最初の起動から自由に編集できます。`~/.xefm/config.py` がその独自のコピーを持っています。XeFM Pocket（Android）では、共有ストレージの Download、Documents、カメラ、Pictures の各フォルダ、共有ストレージそのもの、XeFM のホームが最初から入っています。
 
 各エントリは、書いたパス（`~` は展開されます）とともに表示されます。例：
 
@@ -133,7 +133,7 @@ class Config:
 
 ### ローカルの場所
 
-リストの最初にはいくつかの固定の場所があります。Home（`~`）、macOS と Linux では Root（`/`）、そして存在する場合は Desktop、Documents、Downloads です。その後に、マシンがマウントしているものが続きます。Windows ではドライブ文字、macOS では `/Volumes`、Linux では `/media` と `/mnt` です。
+リストの最初にはいくつかの固定の場所があります。Home（`~`）、macOS と Linux では Root（`/`）、そして存在する場合は Desktop、Documents、Downloads です。その後に、マシンがマウントしているものが続きます。Windows ではドライブ文字、macOS では `/Volumes`、Linux では `/media` と `/mnt` です。Android（XeFM Pocket）では、固定の場所は内部の共有ストレージと、その中の Download、Documents、DCIM、Pictures、Music、Movies のうち存在するフォルダ、そして XeFM のホームです。その後に SD カードや USB ドライブが続きます。
 
 ### 固定の場所を自分で選ぶ
 

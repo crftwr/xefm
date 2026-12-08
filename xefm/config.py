@@ -11,6 +11,7 @@ import importlib.util
 import os
 import platform
 import sys
+import types
 from xefm.path import Path
 from xefm import path_schemes
 from xefm import sort_keys
@@ -747,7 +748,7 @@ _PLATFORM_MARK = '# @platform:'
 _END_MARK = '# @end'
 
 
-def template_for_platform(text, platform_name):
+def template_for_platform(text, platform_name, keep_lines=False):
     """``_config.py``'s text as a new ``config.py`` on *platform_name* (a
     value of :data:`TEMPLATE_PLATFORMS`, or None for every block).
 
@@ -756,7 +757,13 @@ def template_for_platform(text, platform_name):
     there, which only make a new config longer to read. The marker lines are
     dropped everywhere. The fields stay in the template's ``Config``, so a
     config without them still gets their defaults (:func:`_copy_missing_fields`).
-    Blocks do not nest; a malformed one raises ``ValueError``."""
+    Blocks do not nest; a malformed one raises ``ValueError``.
+
+    Two blocks may set the same field for different platforms (FAVORITES:
+    the desktop's folders, or Android's shared storage), which is why the
+    template's own defaults are read through this too
+    (:func:`_load_template_config`). ``keep_lines`` leaves an empty line for
+    each dropped one, so a line number still points into ``_config.py``."""
     out = []
     keep = True
     in_block = False
@@ -771,15 +778,21 @@ def template_for_platform(text, platform_name):
                 raise ValueError(f"_config.py:{number}: bad platform list {names!r}")
             in_block = True
             keep = platform_name is None or platform_name in names
+            if keep_lines:
+                out.append('\n')
             continue
         if mark == _END_MARK:
             if not in_block:
                 raise ValueError(f"_config.py:{number}: {_END_MARK} without a block")
             in_block = False
             keep = True
+            if keep_lines:
+                out.append('\n')
             continue
         if keep:
             out.append(line)
+        elif keep_lines:
+            out.append('\n')
     if in_block:
         raise ValueError(f"_config.py: unterminated {_PLATFORM_MARK} block")
     return ''.join(out)
@@ -802,14 +815,14 @@ def _load_template_config():
             logger.warning(f"Template file not found at {template_file}")
             return None
         
-        # Load the template module
-        spec = importlib.util.spec_from_file_location("_config_template", template_file)
-        if spec is None or spec.loader is None:
-            logger.warning("Could not create spec for template config")
-            return None
-        
-        template_module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(template_module)
+        # Load the template module, as this platform's config.py would read:
+        # a field two platform blocks set takes this platform's value.
+        text = template_for_platform(template_file.read_text(encoding='utf-8'),
+                                     TEMPLATE_PLATFORMS.get(sys.platform),
+                                     keep_lines=True)
+        template_module = types.ModuleType("_config_template")
+        template_module.__file__ = str(template_file)
+        exec(compile(text, str(template_file), 'exec'), template_module.__dict__)
         
         # Get the Config class
         if hasattr(template_module, 'Config'):
@@ -1644,11 +1657,35 @@ def _default_drive_locations():
     ``DRIVE_LOCATIONS`` at None. Root is POSIX-only: on Windows the drive
     letters already cover it, and ``/`` there is just another name for the
     current drive."""
+    if sys.platform == 'android':
+        return _android_drive_locations()
     locations = [{'name': 'Home', 'path': '~'}]
     if platform.system() != 'Windows':
         locations.append({'name': 'Root', 'path': '/'})
     for name in ('Documents', 'Downloads', 'Desktop'):
         locations.append({'name': name, 'path': f'~/{name}'})
+    return locations
+
+
+#: The internal shared storage's standard folders, in the order the drives
+#: picker lists them on Android (``Environment.DIRECTORY_*``).
+_ANDROID_STORAGE_FOLDERS = ('Download', 'Documents', 'DCIM', 'Pictures', 'Music', 'Movies')
+
+
+def _android_drive_locations():
+    """The drive picker's fixed rows on Android: the internal shared storage
+    and its standard folders - where files are - then XeFM's home, the app's
+    own folder (its config, ``~/.ssh``). The home comes last because almost
+    nothing a user handles is there; Root is left out, since an app can read
+    next to nothing outside its folders and the shared storage. The storage
+    is ``$EXTERNAL_STORAGE`` (``/sdcard``) with its links followed, so a row
+    names the folder the panes show (``/storage/emulated/0``, or another
+    user's number)."""
+    storage = os.path.realpath(os.environ.get('EXTERNAL_STORAGE') or '/sdcard')
+    locations = [{'name': 'Internal storage', 'path': storage}]
+    for name in _ANDROID_STORAGE_FOLDERS:
+        locations.append({'name': name, 'path': os.path.join(storage, name)})
+    locations.append({'name': 'XeFM home', 'path': '~'})
     return locations
 
 
