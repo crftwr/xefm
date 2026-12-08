@@ -12,7 +12,8 @@ gets:
 - **The skill**, the ``xefm`` skill of this very XeFM, written to a
   versioned folder under ``~/.xefm/cache/agents/`` and passed on the command
   line, so a session always has the skill that matches the XeFM it runs in,
-  with nothing installed globally. For Claude Code it is a plugin folder
+  with nothing installed globally. Other versions' folders are deleted once
+  no XeFM uses them (#1149). For Claude Code it is a plugin folder
   (``--plugin-dir``).
 - **The rules** (the soft layer): what to do and not to do inside XeFM,
   :data:`DEFAULT_RULES` followed by the user's ``AGENT_RULES``. For Claude
@@ -397,6 +398,7 @@ def prepare(config: Any, entry: dict, *, root: _FsPath | None = None,
     rules = rules_text(config)
     session_dir = base / "sessions"
     session_dir.mkdir(parents=True, exist_ok=True)
+    _prune_version_folders(root, base)
     rules_file = session_dir / "rules.md"
     rules_file.write_text(rules, encoding="utf-8")
     # A drawn session's files, apart from a terminal one's: the rules differ.
@@ -642,6 +644,35 @@ def _prune_session_folders(root: _FsPath) -> None:
                 shutil.rmtree(folder, ignore_errors=True)
         except OSError:
             continue  # another XeFM deleted it
+
+
+def _prune_version_folders(root: _FsPath, current: _FsPath) -> None:
+    """Delete the folders of other XeFM versions (#1149): each version, and
+    in a development tree each commit, writes its own, and nothing else
+    deletes them. One stays while another XeFM may still use it - one that
+    shares this home, a development tree beside the installed one: written in
+    the last :data:`_SESSION_FOLDER_KEPT` seconds (:func:`prepare` rewrites
+    its plugin folder each time), or holding the folder of a session whose
+    XeFM is running."""
+    from xefm.similar_scan import pid_alive
+    try:
+        folders = [f for f in root.iterdir() if f.is_dir() and f != current]
+    except OSError:
+        return
+    for folder in folders:
+        try:
+            sessions = folder / "sessions"
+            written = max(p.stat().st_mtime for p in (folder, sessions) if p.exists())
+            if time.time() - written <= _SESSION_FOLDER_KEPT:
+                continue
+            if sessions.is_dir() and any(
+                    (made_by := _SESSION_FOLDER.match(s.name)) and pid_alive(int(made_by[1]))
+                    for s in sessions.iterdir()):
+                continue
+        except OSError:
+            continue  # another XeFM deleted it
+        logger.info(f"Deleting the agent files of another version: {folder.name}")
+        shutil.rmtree(folder, ignore_errors=True)
 
 
 def _antigravity_workspace(folder: _FsPath, skills_in: list[_FsPath],

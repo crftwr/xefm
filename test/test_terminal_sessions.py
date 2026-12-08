@@ -1163,6 +1163,31 @@ def test_a_session_folder_a_crash_left_is_deleted_later(monkeypatch, tmp_path):
     agents.discard({})  # nothing of its own
 
 
+def test_other_versions_folders_are_deleted_once_no_xefm_uses_them(monkeypatch, tmp_path):
+    from xefm import agents, similar_scan
+    monkeypatch.setattr(similar_scan, "pid_alive", lambda pid: pid == 11)
+    long_ago = time.time() - 2 * agents._SESSION_FOLDER_KEPT
+
+    def version(name, when, sessions=()):
+        folder = tmp_path / name
+        (folder / "plugin").mkdir(parents=True)
+        (folder / "sessions").mkdir()
+        for s in sessions:
+            (folder / "sessions" / s).mkdir()
+        for path in (folder / "sessions", folder):
+            os.utime(path, (when, when))
+    version("1.0.0", long_ago)                                # unused: deleted
+    version("1.0.1", long_ago, ["session-12-gone"])           # its XeFM gone: deleted
+    version("1.0.2", long_ago, ["session-11-alive"])          # a session running: kept
+    version("1.0.3", time.time())                             # written lately: kept
+    version("t", long_ago)                                    # this one: rewritten
+    (tmp_path / "stray.txt").write_text("")                   # not a version's folder
+    entry = agents.normalize({"name": "C", "command": ["claude"], "preset": "claude-code"})
+    agents.prepare(SimpleNamespace(), entry, root=tmp_path, version="t")
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["1.0.2", "1.0.3", "stray.txt", "t"]
+    assert (tmp_path / "t" / "plugin" / ".claude-plugin" / "plugin.json").is_file()
+
+
 def test_antigravity_takes_the_entrys_settings_or_none_unrestricted(tmp_path):
     import json
     import pathlib
