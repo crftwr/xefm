@@ -20,7 +20,7 @@ def test_a_foreground_name_resolves_to_a_shader_in_the_theme_ink():
     t = _theme(foreground_animation="jellyfish")
     fg = t.extras["foreground"]
     assert isinstance(fg, Shader) and fg.ink == INK
-    assert fg.source == FOREGROUND_KINDS["jellyfish"]["source"]
+    assert fg.source_glsl == FOREGROUND_KINDS["jellyfish"]["source_glsl"]
 
 
 def test_a_params_dict_carries_speed_opacity_and_colour():

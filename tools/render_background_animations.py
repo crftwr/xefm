@@ -11,9 +11,9 @@ screen, with no window involved.
     PYTHONPATH=. python tools/render_background_animations.py --time 12 --out /tmp
     PYTHONPATH=. python tools/render_background_animations.py --kind starfield --size 1600x1000
 
-Only the Metal (macOS) dialect can be rendered here. A scene's HLSL twin is compiled
-by the Windows backend and has to be checked there; see the dialect-parity test in
-``test/test_background_shaders.py`` for what is caught cross-platform.
+Only Metal (macOS) renders here: a scene's GLSL as PuiKit translates it to MSL.
+The Direct3D translation is compiled by the Windows backend and has to be checked
+there.
 
 Requires PyObjC (already a dependency of puikit's macOS backend); macOS only.
 """

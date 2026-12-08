@@ -25,7 +25,11 @@
 # PuiKit is XeFM's UI/rendering framework (the TUI/GUI backend layer), published
 # on PyPI as of 1.0. For co-development against a local checkout, ``make venv``
 # additionally installs it editable from ../puikit, which overrides this pin.
-# 1.49.1 is the floor for the Windows GUI with a shader background (puikit#299):
+# 1.50.0 is the floor for scenes written once, in GLSL (puikit#304, #1138): the
+# motion scenes ship no MSL or HLSL any more, and Earth and Blocks draw their
+# handheld versions everywhere, so Metal and Direct3D run the GLSL translated.
+# Hard: on 1.49.1 those scenes draw the plain backdrop on macOS and Windows.
+# 1.49.1 was the floor before for the Windows GUI with a shader background (puikit#299):
 # on 1.49.0 a theme whose background samples a texture (Phosphor's rain) left
 # the window up and frozen on free-threaded Python, the render thread failing
 # every frame. Soft: on 1.49.0 everything else, and every other theme, works.
@@ -433,7 +437,7 @@
 # itself from under a covering confirm box -- issue #333), and
 # ``MenuBar.open_menu`` / ``open_menu_mnemonic`` (keyboard menu activation --
 # issue #304).
-puikit>=1.49.1
+puikit>=1.50.0
 pygments
 boto3
 watchdog

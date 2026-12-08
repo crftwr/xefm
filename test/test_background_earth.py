@@ -20,6 +20,7 @@ from puikit.backends._metal import HAVE_METAL, MetalBackground
 
 from xefm import app as xefm_app
 from xefm import background_earth as earth
+from xefm import background_experiment as experiment
 from xefm.background_lens import Look
 from xefm.background_shaders import SCENE_OPTIONS, SHADER_KINDS
 
@@ -34,7 +35,7 @@ def _capped(lens, level=earth.DEFAULT_BRIGHTNESS):
 
 
 def _consts(source):
-    return dict(re.findall(r"(?:constant|static const)\s+(?:int|float)\s+(\w+)\s*=\s*([^;]+);",
+    return dict(re.findall(r"(?:constant|static const|const)\s+(?:int|float)\s+(\w+)\s*=\s*([^;]+);",
                            source))
 
 
@@ -148,14 +149,20 @@ class ThemeResolution(unittest.TestCase):
     def test_scene_options_reach_the_shader(self):
         bg = self._resolve({"type": "earth", "shot": "leo", "lens": "crt", "speed": 0.5})
         self.assertIsInstance(bg, Shader)
-        self.assertEqual(bg.source, earth.earth_shader(shot="leo", lens="crt")["source"])
-        self.assertEqual(_consts(bg.source)["SHOT"].strip(), str(earth.SHOTS.index("leo")))
+        # Every XeFM draws Earth's handheld version (background_experiment's
+        # DEFAULTS): GLSL alone, made from the options' HLSL.
+        self.assertEqual(bg.source, "")
+        self.assertIsNone(bg.source_hlsl)
+        built = experiment.apply("earth", earth.earth_shader(shot="leo", lens="crt"))
+        self.assertEqual(bg.source_glsl, built["source_glsl"])
+        self.assertEqual(_consts(bg.source_glsl)["SHOT"].strip(), str(earth.SHOTS.index("leo")))
         self.assertEqual(bg.speed, 0.5)
 
     def test_the_bare_name_uses_the_registry_defaults(self):
         bg = self._resolve("earth")
-        self.assertEqual(bg.source, SHADER_KINDS["earth"]["source"])
-        self.assertEqual(bg.passes, SHADER_KINDS["earth"]["passes"])
+        built = experiment.apply("earth", SHADER_KINDS["earth"])
+        self.assertEqual(bg.source_glsl, built["source_glsl"])
+        self.assertEqual(bg.passes, built["passes"])
 
     def test_options_of_one_scene_do_not_leak_into_another(self):
         # ``lens`` means nothing to the wave; it is ignored, not an error.

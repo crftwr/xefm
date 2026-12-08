@@ -798,7 +798,7 @@ _THEME_SPECS: list[tuple[str, dict]] = [
                        #
                        # And it cannot sit on white. The wave shader builds its gradient
                        # by pushing ``ink`` apart into a violet and a cyan through fixed
-                       # channel scales (see WAVE_MSL); the violet end scales green by
+                       # channel scales (see WAVE_GLSL); the violet end scales green by
                        # 0.42, so its green is capped at 42% no matter how bright the
                        # ink — even a pure-white ink resolves to magenta↔cyan, not
                        # white. What a near-white ink *does* buy is luminance, so this
