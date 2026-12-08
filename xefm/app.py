@@ -1689,6 +1689,12 @@ class StatusBar(Widget):
         ("delete_files", _ids.label("hint.filer.delete_files")),
         ("create_directory", _ids.label("hint.filer.create_directory")),
         ("isearch", _ids.label("hint.filer.isearch")),
+        # Getting somewhere: a finger has no Alt-Left or F-key for these.
+        ("favorites", _ids.label("hint.filer.favorites")),
+        ("history", _ids.label("hint.filer.history")),
+        ("go_back", _ids.label("hint.filer.go_back")),
+        ("go_forward", _ids.label("hint.filer.go_forward")),
+        ("drives", _ids.label("hint.filer.drives")),
         ("command_palette", _ids.label("hint.filer.commands")),
     )
 

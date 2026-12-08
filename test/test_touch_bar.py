@@ -280,3 +280,17 @@ def test_the_right_stick_scrolls_the_active_pane(narrow, monkeypatch):
         monkeypatch.setattr(app._active_view(), "scroll_by", scrolled.append)
         app.on_event(Event(EventType.MOUSE_SCROLL, hints={"scroll_units": -2.0}))
         assert scrolled == [2.0], name
+
+
+def test_the_file_list_has_buttons_to_get_somewhere(narrow):
+    """Favorites, history, back, forward and drives: a finger has no key for
+    them (#1155). Each has an icon of its own, shipped with XeFM."""
+    import os
+    from xefm import touch_icons
+    actions = [a for a, _label in narrow.status._TOUCH_HINTS]
+    wanted = ["favorites", "history", "go_back", "go_forward", "drives"]
+    assert [a for a in actions if a in wanted] == wanted
+    assert actions[-1] == "command_palette"
+    for action in wanted:
+        name = touch_icons.ACTION_ICONS[action]
+        assert os.path.exists(os.path.join(touch_icons._ICON_DIR, f"{name}.png"))

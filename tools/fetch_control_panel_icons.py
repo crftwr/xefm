@@ -27,7 +27,7 @@ ICONS = (
     # and the viewers' hints).
     "logout", "swap_horiz", "open_in_new", "arrow_upward", "content_copy",
     "drive_file_move", "delete", "create_new_folder", "search", "close",
-    "wrap_text", "translate", "article",
+    "wrap_text", "translate", "article", "star", "history", "sd_storage",
     "chevron_left", "chevron_right", "list", "expand_less", "expand_more", "apps",
     "folder", "add", "select_all", "done",
     # By the key a button presses (xefm/hint_bar.py _KEY_ICONS).
