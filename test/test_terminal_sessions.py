@@ -739,6 +739,26 @@ def test_xefmctl_view_replaces_the_viewer_at_once(monkeypatch, tmp_path):
     assert app.panel.layer_parent(new_viewer) is app._screens.files.group
 
 
+def test_a_dialog_an_agent_raises_over_a_viewer_comes_up_over_it(monkeypatch, tmp_path):
+    # #1060: a viewer opened at a z above the dialogs', so a confirmation
+    # asked for while one was open stayed behind it, and state named the
+    # viewer. Same z now: whichever opened last is on top.
+    from puikit.widgets import MessageBox
+    from xefm import remote_dispatch as D
+    from xefm.text_viewer import show_text_viewer
+    app = _app(monkeypatch)
+    app._user_ctx = _ctx(app, monkeypatch)
+    log = tmp_path / "log.txt"
+    log.write_text("x\n")
+    with D.on_files(app):
+        viewer = show_text_viewer(app.panel, log)
+    assert D.is_viewer(D.files_top(app))
+    _xefmctl(app, "confirm 'Copy it?'", policy="agent")  # left waiting
+    top = D.files_top(app)
+    # What `xefmctl state` reports as over the panes, too.
+    assert isinstance(top, MessageBox) and top is not viewer
+
+
 def test_xefmctl_waits_for_what_a_key_could_not_reach(monkeypatch):
     app = _app(monkeypatch)
     app.new_terminal_session()

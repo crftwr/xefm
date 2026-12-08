@@ -55,7 +55,15 @@ panel.push_layer(dialog, z=z, hints={"shadow": True, "w": w, "h": h})
 animate_open(panel, dialog)
 ```
 
-The default layer `z` is `70`. The `shadow` hint gives the modal its drop shadow;
+The default layer `z` is `70`, and the full-window viewers open at the same z
+(`text_viewer.VIEWER_Z`), so among layers of one screen the one opened last is
+on top: a viewer opened from a dialog covers it, and a dialog that opens while a
+viewer is up (an agent's copy confirmation, a conflict in a background task)
+comes up over it. Viewers used to open at `80`, which left such a dialog behind
+the viewer with nothing on screen to answer (#1060). A layer that must stay over
+its opener whatever opens later takes a higher z on purpose: the short-lived
+pickers (`choice_dialog`, `options_dialog`, the agent question) use `90`, a
+viewer's own overlays `z + 10`. The `shadow` hint gives the modal its drop shadow;
 `animate_open` plays the shared entrance transition (below). Sizing is a fraction
 of the window clamped to sensible min/max (e.g. `InputDialog` is
 `max(36, min(sw*0.6, 64))` wide), so dialogs stay consistent regardless of item

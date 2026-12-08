@@ -63,7 +63,7 @@ from xefm.log_manager import getLogger
 from xefm.text_dialog import keys_markdown, show_markdown
 from xefm.hint_bar import click_hint, key
 from xefm.text_viewer import (_content_bg, _header_bg, draw_status_bar, footer_height,
-                             footer_key, footer_pair, viewer_layer_hints, viewer_pad)
+                             footer_key, footer_pair, viewer_layer_hints, viewer_pad, VIEWER_Z)
 
 logger = getLogger("ImageViewer")
 
@@ -950,7 +950,7 @@ class ImageViewer(Widget):
 
 
 def show_image_viewer(panel: Any, path, siblings: Sequence | None = None,
-                      index: int = 0, z: int = 80, on_close=None,
+                      index: int = 0, z: int = VIEWER_Z, on_close=None,
                       on_navigate=None) -> ImageViewer:
     """Push a full-window modal :class:`ImageViewer` over ``panel``.
 

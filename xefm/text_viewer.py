@@ -291,6 +291,15 @@ def footer_rect(ctx, fy: float) -> tuple[float, float, float, float]:
 VIEWER_PAD_PX = 4.0
 
 
+#: The z the full-window viewers open at: the dialogs' own (``show_message_box``,
+#: the task dialogs), so whichever opened last is on top. A viewer opened from a
+#: dialog covers it, and a dialog that opens while a viewer is up - a copy's
+#: confirmation an agent asked for, a conflict in a background copy - comes up
+#: over it (#1060). Above the dialogs, as it was, those stayed behind the viewer
+#: with nothing on screen to answer.
+VIEWER_Z = 70
+
+
 def viewer_layer_hints(sw: float, sh: float) -> dict:
     """Layer hints shared by the three full-window modal viewers (text / file diff /
     directory diff), so all three sit on the background the same way.
@@ -1916,7 +1925,7 @@ def _accepts_on_done(fn) -> bool:
         p.kind is inspect.Parameter.VAR_KEYWORD for p in params.values())
 
 
-def show_text_viewer(panel: Any, path, z: int = 80, state_manager=None,
+def show_text_viewer(panel: Any, path, z: int = VIEWER_Z, state_manager=None,
                      on_edit=None, document=None) -> TextViewer:
     """Push a full-window modal :class:`TextViewer` over ``panel``. The ``reflow``
     callback re-derives the layer rect from the live window size each render, so
