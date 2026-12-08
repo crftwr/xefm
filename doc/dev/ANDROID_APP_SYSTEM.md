@@ -465,10 +465,20 @@ switching themes at runtime turns the capture on and off.
   directory and B closes the Help dialog.
 - **Touch.** The View turns each gesture into the mouse PuiKit understands,
   decided once the finger passes the touch slop: a tap is a left press and
-  release (two quick taps are the app's double click), a long press a right
-  click (XeFM's context menu), a vertical drag wheel scrolling that follows the
+  release (two quick taps are the app's double click), a long press a
+  `context_menu` message that PuiKit turns into `EventType.CONTEXT_MENU`
+  (#1155), a vertical drag wheel scrolling that follows the
   finger and ends in a fling, a horizontal drag a left drag (a tab dragged
   along the strip, a text selection).
+- **Long press.** It used to be a right press and release, and nearly every
+  widget acts on any click, so a press held on a button, a tab or a menu item
+  clicked it, and one outside a dialog closed it. `CONTEXT_MENU` is a separate
+  event that only a widget with a context menu handles (FilePane, as its right
+  click; TerminalView, as its copy-or-paste); everywhere else it is dropped.
+  The View no longer vibrates by itself: the Panel calls
+  `Backend.touch_feedback()` when the event was handled, and the backend
+  sends `haptic` back to that window's View. Only the main window sends it:
+  on the control panel the press it cancels would stop a held key's repeat.
 - **Focus.** The control panel opens with `WindowStyle(activates=False)`;
   the Android backend makes that Presentation `FLAG_NOT_FOCUSABLE`, so a tap on
   the bottom screen does not move key focus there and the gamepad keeps driving

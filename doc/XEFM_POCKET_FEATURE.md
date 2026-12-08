@@ -88,12 +88,18 @@ on the right works the same way.
 
 ## Touch
 
-On either screen: tap to click, press and hold for the context menu, drag
-up or down to scroll (flick to keep it going) - lists, dialogs and the
-completion list alike. A button shows that it is held while your finger is on
-it, and a touch that turns into a scroll or a long press runs nothing and
-closes nothing: a dialog stays open while it is scrolled, and holding a menu
-item chooses it rather than reaching what is under the menu.
+On either screen: tap to click, drag up or down to scroll (flick to keep it
+going) - lists, dialogs and the completion list alike. A button shows that it
+is held while your finger is on it, and a touch that turns into a scroll or a
+long press runs nothing and closes nothing: a dialog stays open while it is
+scrolled.
+
+Press and hold opens a context menu where there is one: on a file in the
+file list (or on its empty space, for the directory's menu), and in the
+terminal, where it copies the selection or pastes. You feel a short vibration
+when it opens. Held anywhere else - a button, a tab, a menu item, a dialog -
+it does nothing, so a press held too long never clicks by accident; lift
+your finger and tap instead.
 
 Everything you tap is at least about 40 dp tall - the file list's rows, the
 tabs, the path and the line under each pane, menu items, the rows of a

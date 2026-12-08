@@ -17476,7 +17476,9 @@ class XeFMApp:
         EventType.MOUSE_DOWN, EventType.MOUSE_UP, EventType.MOUSE_CLICK,
         EventType.MOUSE_DRAG, EventType.MOUSE_SCROLL, EventType.FILE_DROP,
         EventType.FILE_DRAG_OVER,
-    })
+        # A touch screen's long press (PuiKit 1.50); None before it.
+        getattr(EventType, "CONTEXT_MENU", None),
+    }) - {None}
 
     def _menu_mnemonic(self, event) -> bool:
         """Alt+letter opens the menu whose title starts with that letter
