@@ -1202,6 +1202,10 @@
 "similar.why.needs_package" = "cần similar-files 0.2 trở lên: pip install 'similar-files>=0.2'"
 "similar.why.broken" = "similar-files không liệt kê được các phương pháp: {error}"
 "similar.why.no_method" = "similar-files này không có phương pháp '{method}'"
+"tips.ref.keys" = "phím {keys}"
+"tips.ref.buttons" = "nút {buttons}"
+"tips.ref.menu" = "{path} trên thanh menu"
+"tips.ref.both" = "{inputs} và {menu}"
 
 [message]
 "help.libarchive_missing" = "7z, RAR, ISO, CAB, cpio và RPM do **libarchive** cung cấp, nhưng ở đây không có ({reason})."

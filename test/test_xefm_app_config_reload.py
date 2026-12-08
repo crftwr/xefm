@@ -305,7 +305,9 @@ class ReloadRefreshesKeyLabels(ConfigReloadBase):
         self.app.reload_config()
 
         self.assertNotIn("delete", self.app.status._text())
-        self.assertIsNone(self._menu_shortcut(f"Move to {trash.NAME}…"))
+        # Empty, not None: the hint still carries the item's action (the tips
+        # find it in the menu bar by it), and an empty hint draws nothing.
+        self.assertFalse(self._menu_shortcut(f"Move to {trash.NAME}…"))
 
 
 if __name__ == "__main__":

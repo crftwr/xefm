@@ -1202,6 +1202,10 @@
 "similar.why.needs_package" = "需要 similar-files 0.2 或更新版本：pip install 'similar-files>=0.2'"
 "similar.why.broken" = "similar-files 無法列出其方法：{error}"
 "similar.why.no_method" = "此 similar-files 沒有 '{method}' 方法"
+"tips.ref.keys" = "{keys} 鍵"
+"tips.ref.buttons" = "{buttons} 按鈕"
+"tips.ref.menu" = "選單列中的 {path}"
+"tips.ref.both" = "{inputs}，{menu}"
 
 [message]
 "help.libarchive_missing" = "7z、RAR、ISO、CAB、cpio 和 RPM 由 **libarchive** 提供，但此處無法使用（{reason}）。"

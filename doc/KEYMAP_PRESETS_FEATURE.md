@@ -507,6 +507,14 @@ GAMEPAD_CONFIRM = 'B'        # B confirms, A cancels
 ```
 
 `'a-bottom'` is A at the bottom, B right, X left and Y top.
+
+On screen - the help, the tips, the hints - a face button is shown by its
+letter in this layout: with `'a-bottom'`, WEST shows as `X` and NORTH as `Y`,
+and the confirm and cancel buttons as `A` and `B`. The help and the tips add
+"button" after it - "`Backspace`, `B` button" - so it does not read as the
+keyboard's letter key. The letter is the one the
+pad reports, so it matches what is printed on the buttons as long as the
+device's own controller setting does.
 L2 and R2 work as buttons and as modifiers on pads whose triggers report only
 how far they are pulled: past halfway they are pressed.
 

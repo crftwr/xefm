@@ -1202,6 +1202,10 @@
 "similar.why.needs_package" = "similar-files 0.2 veya üstü gerekir: pip install 'similar-files>=0.2'"
 "similar.why.broken" = "similar-files yöntemlerini listeleyemedi: {error}"
 "similar.why.no_method" = "bu similar-files içinde '{method}' yöntemi yok"
+"tips.ref.keys" = "{keys} tuşu"
+"tips.ref.buttons" = "{buttons} düğmesi"
+"tips.ref.menu" = "menü çubuğunda {path}"
+"tips.ref.both" = "{inputs} ve {menu}"
 
 [message]
 "help.libarchive_missing" = "7z, RAR, ISO, CAB, cpio ve RPM **libarchive** ile gelir, ancak burada kullanılamıyor ({reason})."
