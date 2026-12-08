@@ -2,9 +2,9 @@
 
 A centered modal showing one tip from :mod:`xefm.tips` at a time:
 
-- **Left / Right** step to the previous / next tip (wrapping), with a
-  position counter at the right end of the hint band showing where the rotation
-  stands.
+- **Left / Right** step to the previous / next tip (wrapping) among the ones
+  worth showing here (:func:`xefm.tips.rotation`), with a position counter
+  at the right end of the hint band showing where the rotation stands.
 - **Up / Down / PageUp / PageDown** scroll the body — a tip should not need it,
   but a small window must not clip one.
 - **Space** toggles the *Don't show tips at startup* checkbox (a click on it
@@ -22,7 +22,7 @@ labels the help dialog shows.
 
 from __future__ import annotations
 
-from typing import Any, Callable
+from typing import Any, Callable, Sequence
 
 from puikit.backend import Style
 from puikit.event import Event, EventType
@@ -69,13 +69,21 @@ class TipsDialog(FocusContainer, Widget):
 
     def __init__(self, *, index: int = 0, dont_show: bool = False,
                  resolve: Callable[[str], str] | None = None,
-                 on_result: Callable[[int, bool], None] | None = None):
+                 on_result: Callable[[int, bool], None] | None = None,
+                 rotation: Sequence[int] | None = None,
+                 reference: Callable[[str], str] | None = None):
         self.title = _tr.title("tips_dialog.title")
         self.on_result = on_result
         self._resolve = resolve
+        self._reference = reference
         self._panel: Any = None
-        self.index = index % tip_count()
-        self.md = MarkdownView(render_tip(self.index, resolve))
+        # The tips this XeFM shows (xefm.tips.rotation), as indices into the
+        # whole list; ``index`` - and what on_result reports - is one of
+        # those, so the persisted position means the same tip everywhere.
+        self._rotation = list(rotation) if rotation else list(range(tip_count()))
+        start = index % tip_count()
+        self._pos = next((p for p, i in enumerate(self._rotation) if i >= start), 0)
+        self.md = MarkdownView(render_tip(self.index, resolve, reference))
         self.checkbox = Checkbox(self._CHECKBOX_LABEL, checked=dont_show)
         self._body_rect = Rect(0.0, 0.0, 0.0, 0.0)
         self._cb_rect = (0.0, 0.0, 0.0, 0.0)  # checkbox hit rect, set at draw
@@ -116,10 +124,16 @@ class TipsDialog(FocusContainer, Widget):
         if self.on_result is not None:
             self.on_result(self.index, self.checkbox.checked)
 
-    def _show_tip(self, index: int) -> None:
-        self.index = index % tip_count()
+    @property
+    def index(self) -> int:
+        """The tip on show, as an index into the whole list."""
+        return self._rotation[self._pos]
+
+    def _step(self, by: int) -> None:
+        """Show the tip ``by`` places on in the rotation, wrapping."""
+        self._pos = (self._pos + by) % len(self._rotation)
         # set_source resets the scroll offset, so every tip starts at its top.
-        self.md.set_source(render_tip(self.index, self._resolve))
+        self.md.set_source(render_tip(self.index, self._resolve, self._reference))
         self._render()
 
     # --- drawing -------------------------------------------------------------
@@ -162,7 +176,7 @@ class TipsDialog(FocusContainer, Widget):
         # counter pinned to its right end — where the rotation stands is the one
         # thing this dialog says down here that is not a key.
         self._hint_hits = draw_hint_row(ctx, self._HINT, surface_bg=surface_bg, border=border,
-                                        right=f"{self.index + 1}/{tip_count()}", owner=self)
+                                        right=f"{self._pos + 1}/{len(self._rotation)}", owner=self)
 
     # --- events --------------------------------------------------------------
 
@@ -186,7 +200,7 @@ class TipsDialog(FocusContainer, Widget):
         if (event.means("escape") or event.means("enter")):
             self._finish()
         elif key in ("left", "right"):
-            self._show_tip(self.index + (1 if key == "right" else -1))
+            self._step(1 if key == "right" else -1)
         elif key == "space":
             self.checkbox.toggle()
             self._render()
@@ -221,13 +235,18 @@ class TipsDialog(FocusContainer, Widget):
 def show_tips_dialog(panel: Any, *, index: int = 0, dont_show: bool = False,
                      resolve: Callable[[str], str] | None = None,
                      on_result: Callable[[int, bool], None] | None = None,
+                     rotation: Sequence[int] | None = None,
+                     reference: Callable[[str], str] | None = None,
                      z: int = 70) -> TipsDialog:
     """Push a modal :class:`TipsDialog` over ``panel``, opened at tip ``index``
-    (modulo the rotation), and return it. ``dont_show`` pre-checks the startup
-    opt-out; ``resolve`` maps keymap actions to display key labels for the
-    ``{key:...}`` placeholders. On close, ``on_result(index, dont_show)``
-    reports the last tip viewed and the checkbox state."""
+    - or the first tip after it in ``rotation``, the tips worth showing
+    (:func:`xefm.tips.rotation`; every tip when None) - and return it.
+    ``dont_show`` pre-checks the startup opt-out; ``reference`` (or
+    ``resolve``, see :func:`xefm.tips.render_tip`) says how a
+    ``{key:...}`` placeholder names its action. On close,
+    ``on_result(index, dont_show)`` reports the last tip viewed and the
+    checkbox state."""
     dialog = TipsDialog(index=index, dont_show=dont_show, resolve=resolve,
-                        on_result=on_result)
+                        on_result=on_result, rotation=rotation, reference=reference)
     dialog.show(panel, z=z)
     return dialog

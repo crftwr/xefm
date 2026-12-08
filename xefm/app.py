@@ -75,7 +75,7 @@ from puikit.widgets.base import Widget
 from xefm import menu_when, surface_actions
 from xefm import i18n as _i18n
 from xefm.i18n import core as _tr, ids as _ids
-from xefm.menu_when import MenuItem
+from xefm.menu_when import MenuItem, Shortcut
 from xefm import __version__ as _VERSION
 from xefm import actions as _ctx
 from xefm.actions import registry as _action_registry
@@ -176,7 +176,7 @@ from xefm.file_operations import (CloseGate, FileOperationService,
 from xefm.task import Cancelled, Task, TaskManager, TaskStatus
 from xefm.terminal_sessions import SessionRegistry
 from xefm.text_dialog import show_markdown
-from xefm.tips import tip_count
+from xefm.tips import rotation as tip_rotation, tip_count
 from xefm.tips_dialog import show_tips_dialog
 from xefm import image_decoders
 from xefm.image_viewer import is_image_file, show_image_viewer
@@ -6215,17 +6215,19 @@ class XeFMApp:
             return lambda: bool(self.active_pane()["selected_files"])
         return True
 
-    def _menu_shortcut(self, action: str) -> str | None:
+    def _menu_shortcut(self, action: str) -> Shortcut:
         """The display-formatted first key bound to ``action`` for a MenuItem
-        shortcut hint, or ``None`` when unbound — so menu labels track the live
-        keymap (and user rebindings) instead of hardcoded strings.
+        shortcut hint, empty when unbound — so menu labels track the live
+        keymap (and user rebindings) instead of hardcoded strings. It carries
+        ``action`` either way: the item learns which action it runs from it
+        (:func:`xefm.menu_when.path_to`, for the tips).
 
         Resolved in the ``filer`` context (every menu item dispatches a file-list
         action), which is what makes the hint right for a name the user's config
         never mentions: the flat lookup reads ``KEY_BINDINGS`` alone and would
         show nothing at all for an action added after that config was written."""
         keys, _ = self.keys.get_keys_for_action(action, _ctx.FILER)
-        return self.keys.format_key_for_display(keys[0]) if keys else None
+        return Shortcut(self.keys.format_key_for_display(keys[0]) if keys else "", action)
 
     def _focused_entry(self):
         """The entry under the cursor in the active pane, or None if empty."""
@@ -8510,6 +8512,9 @@ class XeFMApp:
         kwargs = dict(
             modifiers=tuple(m.lower() for m in _gamepad_keys.modifiers(self.config, warn=False)),
             layout=_gamepad_keys.LAYOUTS[layout])
+        # The help, the tips and the hints name a face button by the letter
+        # the pad reports (WEST -> X), not by where it sits.
+        _gamepad_keys.set_letters(layout, confirm)
         try:
             self.backend.set_gamepad(
                 **kwargs, confirm=gamepad_setup.confirm_position(layout, confirm))
@@ -16065,6 +16070,54 @@ class XeFMApp:
                 return ", ".join(self.keys.format_key_for_display(k) for k in keys)
         return UNBOUND_KEYS
 
+    def _help_keys_cell(self, action: str) -> str:
+        """The help's Key(s) cell for ``action``, as Markdown: each key as
+        code, and a gamepad button followed by "button" - "`Backspace`, `B`
+        button" - since a button shown by its letter reads as the keyboard's
+        letter key otherwise (the B *key* is add_favorite). Empty when
+        nothing binds it. Contexts as in :meth:`_keys_label`."""
+        from xefm.keymaps import gamepad
+        for context in (_ctx.FILER,) + _ctx.CONTEXTS:
+            bound, _ = self.keys.get_keys_for_action(action, context)
+            if bound:
+                break
+        cells = []
+        for k in bound:
+            code = "`" + self.keys.format_key_for_display(k).replace("|", "\\|") + "`"
+            cells.append(_tr.label("tips.ref.buttons", buttons=code)
+                         if gamepad.is_button(k) else code)
+        return ", ".join(cells)
+
+    def _tip_reference(self, action: str) -> str:
+        """How a tip names ``action`` (a ``{key:...}`` placeholder), as
+        Markdown: its keyboard keys, the gamepad buttons bound to it where a
+        gamepad can be used, and where it is in the menu bar - "`Space` key /
+        `West` button and `Select ▸ Toggle Selection` in menu bar". The menu
+        bar is how to reach an action with no key, and with a gamepad (SELECT
+        opens it); an action in none of them reads "—", as in the help."""
+        from xefm.keymaps import gamepad
+        from xefm.menu_when import path_to
+        bound: list[str] = []
+        for context in (_ctx.FILER,) + _ctx.CONTEXTS:
+            bound, _ = self.keys.get_keys_for_action(action, context)
+            if bound:
+                break
+        fmt = self.keys.format_key_for_display
+        keys = [fmt(k) for k in bound if not gamepad.is_button(k)]
+        buttons = [fmt(k) for k in bound if gamepad.is_button(k)] if self._has_gamepad() else []
+        inputs = []
+        if keys:
+            inputs.append(_tr.label("tips.ref.keys", keys=", ".join(f"`{k}`" for k in keys)))
+        if buttons:
+            inputs.append(_tr.label("tips.ref.buttons",
+                                    buttons=", ".join(f"`{b}`" for b in buttons)))
+        path = path_to(self.menu_bar.menu, action)
+        menu = _tr.label("tips.ref.menu", path="`" + " ▸ ".join(path) + "`") if path else ""
+        said = " / ".join(inputs)
+        if said and menu:
+            return _tr.label("tips.ref.both", inputs=said, menu=menu)
+        return said or menu or f"`{UNBOUND_KEYS}`"
+
     def show_help(self) -> None:
         """A scrollable key-binding reference, built live from the port's keymap.
 
@@ -16651,13 +16704,11 @@ class XeFMApp:
                 continue
             lines += [f"## {title}", "", header, "| --- | --- |"]
             for action, desc in rows:
-                label = self._keys_label(action)
                 # Only a real binding is set as code. An unbound action's "—" in
                 # the same code style reads as a key you could press — and next
                 # to reset_log_height, whose binding *is* an underscore, the two
                 # are a glyph apart.
-                keys = UNBOUND_KEYS if label == UNBOUND_KEYS else \
-                    "`" + label.replace("|", "\\|") + "`"
+                keys = self._help_keys_cell(action) or UNBOUND_KEYS
                 # The name rides in the action's cell rather than a column of
                 # its own: at 80 columns a third column breaks
                 # toggle_select_in_place mid-word, while here the whole name
@@ -17035,8 +17086,45 @@ class XeFMApp:
         except Exception:
             dont_show = False
         show_tips_dialog(self.panel, index=index, dont_show=dont_show,
-                         resolve=self._keys_label, on_result=self._tips_closed)
+                         resolve=self._keys_label, on_result=self._tips_closed,
+                         rotation=self._tip_rotation(), reference=self._tip_reference)
         self.panel.render()
+
+    #: What :data:`xefm.tips.NEEDS` names, as the question this XeFM answers
+    #: for each - the way its menus decide whether the feature is there.
+    _TIP_NEEDS = {
+        "os_file_manager": lambda self: platform.system() in ("Darwin", "Windows")
+        or shutil.which("xdg-open") is not None,
+        # As Go > Connect to Server decides (the cheap test, not netmount's).
+        "network_mount": lambda self: platform.system() in ("Darwin", "Windows"),
+        "cli": lambda self: updates.has_cli(),
+        "os_index": lambda self: os_index.engine() is not None,
+        "tags": lambda self: tags.store_for(self.active_pane()["path"]) is not None,
+        "agents": lambda self: self._agent_installed(),
+        "downloads": lambda self: updates.fetches_code(),
+        "log_pane": lambda self: getattr(self.__dict__.get("_screens"), "activity", None) is None,
+        "touch": lambda self: self.backend.capabilities.supports("touch"),
+        "gamepad": lambda self: self._has_gamepad(),
+        "two_screens": lambda self: len(self._touch_screens()) >= 2,
+    }
+
+    def _tip_rotation(self) -> list[int]:
+        """The tips worth showing here (:func:`xefm.tips.rotation`). A need
+        nobody answers for, or a question that fails, leaves its tip out."""
+        def has(need: str) -> bool:
+            check = self._TIP_NEEDS.get(need)
+            if check is None:
+                return False
+            try:
+                return bool(check(self))
+            except Exception as e:  # noqa: BLE001 - a tip never breaks the dialog
+                getLogger("Main").warning(f"Tip need {need!r} could not be checked: {e}")
+                return False
+        return tip_rotation(has)
+
+    def _touch_screens(self) -> tuple:
+        from xefm import control_panel
+        return control_panel.touch_screens(self.backend)
 
     def _tips_closed(self, index: int, dont_show: bool) -> None:
         """Persist the tips rotation as the dialog closes: the rotation resumes

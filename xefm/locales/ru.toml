@@ -1203,6 +1203,10 @@
 "similar.why.needs_package" = "нужен similar-files 0.2 или новее: pip install 'similar-files>=0.2'"
 "similar.why.broken" = "similar-files не смог перечислить свои методы: {error}"
 "similar.why.no_method" = "в этом similar-files нет метода '{method}'"
+"tips.ref.keys" = "клавиша {keys}"
+"tips.ref.buttons" = "кнопка {buttons}"
+"tips.ref.menu" = "{path} в строке меню"
+"tips.ref.both" = "{inputs} и {menu}"
 
 [message]
 "help.libarchive_missing" = "7z, RAR, ISO, CAB, cpio и RPM обеспечивает **libarchive**, которая здесь недоступна ({reason})."

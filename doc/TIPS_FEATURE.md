@@ -31,5 +31,17 @@ and unchecking the box there turns the startup tips back on.
 - The dialog opens at startup at most once per calendar day, no matter how many
   times you launch XeFM.
 
-Key names shown in the tips come from your live key bindings, so if you rebind
-an action in `~/.xefm/config.py`, the tips quote *your* keys.
+A tip names an action by its key and by its place in the menu bar — "`Tab`
+key and `Go ▸ Switch Pane` in menu bar" — and, where a gamepad works, by its
+button too. The keys come from your live key bindings, so if you rebind an
+action in `~/.xefm/config.py`, the tips quote *your* keys.
+
+## Tips that fit this XeFM
+
+A tip about something this XeFM cannot do is left out of the rotation: the AI
+agent tips need an agent installed, the `xefm` command tips need an install
+that has the command (pip, pipx, uv, Homebrew formula), the OS index tip needs
+Spotlight or Windows Search, and so on. XeFM Pocket (Android) leaves out the
+desktop-only tips and adds its own — the touch bar, tapping and pressing,
+typing, the Back gesture, the gamepad and the two screens. The position
+counter counts only the tips shown here.

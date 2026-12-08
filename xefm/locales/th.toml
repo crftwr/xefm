@@ -1203,6 +1203,10 @@
 "similar.why.needs_package" = "ต้องใช้ similar-files 0.2 ขึ้นไป: pip install 'similar-files>=0.2'"
 "similar.why.broken" = "similar-files แสดงรายการวิธีของตนไม่ได้: {error}"
 "similar.why.no_method" = "similar-files นี้ไม่มีวิธี '{method}'"
+"tips.ref.keys" = "ปุ่ม {keys}"
+"tips.ref.buttons" = "ปุ่ม {buttons} บนเกมแพด"
+"tips.ref.menu" = "{path} ในแถบเมนู"
+"tips.ref.both" = "{inputs} และ {menu}"
 
 [message]
 "help.libarchive_missing" = "7z, RAR, ISO, CAB, cpio และ RPM มาจาก **libarchive** ซึ่งไม่มีในที่นี้ ({reason})"

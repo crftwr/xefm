@@ -322,6 +322,7 @@ def _help_text(app=None):
     # section only.
     app.menu_bar = types.SimpleNamespace(takes_activation_key=True)
     app._keys_label = lambda action: "?"
+    app._help_keys_cell = lambda action: "`?`"
     shown = {}
     original = xefm_app.show_markdown
     xefm_app.show_markdown = lambda panel, text, **kw: shown.setdefault("text", text)

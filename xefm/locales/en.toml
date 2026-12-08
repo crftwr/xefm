@@ -1224,6 +1224,13 @@
 "similar.why.needs_package" = "needs similar-files 0.2 or later: pip install 'similar-files>=0.2'"
 "similar.why.broken" = "similar-files could not list its methods: {error}"
 "similar.why.no_method" = "this similar-files has no '{method}' method"
+# How a tip names an action (XeFMApp._tip_reference): its keys, its gamepad
+# buttons, its place in the menu bar. Each placeholder is already a code span.
+# tips.ref.buttons also follows each button in the help's Key(s) column.
+"tips.ref.keys" = "{keys} key"
+"tips.ref.buttons" = "{buttons} button"
+"tips.ref.menu" = "{path} in menu bar"
+"tips.ref.both" = "{inputs} and {menu}"
 
 [message]
 "dlg.ssh_key" = "The public key, now on the clipboard - add it to the server's ~/.ssh/authorized_keys:\n\n`{key}`\n\n({path})"
@@ -1967,6 +1974,18 @@
 "tip.columns_your_way.body" = "**View → Layout** switches what the panes show for each file, and **View → Show** adds a column or a mark - your tags, or what an extension brings, such as a file's git status. Your own layouts go in `LAYOUTS` in `config.py`."
 "tip.open_with_another_app.title" = "Open with another app"
 "tip.open_with_another_app.body" = "**File → Open With** opens the item in XeFM's viewer, your text editor, its default app ({key:open_with_os}), or an app you choose from the ones the system offers for it (**Choose App…**)."
+"tip.the_touch_bar.title" = "The touch bar"
+"tip.the_touch_bar.body" = "On a touch screen the status bar is a row of buttons: what the keys do on the screen you are on - copy, search, close. Tap one to do it, and swipe the row sideways for the ones that do not fit. **commands** opens the command palette ({key:command_palette}), where every action is one search away."
+"tip.tap_double_tap_long_press.title" = "Tap, double tap, press and hold"
+"tip.tap_double_tap_long_press.body" = "Tap a file to put the cursor on it, double-tap it to open it, and press and hold for its context menu ({key:context_menu}). A tap on the other pane makes it the active one. Drag up or down to scroll, and flick to keep it going."
+"tip.the_gamepad.title" = "The gamepad"
+"tip.the_gamepad.body" = "The D-pad moves the cursor. The bottom button opens, and the right one goes up a folder ({key:go_parent}) or closes a dialog. The left button marks files ({key:toggle_select_down}), the top one opens the context menu ({key:context_menu}), SELECT the menu bar ({key:menu}) and START the command palette ({key:command_palette}). L1 and R1 step through the tabs; held, they make the other buttons do more."
+"tip.two_screens.title" = "Two screens"
+"tip.two_screens.body" = "On a handheld with two screens, the panes take one and the control panel the other: the menu bar, a keyboard and the status bar's buttons. To trade them: {key:swap_displays}."
+"tip.typing_on_a_touch_screen.title" = "Typing"
+"tip.typing_on_a_touch_screen.body" = "The control panel's keyboard types into whatever has focus - a rename, a search, a terminal. On one screen the keyboard button at the right end of the status bar shows it and puts it away. **あ** brings up Android's own keyboard, for Japanese and other input methods."
+"tip.back_on_android.title" = "Back"
+"tip.back_on_android.body" = "Android's Back closes what is on top: a dialog, a menu, a viewer, a search. On the file list it sends XeFM to the background, where it keeps running - a long copy too; open it again from the launcher or Recents. To quit: {key:quit}."
 "tip.recipes_and_show_and_tell.title" = "Recipes and show-and-tell"
 "tip.recipes_and_show_and_tell.body" = "The XeFM wiki collects recipes — pairing XeFM with other tools — and community extensions: {github}/wiki\n\nBuilt something with XeFM, or have a question? Share it in Discussions: {github}/discussions"
 "tip.bugs_ideas_requests.title" = "Bugs, ideas, requests"

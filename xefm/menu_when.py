@@ -48,6 +48,20 @@ PRESETS = {
 _SCOPES = ("files", "always")
 
 
+class Shortcut(str):
+    """A menu item's shortcut hint that remembers the action it is the key of
+    (``XeFMApp._menu_shortcut``): the hint is display-only, and the action is
+    what lets a tip say where in the menu bar an action is. Empty when the
+    action has no key - the item still knows its action."""
+
+    action: str | None = None
+
+    def __new__(cls, text: str, action: str | None = None):
+        made = super().__new__(cls, text)
+        made.action = action
+        return made
+
+
 @dataclass
 class MenuItem(_MenuItem):
     """PuiKit's menu item with a ``when`` (see the module docstring), which
@@ -55,6 +69,9 @@ class MenuItem(_MenuItem):
     hold too."""
 
     when: Any = None
+    #: The action the item runs, when it runs one: given, or read from its
+    #: :class:`Shortcut`. What :func:`path_to` looks for.
+    action: str | None = None
     #: The letter that picks the item from the keyboard. Left unset, it is
     #: the letter the catalog marked with ``&`` (#882) - Spanish ``Ay&uda``,
     #: so Ayuda and Archivo open by different letters - else, for a translated
@@ -65,6 +82,8 @@ class MenuItem(_MenuItem):
     mnemonic: str | None = None
 
     def __post_init__(self):
+        if self.action is None:
+            self.action = getattr(self.shortcut, "action", None)
         if self.mnemonic is None:
             marked = getattr(self.label, "mnemonic", None)
             if marked:
@@ -120,6 +139,22 @@ def apply(menu: Any, presets: dict[str, Callable[[], bool]], scope: str = "files
                             and (before() if callable(before) else bool(before)))
         if item.submenu is not None:
             apply(item.submenu, presets, own_scope or scope)
+
+
+def path_to(menu: Any, action: str) -> list[str] | None:
+    """The labels from ``menu``'s top down to the first item that runs
+    ``action`` (``["Select", "Toggle Selection"]``), or None when no item
+    does. ``menu`` is a menu bar's Menu: its items are the bar's entries."""
+    for item in getattr(menu, "items", ()):
+        if not isinstance(item, _MenuItem):
+            continue
+        if getattr(item, "action", None) == action and item.submenu is None:
+            return [str(item.label)]
+        if item.submenu is not None:
+            below = path_to(item.submenu, action)
+            if below is not None:
+                return [str(item.label)] + below
+    return None
 
 
 def apply_bar(bar: Any, presets: dict[str, Callable[[], bool]]) -> None:

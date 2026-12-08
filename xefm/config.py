@@ -681,6 +681,10 @@ class KeyBindings:
         'PAGE_UP': 'PgUp', 'PAGE_DOWN': 'PgDn',
         'HOME': 'Home', 'END': 'End',
         'EQUAL': '=',
+        # A gamepad's D-pad as the arrows it carries ("L1-←" button), and
+        # the stick clicks by their usual names.
+        'DPAD_UP': '↑', 'DPAD_DOWN': '↓', 'DPAD_LEFT': '←', 'DPAD_RIGHT': '→',
+        'THUMB_L': 'L3', 'THUMB_R': 'R3',
     }
 
     #: Modifier display names, abbreviated to conventional short forms and keyed
@@ -690,6 +694,7 @@ class KeyBindings:
         'CONTROL': 'Ctrl', 'CTRL': 'Ctrl',
         'OPTION': 'Opt', 'ALT': 'Alt',
         'SHIFT': 'Shift', 'META': 'Meta',
+        'THUMB_L': 'L3', 'THUMB_R': 'R3',   # a stick click held as a gamepad modifier
     }
 
     def format_key_for_display(self, key_expr: str) -> str:
@@ -724,7 +729,9 @@ class KeyBindings:
         # Punctuation named in the config (MINUS, LEFT_BRACKET, …) shows as its
         # glyph, as it would written that way: "Cmd-[" rather than
         # "Cmd-Left_bracket", which a native menu cannot read as a key either.
-        base_disp = self._KEY_DISPLAY.get(base.upper()) or _PUNCT_NAMES.get(base.upper())
+        from xefm.keymaps import gamepad as _gamepad
+        base_disp = (_gamepad.letter(base) or self._KEY_DISPLAY.get(base.upper())
+                     or _PUNCT_NAMES.get(base.upper()))
         if base_disp is None:
             base_disp = base if len(base) == 1 else base.capitalize()
 

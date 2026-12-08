@@ -17,6 +17,7 @@ from xefm import app as xefm_app  # noqa: E402
 from xefm.state_manager import XeFMStateManager  # noqa: E402
 from xefm.tips import TIPS, referenced_actions, render_tip, tip_count  # noqa: E402
 from xefm.tips_dialog import TipsDialog  # noqa: E402
+from xefm.menu_when import path_to  # noqa: E402
 from puikit.backends import create_backend  # noqa: E402
 from puikit.event import Event, EventType  # noqa: E402
 
@@ -96,14 +97,24 @@ class TipsDialogApp(unittest.TestCase):
         from xefm.actions import CONTEXTS
         from xefm.config import KeyBindings
         keys = KeyBindings(keymap_presets.table(keymap_presets.AFX))
-        for action in sorted(referenced_actions()):
+        # The tips shown here: one for a two-screen device names an item
+        # only that device's menu bar has (View > Swap Displays).
+        from xefm.tips import _KEY_REF
+        shown = set()
+        for i in self.app._tip_rotation():
+            shown.update(_KEY_REF.findall(TIPS[i][1]))
+        self.assertTrue(shown <= referenced_actions())
+        for action in sorted(shown):
             # Resolved per context, since a viewer action is only bound within
             # its own — and so an action named by its *old* spelling still
             # resolves, which would hide a stale name from this check. Tips must
             # use current names.
             bound = any(keys.get_keys_for_action(action, context)[0]
                         for context in CONTEXTS)
-            self.assertTrue(bound,
+            # Or in the menu bar: a tip names an action by its keys and its
+            # place in the menu bar, so one with no key still reads.
+            in_menu = path_to(self.app.menu_bar.menu, action) is not None
+            self.assertTrue(bound or in_menu,
                             f"tip references unbound/unknown action {action!r}")
 
     # --- draw / layout -------------------------------------------------------
@@ -113,7 +124,8 @@ class TipsDialogApp(unittest.TestCase):
         self.app.panel.render()
         screen = "\n".join(self.b.snapshot())
         for token in ("Tip of the Day", "Welcome to XeFM",
-                      "Don't show tips at startup", f"1/{tip_count()}"):
+                      "Don't show tips at startup",
+                      f"1/{len(self.app._tip_rotation())}"):
             self.assertIn(token, screen, f"missing {token!r}")
 
     # --- navigation ----------------------------------------------------------
@@ -135,7 +147,7 @@ class TipsDialogApp(unittest.TestCase):
         self.app.panel.render()
         screen = "\n".join(self.b.snapshot())
         self.assertIn(TIPS[1][0], screen)           # the second tip's title
-        self.assertIn(f"2/{tip_count()}", screen)
+        self.assertIn(f"2/{len(self.app._tip_rotation())}", screen)
 
     # --- rotation persistence ------------------------------------------------
 

@@ -1223,6 +1223,10 @@
 "similar.why.needs_package" = "similar-files 0.2 以降が必要: pip install 'similar-files>=0.2'"
 "similar.why.broken" = "similar-files が方式の一覧を返せない: {error}"
 "similar.why.no_method" = "この similar-files に '{method}' 方式なし"
+"tips.ref.keys" = "{keys} キー"
+"tips.ref.buttons" = "{buttons} ボタン"
+"tips.ref.menu" = "メニューバーの {path}"
+"tips.ref.both" = "{inputs}、{menu}"
 
 [message]
 "help.libarchive_missing" = "7z、RAR、ISO、CAB、cpio、RPM は **libarchive** が扱いますが、この環境では使えません（{reason}）。"

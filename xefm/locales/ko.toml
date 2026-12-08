@@ -1203,6 +1203,10 @@
 "similar.why.needs_package" = "similar-files 0.2 이상 필요: pip install 'similar-files>=0.2'"
 "similar.why.broken" = "similar-files가 방식 목록을 가져오지 못함: {error}"
 "similar.why.no_method" = "이 similar-files에는 '{method}' 방식이 없음"
+"tips.ref.keys" = "{keys} 키"
+"tips.ref.buttons" = "{buttons} 버튼"
+"tips.ref.menu" = "메뉴 막대의 {path}"
+"tips.ref.both" = "{inputs}, {menu}"
 
 [message]
 "help.libarchive_missing" = "7z, RAR, ISO, CAB, cpio, RPM은 **libarchive**가 제공하지만 여기서는 사용할 수 없습니다 ({reason})."

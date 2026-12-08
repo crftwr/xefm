@@ -112,9 +112,49 @@ _TIP_IDS: tuple[tuple[str, str], ...] = (
     (_ids.tip("tip.xefm_from_the_shell.title"), _ids.tip("tip.xefm_from_the_shell.body")),
     (_ids.tip("tip.columns_your_way.title"), _ids.tip("tip.columns_your_way.body")),
     (_ids.tip("tip.open_with_another_app.title"), _ids.tip("tip.open_with_another_app.body")),
+    (_ids.tip("tip.the_touch_bar.title"), _ids.tip("tip.the_touch_bar.body")),
+    (_ids.tip("tip.tap_double_tap_long_press.title"), _ids.tip("tip.tap_double_tap_long_press.body")),
+    (_ids.tip("tip.the_gamepad.title"), _ids.tip("tip.the_gamepad.body")),
+    (_ids.tip("tip.two_screens.title"), _ids.tip("tip.two_screens.body")),
+    (_ids.tip("tip.typing_on_a_touch_screen.title"), _ids.tip("tip.typing_on_a_touch_screen.body")),
+    (_ids.tip("tip.back_on_android.title"), _ids.tip("tip.back_on_android.body")),
     (_ids.tip("tip.recipes_and_show_and_tell.title"), _ids.tip("tip.recipes_and_show_and_tell.body")),
     (_ids.tip("tip.bugs_ideas_requests.title"), _ids.tip("tip.bugs_ideas_requests.body")),
 )
+
+#: What a tip needs to be worth showing, by its title ID: a tip about a
+#: feature this XeFM does not have is left out of the rotation. Each name is a
+#: question the app answers (``XeFMApp._TIP_NEEDS``) the way its menus
+#: decide whether the feature is there - a capability, not a platform - so a
+#: tip goes wherever its feature does. A tip not named here is for everyone.
+NEEDS: dict[str, tuple[str, ...]] = {
+    # The system's file manager to reveal in (Finder, Explorer, xdg-open).
+    "tip.hand_off_to_the_os.title": ("os_file_manager",),
+    # Mounting a network share through the system (macOS, Windows).
+    "tip.connect_to_a_nas_without_leaving.title": ("network_mount",),
+    "tip.disconnect_and_eject_from_the_drives.title": ("network_mount",),
+    # The ``xefm`` command (pip, Homebrew, a source checkout).
+    "tip.a_gui_in_the_browser_even.title": ("cli",),
+    "tip.start_where_you_mean_to.title": ("cli",),
+    "tip.ask_the_os_index.title": ("os_index",),
+    "tip.tag_your_files.title": ("tags",),
+    # An AI agent installed to run.
+    "tip.let_an_ai_agent_do_it.title": ("agents",),
+    "tip.an_ai_agent_beside_your_files.title": ("agents",),
+    "tip.ask_about_the_selection.title": ("agents",),
+    "tip.closing_loses_nothing.title": ("agents",),
+    # Extension packages from GitHub (XeFM Pocket downloads no code).
+    "tip.extensions.title": ("downloads",),
+    # The log under the panes, rather than on the Activity screen.
+    "tip.the_log_pane_is_a_pane.title": ("log_pane",),
+    # XeFM Pocket's own: a touch screen, a gamepad, two screens.
+    "tip.the_touch_bar.title": ("touch",),
+    "tip.tap_double_tap_long_press.title": ("touch",),
+    "tip.the_gamepad.title": ("gamepad",),
+    "tip.two_screens.title": ("two_screens",),
+    "tip.typing_on_a_touch_screen.title": ("touch",),
+    "tip.back_on_android.title": ("touch",),
+}
 
 _SOURCE = _i18n.read_source(_i18n.CORE_LOCALES).get("tip", {})
 
@@ -140,20 +180,35 @@ def referenced_actions() -> set[str]:
     return actions
 
 
-def render_tip(index: int, resolve: Callable[[str], str] | None = None) -> str:
+def rotation(has: Callable[[str], bool] | None = None) -> list[int]:
+    """The tips worth showing, as indices into the whole list in its order:
+    every tip whose :data:`NEEDS` ``has`` says yes to (``None``: every tip).
+    The Welcome tip needs nothing, so the rotation is never empty."""
+    if has is None:
+        return list(range(len(_TIP_IDS)))
+    return [i for i, (title_id, _body) in enumerate(_TIP_IDS)
+            if all(has(need) for need in NEEDS.get(title_id, ()))]
+
+
+def render_tip(index: int, resolve: Callable[[str], str] | None = None,
+               reference: Callable[[str], str] | None = None) -> str:
     """The Markdown source for tip ``index`` (taken modulo the rotation):
     a heading from the title, then the body with every ``{key:action}``
-    placeholder replaced by the resolved key label as a ``code`` span.
+    placeholder replaced.
 
-    ``resolve`` maps an action name to its display key label (the app passes
-    ``XeFMApp._keys_label``, so tips track the live keymap); ``None`` renders
-    the action name itself, keeping the text legible without an app around."""
+    ``reference`` maps an action name to the Markdown that names it - the
+    app's ``XeFMApp._tip_reference``: its keys, gamepad buttons and place in
+    the menu bar - and wins over ``resolve``, which maps it to a key label put
+    in a ``code`` span. With neither, the action name itself, keeping the text
+    legible without an app around."""
     title_id, body_id = _TIP_IDS[index % len(_TIP_IDS)]
     title = _tr.tip(title_id)
     body = str(_tr.tip(body_id)).replace("{github}", GITHUB_URL)
 
     def sub(match: re.Match[str]) -> str:
         action = match.group(1)
+        if reference is not None:
+            return reference(action)
         label = resolve(action) if resolve is not None else action
         return f"`{label}`"
 

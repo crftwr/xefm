@@ -22,9 +22,50 @@ modifier ``go_back`` is held with and the tap for ``prev_screen``, and L1 a
 button with no part of its own, as L2 was.
 """
 
+from puikit import gamepad as _gamepad
+
 from xefm.log_manager import getLogger
 
 logger = getLogger("Keymap")
+
+#: The names a gamepad's buttons are bound under, lower-cased: PuiKit's
+#: positions, and the confirm and cancel buttons as they arrive.
+_BUTTONS = frozenset(_gamepad.POSITIONS) | {"confirm", "cancel"}
+
+
+def is_button(key_expr: str) -> bool:
+    """Whether a binding's key is a gamepad's (``WEST``, ``L1-NORTH``,
+    ``CANCEL``) rather than a keyboard's: its last key's own name is a
+    button's."""
+    last = key_expr.split()[-1] if key_expr.split() else key_expr
+    return last.split("-")[-1].lower() in _BUTTONS
+
+
+#: How a face button shows on screen: its letter, as the pad reports it
+#: (:func:`set_letters`). Empty - the position names - until the app says
+#: where the letters sit.
+_LETTERS: dict = {}
+
+
+def set_letters(layout_name: str, confirm: str) -> None:
+    """Show the face buttons by letter (``WEST`` -> ``X``) for the layout in
+    force (a :data:`LAYOUTS` name) and the confirming letter (``'a'`` or
+    ``'b'``): CONFIRM shows as that letter and CANCEL as the other one. A
+    binding is still written by position; only what the help, the tips and the
+    hints say changes. The letter is the one the pad reports, which matches
+    what is printed on it while the device's own setting does."""
+    letters = {where: letter.upper() for letter, where in LAYOUTS[layout_name].items()}
+    letters["confirm"] = confirm.upper()
+    letters["cancel"] = ("b" if confirm == "a" else "a").upper()
+    _LETTERS.clear()
+    _LETTERS.update(letters)
+
+
+def letter(name: str) -> str | None:
+    """The letter a button ``name`` (``WEST``, ``cancel``) shows as, or None
+    for one that is not a face button or before :func:`set_letters`."""
+    return _LETTERS.get(name.lower())
+
 
 #: The modifiers the table below is written for, in role order.
 DEFAULT_MODIFIERS = ("L1", "R1")

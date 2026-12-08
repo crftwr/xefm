@@ -111,6 +111,18 @@ def offers_update_check(kind: str | None = None) -> bool:
     return (kind or install_kind()) not in ("msix", "android")
 
 
+#: The installs that put the ``xefm`` command on PATH. The desktop apps (DMG,
+#: the Store, the zip) and XeFM Pocket do not ship it: their users have the
+#: menus for what the command does.
+_WITH_CLI = ("pip", "pipx", "uv", "formula", "source")
+
+
+def has_cli(kind: str | None = None) -> bool:
+    """Whether this install has the ``xefm`` command (``xefm --backend``,
+    ``xefm ext``) - what a tip about it needs."""
+    return (kind or install_kind()) in _WITH_CLI
+
+
 def fetches_code(kind: str | None = None) -> bool:
     """Whether XeFM may download code to run: extension packages from GitHub
     or a URL, their upgrades, Python packages. Not XeFM Pocket: Google Play
