@@ -940,14 +940,18 @@ class FilePane(Widget):
             band_left, band_right = cursor_pad + edge_l, right - cursor_pad - edge_r
         under = self._cursor_fg(ctx.theme, ctx.background or DEFAULT_BG) if ruled else None
         attr = TextAttribute.DIM | (TextAttribute.UNDERLINE if ruled else TextAttribute.NORMAL)
+        # The line is a row like any other: as tall as the row pitch (a
+        # finger's height on a touch screen), its text centred in it.
+        pitch = self._pitch
+        text_y = my + self._text_dy
         if not grid:
-            ctx.fill_rect(content_left, my, max(0.0, content_right - content_left), 1.0,
+            ctx.fill_rect(content_left, my, max(0.0, content_right - content_left), pitch,
                           Style(bg=ctx.background or DEFAULT_BG))
             self._draw_cursor(ctx, my, band_left, band_right, grid)
         elif ruled:
             ctx.draw_text(content_left, my, " " * max(0, int(round(content_right - content_left))),
                           Style(fg=under, attr=TextAttribute.UNDERLINE, underline_color=under))
-        ctx.draw_text(mx + edge_l + 1, my,
+        ctx.draw_text(mx + edge_l + 1, text_y,
                       elide(msg, max(0.0, content_right - mx - edge_l - 1), measure=ctx.measure_text),
                       Style(fg=ctx.theme.muted_text, bg=None if grid else TRANSPARENT,
                             attr=attr, underline_color=under))

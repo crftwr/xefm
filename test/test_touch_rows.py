@@ -143,3 +143,20 @@ def test_the_control_panels_menu_bar_is_a_finger_tall(tmp_path, monkeypatch):
         app._settle_listings()
         app.backend.close()
         set_touch(None)
+
+
+def test_an_empty_panes_line_is_a_whole_row(pane):
+    """"(empty)" fills the row's full height and sits in its middle, like
+    the file rows around it would."""
+    view = _drawn(pane, _TouchBackend(width=60, height=12, capabilities=TOUCH))
+    calls = []
+    ctx = SimpleNamespace(
+        vector_shapes=True, colored_underlines=False, size_units=(60.0, 12.0),
+        background=None, theme=SimpleNamespace(muted_text=None),
+        measure_text=lambda t: float(len(t)),
+        fill_rect=lambda x, y, w, h, style: calls.append(("fill", y, h)),
+        draw_text=lambda x, y, text, style: calls.append(("text", y, text)))
+    view._draw_cursor = lambda *a, **k: None
+    view._draw_message(ctx, "(empty)", 0.0, 1.0, 0.0)
+    assert ("fill", 1.0, 2.0) in calls
+    assert ("text", 1.5, "(empty)") in calls
