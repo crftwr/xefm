@@ -165,7 +165,7 @@ class ThemeResolution(unittest.TestCase):
     def test_options_of_one_scene_do_not_leak_into_another(self):
         # ``lens`` means nothing to the wave; it is ignored, not an error.
         bg = self._resolve({"type": "wave", "lens": "crt"})
-        self.assertEqual(bg.passes, ())
+        self.assertEqual(bg.passes, self._resolve("wave").passes)
         self.assertEqual(SCENE_OPTIONS["earth"][0], earth.OPTIONS)
 
     def test_the_earth_theme_is_built_in(self):

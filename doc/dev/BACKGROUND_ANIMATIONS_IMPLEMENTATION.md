@@ -100,6 +100,27 @@ became the scenes themselves: their per-frame passes are in `earth_shader` and
 pictures draw what their MSL drew (Crystal within a few levels in a few dozen
 pixels a frame, float rounding).
 
+Since PuiKit 1.51.0 draws geometry passes on Metal and Direct3D 11 too, the
+starfield, the hologram and the wave are drawn as geometry on every platform, not
+only on XeFM Pocket. Their geometry versions in `xefm/background_mobile.py` place
+each star, panel or dot once instead of having every pixel search every depth layer
+for it, and they look like the per-pixel scenes. `xefm.background_experiment`
+picks them: `DEFAULTS` on desktop, `POCKET_DEFAULTS` on Android, unless a test
+device's file names the scene. A desktop window can be far wider than a handheld's
+screen, so on desktop the hologram's and the wave's geometry is sized for windows up
+to 4:1 (`aspect_max`). Pocket keeps its own sizes (2:1 and 2.2:1), and its 30 fps.
+The versions that change the look (Crystal's `meshlite`, Earth's single-read bloom)
+stay on Pocket. On an M-series Mac, wall time per frame including the readback:
+
+| Scene | Size | Per-pixel | Geometry |
+|---|---|---|---|
+| starfield | 1280x800 | 2.6 ms | 1.9 ms |
+| starfield | 2400x600 | 3.4 ms | 2.3 ms |
+| hologram | 1280x800 | 3.8 ms | 3.6 ms |
+| hologram | 2400x600 | 5.5 ms | 4.9 ms |
+| wave | 1280x800 | 5.3 ms | 2.6 ms |
+| wave | 2400x600 | 7.2 ms | 3.2 ms |
+
 ## The per-pixel inversion
 
 A CPU scene walks its objects and draws them. A shader is asked, for one pixel at a
