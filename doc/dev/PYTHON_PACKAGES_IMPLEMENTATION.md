@@ -54,7 +54,10 @@ The check never syncs. A sync reaches the network.
    as if nothing were installed, so the constraints are what pin a dependency
    to the host's version. A clash fails resolution; `_conflict_lines` lifts the
    "The conflict is caused by:" block into the error when a `(constraint)` line
-   is in it.
+   is in it. `--prefer-binary` (#1067): an older version with a wheel for this
+   interpreter beats a newer one that would have to be built. lxml 6.2.1's
+   sdist reached PyPI about ten hours before its Windows cp314 wheel, and every
+   sync in between failed for want of MSVC.
 3. **Prune.** Every distribution in staging whose name the host has is removed
    by its RECORD, only for paths inside staging (`--target` RECORDs can name
    `../../bin/...`), followed by empty parents and the dist-info.
@@ -63,6 +66,22 @@ The check never syncs. A sync reaches the network.
    changed and staging waits. `activate()` at the next start swaps it in
    before the directory is put on `sys.path`. A staging directory without a
    stamp is an interrupted sync and is discarded.
+
+**Diagnostics (#1067).** Before installing, `describe_pip` sends to the log
+(and `xefm deps sync`'s output) the pip version (`pip --version`), the
+interpreter's version and wheel tag (`cp314-win_amd64`), and the indexes from
+`pip config list` - which includes the `PIP_*` environment - with any user
+name and password in a URL replaced by `***`. On a failed run,
+`explain_build` reads pip's output for the sdists it took (`Downloading` /
+`Using cached` `<name>-<version>.tar.gz|.zip`) and adds them to the error. When
+the index is PyPI (none configured, and no non-PyPI `Looking in indexes:` line,
+which pip prints for an `--index-url` in `requirements.txt`), `why_no_wheel`
+asks PyPI's JSON API for each release's files and says which case it is: no
+wheels at all, wheels only for other interpreters, wheels for this interpreter
+but other platforms, or a fitting wheel now (published after pip looked). The
+platform match is rough on purpose - OS and machine, not glibc or macOS
+versions - since it only phrases the message; pip has already decided. Nothing
+is asked of PyPI unless a sync failed after taking an sdist.
 
 Nothing declared and no target: the sync does nothing. Nothing declared with a
 target: an empty staging is swapped in like any other, then target and (if

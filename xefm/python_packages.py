@@ -45,7 +45,9 @@ import shutil
 import site
 import subprocess
 import sys
+import sysconfig
 import tempfile
+import urllib.parse
 import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -418,6 +420,185 @@ def pip_command(python: str, layout: Layout, run: Runner = subprocess.run,
     return [python, os.path.join(str(wheel), "pip")]
 
 
+# --- telling why (#1067) ------------------------------------------------------------
+
+PYPI_SIMPLE = "https://pypi.org/simple"
+PYPI_RELEASE_JSON = "https://pypi.org/pypi/{name}/{version}/json"
+
+
+def redact_url(url: str) -> str:
+    """``url`` without the user name and password an index URL may carry."""
+    try:
+        parts = urllib.parse.urlsplit(url)
+    except ValueError:
+        return "<an index URL that does not parse>"
+    if "@" not in parts.netloc:
+        return url
+    return urllib.parse.urlunsplit(parts._replace(netloc="***@" + parts.netloc.rpartition("@")[2]))
+
+
+def wheel_tag() -> str:
+    """This interpreter as a wheel's file name says it: ``cp314-win_amd64``."""
+    return f"{_interpreter_tag()}-{_platform_wheel_tag()}"
+
+
+def _interpreter_tag() -> str:
+    return f"cp{sys.version_info.major}{sys.version_info.minor}{getattr(sys, 'abiflags', '')}"
+
+
+def _platform_wheel_tag() -> str:
+    if sys.platform == "darwin":
+        # get_platform() names the build (macosx-10.15-universal2), not this Mac.
+        major = (platform.mac_ver()[0] or "11").split(".")[0]
+        return f"macosx_{major}_0_{platform.machine().lower()}"
+    return re.sub(r"[-.]", "_", sysconfig.get_platform())
+
+
+def _indexes(config_output: str) -> list[tuple[str, str]]:
+    """``(key, url)`` for the indexes in ``pip config list``'s output, which
+    includes the ``PIP_*`` environment (``:env:.index-url``)."""
+    found = []
+    for line in config_output.splitlines():
+        key, sep, value = line.partition("=")
+        if sep and key.strip().endswith(("index-url", "extra-index-url")):
+            for url in value.strip().strip("'\"").split():
+                found.append((key.strip(), url))
+    return found
+
+
+def _pip_text(run: Runner, argv: list[str], env: dict) -> str:
+    try:
+        done = run(argv, capture_output=True, text=True, errors="replace", env=env,
+                   stdin=subprocess.DEVNULL, **_no_window())
+    except OSError as e:
+        logger.warning(f"Could not run {' '.join(argv)}: {e}")
+        return ""
+    return (done.stdout or "").strip() if done.returncode == 0 else ""
+
+
+def describe_pip(pip: list[str], run: Runner, env: dict) -> tuple[list[str], bool]:
+    """Lines that say which pip runs, for which interpreter, from which
+    indexes (their passwords left out), and whether PyPI is the index."""
+    version = _pip_text(run, pip + ["--version"], env).splitlines()
+    lines = [f"pip: {version[0] if version else 'version not known'}",
+             f"Python: {platform.python_version()} ({wheel_tag()})"]
+    indexes = _indexes(_pip_text(run, pip + ["config", "list"], env))
+    main = [url for key, url in indexes if not key.endswith("extra-index-url")]
+    on_pypi = not main or main[-1].rstrip("/") == PYPI_SIMPLE
+    if not main:
+        lines.append(f"Index: {PYPI_SIMPLE} (the default)")
+    for key, url in indexes:
+        lines.append(f"{'Extra index' if key.endswith('extra-index-url') else 'Index'}: "
+                     f"{redact_url(url)} (from {key})")
+    return lines, on_pypi
+
+
+#: An sdist pip downloaded or took from its cache: what it then builds.
+_SDIST = re.compile(r"^\s*(?:Downloading|Using cached|Collecting)\s+(?:\S*/)?"
+                    r"([A-Za-z0-9][A-Za-z0-9._]*?)-(\d[A-Za-z0-9.+!_]*)"
+                    r"\.(?:tar\.gz|zip)\b")
+
+
+def built_from_source(output: list[str]) -> list[tuple[str, str]]:
+    """``(name, version)`` of each package pip took as source to build, from
+    its output, in order."""
+    seen = []
+    for line in output:
+        if (match := _SDIST.match(line)) and match.groups() not in seen:
+            seen.append(match.groups())
+    return seen
+
+
+def _wheel_tags(filename: str) -> tuple[set, set, set] | None:
+    """The python, ABI and platform tags of a wheel's file name, each
+    expanded from its compressed form (``cp39.cp310``)."""
+    parts = filename[:-len(".whl")].split("-") if filename.endswith(".whl") else []
+    if len(parts) < 5:
+        return None
+    return tuple(set(part.split(".")) for part in parts[-3:])
+
+
+def _fits_interpreter(python: set, abi: set) -> bool:
+    ours = f"cp{sys.version_info.major}{sys.version_info.minor}"
+    if "none" in abi and python & {"py3", f"py{sys.version_info.major}{sys.version_info.minor}", ours}:
+        return True
+    if _interpreter_tag() in abi and ours in python:
+        return True
+    # The stable ABI is not loaded by a free-threaded build.
+    return ("abi3" in abi and not getattr(sys, "abiflags", "")
+            and any(re.fullmatch(r"cp3(\d+)", p) and int(p[3:]) <= sys.version_info.minor
+                    for p in python))
+
+
+def _fits_platform(platforms: set) -> bool:
+    """Roughly what pip accepts: enough to tell a Windows wheel from a macOS
+    one, not to weigh glibc or macOS versions."""
+    ours, machine = _platform_wheel_tag(), platform.machine().lower()
+    for tag in platforms:
+        if tag == "any" or tag == ours:
+            return True
+        if sys.platform == "darwin" and tag.startswith("macosx_") and tag.endswith(
+                (machine, "universal2") + (("intel",) if machine == "x86_64" else ())):
+            return True
+        if sys.platform.startswith("linux") and "linux" in tag and tag.endswith(machine):
+            return True
+    return False
+
+
+def why_no_wheel(name: str, version: str, opener: Opener) -> str:
+    """What PyPI lists for ``name`` ``version``, said as why pip found no
+    wheel for this interpreter."""
+    try:
+        files = json.loads(opener(PYPI_RELEASE_JSON.format(
+            name=normalize(name), version=urllib.parse.quote(version))))["urls"]
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        return f"PyPI could not be asked about {name} {version}: {e}"
+    wheels = [(f["filename"], tags) for f in files
+              if (tags := _wheel_tags(str(f.get("filename", "")))) is not None]
+    if not wheels:
+        return f"PyPI has only the source of {name} {version}, no wheels"
+    mine = [(f, tags) for f, tags in wheels if _fits_interpreter(tags[0], tags[1])]
+    if not mine:
+        others = sorted({p for _, (python, _, _) in wheels for p in python})
+        return (f"PyPI has wheels of {name} {version} for {', '.join(others)}, "
+                f"none for {_interpreter_tag()}")
+    fitting = [f for f, tags in mine if _fits_platform(tags[2])]
+    if not fitting:
+        return (f"PyPI has {_interpreter_tag()} wheels of {name} {version}, "
+                f"none for {_platform_wheel_tag()}")
+    return (f"PyPI now has a wheel of {name} {version} for this Python "
+            f"({fitting[0]}) - it may have been published after pip looked, "
+            f"so sync again")
+
+
+def _index_in_output(output: list[str]) -> str | None:
+    """The main index pip says it looked in - it says so when that is not
+    PyPI, as from an ``--index-url`` in ``requirements.txt`` - or None."""
+    for line in output:
+        if line.startswith("Looking in indexes:"):
+            return line.partition(":")[2].split(",")[0].strip()
+    return None
+
+
+def explain_build(output: list[str], on_pypi: bool, opener: Opener) -> str:
+    """Why pip built packages from source, for a failed sync's message; ''
+    when it built none."""
+    built = built_from_source(output)
+    if not built:
+        return ""
+    said = _index_in_output(output)
+    if said is not None:
+        on_pypi = said.rstrip("/") == PYPI_SIMPLE
+    names = ", ".join(f"{n} {v}" for n, v in built)
+    text = (f"pip found no wheel for {wheel_tag()} of {names} and tried to build "
+            f"from source, which needs a compiler for a package with C code")
+    if on_pypi:
+        text += " (" + "; ".join(why_no_wheel(n, v, opener) for n, v in built) + ")"
+    else:
+        text += " - see whether the index has wheels for this Python"
+    return text
+
+
 # --- sync ---------------------------------------------------------------------------
 
 @dataclass
@@ -552,6 +733,15 @@ def _include_line(path) -> str:
 
 def _pip_install(layout, python, host, extensions, log, run, popen, opener) -> None:
     pip = pip_command(python, layout, run=run, opener=opener)
+    env = dict(os.environ)
+    # The user's own pip settings must not redirect this install.
+    for name in ("PIP_TARGET", "PIP_PREFIX", "PIP_USER", "PIP_REQUIRE_VIRTUALENV"):
+        env.pop(name, None)
+    # Which pip, Python and index: what a failure report needs (#1067).
+    described, on_pypi = describe_pip(pip, run, env)
+    for line in described:
+        logger.info(line)
+        log(line)
     with tempfile.TemporaryDirectory(prefix="xefm-deps-") as tmp:
         constraints = Path(tmp) / "host-constraints.txt"
         constraints.write_text("".join(f"{n}=={v}\n" for n, v in sorted(host.items())),
@@ -566,13 +756,12 @@ def _pip_install(layout, python, host, extensions, log, run, popen, opener) -> N
         for ext_id, reqs in sorted(extensions.items()):
             parts.append(f"# extension {ext_id}\n" + "".join(f"{r}\n" for r in reqs))
         wanted.write_text("".join(parts), encoding="utf-8")
+        # --prefer-binary: an older version with a wheel for this Python
+        # over a newer one to build, which needs a compiler a user rarely has
+        # - lxml 6.2.1's sdist was on PyPI hours before its wheels (#1067).
         argv = pip + ["install", "--target", str(layout.staging),
-                      "--no-input", "--disable-pip-version-check",
+                      "--no-input", "--disable-pip-version-check", "--prefer-binary",
                       "-r", str(wanted), "-c", str(constraints)]
-        env = dict(os.environ)
-        # The user's own pip settings must not redirect this install.
-        for name in ("PIP_TARGET", "PIP_PREFIX", "PIP_USER", "PIP_REQUIRE_VIRTUALENV"):
-            env.pop(name, None)
         logger.info(f"Running: {' '.join(argv)}")
         output: list[str] = []
         try:
@@ -598,4 +787,5 @@ def _pip_install(layout, python, host, extensions, log, run, popen, opener) -> N
         if conflicts:
             raise SyncError("requirements conflict with each other: "
                             + "; ".join(conflicts))
-        raise SyncError(f"pip exited with code {code}")
+        why = explain_build(output, on_pypi, opener)
+        raise SyncError(f"pip exited with code {code}" + (f": {why}" if why else ""))
