@@ -13,7 +13,7 @@ because it lost on every axis that mattered:
 
 | | Segment scenes (removed) | Shader scenes |
 |---|---|---|
-| Written as | Python returning line segments | MSL + HLSL fragment source |
+| Written as | Python returning line segments | GLSL fragment source |
 | Cost | ~1.4µs per segment | independent of what it draws |
 | Repaints the UI to animate | yes, every frame | no |
 | Colour | one per scene | full RGBA per pixel |
@@ -36,6 +36,7 @@ The removed code is in git history if you ever need it. Don't reintroduce it.
 | Descriptor | `Shader` in `puikit.background` (PuiKit) |
 | Theme → descriptor resolution | `_resolve_background` in `xefm/app.py` |
 | Push to the backend on theme switch | `XeFMApp._apply_background` in `xefm/app.py` |
+| Translating GLSL to MSL and HLSL | `puikit/_glsl_dialects.py` (PuiKit) |
 | Compiling and drawing (macOS) | `puikit/backends/_metal.py` (PuiKit) |
 | Compiling and drawing (Windows) | `puikit/backends/_d3d_shader.py` (PuiKit) |
 | Compositing the GPU layer | `MacOSBackend._sync_shader_layer` (PuiKit) |
@@ -47,17 +48,17 @@ nothing else.
 
 ## The shader contract
 
-A scene is a single fragment function named `puikit_bg_fragment`. PuiKit prepends its
-prelude — the uniform struct and a fullscreen-triangle vertex stage — so app source is
-only that function and cannot break the pipeline:
+A scene is a single fragment function named `puikit_bg_fragment`, in GLSL ES 3.00.
+PuiKit prepends its prelude — the uniforms and a `main` — so app source is only that
+function and cannot break the pipeline:
 
-```metal
-fragment float4 puikit_bg_fragment(float4 pos [[position]],
-                                   constant BackgroundUniforms &u [[buffer(0)]])
+```glsl
+vec4 puikit_bg_fragment(vec2 pos)    // pos: the pixel, top-left origin
 ```
 
-`u` carries `resolution` (pixels), `time` (seconds, **already scaled by the theme's
-speed**), `opacity`, and the theme's `ink`/`backdrop` as RGBA. Two obligations:
+The uniforms are `resolution` (pixels), `time` (seconds, **already scaled by the
+theme's speed**), `opacity`, `pixel_scale`, and the theme's `ink`/`backdrop` as RGBA.
+Two obligations:
 
 - **Derive all motion from `time`.** Never read a clock of your own — `speed=0` must
   freeze the scene, and idle parking (below) depends on time being the app's to
@@ -69,22 +70,28 @@ speed**), `opacity`, and the theme's `ink`/`backdrop` as RGBA. Two obligations:
 A source that fails to compile draws nothing and logs the compiler error, so a typo
 costs a blank background rather than a crash.
 
-## Every scene ships twice
+## One source, every backend
 
 Shader source is the one genuinely backend-specific part of a background: macOS
-compiles Metal Shading Language, Windows compiles HLSL. So each scene is a pair named
-for its dialect — `<SCENE>_MSL` and `<SCENE>_HLSL` — holding the same maths, paired up
-in `SHADER_KINDS`.
+compiles Metal Shading Language, Windows HLSL, Android and the web GLSL ES. Each
+motion scene is one GLSL source, `<SCENE>_GLSL`, registered with an empty `source`
+and no `source_hlsl`: the GL ES backends compile it as it is, and PuiKit translates
+it for Metal and Direct3D (PuiKit's `docs/backgrounds.md` 3.6). The GLSL keeps to
+the translations' few rules - no matrices, array constructors only in declarations,
+loop hints spelled `PUIKIT_LOOP` - and a scene that breaks one draws nothing there,
+which `test_every_scene_has_a_program_for_metal_and_direct3d` catches on any
+machine.
 
-Nothing compiles one against the other, so **tuning one dialect and forgetting the
-twin is the standing hazard in this module**, and it surfaces only as "Windows looks
-different" long after the change. `DialectParity` in `test/test_background_shaders.py`
-parses the tunables out of both and asserts every MSL constant has an HLSL twin with
-the same value. That catches drift in the numbers; it cannot catch a mistranslated
-expression, so a change to scene *logic* still needs checking on Windows.
+Until #1138 every scene shipped an MSL, an HLSL and a GLSL copy of the same maths,
+the HLSL kept in step by hand and by a test comparing the tunables, the GLSL
+regenerated from the MSL by a tool. Translated, each scene draws byte-for-byte what
+its MSL drew on Metal and what its HLSL drew on Direct3D (the hologram differs in a
+few hash-boundary pixels, its `fmod` spelled out in GLSL), at the same GPU cost.
 
-Only the MSL side can be exercised on a Mac — the D3D tests skip there, and the render
-tool is Metal-only.
+The pictures (Earth, Blocks, Crystal, Pelagic) still ship MSL and HLSL; their GLSL
+is made from the HLSL where a backend needs it, and `DialectParity` still compares
+their tunables. Earth and Blocks draw their handheld versions everywhere
+(`xefm/background_experiment.py`'s `DEFAULTS`), GLSL alone.
 
 ## The per-pixel inversion
 
@@ -113,12 +120,11 @@ could reach this pixel":
 ## Registration and resolution
 
 ```python
-SHADER_KINDS = {"starfield": {"source": STARFIELD_MSL, "source_hlsl": STARFIELD_HLSL,
-                              "source_glsl": STARFIELD_GLSL, "idle": "fade"}, ...}
+SHADER_KINDS = {"starfield": {**_glsl(_with_points(STARFIELD_GLSL)), "idle": "fade"}, ...}
 ```
 
 The keys here are the fields that belong to the *scene* rather than the theme — the
-three dialects, `resolution_scale`, and `idle` (see [What it parks
+source, `resolution_scale`, and `idle` (see [What it parks
 as](#what-it-parks-as-shaderidle)). A theme can override `speed`, `opacity` and
 `color`; it cannot override these.
 
@@ -143,17 +149,17 @@ with no usable shader path) inherits a no-op, so none of this branches on the ba
 
 ## Adding a scene
 
-1. Write `<SCENE>_MSL` and `<SCENE>_HLSL` in `xefm/background_shaders.py`.
-2. Add both to `SHADER_KINDS`, with `resolution_scale` (and `pixel_density`) if the
-   scene can afford it and an `idle` mode — `"fade"` unless the scene is composed to
-   be looked at when still. Wrap each dialect in `_with_points` and size things in
-   Retina pixels (see [Retina pixels](#retina-pixels)).
+1. Write `<SCENE>_GLSL` in `xefm/background_shaders.py`.
+2. Add it to `SHADER_KINDS` as `**_glsl(...)`, with `resolution_scale` (and
+   `pixel_density`) if the scene can afford it and an `idle` mode — `"fade"` unless
+   the scene is composed to be looked at when still. Wrap the source in
+   `_with_points` and size things in Retina pixels (see [Retina pixels](#retina-pixels)).
 3. Add a row to the table in `doc/COLOR_SCHEMES_FEATURE.md` (Background animations section) and to the theme
    comment block in `xefm/_config.py`.
 4. Update the expected set in `test/test_background_shaders.py`. The generic suites
    pick the scene up from `SHADER_KINDS` automatically, so compilation, drawing,
    animating, freezing at `speed=0`, following the ink, staying a backdrop,
-   vanishing at zero fade and dialect parity all come for free. A scene that means to
+   vanishing at zero fade and translating for Metal and Direct3D all come for free. A scene that means to
    `"freeze"` has to relax `test_every_scene_dissolves_when_idle`, which asserts the
    current answer (all seven fade) rather than a rule.
 

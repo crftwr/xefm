@@ -43,8 +43,8 @@ _INK, _BACKDROP = (200, 224, 245), (16, 30, 50)
 #: Scenes that are a picture rather than motion: composed to be looked at still
 #: (they freeze when idle) and allowed to fill the frame — legibility over them
 #: is the theme's surface opacity's and their lens's brightness ceiling's job.
-#: They are filmed through a lens (passes, and textures or a baked volume), which
-#: the web backend does not run, so they ship no GLSL. See test_background_earth.py and
+#: They are filmed through a lens (passes, and textures or a baked volume) and
+#: still ship MSL and HLSL. See test_background_earth.py and
 #: test_background_blocks_crystal.py for what they promise instead.
 PICTURES = {"earth", "blocks", "crystal", "pelagic"}
 
@@ -73,12 +73,11 @@ class Registry(unittest.TestCase):
         # The dict is splatted straight into Shader(...), so a stray key would
         # only show up as a TypeError at theme-apply time.
         for kind, params in SHADER_KINDS.items():
-            self.assertIn("source", params, kind)
             Shader(**params)
 
     def test_sources_define_the_entry_point(self):
         for kind, params in SHADER_KINDS.items():
-            self.assertIn(SHADER_ENTRY, params["source"], kind)
+            self.assertIn(SHADER_ENTRY, params["source"] or params["source_glsl"], kind)
 
     def test_every_scene_dissolves_when_idle(self):
         # The backend parks an animated background after ~a minute of no input.
@@ -92,43 +91,37 @@ class Registry(unittest.TestCase):
             expected = "freeze" if kind in PICTURES - PARTIAL_FADE else "fade"
             self.assertEqual(Shader(**params).idle, expected, kind)
 
-    def test_every_scene_ships_an_hlsl_translation(self):
-        # A shader is the one backend-specific part of a background: macOS compiles
-        # ``source`` (MSL), Windows compiles ``source_hlsl`` (HLSL). A scene missing
-        # the HLSL twin would silently draw nothing on Windows.
-        for kind, params in SHADER_KINDS.items():
-            self.assertIn("source_hlsl", params, kind)
-            self.assertIn(HLSL_ENTRY, params["source_hlsl"], kind)
-
-    def test_every_scene_ships_a_glsl_translation(self):
-        # The web (WebGL) backend compiles ``source_glsl``; a scene missing it draws
-        # nothing on web. A picture needs passes (and textures) the web client
-        # does not run, so it ships none and the web backend shows the backdrop.
+    def test_the_motion_scenes_are_one_glsl_source(self):
+        # One source, translated by PuiKit for Metal and Direct3D (#1138): no
+        # MSL or HLSL copy to keep in step.
         for kind, params in SHADER_KINDS.items():
             if kind in PICTURES:
-                self.assertNotIn("source_glsl", params, kind)
                 continue
-            self.assertIn("source_glsl", params, kind)
+            self.assertEqual(params["source"], "", kind)
+            self.assertNotIn("source_hlsl", params, kind)
             self.assertIn(SHADER_ENTRY, params["source_glsl"], kind)
 
-    def test_glsl_is_regenerated_from_msl(self):
-        # ``source_glsl`` is a mechanical transpile of the MSL (tools/
-        # generate_shader_glsl.py), not hand-maintained. Re-transpiling must match
-        # the committed GLSL, so tuning the MSL without regenerating is caught here.
-        import os
-        import sys
-        sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "tools"))
-        from generate_shader_glsl import transpile  # noqa: E402
-        from xefm import background_shaders as mod
-        for name in ("WAVE", "RAIN", "STARFIELD", "GRID", "CONSTELLATION",
-                     "DATASTREAM", "HOLOGRAM"):
-            expected = transpile(getattr(mod, name + "_MSL"))
-            self.assertEqual(getattr(mod, name + "_GLSL"), expected,
-                             f"{name}_GLSL is stale — run tools/generate_shader_glsl.py")
+    def test_every_scene_has_a_program_for_metal_and_direct3d(self):
+        # A scene that does not translate would draw nothing there: PuiKit puts
+        # an #error where the translation should be.
+        for kind, params in SHADER_KINDS.items():
+            shader = Shader(**params)
+            self.assertNotIn("#error", shader.program, kind)
+            sources = shader.hlsl_sources()
+            self.assertTrue(sources, kind)
+            for entry, source in sources.items():
+                self.assertNotIn("#error", source, f"{kind}: {entry}")
+                self.assertIn(entry, source, kind)
+
+    def test_pictures_ship_no_glsl_of_their_own(self):
+        # A picture's GLSL is made from its HLSL where a backend needs it (the
+        # GL ES backends, XeFM's handheld versions).
+        for kind in PICTURES:
+            self.assertNotIn("source_glsl", SHADER_KINDS[kind], kind)
 
 
 class DialectParity(unittest.TestCase):
-    """Every scene ships the same maths twice, in two languages, and no compiler
+    """The pictures ship the same maths twice, MSL and HLSL, and no compiler
     cross-checks them. Tuning one dialect and forgetting the other is the mistake
     this arrangement invites, and it surfaces only as "Windows looks different" —
     long after the change. Comparing the tunables as text catches it here, with no
@@ -145,13 +138,15 @@ class DialectParity(unittest.TestCase):
     def test_every_msl_tunable_has_an_hlsl_twin(self):
         # MSL is the canonical side. HLSL may add dialect-only helpers (the hash
         # constants, which MSL inlines), so the check is one-directional.
-        for kind, params in SHADER_KINDS.items():
+        for kind in sorted(PICTURES):
+            params = SHADER_KINDS[kind]
             missing = set(self._consts(self._MSL, params["source"])) - set(
                 self._consts(self._HLSL, params["source_hlsl"]))
             self.assertFalse(missing, f"{kind}: tunables absent from HLSL: {sorted(missing)}")
 
     def test_shared_tunables_hold_the_same_value(self):
-        for kind, params in SHADER_KINDS.items():
+        for kind in sorted(PICTURES):
+            params = SHADER_KINDS[kind]
             msl = self._consts(self._MSL, params["source"])
             hlsl = self._consts(self._HLSL, params["source_hlsl"])
             shared = sorted(set(msl) & set(hlsl))
