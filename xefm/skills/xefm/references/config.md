@@ -137,8 +137,14 @@ KEY_BINDINGS = {
   - an installed extension's — the keys of `[contributes.actions]` in
     `~/.xefm/extensions/<id>/xefm-extension.toml` (`xefm ext list` names the
     installed packages). They are usually prefixed with the extension's short
-    name (`hello.greet`).
+    name (`hello.greet`);
+  - **each of the user's skills** — `skill:<name>`, one per folder in
+    `~/.xefm/skills/` (`references/skills.md`). "Bind my photo-tiles skill to
+    F6" is `'skill:photo-tiles': ['F6']`: a skill *can* have a key, and it is
+    not `ask_agent` with a saved request. A skill written since XeFM started
+    needs `xefmctl invoke reload_config` before its key works.
 
+  `xefmctl action list` lists all of them by the names XeFM knows now.
   Bind those names in `KEY_BINDINGS` exactly like built-in ones. A name in
   none of these places does not exist; ask rather than guess.
 - **A key the user wants may already be taken.** Look it up in
