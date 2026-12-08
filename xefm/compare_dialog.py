@@ -189,6 +189,8 @@ class CompareSelectDialog(FocusContainer, Widget):
         self._toggles = [c for c in (self._match_path, self._preserve) if c]
 
         self._focused: Any = self._size
+        #: The box's extent as last drawn: a click outside it cancels.
+        self._box: tuple[float, float] = (0.0, 0.0)
         self._child_rects: list[tuple[Any, tuple[float, float, float, float]]] = []
 
     # --- focus ---------------------------------------------------------------
@@ -295,6 +297,7 @@ class CompareSelectDialog(FocusContainer, Widget):
         text_fg = theme.text if theme is not None else None
         box_style = Style(bg=surface_bg, fg=border)
         box_w, box_h = ctx.size_units
+        self._box = (box_w, box_h)
         ctx.draw_box(0, 0, box_w, box_h, box_style, hints={"fill": True})
         y = draw_title_bar(ctx, self.title, surface_bg=surface_bg, border=border, y=1.0)
         self._child_rects = []
@@ -381,6 +384,10 @@ class CompareSelectDialog(FocusContainer, Widget):
 
     def _on_mouse(self, event: Event) -> None:
         if event.x is None or event.type is not EventType.MOUSE_CLICK:
+            return
+        bw, bh = self._box
+        if bw and not (0 <= event.x < bw and 0 <= (event.y or 0.0) < bh):
+            self._finish(None)  # a click outside dismisses, as other pickers do
             return
         for widget, (x0, x1, y0, y1) in self._child_rects:
             if x0 <= event.x < x1 and y0 <= event.y < y1:

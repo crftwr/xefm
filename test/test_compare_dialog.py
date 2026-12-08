@@ -439,3 +439,17 @@ class ConditionRowUnit(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_a_click_outside_cancels_the_criteria_picker():
+    """A picker: a click outside it cancels, as the other pickers do (#1155)."""
+    from puikit import Panel, PROFILE_GUI_DESKTOP
+    from puikit.backends.memory_backend import MemoryBackend
+    from xefm.compare_dialog import show_compare_select
+    panel = Panel(MemoryBackend(width=100, height=40, capabilities=PROFILE_GUI_DESKTOP))
+    results = []
+    show_compare_select(panel, on_result=results.append)
+    panel.render()
+    panel.dispatch_event(Event(EventType.MOUSE_DOWN, x=0.5, y=0.5, button="left"))
+    panel.dispatch_event(Event(EventType.MOUSE_UP, x=0.5, y=0.5, button="left"))
+    assert results == [None] and not panel.has_layers

@@ -135,6 +135,15 @@ such a keyboard; Back works as `Esc`.
 Android's Back closes what is on top - a dialog, a menu, a viewer, a search.
 On the file list or in a terminal it is Android's Back: XeFM goes to the
 background and keeps running; open it again from the launcher or Recents.
+To move up a directory, use the header's path or the touch bar's parent
+button.
+
+A tap outside a dialog closes it when closing loses nothing: a list to pick
+from, a field to type in, a message to read. A dialog whose answer does
+something stays until you answer it - a Yes/No confirmation such as Delete,
+the overwrite question, an AI agent's question, a progress dialog - so a stray
+tap never decides for you. Back or `Esc` still cancels those that can be
+cancelled.
 
 ## Files and other apps
 
