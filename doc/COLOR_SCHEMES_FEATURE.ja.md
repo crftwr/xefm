@@ -102,16 +102,16 @@ KEY_BINDINGS = {
 }
 ```
 
-テーマはそれぞれ、`theme:` にテーマの名前を続けた独自のアクションにもなっているので、特定のテーマに直接切り替えるキーも割り当てられます。
+テーマはそれぞれ、`theme:` にテーマの名前を続けた独自のアクションにもなっているので、特定のテーマに直接切り替えるキーも割り当てられます。名前は小文字にし、`+` は `plus`、スペースなどの記号はハイフンにします（**Gruvbox Dark** は `theme:gruvbox-dark`、**Light+** は `theme:light-plus`）。
 
 ```python
 KEY_BINDINGS = {
-    'theme:Earth': ['Ctrl-F7'],    # Pick any free key
-    'theme:Light+': ['Ctrl-F8'],
+    'theme:earth': ['Ctrl-F7'],    # Pick any free key
+    'theme:light-plus': ['Ctrl-F8'],
 }
 ```
 
-同じアクションはコマンドパレットにも並び、XeFM が起動したセッションの AI エージェントも実行できます（`xefmctl invoke 'theme:Earth'`）。`THEMES` で定義したテーマにも、同じようにアクションができます。この方法で切り替えたテーマも、**表示 → テーマ**で選んだときと同じように記憶されます。
+同じアクションはコマンドパレットにも並び、XeFM が起動したセッションの AI エージェントも実行できます（`xefmctl invoke theme:earth`）。`THEMES` で定義したテーマにも、同じようにアクションができます。この方法で切り替えたテーマも、**表示 → テーマ**で選んだときと同じように記憶されます。
 
 ## ターミナルとの互換性
 

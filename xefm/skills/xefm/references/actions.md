@@ -274,13 +274,32 @@ send them). These replace the row above in that app:
 
 Each theme is an action of the file list, `theme:<name>`, which
 switches to it as **View > Theme** does (remembered across restarts).
-Bind a key to one in `KEY_BINDINGS` (`'theme:Earth': ['Ctrl-F7']`) or run
-it with `xefmctl invoke 'theme:Earth'` (quoted: a name may hold a
-space, `'theme:Gruvbox Dark'`). A theme the user defines in
-`THEMES` gets one too, under its own name. No theme has a key by
-default. The built-in themes:
+`<name>` is the theme's name in lowercase, `+` spelled `plus` and
+anything but letters and digits a hyphen: Gruvbox Dark is
+`theme:gruvbox-dark`, Dark+ `theme:dark-plus`. Bind a key to one in
+`KEY_BINDINGS` (`'theme:earth': ['Ctrl-F7']`) or run it with
+`xefmctl invoke theme:earth`. A theme the user defines in `THEMES`
+gets one too, named the same way from its name. No theme has a key
+by default. The built-in themes:
 
-`theme:Dark+`, `theme:Monokai`, `theme:Dracula`, `theme:Nord`, `theme:Solarized`, `theme:Gruvbox Dark`, `theme:Light+`, `theme:Solarized Light`, `theme:Sci-Fi`, `theme:Cyber`, `theme:Segment LCD`, `theme:Shinagawa`, `theme:Earth`, `theme:Blocks`, `theme:Crystal`, `theme:Pelagic`
+| Theme | Action |
+|---|---|
+| Dark+ | `theme:dark-plus` |
+| Monokai | `theme:monokai` |
+| Dracula | `theme:dracula` |
+| Nord | `theme:nord` |
+| Solarized | `theme:solarized` |
+| Gruvbox Dark | `theme:gruvbox-dark` |
+| Light+ | `theme:light-plus` |
+| Solarized Light | `theme:solarized-light` |
+| Sci-Fi | `theme:sci-fi` |
+| Cyber | `theme:cyber` |
+| Segment LCD | `theme:segment-lcd` |
+| Shinagawa | `theme:shinagawa` |
+| Earth | `theme:earth` |
+| Blocks | `theme:blocks` |
+| Crystal | `theme:crystal` |
+| Pelagic | `theme:pelagic` |
 
 A theme's animated background, where it has one, comes with it
 and is not chosen apart.

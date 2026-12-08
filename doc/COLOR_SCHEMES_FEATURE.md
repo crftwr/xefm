@@ -176,18 +176,20 @@ KEY_BINDINGS = {
 }
 ```
 
-Each theme is also an action of its own, `theme:` followed by the theme's name,
-so a key can switch straight to one theme:
+Each theme is also an action of its own, `theme:` followed by the theme's name
+in lowercase, with `+` spelled `plus` and any space or other sign a hyphen
+(**Gruvbox Dark** is `theme:gruvbox-dark`, **Light+** `theme:light-plus`), so a
+key can switch straight to one theme:
 
 ```python
 KEY_BINDINGS = {
-    'theme:Earth': ['Ctrl-F7'],    # Pick any free key
-    'theme:Light+': ['Ctrl-F8'],
+    'theme:earth': ['Ctrl-F7'],    # Pick any free key
+    'theme:light-plus': ['Ctrl-F8'],
 }
 ```
 
 The same action is in the command palette, and an AI agent in a session XeFM
-started can run it (`xefmctl invoke 'theme:Earth'`). A theme you define in
+started can run it (`xefmctl invoke theme:earth`). A theme you define in
 `THEMES` gets one too. Switching this way is remembered like a pick from
 **View → Theme**.
 

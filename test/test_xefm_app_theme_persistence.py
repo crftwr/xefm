@@ -113,7 +113,7 @@ class ThemePersistence(unittest.TestCase):
         # theme:<name> (#1061): picks a theme by name, as View > Theme does.
         from xefm import actions
         app = self._make_app()
-        app._run_action(actions.FILER, "theme:Earth")
+        app._run_action(actions.FILER, "theme:earth")
         self.assertEqual(self._active(app), "Earth")
         self.assertEqual(self._active(self._make_app()), "Earth")
 
@@ -121,8 +121,10 @@ class ThemePersistence(unittest.TestCase):
         app = self._make_app()
         self.assertTrue(app.set_theme("light+"))
         self.assertEqual(self._active(app), "Light+")
+        self.assertTrue(app.set_theme("gruvbox-dark"))  # the action's slug
+        self.assertEqual(self._active(app), "Gruvbox Dark")
         self.assertFalse(app.set_theme("No Such Theme"))
-        self.assertEqual(self._active(app), "Light+")
+        self.assertEqual(self._active(app), "Gruvbox Dark")
 
 
 if __name__ == "__main__":

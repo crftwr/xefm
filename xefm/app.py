@@ -6198,7 +6198,8 @@ class XeFMApp:
         if action.source == "builtin":
             return _tr.action(_i18n.action_id(action.name, action.context))
         if action.source == theme_actions.SOURCE:
-            return _tr.action("filer.theme", name=action.name[len(theme_actions.ACTION_PREFIX):])
+            return _tr.action("filer.theme", name=theme_actions.theme_of(action.name)
+                              or action.name[len(theme_actions.ACTION_PREFIX):])
         tr = self._owner_translator("ACTIONS", action.name)
         return tr.lookup("action", action.name, default=text) if tr else text
 
@@ -9898,12 +9899,14 @@ class XeFMApp:
 
     def set_theme(self, name: str) -> bool:
         """Switch to the theme called ``name``, as View > Theme does (the
-        ``theme:<name>`` actions, #1061). Its case need not match. A theme
+        ``theme:<name>`` actions, #1061). Its case need not match, and its
+        action's slug (``gruvbox-dark``) is taken too. A theme
         that is not there - one THEMES names but that failed to build - is
         said in the log; returns whether it was found."""
         names = [n for n, _theme in self.themes]
         index = (names.index(name) if name in names else
-                 next((i for i, n in enumerate(names) if n.casefold() == name.casefold()), None))
+                 next((i for i, n in enumerate(names) if n.casefold() == name.casefold()
+                       or theme_actions.slug(n) == name), None))
         if index is None:
             self.log_warning(_tr.message("log.set_theme.no_such_theme", name=name))
             return False

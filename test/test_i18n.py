@@ -432,9 +432,11 @@ class TestAppInJapanese:
     def test_action_descriptions_are_translated_where_shown(self):
         action = actions.registry.resolve(actions.FILER, "copy_files")
         assert self.app._action_description(action) == "選択項目を反対側のペインへコピー"
-        theme = actions.Action(name="theme:Earth", description="Switch to the Earth theme",
-                               source="theme", func=lambda ctx: None)
-        assert self.app._action_description(theme) == "Earth テーマに切り替え"
+        from xefm import theme_actions
+        theme_actions.register_actions(actions.registry, ["Gruvbox Dark"])
+        theme = actions.registry.resolve(actions.FILER, "theme:gruvbox-dark")
+        assert self.app._action_description(theme) == "Gruvbox Dark テーマに切り替え"
+        theme_actions.register_actions(actions.registry)
 
 
 # --- an extension's catalogs -------------------------------------------------------

@@ -308,13 +308,14 @@ sit at the bottom. `'terminal': True` applies here as in `PROGRAMS`.
 that does. The theme in use is picked in XeFM — **View ▸ Theme** lists them
 all, **View ▸ Theme ▸ Next Theme** cycles (the `toggle_color_scheme` action, which
 has no key by default) — takes effect at once, and is remembered in XeFM's
-own state, not in this file. Each theme is also an action, `theme:<name>`
-(`references/actions.md`, *Themes*, lists the built-in ones):
+own state, not in this file. Each theme is also an action, `theme:<name>` with the theme's name in
+lowercase (`references/actions.md`, *Themes*, lists the built-in ones and
+how a name becomes one):
 
 - "Switch to the Dracula theme", in a session XeFM started:
-  `xefmctl invoke 'theme:Dracula'`. Outside one, tell the user to pick it in
+  `xefmctl invoke theme:dracula`. Outside one, tell the user to pick it in
   **View ▸ Theme**. Do not edit the file for it.
-- "A key for the Earth theme": `'theme:Earth': ['Ctrl-F7']` in
+- "A key for the Earth theme": `'theme:earth': ['Ctrl-F7']` in
   `KEY_BINDINGS` (a free key: see *Keys* above).
 
 To add or tweak a theme (a restart applies `THEMES` changes):
