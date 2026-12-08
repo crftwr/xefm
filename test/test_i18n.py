@@ -432,6 +432,9 @@ class TestAppInJapanese:
     def test_action_descriptions_are_translated_where_shown(self):
         action = actions.registry.resolve(actions.FILER, "copy_files")
         assert self.app._action_description(action) == "選択項目を反対側のペインへコピー"
+        theme = actions.Action(name="theme:Earth", description="Switch to the Earth theme",
+                               source="theme", func=lambda ctx: None)
+        assert self.app._action_description(theme) == "Earth テーマに切り替え"
 
 
 # --- an extension's catalogs -------------------------------------------------------

@@ -118,6 +118,18 @@ def render() -> str:
         out += sorted(set(changed)) or ["- none"]
         out.append("")
 
+    from xefm import theme_actions
+    out += ["## Themes", "",
+            "Each theme is an action of the file list, `theme:<name>`, which",
+            "switches to it as **View > Theme** does (remembered across restarts).",
+            "Bind a key to one in `KEY_BINDINGS` (`'theme:Earth': ['Ctrl-F7']`) or run",
+            "it with `xefmctl invoke 'theme:Earth'`. A theme the user defines in",
+            "`THEMES` gets one too, under its own name. No theme has a key by",
+            "default. The built-in themes:", "",
+            ", ".join(f"`{theme_actions.action_name(n)}`" for n in theme_actions.BUILTIN_THEMES),
+            "", "A theme's animated background, where it has one, comes with it",
+            "and is not chosen apart.", ""]
+
     out += ["## Inside viewers and dialogs", "",
             "These keys are the same under every preset. Bind one with its full",
             "dotted name (`'text_viewer.page_down': ['SPACE']`). A file-list action",

@@ -118,6 +118,7 @@ from xefm.connect_dialog import open_connect_server, run_connecting
 from xefm.input_dialog import show_input
 from xefm.choice_dialog import show_choice_dialog
 from xefm import favorites
+from xefm import theme_actions
 from xefm import attributes
 from xefm import layouts
 from xefm import file_users, tags
@@ -6196,6 +6197,8 @@ class XeFMApp:
             return ""
         if action.source == "builtin":
             return _tr.action(_i18n.action_id(action.name, action.context))
+        if action.source == theme_actions.SOURCE:
+            return _tr.action("filer.theme", name=action.name[len(theme_actions.ACTION_PREFIX):])
         tr = self._owner_translator("ACTIONS", action.name)
         return tr.lookup("action", action.name, default=text) if tr else text
 
@@ -9892,6 +9895,20 @@ class XeFMApp:
         """Pick a specific palette from the menu, then redraw."""
         self._apply_theme(index)
         self.panel.render()
+
+    def set_theme(self, name: str) -> bool:
+        """Switch to the theme called ``name``, as View > Theme does (the
+        ``theme:<name>`` actions, #1061). Its case need not match. A theme
+        that is not there - one THEMES names but that failed to build - is
+        said in the log; returns whether it was found."""
+        names = [n for n, _theme in self.themes]
+        index = (names.index(name) if name in names else
+                 next((i for i, n in enumerate(names) if n.casefold() == name.casefold()), None))
+        if index is None:
+            self.log_warning(_tr.message("log.set_theme.no_such_theme", name=name))
+            return False
+        self._select_theme(index)
+        return True
 
     def _quick_sort(self, mode: str) -> None:
         """Set the active pane's sort mode from a quick-sort key; pressing the

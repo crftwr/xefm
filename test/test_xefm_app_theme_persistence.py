@@ -109,6 +109,21 @@ class ThemePersistence(unittest.TestCase):
         XeFMStateManager(db_path=self.db).set_state("theme", "No Such Theme")
         self.assertEqual(self._active(self._make_app()), "Dark+")
 
+    def test_a_theme_action_switches_to_it_and_is_remembered(self):
+        # theme:<name> (#1061): picks a theme by name, as View > Theme does.
+        from xefm import actions
+        app = self._make_app()
+        app._run_action(actions.FILER, "theme:Earth")
+        self.assertEqual(self._active(app), "Earth")
+        self.assertEqual(self._active(self._make_app()), "Earth")
+
+    def test_set_theme_ignores_case_and_refuses_an_unknown_name(self):
+        app = self._make_app()
+        self.assertTrue(app.set_theme("light+"))
+        self.assertEqual(self._active(app), "Light+")
+        self.assertFalse(app.set_theme("No Such Theme"))
+        self.assertEqual(self._active(app), "Light+")
+
 
 if __name__ == "__main__":
     unittest.main()
