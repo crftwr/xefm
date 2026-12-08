@@ -67,7 +67,8 @@ terminal's, a viewer's - is a row of buttons, taller than on the desktop:
 what the keys there do, each with an icon and its name (**copy**, **search**,
 **close**). A tap does what the key does. Over the file list the row keeps to
 what a finger reaches for often - parent, select, copy, move, rename, delete,
-new folder, find and **commands** (the command palette, there on every
+new folder, find, then the ways to get somewhere - favorites, history, back,
+forward and drives - and **commands** (the command palette, there on every
 screen); help and the rest are in the menus, opening is a double tap and
 switching panes a tap on the other one. Swipe the row sideways to reach the
 buttons the screen is too narrow to show at once. An error or a warning, the

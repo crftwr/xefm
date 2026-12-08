@@ -30,6 +30,11 @@ ACTION_ICONS = {
     "create_directory": "create_new_folder",
     "isearch": "search",
     "rename": "edit",
+    "favorites": "star",
+    "history": "history",
+    "go_back": "arrow_back",
+    "go_forward": "arrow_forward",
+    "drives": "sd_storage",
     # The Activity screen's.
     "jobs": "list",
     "scroll_log_page_up": "expand_less",
