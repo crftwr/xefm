@@ -275,7 +275,8 @@ send them). These replace the row above in that app:
 Each theme is an action of the file list, `theme:<name>`, which
 switches to it as **View > Theme** does (remembered across restarts).
 Bind a key to one in `KEY_BINDINGS` (`'theme:Earth': ['Ctrl-F7']`) or run
-it with `xefmctl invoke 'theme:Earth'`. A theme the user defines in
+it with `xefmctl invoke 'theme:Earth'` (quoted: a name may hold a
+space, `'theme:Gruvbox Dark'`). A theme the user defines in
 `THEMES` gets one too, under its own name. No theme has a key by
 default. The built-in themes:
 
