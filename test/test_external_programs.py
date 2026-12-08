@@ -7,6 +7,7 @@ Run with: python -m pytest test/test_external_programs.py -v
 import unittest
 from unittest.mock import Mock, patch, MagicMock
 import os
+import sys
 
 from xefm.external_programs import ExternalProgramManager, xefm_tool, quote_filenames_with_double_quotes, get_selected_or_cursor_files
 from xefm.path import Path
@@ -189,5 +190,18 @@ class TestResolveXefmPython(unittest.TestCase):
         from xefm.external_programs import _resolve_xefm_python
         with patch('xefm.external_programs.sys') as fake_sys:
             fake_sys.platform = 'darwin'
-            fake_sys.executable = '/usr/local/bin/python3.15t'
-            self.assertEqual(_resolve_xefm_python(), '/usr/local/bin/python3.15t')
+            fake_sys.executable = sys.executable
+            self.assertEqual(_resolve_xefm_python(), sys.executable)
+
+    def test_an_embedded_interpreter_runs_python3_from_path(self):
+        # XeFM Pocket: Chaquopy's sys.executable is nothing to run, and the
+        # app puts a python3 program on PATH instead.
+        from xefm.external_programs import _resolve_xefm_python
+        with patch('xefm.external_programs.sys') as fake_sys, \
+                patch('xefm.external_programs.shutil.which',
+                      return_value='/data/user/0/app/files/bin/python3') as which:
+            fake_sys.platform = 'android'
+            for executable in ('/system/bin/app_process64', ''):
+                fake_sys.executable = executable
+                self.assertEqual(_resolve_xefm_python(), '/data/user/0/app/files/bin/python3')
+            which.assert_called_with('python3')

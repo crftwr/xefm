@@ -564,6 +564,34 @@ after Quit the fresh start a desktop restart is.
   same path as vim on the desktop, with no platform check
   (`doc/dev/RUNTIME_AXES_SYSTEM.md`). A built-in editor would replace it
   later.
+- **python3, a program of its own.** Chaquopy's Python is
+  `libpython3.13.so` loaded into the app's process; its `sys.executable` is
+  Android's `app_process64`, and Android ships no python. But XeFM runs work
+  that goes on in the background as a process of its own - a similar-files
+  scan (`python -m similar_files`), a script in `PROGRAMS` - so that it holds
+  neither the app's GIL nor its fate. `android_app/python/python_main.c` is
+  that program: `Py_BytesMain` linked against the same libpython, built by
+  `stage_native.sh` from Chaquopy's "target" package in Gradle's cache (the
+  Python `build.gradle.kts` names), shipped as `libpython3exe.so` with
+  RUNPATH `$ORIGIN` and linked onto PATH as `python3`.
+  Its library is the APK's: Chaquopy keeps the standard library and the
+  packages as zips (`assets/chaquopy/*.imy`) read by its own importer, and
+  splits a package between the common zip (its Python) and the ABI's (its
+  native modules - PIL). The launcher (`pocket_main._python_runtime`) unpacks
+  `stdlib-common`, `stdlib-<abi>`, the bootstrap native modules and both
+  `requirements` zips into `~/python/<build>/lib/python3.13`
+  (`lib-dynload`, `site-packages`), named after the assets' hashes in
+  `build.json`, so an update gets a fresh tree and the old one is removed.
+  It runs on a thread of its own (a few seconds, once per install); the tree
+  is renamed into place whole and `python3` waits for it to appear. XeFM's
+  own packages are not copied: a `.pth` points at the ones Chaquopy extracts
+  (`extractPackages`). `PYTHONHOME` names the tree, and `LD_LIBRARY_PATH` the
+  libraries native modules need that Chaquopy loads by itself in the app's
+  process: the interpreter's in `nativeLibraryDir` (`libssl_python.so`) and
+  the packages' in `site-packages/chaquopy/lib` (Pillow's
+  `libjpeg_chaquopy.so`). XeFM finds the program the generic way:
+  `external_programs._resolve_xefm_python` takes `python3` from PATH when
+  `sys.executable` is no python by name.
 - **Platform checks.** XeFM names Android in two places only: the file
   monitor's inotify check (`file_monitor_observer`) and the shared-storage
   trash volume (`trash`).

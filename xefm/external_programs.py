@@ -25,6 +25,9 @@ def _resolve_xefm_python():
     - macOS: ``XeFM.app/Contents/MacOS/XeFM`` -> the interpreter bundled at
       ``Contents/Frameworks/<Python|PythonT>.framework/Versions/Current/bin/python3``,
       i.e. ``sys.base_prefix``'s ``bin/python3``.
+    - Android (XeFM Pocket): Chaquopy's interpreter is a library in the
+      app's process, whose ``sys.executable`` is Android's ``app_process64``;
+      the app ships a ``python3`` program on PATH for this.
     - Windows: ``<root>\XeFM.exe`` -> ``<root>\runtime\python.exe`` from the
       embedded CPython. The C launcher (windows_app/src/launcher.c) hardcodes
       ``sys.argv`` and sets ``parse_argv = 0``, so handing XeFM.exe a script
@@ -56,6 +59,17 @@ def _resolve_xefm_python():
             if os.path.exists(bundled):
                 return bundled
         return sys.executable
+
+    # An interpreter embedded in an app whose process is not a python -
+    # Chaquopy in XeFM Pocket, where sys.executable is Android's
+    # app_process64 (it runs, but not a script): the python3 the app puts on
+    # PATH (android_app/python/). Every real interpreter has python or pypy
+    # in its name (python3, python3.13t, pypy3).
+    name = os.path.basename(sys.executable or '').lower()
+    if 'python' not in name and 'pypy' not in name:
+        found = shutil.which('python3')
+        if found:
+            return found
 
     # Normal execution - use current Python interpreter
     return sys.executable

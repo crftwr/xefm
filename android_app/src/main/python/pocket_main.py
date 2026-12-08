@@ -184,7 +184,7 @@ def _pane_args(home, storage, left, right):
 #: Programs the APK carries as lib<name>.so (jniLibs), by the name a shell or
 #: XeFM runs them under.
 _PROGRAMS = {"ssh": "libssh.so", "ssh-keygen": "libssh-keygen.so", "sftp": "libsftp.so",
-             "micro": "libmicro.so"}
+             "micro": "libmicro.so", "python3": "libpython3exe.so"}
 
 
 def _install_programs(home):
@@ -214,6 +214,105 @@ def _install_programs(home):
     if os.path.exists(archive) and not os.environ.get("LIBARCHIVE"):
         os.environ["LIBARCHIVE"] = archive
     _ssh_defaults(home or os.environ.get("HOME", "."))
+    if os.path.exists(os.path.join(libdir, _PROGRAMS["python3"])):
+        _python_runtime(home or os.environ.get("HOME", "."), libdir)
+
+
+#: The APK's Chaquopy assets that make python3's standard library and
+#: packages, by where they go under PYTHONHOME (``{py}``: python3.13).
+#: Chaquopy keeps them as zips its own importer reads; a program of its own
+#: needs them as files. A package can be split between the common zip (its
+#: Python) and the ABI's (its native modules) - PIL is - so both go into one
+#: folder.
+_RUNTIME_ASSETS = (
+    ("stdlib-common.imy", "lib/{py}"),
+    ("stdlib-{abi}.imy", "lib/{py}/lib-dynload"),
+    ("requirements-common.imy", "lib/{py}/site-packages"),
+    ("requirements-{abi}.imy", "lib/{py}/site-packages"),
+)
+
+#: nativeLibraryDir's last part -> Chaquopy's ABI name.
+_ABIS = {"arm64": "arm64-v8a", "x86_64": "x86_64"}
+
+
+def _python_runtime(home, libdir):
+    """PYTHONHOME for python3 (python/python_main.c): the APK's standard
+    library and packages unpacked under <home>/python/<build>, where <build>
+    is named after the assets' hashes, so an update gets a fresh one and the
+    old is removed. Unpacking takes a few seconds after an install or an
+    update, on a thread of its own; a python3 started before it is done
+    waits for the folder (it is renamed into place whole). XeFM's own
+    packages are not copied: a .pth file points at the ones Chaquopy
+    already extracted (build.gradle.kts's extractPackages)."""
+    import hashlib
+    import json
+    import os
+    import threading
+    import zipfile
+    from com.chaquo.python import Python
+    app = Python.getPlatform().getApplication()
+    apk = app.getApplicationInfo().sourceDir
+    abi = _ABIS.get(os.path.basename(libdir.rstrip("/")))
+    if abi is None:
+        logger.warning("python3: unknown ABI for %s", libdir)
+        return
+    py = "python%d.%d" % sys.version_info[:2]
+    try:
+        with zipfile.ZipFile(apk) as z:
+            hashes = json.loads(z.read("assets/chaquopy/build.json"))["assets"]
+    except (OSError, KeyError, ValueError) as e:
+        logger.warning("python3: cannot read the APK's build.json: %s", e)
+        return
+    assets = [(name.format(abi=abi), dest.format(py=py)) for name, dest in _RUNTIME_ASSETS]
+    natives = sorted(n for n in hashes if n.startswith("bootstrap-native/%s/" % abi)
+                     and n.count("/") == 2)
+    key = hashlib.sha1("\n".join(
+        [f"{n}={hashes.get(n, '')}" for n, _ in assets] + natives).encode()).hexdigest()[:12]
+    root = os.path.join(home, "python")
+    target = os.path.join(root, key)
+    os.environ["PYTHONHOME"] = target
+    # The libraries python3's native modules need, which the app's own
+    # process has loaded already: the interpreter's (libssl_python.so and
+    # the like, in nativeLibraryDir) and the packages' (Pillow's
+    # libjpeg_chaquopy.so, in the ABI zip's chaquopy/lib).
+    libs = [libdir, os.path.join(target, "lib", py, "site-packages", "chaquopy", "lib")]
+    if os.environ.get("LD_LIBRARY_PATH"):
+        libs.append(os.environ["LD_LIBRARY_PATH"])
+    os.environ["LD_LIBRARY_PATH"] = os.pathsep.join(libs)
+    if os.path.isdir(target):
+        return
+    extracted = os.path.join(app.getFilesDir().getAbsolutePath(), "chaquopy", "AssetFinder", "app")
+
+    def unpack():
+        import io
+        import shutil
+        started = time.monotonic()
+        part = target + ".part"
+        try:
+            shutil.rmtree(part, ignore_errors=True)
+            with zipfile.ZipFile(apk) as z:
+                for name, dest in assets:
+                    with zipfile.ZipFile(io.BytesIO(z.read("assets/chaquopy/" + name))) as imy:
+                        imy.extractall(os.path.join(part, dest))
+                dynload = os.path.join(part, "lib", py, "lib-dynload")
+                os.makedirs(dynload, exist_ok=True)
+                for name in natives:
+                    with open(os.path.join(dynload, os.path.basename(name)), "wb") as f:
+                        f.write(z.read("assets/chaquopy/" + name))
+            with open(os.path.join(part, "lib", py, "site-packages", "xefm-app.pth"), "w") as f:
+                f.write(extracted + "\n")
+            os.rename(part, target)
+        except Exception as e:
+            logger.error("python3: unpacking its library failed: %s", e)
+            shutil.rmtree(part, ignore_errors=True)
+            return
+        for old in os.listdir(root):
+            if old != key:
+                shutil.rmtree(os.path.join(root, old), ignore_errors=True)
+        logger.info("python3: library unpacked in %.1f s", time.monotonic() - started)
+
+    os.makedirs(root, exist_ok=True)
+    threading.Thread(target=unpack, name="python3-runtime", daemon=True).start()
 
 
 #: Appended once to ~/.ssh/config (the app's own: nothing else reads it). One

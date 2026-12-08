@@ -94,6 +94,25 @@ def test_the_scan_runs_in_its_own_session(dirs):
     _wait(job)
 
 
+
+@pytest.mark.skipif(sys.platform == "win32", reason="zombies are POSIX")
+def test_a_scan_that_ended_is_reaped(dirs):
+    # XeFM keeps the Popen and collects the process once it ends: one never
+    # waited for stays a zombie (alive to pid_alive), and its dropped Popen
+    # warns that the process is still running (seen on XeFM Pocket's log).
+    src, base = dirs
+    job = _start(src, base)
+    pid = job.info()["pid"]
+    assert any(proc.pid == pid for proc in similar_scan._children)
+    _wait(job)
+    deadline = time.monotonic() + 10
+    while any(proc.pid == pid for proc in similar_scan._children) \
+            and time.monotonic() < deadline:
+        time.sleep(0.05)
+        similar_scan.jobs(base)  # what the status bar's poller calls
+    assert not any(proc.pid == pid for proc in similar_scan._children)
+    assert not similar_scan.pid_alive(pid)
+
 def test_jobs_are_listed_newest_first(dirs):
     src, base = dirs
     first = _start(src, base)
