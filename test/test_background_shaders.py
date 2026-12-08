@@ -9,7 +9,6 @@ Run with: python -m pytest test/test_background_shaders.py -v
 """
 
 import dataclasses
-import re
 import unittest
 
 import pytest
@@ -43,9 +42,9 @@ _INK, _BACKDROP = (200, 224, 245), (16, 30, 50)
 #: Scenes that are a picture rather than motion: composed to be looked at still
 #: (they freeze when idle) and allowed to fill the frame — legibility over them
 #: is the theme's surface opacity's and their lens's brightness ceiling's job.
-#: They are filmed through a lens (passes, and textures or a baked volume) and
-#: still ship MSL and HLSL. See test_background_earth.py and
-#: test_background_blocks_crystal.py for what they promise instead.
+#: They are filmed through a lens (passes, and textures or a baked volume).
+#: See test_background_earth.py and test_background_blocks_crystal.py for what
+#: they promise instead.
 PICTURES = {"earth", "blocks", "crystal", "pelagic"}
 
 #: Scenes that ignore ``ink``: Earth and Pelagic are physically coloured.
@@ -91,14 +90,12 @@ class Registry(unittest.TestCase):
             expected = "freeze" if kind in PICTURES - PARTIAL_FADE else "fade"
             self.assertEqual(Shader(**params).idle, expected, kind)
 
-    def test_the_motion_scenes_are_one_glsl_source(self):
+    def test_every_scene_is_one_glsl_source(self):
         # One source, translated by PuiKit for Metal and Direct3D (#1138): no
         # MSL or HLSL copy to keep in step.
         for kind, params in SHADER_KINDS.items():
-            if kind in PICTURES:
-                continue
             self.assertEqual(params["source"], "", kind)
-            self.assertNotIn("source_hlsl", params, kind)
+            self.assertIsNone(params.get("source_hlsl"), kind)
             self.assertIn(SHADER_ENTRY, params["source_glsl"], kind)
 
     def test_every_scene_has_a_program_for_metal_and_direct3d(self):
@@ -112,48 +109,6 @@ class Registry(unittest.TestCase):
             for entry, source in sources.items():
                 self.assertNotIn("#error", source, f"{kind}: {entry}")
                 self.assertIn(entry, source, kind)
-
-    def test_pictures_ship_no_glsl_of_their_own(self):
-        # A picture's GLSL is made from its HLSL where a backend needs it (the
-        # GL ES backends, XeFM's handheld versions).
-        for kind in PICTURES:
-            self.assertNotIn("source_glsl", SHADER_KINDS[kind], kind)
-
-
-class DialectParity(unittest.TestCase):
-    """The pictures ship the same maths twice, MSL and HLSL, and no compiler
-    cross-checks them. Tuning one dialect and forgetting the other is the mistake
-    this arrangement invites, and it surfaces only as "Windows looks different" —
-    long after the change. Comparing the tunables as text catches it here, with no
-    GPU involved, so it runs on any machine."""
-
-    #: ``constant float NAME = 1.0;`` (MSL) and its ``static const`` HLSL twin.
-    _MSL = re.compile(r"constant\s+(?:int|uint|float)\s+(\w+)\s*=\s*([^;]+);")
-    _HLSL = re.compile(r"static\s+const\s+(?:int|uint|float)\s+(\w+)\s*=\s*([^;]+);")
-
-    @staticmethod
-    def _consts(pattern, source):
-        return {name: value.strip() for name, value in pattern.findall(source)}
-
-    def test_every_msl_tunable_has_an_hlsl_twin(self):
-        # MSL is the canonical side. HLSL may add dialect-only helpers (the hash
-        # constants, which MSL inlines), so the check is one-directional.
-        for kind in sorted(PICTURES):
-            params = SHADER_KINDS[kind]
-            missing = set(self._consts(self._MSL, params["source"])) - set(
-                self._consts(self._HLSL, params["source_hlsl"]))
-            self.assertFalse(missing, f"{kind}: tunables absent from HLSL: {sorted(missing)}")
-
-    def test_shared_tunables_hold_the_same_value(self):
-        for kind in sorted(PICTURES):
-            params = SHADER_KINDS[kind]
-            msl = self._consts(self._MSL, params["source"])
-            hlsl = self._consts(self._HLSL, params["source_hlsl"])
-            shared = sorted(set(msl) & set(hlsl))
-            self.assertTrue(shared, f"{kind}: no tunables found to compare")
-            for name in shared:
-                self.assertEqual(float(msl[name]), float(hlsl[name]),
-                                 f"{kind}: {name} drifted between MSL and HLSL")
 
 
 class ThemeResolution(unittest.TestCase):

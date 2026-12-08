@@ -8,7 +8,7 @@ know what it is: to PuiKit it is a list of passes through offscreen targets.
 
 | Where | What |
 |---|---|
-| `xefm/background_lens.py` | `Look` (one look's parameters), `lens_shader()` (a scene plus the lens, as `Shader` fields), the pass shaders in MSL and HLSL, `xefm_slot_hash` |
+| `xefm/background_lens.py` | `Look` (one look's parameters), `lens_shader()` (a scene plus the lens, as `Shader` fields), the pass shaders (GLSL, translated for Metal and Direct3D), `xefm_slot_hash` |
 | `xefm/background_earth.py`, `_blocks.py`, `_crystal.py`, `_pelagic.py` | The scenes; each calls `lens_shader()` with its looks |
 | PuiKit `puikit/background.py` | `Target`, `Pass`, `ShaderTexture.name`, `Shader.targets` / `passes` |
 | PuiKit `backends/_bg_graph.py` | Checks a graph, resolves names to slots, lays out bakes, packs `PassUniforms` |
@@ -60,8 +60,8 @@ lens_composite      ─▶  the screen         (scene, up0, streak or down1)
 
 The scene's source comes first, after the slot hash and the look table, and
 the lens passes after it. Their names are all prefixed `lens_` / `LENS_` so
-that a scene's own names cannot clash with them. In HLSL the lens declares
-`lens_t0..2` on `t0..t2`, which overlap the scene's own textures. fxc binds
+that a scene's own names cannot clash with them. Translated to HLSL, the lens's
+`lens_t0..2` sit on `t0..t2`, which overlap the scene's own textures. fxc binds
 registers per entry point, so the overlap is harmless (checked in the Windows
 VM, a `Texture3D` and a `Texture2D` on the same register included). When no
 look has a streak, the composite still samples slot 2, at zero weight, so it is

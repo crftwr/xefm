@@ -74,8 +74,10 @@ costs a blank background rather than a crash.
 
 Shader source is the one genuinely backend-specific part of a background: macOS
 compiles Metal Shading Language, Windows HLSL, Android and the web GLSL ES. Each
-motion scene is one GLSL source, `<SCENE>_GLSL`, registered with an empty `source`
-and no `source_hlsl`: the GL ES backends compile it as it is, and PuiKit translates
+scene is one GLSL source - `<SCENE>_GLSL` for the motion scenes, the picture
+modules' bodies through `xefm/background_lens.py`'s `lens_shader` - registered with
+an empty `source` and no `source_hlsl`: the GL ES backends compile it as it is, and
+PuiKit translates
 it for Metal and Direct3D (PuiKit's `docs/backgrounds.md` 3.6). The GLSL keeps to
 the translations' few rules - no matrices, array constructors only in declarations,
 loop hints spelled `PUIKIT_LOOP` - and a scene that breaks one draws nothing there,
@@ -88,10 +90,15 @@ regenerated from the MSL by a tool. Translated, each scene draws byte-for-byte w
 its MSL drew on Metal and what its HLSL drew on Direct3D (the hologram differs in a
 few hash-boundary pixels, its `fmod` spelled out in GLSL), at the same GPU cost.
 
-The pictures (Earth, Blocks, Crystal, Pelagic) still ship MSL and HLSL; their GLSL
-is made from the HLSL where a backend needs it, and `DialectParity` still compares
-their tunables. Earth and Blocks draw their handheld versions everywhere
-(`xefm/background_experiment.py`'s `DEFAULTS`), GLSL alone.
+The pictures (Earth, Blocks, Crystal, Pelagic) and their lens followed. Their GLSL
+was made from their HLSL with the comments kept (the lens's from its MSL, which
+had them); comments aside, it is exactly the GLSL the GL ES backends ran before,
+so Metal and Direct3D now run what Android did. Earth's and Blocks' handheld
+versions (`xefm/background_mobile.py`, built by text substitution over that GLSL)
+became the scenes themselves: their per-frame passes are in `earth_shader` and
+`blocks_shader`, their code in `EARTH_BODY` and `BLOCKS_BODY`. On Metal the
+pictures draw what their MSL drew (Crystal within a few levels in a few dozen
+pixels a frame, float rounding).
 
 ## The per-pixel inversion
 

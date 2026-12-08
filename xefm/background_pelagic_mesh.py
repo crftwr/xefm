@@ -19,8 +19,7 @@ geometry instead, and only the pixels a jellyfish covers are shaded:
 - the **marine snow** is one billboard per grid cell around the camera.
 
 GLSL ES only (PuiKit's geometry passes, ``Pass.vertex``, are @preview and run
-on the GL backends); the scene's own GLSL is its HLSL translated, with this
-appended.
+on the GL backends), appended to the scene's own GLSL.
 """
 
 from __future__ import annotations
@@ -451,22 +450,21 @@ def mesh_glsl(count: int) -> str:
 
 JELLY_TARGET = "pjelly"
 
-#: The scene pass's read of :data:`JELLY_TARGET` (HLSL, slot filled in), and
+#: The scene pass's read of :data:`JELLY_TARGET` (slot filled in), and
 #: where it composites it: over the water and shafts, as the volume scene
 #: composites its jellyfish.
-JELLY_FETCH_HLSL = """
-Texture2D pjelly : register(t{slot});
-SamplerState pjelly_s : register(s{slot});
-float4 jellyFetch(float2 pos, float2 res) {{
-    float4 info = pass_inputs[{slot}];
+JELLY_FETCH = """
+uniform sampler2D puikit_s{slot}_pjelly;
+vec4 jellyFetch(vec2 pos, vec2 res) {{
+    vec4 info = pass_inputs[{slot}];
     float s = info.w > 0.0 ? info.w : 1.0;
-    float2 h = 0.5 / max(info.xy, float2(1.0, 1.0));
-    return pjelly.SampleLevel(pjelly_s, clamp(pos / res, h, 1.0 - h) * s, 0);
+    vec2 h = 0.5 / max(info.xy, vec2(1.0, 1.0));
+    return textureLod(puikit_s{slot}_pjelly, clamp(pos / res, h, 1.0 - h) * s, float(0));
 }}
 """
 JELLY_COMPOSITE = ("    col = col * jT + jc;\n",
                    "    col = col * jT + jc;\n"
-                   "    { float4 jl = jellyFetch(pos, res); col = col * (1.0 - jl.a) + jl.rgb; }\n")
+                   "    { vec4 jl = jellyFetch(pos, res); col = col * (1.0 - jl.a) + jl.rgb; }\n")
 
 
 def bell_passes(inputs: tuple, count: int) -> tuple:

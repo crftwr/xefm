@@ -10,7 +10,7 @@ the background pipeline and why.
 
 | Where | What |
 |---|---|
-| `xefm/background_earth.py` | The scene (MSL source of truth, HLSL port), shot table, lens presets, `earth_shader()` |
+| `xefm/background_earth.py` | The scene (GLSL), its per-frame passes, shot table, lens presets, `earth_shader()` |
 | `xefm/background_lens.py` | The lens passes and `Look` — see [BACKGROUND_LENS_SYSTEM.md](BACKGROUND_LENS_SYSTEM.md) |
 | `xefm/background_shaders.py` | `SHADER_KINDS["earth"]` and the `SCENE_OPTIONS` registry |
 | `xefm/app.py` | `_resolve_background` (scene options), the `Earth` theme spec |
@@ -232,8 +232,9 @@ path above, and the lens blends the two looks over each slot's last
 switches at its dark middle). The `rise` shot's limb oscillation, the in-scene
 drift, the earth's spin, cloud drift and the hand-held "breath" are closed-form
 in `time`.
-The camera is recomputed per pixel; it is a few dozen operations, negligible
-beside the atmosphere.
+The camera is computed once a frame, into a tiny target the scene pass reads
+(see Performance, "Once a frame"); it stays a closed form of `time` and the
+seeds, never a uniform handed in.
 
 A per-frame uniform provider in PuiKit was the alternative. It would have
 broken the "a scene is just a shader" model (and the parked/idle logic, which
@@ -248,7 +249,12 @@ the recompile happens once per theme apply, where a compile happens anyway.
 `SCENE_OPTIONS` maps a scene to its option keys and builder, so a second scene
 with options is a registry entry, not a branch in `_resolve_background`.
 
-## Port notes (GLSL prototype → MSL → HLSL)
+## Port notes (GLSL prototype → MSL → HLSL → GLSL)
+
+The scene was ported to MSL and HLSL first and is GLSL again now (#1138): its
+GLSL was made from the HLSL with the comments kept, and PuiKit translates it for
+Metal and Direct3D. The notes below are from the first port; they still say
+why the source looks as it does.
 
 - `out vec3 trans` → `thread float3 &trans` (MSL) / `out float3` (HLSL).
 - `mat3` rotations replaced by `rot_y`/`rot_x` on vectors — sidesteps
@@ -262,11 +268,9 @@ with options is a registry entry, not a branch in `_resolve_background`.
 - Reversed `smoothstep(hi, lo, x)` rewritten as `1 - smoothstep(lo, hi, x)`.
 - HLSL: scalar `float3(x)` constructors spelled out; `lit` (an intrinsic) renamed
   `sunlit`; textures/samplers are globals.
-- No GLSL: the web client binds neither textures nor passes, so there is
-  nothing to transpile to.
 
-The scalar parity test covers the constants; `test_background_earth.py` adds
-the shot-table arrays and the baked options.
+`test_background_earth.py` checks the shot table and the baked options, and that
+the scene pass's inputs are the slots its source names.
 
 ## Performance
 
@@ -296,9 +300,31 @@ Levers taken:
   coasts to a stop and holds the shot, and nothing — scene or lens chain — is
   drawn while parked.
 
-Not taken (yet): a transmittance LUT, fewer view samples, a reduced-rate bloom.
-Windows iGPU timing is unmeasured; the D3D11 path is verified for correctness
-in the Windows VM (`make test-vm GUEST=qa-win`), not for speed.
+### Once a frame (#1138)
+
+XeFM Pocket's handheld version became the scene: what is the same for every
+pixel is computed in passes ahead of the scene pass (`earth_shader`'s
+`_FRAME_PASSES`) and read back.
+
+- **The camera** (`xm_camera`, a 10 x 1 target): shot picking, the spline
+  through the poses and the dips were a third of the frame per pixel. Each float
+  is stored as high and low half-float halves, so it keeps float precision.
+- **The atmosphere** (`xm_atmo`, two 256 x 128 LUTs, in-scatter and
+  transmittance over view directions): the camera is one point a frame, so the
+  14-step march depends on the direction alone. The angle is split at the limb,
+  denser toward it, so the planet's edge never blends across.
+- **The Milky Way** (`xm_milky_bake`, once): its two fbm calls depend on the
+  direction alone; baked into an equirectangular tile one column wider than its
+  period, so the clamped fetch wraps without a seam.
+- **The sun's transmittance** (`xm_trans_bake`, once): over height and the sun's
+  angle above the horizon, so the ground's shadow stays a clean edge.
+
+On Apple silicon 3.3 -> 2.0 ms at a 1440 x 900 Retina-sized window; in the
+Windows VM (Direct3D 11) 12.8 -> 7.2 ms. It looks the same but for a thin line
+along the limb. XeFM Pocket also reads the bloom once, without its colour fringe
+(`XEFM_LENS_MONO_BLOOM`, `background_experiment.POCKET_DEFAULTS`).
+
+Not taken (yet): fewer view samples, a reduced-rate bloom.
 
 Measuring: render offscreen with `MetalBackground._encode`, commit 60 frames
 back to back and divide wall time — per-buffer `GPUStartTime`/`GPUEndTime`
@@ -355,5 +381,5 @@ it in the core needed neither; the cost is ~3.6 MB of package data.
 - Hand check in the desktop app on macOS and Windows: theme switch latency
   (textures decode off-thread), live resize, idle freeze, each lens.
 - Windows GPU cost on a typical iGPU.
-- Web backend: textures and passes in the WebGL client, then a GLSL dialect
-  of the scene and the lens.
+- Web backend: textures and passes in the WebGL client (the scene and the lens
+  are GLSL already).

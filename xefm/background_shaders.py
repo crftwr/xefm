@@ -22,7 +22,8 @@ on-palette without knowing anything about XeFM's theme system. The source is
 compiled when the theme is applied; one that fails to compile draws nothing and
 logs the compiler error, so a typo costs a blank background.
 
-**One source, every backend.** Each scene is one GLSL source, ``<SCENE>_GLSL``. The
+**One source, every backend.** Each motion scene is one GLSL source,
+``<SCENE>_GLSL`` (the pictures', in their own modules, are too). The
 GL ES backends (Android, the web) compile it as it is; on macOS and Windows PuiKit
 translates it to Metal Shading Language and HLSL (``Shader.source`` left empty,
 no ``source_hlsl``; PuiKit's docs/backgrounds.md 3.6 says what the GLSL keeps to:
