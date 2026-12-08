@@ -499,7 +499,9 @@ what is on top with it, as Escape would - a dialog, a menu, a viewer, the
 incremental search. On the file list and on a session's screen (a terminal, an
 agent chat) there is nothing to close, so Back is left to the system: XeFM
 calls `main_window.hide()`, which on Android sends the task to the back, and
-keeps running (decided 2026-11-29; to revisit after real use). The app's
+keeps running (decided 2026-11-29; confirmed 2026-12-07 in #1155 over "Back
+goes to the parent directory": the header path and the touch bar's parent
+button do that). The app's
 activity is `singleTask`, so the launcher brings back the running instance
 instead of starting a second one.
 
@@ -511,6 +513,16 @@ modules, the `config.py` already loaded (`config_manager` does not read it
 again) and every other module-level state of the last run still there - so a
 deleted `config.py` was not written anew. Ending the process makes a launch
 after Quit the fresh start a desktop restart is.
+
+### A tap outside a dialog (#1155)
+
+One rule, on every backend: a click outside a dialog cancels it when
+cancelling loses nothing - the pickers (ChoiceDialog, SortDialog,
+OptionsDialog, FilterListDialog, CompareSelectDialog), the input dialogs, the
+text and tips dialogs, and PuiKit's MessageBox when it has one button. A
+dialog whose answer acts stays: MessageBox with two buttons or more (Delete's
+Yes/No), the ConflictDialog, the agent's QuestionDialog and the task progress
+dialog. Escape and Back still cancel those that are dismissable.
 
 ### Tap height (#1155)
 
