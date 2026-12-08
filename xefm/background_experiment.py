@@ -10,7 +10,8 @@ scene type to what to change in its ``Shader`` fields before it is built::
 (``{"NAME": value}``) are put ahead of its GLSL; ``fields`` are set over the
 scene's own. Read each time a theme's background is resolved, so a restart
 picks a change up without a build. Absent on every machine but a test device.
-With no file, XeFM Pocket draws each scene's handheld version
+With no file, every platform draws the geometry versions that look like
+their scenes (``DEFAULTS``), and XeFM Pocket each scene's handheld version
 (``POCKET_DEFAULTS``) at ``POCKET_FRAME_RATE``; Earth's and Blocks' are the
 scenes themselves, on every platform (#1138).
 """
@@ -30,9 +31,21 @@ PATH = os.path.join("~", ".xefm", "background_experiment.json")
 
 _SOURCES = ("source", "source_hlsl", "source_glsl")
 
+#: What every platform but XeFM Pocket draws with no file: the starfield, the
+#: hologram and the wave as geometry (xefm.background_mobile), which look like
+#: the per-pixel scenes at a fraction of their cost - each object placed once
+#: instead of every pixel searching every depth layer for it. A desktop window
+#: may be wider than a handheld's screen, so they cover one up to 4:1. A scene
+#: the file names takes the file's entry instead.
+DEFAULTS: dict[str, dict] = {
+    "starfield": {"variant": "mesh"},
+    "hologram": {"variant": "mesh", "variant_options": {"aspect_max": 4.0}},
+    "wave": {"variant": "mesh", "variant_options": {"aspect_max": 4.0}},
+}
+
 #: What XeFM Pocket draws with no file: each scene's handheld version
-#: (xefm.background_mobile), as measured on the Fire tablet. A scene the file
-#: names takes the file's entry instead.
+#: (xefm.background_mobile), as measured on the Fire tablet - the geometry
+#: versions sized for its screen, and the approximations that change the look.
 POCKET_DEFAULTS: dict[str, dict] = {
     "starfield": {"variant": "mesh"},
     "hologram": {"variant": "mesh"},
@@ -70,8 +83,8 @@ def apply(kind: str, fields: dict[str, Any], rebuild=None) -> dict[str, Any]:
     table = _table()
     spec = table.get(kind)
     pocket = sys.platform == "android"
-    if spec is None and pocket:
-        spec = POCKET_DEFAULTS.get(kind)
+    if spec is None:
+        spec = (POCKET_DEFAULTS if pocket else DEFAULTS).get(kind)
     if not isinstance(spec, dict):
         return {**fields, "frame_rate": POCKET_FRAME_RATE} if pocket else fields
     out = dict(fields)

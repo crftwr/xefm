@@ -1,4 +1,4 @@
-"""Geometry versions of the line scenes, for a handheld GPU (XeFM Pocket).
+"""Geometry versions of the line scenes, made for a handheld GPU (XeFM Pocket).
 
 The starfield and the hologram find their objects per pixel: every pixel
 runs every depth layer's cell lookup (10 and 12 layers) to learn which star
@@ -12,8 +12,12 @@ layers with ``max`` - then a full-screen pass colours it (and, for the
 hologram, adds the per-pixel fields that were already cheap: the
 concentration lines, the ambient field and the fast lanes).
 
-GLSL ES only (PuiKit's geometry passes, ``Pass.vertex``, are @preview);
-selected on a test device by ``background_experiment.json``'s ``variant``.
+PuiKit's geometry passes (``Pass.vertex``, @preview) draw them on every
+backend - GL ES, and Metal and Direct3D 11 translated (PuiKit 1.51.0). The
+starfield's, hologram's and wave's look like their scenes and are drawn on
+every platform; the rest, which change the look, on XeFM Pocket
+(``xefm.background_experiment``'s ``DEFAULTS`` and ``POCKET_DEFAULTS``), or
+on a test device by ``background_experiment.json``'s ``variant``.
 """
 
 from __future__ import annotations
@@ -132,7 +136,7 @@ def starfield_mesh(fields: dict) -> dict:
 # --- hologram -----------------------------------------------------------------------
 
 HG_LAYERS = 12
-HG_NX = 40              # cells across a plane at its farthest (aspect <= 2)
+HG_NX = 40              # cells across a plane at its farthest, for aspect 2
 HG_NY = 22
 
 _HOLOGRAM = r"""
@@ -226,15 +230,17 @@ def _hologram_rest() -> str:
     return _HG_REST_START + tail.rsplit("}", 1)[0]
 
 
-def hologram_mesh(fields: dict) -> dict:
-    """The hologram's fields with its panels as geometry."""
-    src = _HOLOGRAM % dict(nx=HG_NX, ny=HG_NY, rest=_hologram_rest())
+def hologram_mesh(fields: dict, aspect_max: float = 2.0) -> dict:
+    """The hologram's fields with its panels as geometry. ``aspect_max``: the
+    widest window whose planes it covers; a wider one loses its side panels."""
+    nx = int(math.ceil(HG_NX * aspect_max / 2.0))
+    src = _HOLOGRAM % dict(nx=nx, ny=HG_NY, rest=_hologram_rest())
     return {**fields,
             "source_glsl": _COMMON + _body(HOLOGRAM_GLSL) + src,
             "targets": (Target("hg", format="rgba8"),),
             "passes": (Pass("xm_clear", "hg"),
                        Pass("hg_panel_fs", "hg", vertex="hg_panel_vs", vertices=6,
-                            instances=HG_LAYERS * HG_NX * HG_NY, blend="max"),
+                            instances=HG_LAYERS * nx * HG_NY, blend="max"),
                        Pass("hg_composite", None, inputs=("hg",)))}
 
 
@@ -242,7 +248,7 @@ def hologram_mesh(fields: dict) -> dict:
 
 #: The wave's octaves: (frequency factor, rotation rate, phase, weight).
 WAVE_OCTAVES = ((1.00, 0.050, 0.0, 1.00), (1.70, -0.037, 2.1, 0.80), (2.60, 0.021, 4.7, 0.60))
-WAVE_ASPECT_MAX = 2.2   # widest window the column count covers
+WAVE_ASPECT_MAX = 2.2   # widest window the column count covers, by default
 
 _WAVE = r"""
 uniform sampler2D puikit_s0_wv;
@@ -342,12 +348,14 @@ vec4 wv_composite(vec4 pos) {
 """
 
 
-def wave_mesh(fields: dict, crest_gain: float = 1.3) -> dict:
+def wave_mesh(fields: dict, crest_gain: float = 1.3,
+              aspect_max: float = WAVE_ASPECT_MAX) -> dict:
     """The wave's fields with its particles as points. ``crest_gain``: the
     scene's crest is the sum of two octaves' coverage at a slab, here the
-    largest single dot's, so it is scaled up to match."""
+    largest single dot's, so it is scaled up to match. ``aspect_max``: the
+    widest window the dots cover; a wider one loses its sides."""
     z_far, focal, freq = 5.2, 0.85, 24.0
-    w_max = 0.5 * WAVE_ASPECT_MAX * z_far / focal
+    w_max = 0.5 * aspect_max * z_far / focal
     passes = [Pass("xm_clear", "wv")]
     for o, (f, _rate, _phase, weight) in enumerate(WAVE_OCTAVES):
         cols = int(math.ceil(2.0 * w_max * freq * f)) + 3
