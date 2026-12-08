@@ -269,7 +269,10 @@ class SyncTest(_Fixture):
         self.assertEqual(result.installed, ["pillow_heif 1.1.0"])
         self.assertEqual(result.pruned, ["Pillow"])
         self.assertFalse(result.pending_restart)
-        self.assertEqual(lines, ["Successfully installed"])
+        self.assertEqual(lines[-1], "Successfully installed")
+        # Which pip, Python and index come first (#1067).
+        self.assertIn(f"Index: {pp.PYPI_SIMPLE} (the default)", lines)
+        self.assertIn("--prefer-binary", fake.argv)
         self.assertEqual(pp.check(self.layout, HOST).state, pp.IN_SYNC)
         self.assertIn(str(self.layout.target), sys.path)
         self.assertFalse((self.layout.target / "PIL").exists())
@@ -356,6 +359,158 @@ class SyncTest(_Fixture):
         pp.activate(self.layout)
         self.assertTrue((self.layout.target / "a.py").exists())
         self.assertEqual(pp.check(self.layout, HOST).state, pp.IN_SYNC)
+
+
+def _pip_info(config=""):
+    """A ``run`` that answers pip's ``--version`` and ``config list``."""
+    def run(argv, **kw):
+        out = {"--version": "pip 25.3 from /x/pip (python 3.14)",
+               "list": config}.get(argv[-1], "")
+        return subprocess.CompletedProcess(argv, 0, stdout=out)
+    return run
+
+
+def _release(*filenames):
+    """An opener answering PyPI's JSON for one release with ``filenames``."""
+    asked = []
+
+    def opener(url):
+        asked.append(url)
+        return json.dumps({"urls": [{"filename": f} for f in filenames]}).encode()
+    opener.asked = asked
+    return opener
+
+
+def _mine(platform=None):
+    """A wheel file name tagged for this interpreter."""
+    py = f"cp{sys.version_info.major}{sys.version_info.minor}"
+    return f"lxml-6.2.1-{py}-{pp._interpreter_tag()}-{platform or pp._platform_wheel_tag()}.whl"
+
+
+class DiagnosticsTest(unittest.TestCase):
+    """Saying which pip, Python and index a sync used, and why pip built a
+    package from source (#1067)."""
+
+    def test_an_index_url_loses_its_credentials(self):
+        self.assertEqual(pp.redact_url("https://me:secret@pkgs.example.com/simple"),
+                         "https://***@pkgs.example.com/simple")
+        self.assertEqual(pp.redact_url("https://token@pkgs.example.com/simple"),
+                         "https://***@pkgs.example.com/simple")
+        self.assertEqual(pp.redact_url(pp.PYPI_SIMPLE), pp.PYPI_SIMPLE)
+
+    def test_the_default_index_is_pypi(self):
+        lines, on_pypi = pp.describe_pip(["py", "-m", "pip"], _pip_info(), {})
+        self.assertTrue(on_pypi)
+        self.assertEqual(lines[0], "pip: pip 25.3 from /x/pip (python 3.14)")
+        self.assertEqual(lines[1], f"Python: {pp.platform.python_version()} ({pp.wheel_tag()})")
+        self.assertEqual(lines[2], f"Index: {pp.PYPI_SIMPLE} (the default)")
+
+    def test_configured_indexes_are_named_without_passwords(self):
+        config = ("global.index-url='https://me:secret@pkgs.example.com/simple'\n"
+                  ":env:.extra-index-url='https://a.example/simple https://b.example/simple'\n"
+                  "global.timeout='60'\n")
+        lines, on_pypi = pp.describe_pip(["pip"], _pip_info(config), {})
+        self.assertFalse(on_pypi)
+        self.assertEqual(lines[2:], [
+            "Index: https://***@pkgs.example.com/simple (from global.index-url)",
+            "Extra index: https://a.example/simple (from :env:.extra-index-url)",
+            "Extra index: https://b.example/simple (from :env:.extra-index-url)"])
+        self.assertNotIn("secret", "\n".join(lines))
+
+    def test_pypi_named_as_the_index_is_still_pypi(self):
+        _, on_pypi = pp.describe_pip(["pip"], _pip_info(
+            f"global.index-url='{pp.PYPI_SIMPLE}/'\n"), {})
+        self.assertTrue(on_pypi)
+
+    def test_a_pip_that_cannot_answer_is_not_known(self):
+        def run(argv, **kw):
+            raise OSError("gone")
+        lines, on_pypi = pp.describe_pip(["pip"], run, {})
+        self.assertEqual(lines[0], "pip: version not known")
+        self.assertTrue(on_pypi)
+
+    def test_the_sources_pip_took_are_read_from_its_output(self):
+        output = ["Collecting pikepdf>=9.0",
+                  "  Downloading pikepdf-9.4.0-cp314-cp314-win_amd64.whl (3.5 MB)",
+                  "Collecting lxml>=4.8 (from pikepdf>=9.0)",
+                  "  Using cached lxml-6.2.1.tar.gz (4.0 MB)",
+                  "  Downloading https://files.example/pillow_heif-1.1.0.tar.gz",
+                  "  Using cached lxml-6.2.1.tar.gz (4.0 MB)"]
+        self.assertEqual(pp.built_from_source(output),
+                         [("lxml", "6.2.1"), ("pillow_heif", "1.1.0")])
+
+    def test_why_pypi_had_no_wheel(self):
+        cases = [
+            ((), "PyPI has only the source of lxml 6.2.1, no wheels"),
+            (("lxml-6.2.1-cp27-cp27m-win_amd64.whl",),
+             f"PyPI has wheels of lxml 6.2.1 for cp27, none for {pp._interpreter_tag()}"),
+            ((_mine("plan9_mips"),),
+             f"PyPI has {pp._interpreter_tag()} wheels of lxml 6.2.1, "
+             f"none for {pp._platform_wheel_tag()}"),
+            ((_mine(),), f"PyPI now has a wheel of lxml 6.2.1 for this Python ({_mine()})"),
+            (("lxml-6.2.1-py3-none-any.whl",), "PyPI now has a wheel of lxml 6.2.1"),
+        ]
+        for files, expected in cases:
+            with self.subTest(files=files):
+                opener = _release("lxml-6.2.1.tar.gz", *files)
+                self.assertTrue(pp.why_no_wheel("lxml", "6.2.1", opener).startswith(expected))
+                self.assertEqual(opener.asked, ["https://pypi.org/pypi/lxml/6.2.1/json"])
+
+    def test_pypi_out_of_reach_is_said(self):
+        def opener(url):
+            raise OSError("offline")
+        self.assertEqual(pp.why_no_wheel("lxml", "6.2.1", opener),
+                         "PyPI could not be asked about lxml 6.2.1: offline")
+
+
+class FailedBuildTest(_Fixture):
+    def setUp(self):
+        super().setUp()
+        patcher = mock.patch.object(pp, "host_distributions", return_value=dict(HOST))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    _OUTPUT = ("Collecting lxml", "  Using cached lxml-6.2.1.tar.gz (4.0 MB)",
+               "error: Microsoft Visual C++ 14.0 or greater is required.")
+
+    def test_a_failed_build_says_what_pypi_has(self):
+        self.write_requirements("lxml\n")
+        opener = _release("lxml-6.2.1.tar.gz")
+        with self.assertRaises(pp.SyncError) as caught:
+            pp.sync(self.layout, python="py", run=_pip_info(),
+                    popen=_FakePip(code=1, output=self._OUTPUT), opener=opener)
+        message = str(caught.exception)
+        self.assertIn(f"pip found no wheel for {pp.wheel_tag()} of lxml 6.2.1", message)
+        self.assertIn("PyPI has only the source of lxml 6.2.1, no wheels", message)
+        self.assertTrue(message.isascii())
+        self.assertFalse(self.layout.staging.exists())
+
+    def test_another_index_is_not_asked_about(self):
+        self.write_requirements("lxml\n")
+        with self.assertRaises(pp.SyncError) as caught:
+            pp.sync(self.layout, python="py",
+                    run=_pip_info("global.index-url='https://pkgs.example.com/simple'\n"),
+                    popen=_FakePip(code=1, output=self._OUTPUT),
+                    opener=lambda url: self.fail("PyPI asked"))
+        self.assertIn("see whether the index has wheels", str(caught.exception))
+
+    def test_an_index_from_requirements_txt_is_not_pypi(self):
+        self.write_requirements("--index-url https://pkgs.example.com/simple\nlxml\n")
+        with self.assertRaises(pp.SyncError) as caught:
+            pp.sync(self.layout, python="py", run=_pip_info(),
+                    popen=_FakePip(code=1, output=(
+                        "Looking in indexes: https://***@pkgs.example.com/simple",
+                        *self._OUTPUT)),
+                    opener=lambda url: self.fail("PyPI asked"))
+        self.assertIn("see whether the index has wheels", str(caught.exception))
+
+    def test_a_failure_without_a_build_says_only_the_code(self):
+        self.write_requirements("lxml\n")
+        with self.assertRaises(pp.SyncError) as caught:
+            pp.sync(self.layout, python="py", run=_pip_info(),
+                    popen=_FakePip(code=2, output=("ERROR: no network",)),
+                    opener=lambda url: self.fail("PyPI asked"))
+        self.assertEqual(str(caught.exception), "pip exited with code 2")
 
 
 def _wheel(directory: Path, name: str, version: str, module: str) -> Path:

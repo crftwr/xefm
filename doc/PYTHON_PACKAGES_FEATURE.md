@@ -37,6 +37,13 @@ own install, so upgrading XeFM keeps them.
   offline, whether the file changed since the last sync, or whether XeFM itself
   was upgraded. If so, the log says a sync is due. Syncing is always something
   you start.
+- **Ready-built packages are preferred.** A library with compiled code comes as
+  a ready-built package (a wheel) for each Python version and OS. When the
+  newest version has none for yours yet, the sync takes an older one that does,
+  rather than trying to build it, which needs a compiler. If a build still
+  fails, the error names the library and says what PyPI has for it. The log
+  of every sync starts with the pip and Python it used and the package index
+  (with any password in its URL left out).
 - **A new Python version needs one sync.** Libraries are kept per Python
   version (`site-packages/3.14/`). When a new XeFM runs on a newer Python, the
   log says so, and a sync installs the same list again.
