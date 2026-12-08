@@ -7,7 +7,7 @@ the ground), and the passes here tone-map it, apply gamma, grade it and mix it
 over the ``backdrop`` by ``opacity``. They are ordinary PuiKit passes
 (``Shader.targets`` / ``Shader.passes``) over this module's shader source,
 appended to the scene's: PuiKit allocates the targets and runs the passes on
-Metal and Direct3D, and knows nothing of what they compute.
+every backend, and knows nothing of what they compute.
 
 The chain, per frame::
 
@@ -39,13 +39,15 @@ picture is dark. ``XEFM_LENS_OPACITY(opacity)`` is how much of the finished
 picture covers the backdrop (default: the ``opacity`` uniform, which the idle
 fade scales); a scene that answers the fade itself, inside the picture, defines
 it as ``1.0`` -- the Pelagic scene does, fading only its jellyfish and surface. A scene that moves between compositions hashes the same
-slot (:data:`SLOT_HASH_MSL`) with the bits the look did not use, so its camera
+slot (:data:`SLOT_HASH_GLSL`) with the bits the look did not use, so its camera
 and its look change together — and the whole picture stays a function of its
 uniforms, which a backend that advances it on its own requires.
 
-Both dialects sample with explicit level 0 (``level(0)`` / ``SampleLevel``):
-the targets have no mips, and an implicit-derivative sample inside the ghost
-loop is an error in HLSL.
+**One source.** The lens and the scenes filmed through it are GLSL alone
+(:func:`lens_shader` returns ``source_glsl`` and no MSL or HLSL); PuiKit
+translates it for Metal and Direct3D (#1138). Every read samples with an
+explicit level 0 (``textureLod``): the targets have no mips, and an
+implicit-derivative sample inside the ghost loop is an error once it is HLSL.
 """
 
 from __future__ import annotations
@@ -220,19 +222,31 @@ def look_at(looks: "tuple[Look, ...]", period: float, transition: float, time: f
     return tuple(p + (q - p) * w for p, q in zip(a, b))
 
 
+#: Helpers the picture scenes share: ``pow`` that broadcasts a scalar exponent
+#: over a vector (GLSL's does not, and a built-in cannot be overloaded),
+#: ``saturate`` and a truncating ``fmod``. First in every lens scene's source.
+HELPERS_GLSL = """
+float puikit_pow(float x, float y) { return pow(x, y); }
+vec2 puikit_pow(vec2 x, vec2 y) { return pow(x, y); }
+vec2 puikit_pow(vec2 x, float y) { return pow(x, vec2(y)); }
+vec3 puikit_pow(vec3 x, vec3 y) { return pow(x, y); }
+vec3 puikit_pow(vec3 x, float y) { return pow(x, vec3(y)); }
+vec4 puikit_pow(vec4 x, vec4 y) { return pow(x, y); }
+vec4 puikit_pow(vec4 x, float y) { return pow(x, vec4(y)); }
+float saturate(float x) { return clamp(x, 0.0, 1.0); }
+vec2 saturate(vec2 x) { return clamp(x, 0.0, 1.0); }
+vec3 saturate(vec3 x) { return clamp(x, 0.0, 1.0); }
+vec4 saturate(vec4 x) { return clamp(x, 0.0, 1.0); }
+float fmod(float a, float b) { return a - b * trunc(a / b); }
+vec2 fmod(vec2 a, vec2 b) { return a - b * trunc(a / b); }
+vec3 fmod(vec3 a, vec3 b) { return a - b * trunc(a / b); }
+vec4 fmod(vec4 a, vec4 b) { return a - b * trunc(a / b); }
+"""
+
 #: The slot hash, for a scene that picks its composition per slot as the look
 #: is picked (see the module docstring). Prepended by :func:`lens_shader` ahead of the
 #: scene's source, so the scene can call it.
-SLOT_HASH_MSL = """
-// A well-mixed 32-bit hash of a time slot and a seed (xefm.background_lens).
-static inline uint xefm_slot_hash(int slot, float seed) {
-    uint x = uint(slot) * 0x9E3779B9u + uint(seed);
-    x ^= x >> 16; x *= 0x7FEB352Du; x ^= x >> 15; x *= 0x846CA68Bu; x ^= x >> 16;
-    return x;
-}
-"""
-
-SLOT_HASH_HLSL = """
+SLOT_HASH_GLSL = """
 uint xefm_slot_hash(int slot, float seed) {
     uint x = uint(slot) * 0x9E3779B9u + uint(seed);
     x ^= x >> 16; x *= 0x7FEB352Du; x ^= x >> 15; x *= 0x846CA68Bu; x ^= x >> 16;
@@ -241,27 +255,22 @@ uint xefm_slot_hash(int slot, float seed) {
 """
 
 
-def _table(looks: "tuple[Look, ...]", dialect: str) -> str:
+def _table(looks: "tuple[Look, ...]") -> str:
     rows = [r for look in looks for r in _look_rows(look)]
-    body = ",\n    ".join("float4(" + ", ".join(repr(float(v)) for v in r) + ")" for r in rows)
-    kw = "constant" if dialect == "msl" else "static const"
-    head = f"{kw} float4 LENS_LOOKS[{len(rows)}] = {{"
-    return f"{head}\n    {body}\n}};\n"
+    body = ",\n    ".join("vec4(" + ", ".join(repr(float(v)) for v in r) + ")" for r in rows)
+    return f"const vec4 LENS_LOOKS[{len(rows)}] = vec4[{len(rows)}](\n    {body});\n"
 
 
-def _constants(looks, period, transition, dialect: str) -> str:
-    kw = "constant" if dialect == "msl" else "static const"
-    return (f"{kw} int   LENS_LOOK_COUNT = {len(looks)};\n"
-            f"{kw} float LENS_PERIOD = {float(period)!r};\n"
-            f"{kw} float LENS_TRANSITION = {float(transition)!r};\n"
-            + _table(looks, dialect))
+def _constants(looks, period, transition) -> str:
+    return (f"const int   LENS_LOOK_COUNT = {len(looks)};\n"
+            f"const float LENS_PERIOD = {float(period)!r};\n"
+            f"const float LENS_TRANSITION = {float(transition)!r};\n"
+            + _table(looks))
 
 
-# The passes, written once per dialect. MSL is the reference; the HLSL is the
-# same maths with the dialect's spellings, and the two are kept line-for-line
-# parallel so a change to one is easy to carry over.
-
-LENS_MSL = r"""
+#: The passes. ``XEFM_LENS_MONO_BLOOM``, defined ahead of it, reads the bloom
+#: once instead of three times for its colour fringe.
+LENS_GLSL = r"""
 // --- the lens (xefm.background_lens) -----------------------------------------
 #ifndef XEFM_LENS_SLOT
 #define XEFM_LENS_SLOT(k, seed) (k)   // the slot whose look slot k shows
@@ -269,331 +278,31 @@ LENS_MSL = r"""
 #ifndef XEFM_LENS_OPACITY
 #define XEFM_LENS_OPACITY(o) (o)      // how much of the picture covers the backdrop
 #endif
-struct LensLook { float4 r[12]; };
+struct LensLook { vec4 r[12]; };
 // r[0] aberration, distortion, bloom, streak   r[1] ghosts, saturation, contrast, grain
 // r[2] vignette, scanlines, curvature, letterbox   r[3] halation, gain, scope, level
 // r[4] mono  r[5] shadow  r[6] high  r[7] streak tint  r[8..10] colour matrix
 // r[11] dof, focus_range, threshold, -
 
-static inline LensLook lens_entry(int i) {
-    LensLook l;
-    for (int j = 0; j < 12; j++) l.r[j] = LENS_LOOKS[i * 12 + j];
-    return l;
-}
-
-static inline LensLook lens_mix(LensLook a, LensLook b, float w) {
-    LensLook l;
-    for (int j = 0; j < 12; j++) l.r[j] = mix(a.r[j], b.r[j], w);
-    return l;
-}
-
-// The look at time t for one seed: one per period, blended into the next over
-// the period's last LENS_TRANSITION seconds.
-static inline LensLook lens_at(float t, float seed) {
-    if (LENS_LOOK_COUNT == 1) return lens_entry(0);
-    int k = int(floor(t / LENS_PERIOD));
-    LensLook a = lens_entry(int(xefm_slot_hash(XEFM_LENS_SLOT(k, seed), seed)
-                                % uint(LENS_LOOK_COUNT)));
-    float into = t - float(k) * LENS_PERIOD;
-    float start = LENS_PERIOD - LENS_TRANSITION;
-    if (into <= start || LENS_TRANSITION <= 0.0) return a;
-    LensLook b = lens_entry(int(xefm_slot_hash(XEFM_LENS_SLOT(k + 1, seed), seed)
-                                % uint(LENS_LOOK_COUNT)));
-    float x = min(1.0, (into - start) / LENS_TRANSITION);
-#ifdef XEFM_LENS_WEIGHT
-    return lens_mix(a, b, XEFM_LENS_WEIGHT(k, seed, x));
-#else
-    return lens_mix(a, b, x * x * (3.0 - 2.0 * x));
-#endif
-}
-
-// ... and eased from the old seed's look into the new one's after a reseed.
-static inline LensLook lens_look(constant BackgroundUniforms &u) {
-    LensLook now = lens_at(u.time, u.seed);
-    if (u.seed_mix >= 1.0) return now;
-#ifdef XEFM_LENS_RESEED_WEIGHT
-    return lens_mix(lens_at(u.time, u.seed_prev), now, XEFM_LENS_RESEED_WEIGHT(u.seed_mix));
-#else
-    return lens_mix(lens_at(u.time, u.seed_prev), now, u.seed_mix);
-#endif
-}
-
-constant float LENS_FOCUS_SPREAD = 0.012;   // the autofocus taps' distance from the middle
-
-// An input's coordinates: a backend may draw only part of a drawable-sized
-// target (PassUniforms.inputs[i].w, the fraction in use; 0 or 1 = all of it),
-// so 0..1 maps onto that part, kept half a texel inside it.
-static inline float2 lens_fit(float4 info, float2 uv) {
-    float s = info.w > 0.0 ? info.w : 1.0;
-    float2 h = 0.5 / max(info.xy, float2(1.0));
-    return clamp(uv, h, 1.0 - h) * s;
-}
-
-static inline float3 lens_tap(texture2d<float> t, sampler s, float4 info, float2 uv) {
-    return t.sample(s, lens_fit(info, uv), level(0)).rgb;
-}
-
-// 13-tap downsample (Jimenez 2014). The first level (params.x) also clamps and
-// soft-thresholds, so only what is genuinely bright feeds the bloom.
-fragment float4 lens_down(float4 pos [[position]],
-                          constant BackgroundUniforms &u [[buffer(0)]],
-                          constant PassUniforms &p [[buffer(1)]],
-                          texture2d<float> src [[texture(0)]], sampler s [[sampler(0)]]) {
-    float2 tx = 1.0 / p.inputs[0].xy;
-    float2 uv = pos.xy / p.target.xy;
-    float3 r = lens_tap(src, s, p.inputs[0], uv) * 0.125
-        + (lens_tap(src, s, p.inputs[0], uv + float2(-2, 2) * tx) + lens_tap(src, s, p.inputs[0], uv + float2(2, 2) * tx)
-         + lens_tap(src, s, p.inputs[0], uv + float2(-2, -2) * tx) + lens_tap(src, s, p.inputs[0], uv + float2(2, -2) * tx)) * 0.03125
-        + (lens_tap(src, s, p.inputs[0], uv + float2(0, 2) * tx) + lens_tap(src, s, p.inputs[0], uv + float2(-2, 0) * tx)
-         + lens_tap(src, s, p.inputs[0], uv + float2(2, 0) * tx) + lens_tap(src, s, p.inputs[0], uv + float2(0, -2) * tx)) * 0.0625
-        + (lens_tap(src, s, p.inputs[0], uv + float2(-1, 1) * tx) + lens_tap(src, s, p.inputs[0], uv + float2(1, 1) * tx)
-         + lens_tap(src, s, p.inputs[0], uv + float2(-1, -1) * tx) + lens_tap(src, s, p.inputs[0], uv + float2(1, -1) * tx)) * 0.125;
-    if (p.params.x > 0.5) {
-        float threshold = lens_look(u).r[11].z;
-        r = min(r, float3(24.0));
-        float br = max(r.r, max(r.g, r.b));
-        float knee = threshold * 0.6;
-        float soft = clamp(br - threshold + knee, 0.0, 2.0 * knee);
-        soft = soft * soft / (4.0 * knee + 1e-4);
-        r *= max(soft, br - threshold) / max(br, 1e-4);
-    }
-    return float4(r, 1.0);
-}
-
-// 3x3 tent upsample of the coarser level, added onto this level's downsample.
-fragment float4 lens_up(float4 pos [[position]],
-                        constant BackgroundUniforms &u [[buffer(0)]],
-                        constant PassUniforms &p [[buffer(1)]],
-                        texture2d<float> src [[texture(0)]],
-                        texture2d<float> base [[texture(1)]],
-                        sampler s [[sampler(0)]], sampler sb [[sampler(1)]]) {
-    float2 tx = 1.0 / p.inputs[0].xy;
-    float2 uv = pos.xy / p.target.xy;
-    float3 t = lens_tap(src, s, p.inputs[0], uv + float2(-1, -1) * tx) + lens_tap(src, s, p.inputs[0], uv + float2(1, -1) * tx)
-             + lens_tap(src, s, p.inputs[0], uv + float2(-1, 1) * tx) + lens_tap(src, s, p.inputs[0], uv + float2(1, 1) * tx)
-             + 2.0 * (lens_tap(src, s, p.inputs[0], uv + float2(0, -1) * tx) + lens_tap(src, s, p.inputs[0], uv + float2(0, 1) * tx)
-                    + lens_tap(src, s, p.inputs[0], uv + float2(-1, 0) * tx) + lens_tap(src, s, p.inputs[0], uv + float2(1, 0) * tx))
-             + 4.0 * lens_tap(src, s, p.inputs[0], uv);
-    return float4(lens_tap(base, sb, p.inputs[1], uv) + t / 16.0, 1.0);
-}
-
-// One horizontal pass of the anamorphic streak; run with growing steps (params.x).
-fragment float4 lens_streak(float4 pos [[position]],
-                            constant BackgroundUniforms &u [[buffer(0)]],
-                            constant PassUniforms &p [[buffer(1)]],
-                            texture2d<float> src [[texture(0)]], sampler s [[sampler(0)]]) {
-    float2 uv = pos.xy / p.target.xy;
-    float2 dir = float2(p.params.x / p.target.x, 0.0);
-    float3 c = lens_tap(src, s, p.inputs[0], uv) * 0.30;
-    c += (lens_tap(src, s, p.inputs[0], uv + dir) + lens_tap(src, s, p.inputs[0], uv - dir)) * 0.22;
-    c += (lens_tap(src, s, p.inputs[0], uv + dir * 2.0) + lens_tap(src, s, p.inputs[0], uv - dir * 2.0)) * 0.09;
-    c += (lens_tap(src, s, p.inputs[0], uv + dir * 3.0) + lens_tap(src, s, p.inputs[0], uv - dir * 3.0)) * 0.025;
-    return float4(c, 1.0);
-}
-
-static inline float lens_hash12(float2 p) {
-    float3 p3 = fract(float3(p.xyx) * 0.1031);
-    p3 += dot(p3, p3.yzx + 33.33);
-    return fract((p3.x + p3.y) * p3.z);
-}
-
-static inline float lens_in_frame(float2 uv) {
-    float2 e = min(uv, 1.0 - uv);
-    return step(0.0, min(e.x, e.y));
-}
-
-// Depth of field: the scene carries its *inverse* depth in alpha. The circle of
-// confusion, |1 - focus / depth| * range, is linear in 1 / depth, so a bilinear
-// tap blends blur sizes across a silhouette rather than inventing a depth there
-// (which can land on the focus distance and draw the edge's stair steps sharp).
-// Focus is what the middle of the frame is looking at -- the centre tap and four
-// close round it, averaged as 1/depth so a near subject wins over the distance
-// behind it. Close, because a macro's depth of field is shallow enough that a
-// tap landing on the rock behind the subject would pull focus off it; spread a
-// little, so focus moves across a short band rather than jumping as an edge
-// crosses the middle. Each pixel gathers a golden-angle disc sized by its circle
-// of confusion. A tap counts only if its own blur disc reaches this pixel, so
-// sharp detail never smears over a blurred background.
-static inline float3 lens_dof_encode(float3 x) {
-    return pow(x / (1.0 + max(x, 0.0)), float3(1.0 / 2.2));
-}
-
-static inline float3 lens_dof_decode(float3 m) {
-    float3 y = min(pow(m, float3(2.2)), float3(0.999));
-    return y / (1.0 - y);
-}
-
-static inline float3 lens_depth_of_field(texture2d<float> scene, sampler lin, float4 info,
-                                         float2 uv, float2 px, float2 res, float dof, float range) {
-    float asp = res.x / res.y;
-    float inv = 0.0, wsum = 0.0;
-    for (int i = 0; i < 5; i++) {
-        float a = float(i) * 1.5708;
-        float2 o = i == 0 ? float2(0.0) : float2(cos(a) / asp, sin(a)) * LENS_FOCUS_SPREAD;
-        float w = i == 0 ? 2.0 : 1.0;
-        inv += w * scene.sample(lin, lens_fit(info, float2(0.5) + o), level(0)).a;
-        wsum += w;
-    }
-    float focus = wsum / max(inv, 1e-4);
-    float maxr = dof * res.y;
-    float4 c0 = scene.sample(lin, lens_fit(info, uv), level(0));
-    float r0 = clamp(abs(1.0 - focus * c0.a) * range, 0.0, 1.0) * maxr;
-    // The taps are averaged in a squashed, gamma-encoded space -- (x / (1 + x))
-    // ^ (1/2.2) -- and the mean expanded again. This gather runs on HDR, and a
-    // hairline glint many times white would otherwise land in some pixels' taps
-    // and not their neighbours', breaking a clean edge into teeth. Squashed, no
-    // tap weighs more than white; encoded, the dark around it is not so dark
-    // that one glint doubles it -- as if the blur ran on the finished picture,
-    // without losing the HDR the tone map comes after.
-    float3 acc = lens_dof_encode(c0.rgb);
-    float tot = 1.0;
-    float rot = lens_hash12(px) * 6.2831;
-    for (int i = 1; i < 40; i++) {
-        float fi = float(i);
-        float rr = sqrt(fi / 40.0) * r0;
-        float a = fi * 2.39996 + rot;
-        float4 s = scene.sample(lin, lens_fit(info, uv + float2(cos(a), sin(a)) * rr / res), level(0));
-        float rs = clamp(abs(1.0 - focus * s.a) * range, 0.0, 1.0) * maxr;
-        float w = clamp(rs - rr + 1.0, 0.0, 1.0);
-        acc += lens_dof_encode(s.rgb) * w;
-        tot += w;
-    }
-    return lens_dof_decode(acc / tot);
-}
-
-fragment float4 lens_composite(float4 pos [[position]],
-                               constant BackgroundUniforms &u [[buffer(0)]],
-                               constant PassUniforms &p [[buffer(1)]],
-                               texture2d<float> scene [[texture(0)]],
-                               texture2d<float> bloom [[texture(1)]],
-                               texture2d<float> streak [[texture(2)]],
-                               sampler lin [[sampler(0)]]) {
-    const float PI = 3.14159265;
-    LensLook L = lens_look(u);
-    float4 la = L.r[0], lb = L.r[1], lc = L.r[2], ld = L.r[3], le = L.r[11];
-    float2 uv = pos.xy / u.resolution;
-    float asp = u.resolution.x / u.resolution.y;
-    float ca = la.x, distort = la.y;
-    float2 c = (uv - 0.5) * float2(asp, 1.0);
-    float r2 = dot(c, c);
-    // Barrel distortion, normalised so the middle of the top and bottom edges stays put.
-    float2 d = c * (1.0 + distort * r2) / (1.0 + distort * 0.25);
-    float2 uvG = d / float2(asp, 1.0) + 0.5;
-    float2 uvR = (d * (1.0 + ca)) / float2(asp, 1.0) + 0.5;
-    float2 uvB = (d * (1.0 - ca)) / float2(asp, 1.0) + 0.5;
-
-    float3 col;
-    if (le.x > 0.0) {
-        col = lens_depth_of_field(scene, lin, p.inputs[0], uvG, pos.xy, u.resolution, le.x, le.y)
-            * lens_in_frame(uvG);
-    } else {
-        col = float3(lens_tap(scene, lin, p.inputs[0], uvR).r * lens_in_frame(uvR),
-                     lens_tap(scene, lin, p.inputs[0], uvG).g * lens_in_frame(uvG),
-                     lens_tap(scene, lin, p.inputs[0], uvB).b * lens_in_frame(uvB));
-    }
-    float3 bl = float3(lens_tap(bloom, lin, p.inputs[1], uvR).r * lens_in_frame(uvR),
-                       lens_tap(bloom, lin, p.inputs[1], uvG).g * lens_in_frame(uvG),
-                       lens_tap(bloom, lin, p.inputs[1], uvB).b * lens_in_frame(uvB));
-    col += bl * la.z * 0.07;
-    col += bl * float3(1.0, 0.22, 0.06) * ld.x * 0.06;
-    float streak_w = la.w > 0.003 ? la.w : 0.0;
-    col += lens_tap(streak, lin, p.inputs[2], uvG) * lens_in_frame(uvG) * L.r[7].rgb * streak_w * 0.6;
-
-    // Ghosts and halo: mirrored, blurred copies of the bright parts through the centre.
-    float ghosts = lb.x;
-    if (ghosts > 0.001) {
-        float2 gv = float2(0.5) - uvG;
-        float3 g = float3(0.0);
-        for (int i = 1; i <= 5; i++) {
-            float fi = float(i);
-            float2 suv = uvG + gv * (0.32 * fi + 0.18);
-            float w = pow(max(1.0 - length(float2(0.5) - suv) / 0.75, 0.0), 6.0);
-            float3 tint = 0.62 + 0.38 * cos(6.2832 * (fi * 0.17 + float3(0.0, 0.33, 0.67)));
-            g += lens_tap(bloom, lin, p.inputs[1], suv) * lens_in_frame(suv) * tint * w * (0.9 / fi);
-        }
-        float2 hv = normalize(gv * float2(asp, 1.0) + 1e-5) / float2(asp, 1.0) * 0.42;
-        float hw = pow(max(1.0 - length(float2(0.5) - (uvG + hv)) / 0.75, 0.0), 4.0);
-        g += float3(lens_tap(bloom, lin, p.inputs[1], uvG + hv * 1.02).r, lens_tap(bloom, lin, p.inputs[1], uvG + hv).g,
-                    lens_tap(bloom, lin, p.inputs[1], uvG + hv * 0.98).b) * hw * 0.22;
-        col += g * ghosts * 0.12;
-    }
-
-    col = max(float3(dot(L.r[8].xyz, col), dot(L.r[9].xyz, col), dot(L.r[10].xyz, col)), 0.0)
-        * ld.y;
-    // ACES-style tone map, then display gamma.
-    col = clamp((col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14), 0.0, 1.0);
-    col = pow(col, float3(1.0 / 2.2));
-
-    // Grade.
-    float l = dot(col, float3(0.2126, 0.7152, 0.0722));
-    col = mix(float3(l) * L.r[4].rgb, col, lb.y);
-    col *= mix(L.r[5].rgb, L.r[6].rgb, smoothstep(0.05, 0.75, l));
-    col = clamp(mix(float3(0.5), col, lb.z), 0.0, 1.0);
-
-    // Vignette and optical masks.
-    float rv = length(uv - 0.5) * 1.4142;
-    col *= mix(1.0, smoothstep(1.2, 0.25, rv), lc.x);
-    float cr = 0.05 * lc.z;                                  // CRT rounded corners
-    float2 q = abs(uvG - 0.5) - (0.5 - cr);
-    float rr = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - cr;
-    col *= 1.0 - smoothstep(-0.004, 0.0, rr);
-    float sc = length(c) - 0.47;                             // a single round scope
-    col *= mix(1.0, 1.0 - smoothstep(-0.03, 0.0, sc), ld.z);
-
-    // CRT scanlines and aperture grille.
-    float scan = lc.y;
-    if (scan > 0.001) {
-        float lines = u.resolution.y / max(2.0, u.resolution.y / 260.0);
-        float sl = 0.62 + 0.38 * sin(uvG.y * lines * PI * 2.0);
-        float m = fmod(floor(pos.x), 3.0);
-        float3 mk = m < 1.0 ? float3(1.0, 0.72, 0.72)
-                  : (m < 2.0 ? float3(0.72, 1.0, 0.72) : float3(0.72, 0.72, 1.0));
-        col *= mix(float3(1.0), sl * 1.3 * mk * 1.12, scan);
-        col *= 1.0 - scan * 0.025 * sin(u.time * 50.0 + uvG.y * 8.0);
-    }
-
-    // Grain, strongest in the mid-tones.
-    float n = lens_hash12(pos.xy + fract(u.time * 7.13) * float2(431.0, 217.0)) - 0.5;
-    col += n * lb.w * 0.22 * (0.35 + 2.6 * l * (1.0 - l));
-
-    // Letterbox to 2.39:1.
-    float vis = mix(1.0, min(1.0, asp / 2.39), lc.w);
-    col *= 1.0 - smoothstep(vis * 0.5 - 0.001, vis * 0.5, abs(uv.y - 0.5));
-
-    col += (lens_hash12(pos.xy + 17.0 * fract(u.time)) - 0.5) / 255.0;
-    return float4(mix(u.backdrop.rgb, clamp(col, 0.0, 1.0) * ld.w, XEFM_LENS_OPACITY(u.opacity)), 1.0);
-}
-"""
-
-LENS_HLSL = r"""
-// --- the lens (xefm.background_lens) -----------------------------------------
-#ifndef XEFM_LENS_SLOT
-#define XEFM_LENS_SLOT(k, seed) (k)   // the slot whose look slot k shows
-#endif
-#ifndef XEFM_LENS_OPACITY
-#define XEFM_LENS_OPACITY(o) (o)      // how much of the picture covers the backdrop
-#endif
-struct LensLook { float4 r[12]; };
-
-Texture2D lens_t0 : register(t0);
-Texture2D lens_t1 : register(t1);
-Texture2D lens_t2 : register(t2);
-SamplerState lens_s0 : register(s0);
-SamplerState lens_s1 : register(s1);
-static const float LENS_FOCUS_SPREAD = 0.012;
+uniform sampler2D puikit_s0_lens_t0;
+uniform sampler2D puikit_s1_lens_t1;
+uniform sampler2D puikit_s2_lens_t2;
+const float LENS_FOCUS_SPREAD = 0.012;   // the autofocus taps' distance from the middle
 
 LensLook lens_entry(int i) {
     LensLook l;
-    [unroll] for (int j = 0; j < 12; j++) l.r[j] = LENS_LOOKS[i * 12 + j];
+    PUIKIT_UNROLL for (int j = 0; j < 12; j++) l.r[j] = LENS_LOOKS[i * 12 + j];
     return l;
 }
 
 LensLook lens_mix(LensLook a, LensLook b, float w) {
     LensLook l;
-    [unroll] for (int j = 0; j < 12; j++) l.r[j] = lerp(a.r[j], b.r[j], w);
+    PUIKIT_UNROLL for (int j = 0; j < 12; j++) l.r[j] = mix(a.r[j], b.r[j], w);
     return l;
 }
 
+// The look at time t for one seed: one per period, blended into the next over
+// the period's last LENS_TRANSITION seconds.
 LensLook lens_at(float t, float sd) {
     if (LENS_LOOK_COUNT == 1) return lens_entry(0);
     int k = int(floor(t / LENS_PERIOD));
@@ -612,6 +321,7 @@ LensLook lens_at(float t, float sd) {
 #endif
 }
 
+// ... and eased from the old seed's look into the new one's after a reseed.
 LensLook lens_look() {
     LensLook now = lens_at(time, seed);
     if (seed_mix >= 1.0) return now;
@@ -625,101 +335,124 @@ LensLook lens_look() {
 // Input slot i's coordinates: a backend may draw only part of a drawable-sized
 // target (PassUniforms.inputs[i].w, the fraction in use; 0 or 1 = all of it),
 // so 0..1 maps onto that part, kept half a texel inside it.
-float2 lens_fit(int i, float2 uv) {
+vec2 lens_fit(int i, vec2 uv) {
     float s = pass_inputs[i].w > 0.0 ? pass_inputs[i].w : 1.0;
-    float2 h = 0.5 / max(pass_inputs[i].xy, float2(1.0, 1.0));
+    vec2 h = 0.5 / max(pass_inputs[i].xy, vec2(1.0, 1.0));
     return clamp(uv, h, 1.0 - h) * s;
 }
 
-float3 lens_tap0(float2 uv) { return lens_t0.SampleLevel(lens_s0, lens_fit(0, uv), 0).rgb; }
-float3 lens_tap1(float2 uv) { return lens_t1.SampleLevel(lens_s0, lens_fit(1, uv), 0).rgb; }
-float3 lens_tap2(float2 uv) { return lens_t2.SampleLevel(lens_s0, lens_fit(2, uv), 0).rgb; }
+vec3 lens_tap0(vec2 uv) { return textureLod(puikit_s0_lens_t0, lens_fit(0, uv), float(0)).rgb; }
+vec3 lens_tap1(vec2 uv) { return textureLod(puikit_s1_lens_t1, lens_fit(1, uv), float(0)).rgb; }
+vec3 lens_tap2(vec2 uv) { return textureLod(puikit_s2_lens_t2, lens_fit(2, uv), float(0)).rgb; }
 
-float4 lens_down(float4 pos : SV_Position) : SV_Target {
-    float2 tx = 1.0 / pass_inputs[0].xy;
-    float2 uv = pos.xy / pass_target.xy;
-    float3 r = lens_tap0(uv) * 0.125
-        + (lens_tap0(uv + float2(-2, 2) * tx) + lens_tap0(uv + float2(2, 2) * tx)
-         + lens_tap0(uv + float2(-2, -2) * tx) + lens_tap0(uv + float2(2, -2) * tx)) * 0.03125
-        + (lens_tap0(uv + float2(0, 2) * tx) + lens_tap0(uv + float2(-2, 0) * tx)
-         + lens_tap0(uv + float2(2, 0) * tx) + lens_tap0(uv + float2(0, -2) * tx)) * 0.0625
-        + (lens_tap0(uv + float2(-1, 1) * tx) + lens_tap0(uv + float2(1, 1) * tx)
-         + lens_tap0(uv + float2(-1, -1) * tx) + lens_tap0(uv + float2(1, -1) * tx)) * 0.125;
+// 13-tap downsample (Jimenez 2014). The first level (params.x) also clamps and
+// soft-thresholds, so only what is genuinely bright feeds the bloom.
+vec4 lens_down(vec4 pos) {
+    vec2 tx = 1.0 / pass_inputs[0].xy;
+    vec2 uv = pos.xy / pass_target.xy;
+    vec3 r = lens_tap0(uv) * 0.125
+        + (lens_tap0(uv + vec2(-2, 2) * tx) + lens_tap0(uv + vec2(2, 2) * tx)
+         + lens_tap0(uv + vec2(-2, -2) * tx) + lens_tap0(uv + vec2(2, -2) * tx)) * 0.03125
+        + (lens_tap0(uv + vec2(0, 2) * tx) + lens_tap0(uv + vec2(-2, 0) * tx)
+         + lens_tap0(uv + vec2(2, 0) * tx) + lens_tap0(uv + vec2(0, -2) * tx)) * 0.0625
+        + (lens_tap0(uv + vec2(-1, 1) * tx) + lens_tap0(uv + vec2(1, 1) * tx)
+         + lens_tap0(uv + vec2(-1, -1) * tx) + lens_tap0(uv + vec2(1, -1) * tx)) * 0.125;
     if (pass_params.x > 0.5) {
         float threshold = lens_look().r[11].z;
-        r = min(r, float3(24.0, 24.0, 24.0));
+        r = min(r, vec3(24.0, 24.0, 24.0));
         float br = max(r.r, max(r.g, r.b));
         float knee = threshold * 0.6;
         float soft = clamp(br - threshold + knee, 0.0, 2.0 * knee);
         soft = soft * soft / (4.0 * knee + 1e-4);
         r *= max(soft, br - threshold) / max(br, 1e-4);
     }
-    return float4(r, 1.0);
+    return vec4(r, 1.0);
 }
 
-float4 lens_up(float4 pos : SV_Position) : SV_Target {
-    float2 tx = 1.0 / pass_inputs[0].xy;
-    float2 uv = pos.xy / pass_target.xy;
-    float3 t = lens_tap0(uv + float2(-1, -1) * tx) + lens_tap0(uv + float2(1, -1) * tx)
-             + lens_tap0(uv + float2(-1, 1) * tx) + lens_tap0(uv + float2(1, 1) * tx)
-             + 2.0 * (lens_tap0(uv + float2(0, -1) * tx) + lens_tap0(uv + float2(0, 1) * tx)
-                    + lens_tap0(uv + float2(-1, 0) * tx) + lens_tap0(uv + float2(1, 0) * tx))
+// 3x3 tent upsample of the coarser level, added onto this level's downsample.
+vec4 lens_up(vec4 pos) {
+    vec2 tx = 1.0 / pass_inputs[0].xy;
+    vec2 uv = pos.xy / pass_target.xy;
+    vec3 t = lens_tap0(uv + vec2(-1, -1) * tx) + lens_tap0(uv + vec2(1, -1) * tx)
+             + lens_tap0(uv + vec2(-1, 1) * tx) + lens_tap0(uv + vec2(1, 1) * tx)
+             + 2.0 * (lens_tap0(uv + vec2(0, -1) * tx) + lens_tap0(uv + vec2(0, 1) * tx)
+                    + lens_tap0(uv + vec2(-1, 0) * tx) + lens_tap0(uv + vec2(1, 0) * tx))
              + 4.0 * lens_tap0(uv);
-    return float4(lens_t1.SampleLevel(lens_s1, lens_fit(1, uv), 0).rgb + t / 16.0, 1.0);
+    return vec4(textureLod(puikit_s1_lens_t1, lens_fit(1, uv), float(0)).rgb + t / 16.0, 1.0);
 }
 
-float4 lens_streak(float4 pos : SV_Position) : SV_Target {
-    float2 uv = pos.xy / pass_target.xy;
-    float2 dir = float2(pass_params.x / pass_target.x, 0.0);
-    float3 c = lens_tap0(uv) * 0.30;
+// One horizontal pass of the anamorphic streak; run with growing steps (params.x).
+vec4 lens_streak(vec4 pos) {
+    vec2 uv = pos.xy / pass_target.xy;
+    vec2 dir = vec2(pass_params.x / pass_target.x, 0.0);
+    vec3 c = lens_tap0(uv) * 0.30;
     c += (lens_tap0(uv + dir) + lens_tap0(uv - dir)) * 0.22;
     c += (lens_tap0(uv + dir * 2.0) + lens_tap0(uv - dir * 2.0)) * 0.09;
     c += (lens_tap0(uv + dir * 3.0) + lens_tap0(uv - dir * 3.0)) * 0.025;
-    return float4(c, 1.0);
+    return vec4(c, 1.0);
 }
 
-float lens_hash12(float2 p) {
-    float3 p3 = frac(float3(p.xyx) * 0.1031);
+float lens_hash12(vec2 p) {
+    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
     p3 += dot(p3, p3.yzx + 33.33);
-    return frac((p3.x + p3.y) * p3.z);
+    return fract((p3.x + p3.y) * p3.z);
 }
 
-float lens_in_frame(float2 uv) {
-    float2 e = min(uv, 1.0 - uv);
+float lens_in_frame(vec2 uv) {
+    vec2 e = min(uv, 1.0 - uv);
     return step(0.0, min(e.x, e.y));
 }
 
-float3 lens_dof_encode(float3 x) {
-    return pow(x / (1.0 + max(x, 0.0)), 1.0 / 2.2);
+// Depth of field: the scene carries its *inverse* depth in alpha. The circle of
+// confusion, |1 - focus / depth| * range, is linear in 1 / depth, so a bilinear
+// tap blends blur sizes across a silhouette rather than inventing a depth there
+// (which can land on the focus distance and draw the edge's stair steps sharp).
+// Focus is what the middle of the frame is looking at -- the centre tap and four
+// close round it, averaged as 1/depth so a near subject wins over the distance
+// behind it. Close, because a macro's depth of field is shallow enough that a
+// tap landing on the rock behind the subject would pull focus off it; spread a
+// little, so focus moves across a short band rather than jumping as an edge
+// crosses the middle. Each pixel gathers a golden-angle disc sized by its circle
+// of confusion. A tap counts only if its own blur disc reaches this pixel, so
+// sharp detail never smears over a blurred background.
+vec3 lens_dof_encode(vec3 x) {
+    return puikit_pow(x / (1.0 + max(x, 0.0)), 1.0 / 2.2);
 }
 
-float3 lens_dof_decode(float3 m) {
-    float3 y = min(pow(m, 2.2), float3(0.999, 0.999, 0.999));
+vec3 lens_dof_decode(vec3 m) {
+    vec3 y = min(puikit_pow(m, 2.2), vec3(0.999, 0.999, 0.999));
     return y / (1.0 - y);
 }
 
-float3 lens_depth_of_field(float2 uv, float2 px, float dof, float range) {
+vec3 lens_depth_of_field(vec2 uv, vec2 px, float dof, float range) {
     float asp = resolution.x / resolution.y;
     float inv = 0.0, wsum = 0.0;
-    [unroll] for (int i = 0; i < 5; i++) {
+    PUIKIT_UNROLL for (int i = 0; i < 5; i++) {
         float a = float(i) * 1.5708;
-        float2 o = i == 0 ? float2(0.0, 0.0) : float2(cos(a) / asp, sin(a)) * LENS_FOCUS_SPREAD;
+        vec2 o = i == 0 ? vec2(0.0, 0.0) : vec2(cos(a) / asp, sin(a)) * LENS_FOCUS_SPREAD;
         float w = i == 0 ? 2.0 : 1.0;
-        inv += w * lens_t0.SampleLevel(lens_s0, lens_fit(0, float2(0.5, 0.5) + o), 0).a;
+        inv += w * textureLod(puikit_s0_lens_t0, lens_fit(0, vec2(0.5, 0.5) + o), float(0)).a;
         wsum += w;
     }
     float focus = wsum / max(inv, 1e-4);
     float maxr = dof * resolution.y;
-    float4 c0 = lens_t0.SampleLevel(lens_s0, lens_fit(0, uv), 0);
+    vec4 c0 = textureLod(puikit_s0_lens_t0, lens_fit(0, uv), float(0));
     float r0 = clamp(abs(1.0 - focus * c0.a) * range, 0.0, 1.0) * maxr;
-    float3 acc = lens_dof_encode(c0.rgb);
+    // The taps are averaged in a squashed, gamma-encoded space -- (x / (1 + x))
+    // ^ (1/2.2) -- and the mean expanded again. This gather runs on HDR, and a
+    // hairline glint many times white would otherwise land in some pixels' taps
+    // and not their neighbours', breaking a clean edge into teeth. Squashed, no
+    // tap weighs more than white; encoded, the dark around it is not so dark
+    // that one glint doubles it -- as if the blur ran on the finished picture,
+    // without losing the HDR the tone map comes after.
+    vec3 acc = lens_dof_encode(c0.rgb);
     float tot = 1.0;
     float rot = lens_hash12(px) * 6.2831;
-    [loop] for (int j = 1; j < 40; j++) {
+    PUIKIT_LOOP for (int j = 1; j < 40; j++) {
         float fi = float(j);
         float rr = sqrt(fi / 40.0) * r0;
         float a = fi * 2.39996 + rot;
-        float4 s = lens_t0.SampleLevel(lens_s0, lens_fit(0, uv + float2(cos(a), sin(a)) * rr / resolution), 0);
+        vec4 s = textureLod(puikit_s0_lens_t0, lens_fit(0, uv + vec2(cos(a), sin(a)) * rr / resolution), float(0));
         float rs = clamp(abs(1.0 - focus * s.a) * range, 0.0, 1.0) * maxr;
         float w = clamp(rs - rr + 1.0, 0.0, 1.0);
         acc += lens_dof_encode(s.rgb) * w;
@@ -728,107 +461,121 @@ float3 lens_depth_of_field(float2 uv, float2 px, float dof, float range) {
     return lens_dof_decode(acc / tot);
 }
 
-float4 lens_composite(float4 pos : SV_Position) : SV_Target {
+vec4 lens_composite(vec4 pos) {
     const float PI = 3.14159265;
     LensLook L = lens_look();
-    float4 la = L.r[0], lb = L.r[1], lc = L.r[2], ld = L.r[3], le = L.r[11];
-    float2 uv = pos.xy / resolution;
+    vec4 la = L.r[0], lb = L.r[1], lc = L.r[2], ld = L.r[3], le = L.r[11];
+    vec2 uv = pos.xy / resolution;
     float asp = resolution.x / resolution.y;
     float ca = la.x, distort = la.y;
-    float2 c = (uv - 0.5) * float2(asp, 1.0);
+    vec2 c = (uv - 0.5) * vec2(asp, 1.0);
     float r2 = dot(c, c);
-    float2 d = c * (1.0 + distort * r2) / (1.0 + distort * 0.25);
-    float2 uvG = d / float2(asp, 1.0) + 0.5;
-    float2 uvR = (d * (1.0 + ca)) / float2(asp, 1.0) + 0.5;
-    float2 uvB = (d * (1.0 - ca)) / float2(asp, 1.0) + 0.5;
+    // Barrel distortion, normalised so the middle of the top and bottom edges stays put.
+    vec2 d = c * (1.0 + distort * r2) / (1.0 + distort * 0.25);
+    vec2 uvG = d / vec2(asp, 1.0) + 0.5;
+    vec2 uvR = (d * (1.0 + ca)) / vec2(asp, 1.0) + 0.5;
+    vec2 uvB = (d * (1.0 - ca)) / vec2(asp, 1.0) + 0.5;
 
-    float3 col;
+    vec3 col;
     if (le.x > 0.0) {
         col = lens_depth_of_field(uvG, pos.xy, le.x, le.y) * lens_in_frame(uvG);
     } else {
-        col = float3(lens_tap0(uvR).r * lens_in_frame(uvR), lens_tap0(uvG).g * lens_in_frame(uvG),
+        col = vec3(lens_tap0(uvR).r * lens_in_frame(uvR), lens_tap0(uvG).g * lens_in_frame(uvG),
                      lens_tap0(uvB).b * lens_in_frame(uvB));
     }
-    float3 bl = float3(lens_tap1(uvR).r * lens_in_frame(uvR), lens_tap1(uvG).g * lens_in_frame(uvG),
-                       lens_tap1(uvB).b * lens_in_frame(uvB));
+#ifdef XEFM_LENS_MONO_BLOOM
+    // The bloom read once, without its colour fringe (XeFM Pocket's Earth).
+    vec3 bl = lens_tap1(uvG) * lens_in_frame(uvG);
+#else
+    vec3 bl = vec3(lens_tap1(uvR).r * lens_in_frame(uvR), lens_tap1(uvG).g * lens_in_frame(uvG),
+                   lens_tap1(uvB).b * lens_in_frame(uvB));
+#endif
     col += bl * la.z * 0.07;
-    col += bl * float3(1.0, 0.22, 0.06) * ld.x * 0.06;
+    col += bl * vec3(1.0, 0.22, 0.06) * ld.x * 0.06;
     float streak_w = la.w > 0.003 ? la.w : 0.0;
     col += lens_tap2(uvG) * lens_in_frame(uvG) * L.r[7].rgb * streak_w * 0.6;
 
+    // Ghosts and halo: mirrored, blurred copies of the bright parts through the centre.
     float ghosts = lb.x;
     if (ghosts > 0.001) {
-        float2 gv = float2(0.5, 0.5) - uvG;
-        float3 g = float3(0.0, 0.0, 0.0);
-        [unroll] for (int i = 1; i <= 5; i++) {
+        vec2 gv = vec2(0.5, 0.5) - uvG;
+        vec3 g = vec3(0.0, 0.0, 0.0);
+        PUIKIT_UNROLL for (int i = 1; i <= 5; i++) {
             float fi = float(i);
-            float2 suv = uvG + gv * (0.32 * fi + 0.18);
-            float w = pow(max(1.0 - length(float2(0.5, 0.5) - suv) / 0.75, 0.0), 6.0);
-            float3 tint = 0.62 + 0.38 * cos(6.2832 * (fi * 0.17 + float3(0.0, 0.33, 0.67)));
+            vec2 suv = uvG + gv * (0.32 * fi + 0.18);
+            float w = puikit_pow(max(1.0 - length(vec2(0.5, 0.5) - suv) / 0.75, 0.0), 6.0);
+            vec3 tint = 0.62 + 0.38 * cos(6.2832 * (fi * 0.17 + vec3(0.0, 0.33, 0.67)));
             g += lens_tap1(suv) * lens_in_frame(suv) * tint * w * (0.9 / fi);
         }
-        float2 hv = normalize(gv * float2(asp, 1.0) + 1e-5) / float2(asp, 1.0) * 0.42;
-        float hw = pow(max(1.0 - length(float2(0.5, 0.5) - (uvG + hv)) / 0.75, 0.0), 4.0);
-        g += float3(lens_tap1(uvG + hv * 1.02).r, lens_tap1(uvG + hv).g,
+        vec2 hv = normalize(gv * vec2(asp, 1.0) + 1e-5) / vec2(asp, 1.0) * 0.42;
+        float hw = puikit_pow(max(1.0 - length(vec2(0.5, 0.5) - (uvG + hv)) / 0.75, 0.0), 4.0);
+        g += vec3(lens_tap1(uvG + hv * 1.02).r, lens_tap1(uvG + hv).g,
                     lens_tap1(uvG + hv * 0.98).b) * hw * 0.22;
         col += g * ghosts * 0.12;
     }
 
-    col = max(float3(dot(L.r[8].xyz, col), dot(L.r[9].xyz, col), dot(L.r[10].xyz, col)), 0.0)
+    col = max(vec3(dot(L.r[8].xyz, col), dot(L.r[9].xyz, col), dot(L.r[10].xyz, col)), 0.0)
         * ld.y;
+    // ACES-style tone map, then display gamma.
     col = saturate((col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14));
-    col = pow(col, 1.0 / 2.2);
+    col = puikit_pow(col, 1.0 / 2.2);
 
-    float l = dot(col, float3(0.2126, 0.7152, 0.0722));
-    col = lerp(l * L.r[4].rgb, col, lb.y);
-    col *= lerp(L.r[5].rgb, L.r[6].rgb, smoothstep(0.05, 0.75, l));
-    col = saturate(lerp(float3(0.5, 0.5, 0.5), col, lb.z));
+    // Grade.
+    float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
+    col = mix(l * L.r[4].rgb, col, lb.y);
+    col *= mix(L.r[5].rgb, L.r[6].rgb, smoothstep(0.05, 0.75, l));
+    col = saturate(mix(vec3(0.5, 0.5, 0.5), col, lb.z));
 
+    // Vignette and optical masks.
     float rv = length(uv - 0.5) * 1.4142;
-    col *= lerp(1.0, smoothstep(1.2, 0.25, rv), lc.x);
-    float cr = 0.05 * lc.z;
-    float2 q = abs(uvG - 0.5) - (0.5 - cr);
+    col *= mix(1.0, smoothstep(1.2, 0.25, rv), lc.x);
+    float cr = 0.05 * lc.z;  // CRT rounded corners
+    vec2 q = abs(uvG - 0.5) - (0.5 - cr);
     float rr = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - cr;
     col *= 1.0 - smoothstep(-0.004, 0.0, rr);
-    float sc = length(c) - 0.47;
-    col *= lerp(1.0, 1.0 - smoothstep(-0.03, 0.0, sc), ld.z);
+    float sc = length(c) - 0.47;  // a single round scope
+    col *= mix(1.0, 1.0 - smoothstep(-0.03, 0.0, sc), ld.z);
 
+    // CRT scanlines and aperture grille.
     float scan = lc.y;
     if (scan > 0.001) {
         float lines = resolution.y / max(2.0, resolution.y / 260.0);
         float sl = 0.62 + 0.38 * sin(uvG.y * lines * PI * 2.0);
         float m = fmod(floor(pos.x), 3.0);
-        float3 mk = m < 1.0 ? float3(1.0, 0.72, 0.72)
-                  : (m < 2.0 ? float3(0.72, 1.0, 0.72) : float3(0.72, 0.72, 1.0));
-        col *= lerp(float3(1.0, 1.0, 1.0), sl * 1.3 * mk * 1.12, scan);
+        vec3 mk = m < 1.0 ? vec3(1.0, 0.72, 0.72)
+                  : (m < 2.0 ? vec3(0.72, 1.0, 0.72) : vec3(0.72, 0.72, 1.0));
+        col *= mix(vec3(1.0, 1.0, 1.0), sl * 1.3 * mk * 1.12, scan);
         col *= 1.0 - scan * 0.025 * sin(time * 50.0 + uvG.y * 8.0);
     }
 
-    float n = lens_hash12(pos.xy + frac(time * 7.13) * float2(431.0, 217.0)) - 0.5;
+    // Grain, strongest in the mid-tones.
+    float n = lens_hash12(pos.xy + fract(time * 7.13) * vec2(431.0, 217.0)) - 0.5;
     col += n * lb.w * 0.22 * (0.35 + 2.6 * l * (1.0 - l));
 
-    float vis = lerp(1.0, min(1.0, asp / 2.39), lc.w);
+    // Letterbox to 2.39:1.
+    float vis = mix(1.0, min(1.0, asp / 2.39), lc.w);
     col *= 1.0 - smoothstep(vis * 0.5 - 0.001, vis * 0.5, abs(uv.y - 0.5));
 
-    col += (lens_hash12(pos.xy + 17.0 * frac(time)) - 0.5) / 255.0;
-    return float4(lerp(backdrop.rgb, saturate(col) * ld.w, XEFM_LENS_OPACITY(opacity)), 1.0);
+    col += (lens_hash12(pos.xy + 17.0 * fract(time)) - 0.5) / 255.0;
+    return vec4(mix(backdrop.rgb, saturate(col) * ld.w, XEFM_LENS_OPACITY(opacity)), 1.0);
 }
 """
 
 
-def lens_shader(source: str, source_hlsl: str, looks: "tuple[Look, ...] | Look",
-         period: float = 40.0, transition: float = 9.0,
-         scene_inputs: "tuple[str, ...]" = (), scene_targets: tuple = (),
-         scene_once: tuple = ()) -> dict:
+def lens_shader(source: str, looks: "tuple[Look, ...] | Look",
+                period: float = 40.0, transition: float = 9.0,
+                scene_inputs: "tuple[str, ...]" = (), scene_targets: tuple = (),
+                scene_once: tuple = ()) -> dict:
     """The ``Shader`` fields for a scene filmed through ``looks``.
 
-    ``source`` / ``source_hlsl`` define the scene's ``puikit_bg_fragment``,
-    which returns linear HDR (and, for depth of field, inverse depth in alpha);
-    they may call ``xefm_slot_hash``. One look holds; several cycle, one per
-    ``period`` seconds with a ``transition`` into the next (see the module
-    docstring). ``scene_inputs`` are what the scene pass reads (texture and
-    target names); ``scene_targets`` and ``scene_once`` add targets and once
-    passes ahead of it, for a scene that bakes something."""
+    ``source`` (GLSL) defines the scene's ``puikit_bg_fragment``, which returns
+    linear HDR (and, for depth of field, inverse depth in alpha); it may call
+    ``xefm_slot_hash`` and the helpers in :data:`HELPERS_GLSL`. One look holds;
+    several cycle, one per ``period`` seconds with a ``transition`` into the
+    next (see the module docstring). ``scene_inputs`` are what the scene pass
+    reads (texture and target names); ``scene_targets`` and ``scene_once`` add
+    targets and passes ahead of it, for a scene that bakes or precomputes
+    something."""
     looks = (looks,) if isinstance(looks, Look) else tuple(looks)
     targets = [*scene_targets, Target(SCENE_TARGET)]
     passes = [*scene_once, Pass(SCENE_ENTRY, SCENE_TARGET, inputs=scene_inputs)]
@@ -857,10 +604,9 @@ def lens_shader(source: str, source_hlsl: str, looks: "tuple[Look, ...] | Look",
         streak = src
     passes.append(Pass("lens_composite", None, inputs=(SCENE_TARGET, "up0", streak)))
     return {
-        "source": (SLOT_HASH_MSL + _constants(looks, period, transition, "msl")
-                   + source + LENS_MSL),
-        "source_hlsl": (SLOT_HASH_HLSL + _constants(looks, period, transition, "hlsl")
-                        + source_hlsl + LENS_HLSL),
+        "source": "",
+        "source_glsl": (HELPERS_GLSL + SLOT_HASH_GLSL + _constants(looks, period, transition)
+                        + source + LENS_GLSL),
         "targets": tuple(targets),
         "passes": tuple(passes),
     }

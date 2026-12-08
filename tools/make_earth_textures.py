@@ -2,7 +2,7 @@
 """
 Build the Earth background scene's textures from NASA's public-domain sources.
 
-The scene (``EARTH_MSL`` in ``xefm/background_shaders.py``) samples three
+The scene (``EARTH_BODY`` in ``xefm/background_earth.py``) samples three
 equirectangular maps, all with u = 0 at 180°W and v = 0 at the north pole:
 
   ``day.jpg``     4096x2048  sRGB  Blue Marble Next Generation, August 2004 —

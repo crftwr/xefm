@@ -11,10 +11,10 @@ history as `doc/dev/PELAGIC_DESIGN.md`.
 
 | Where | What |
 |---|---|
-| `xefm/background_pelagic.py` | The scene (one body, spelled for MSL and HLSL), its tables, `LENS`, `pelagic_shader()` |
+| `xefm/background_pelagic.py` | The scene (GLSL), its tables, `LENS`, `pelagic_shader()` |
 | `xefm/background_shaders.py` | `SHADER_KINDS["pelagic"]`, `SCENE_OPTIONS["pelagic"]` |
 | `xefm/app.py` | The `Pelagic` theme spec |
-| `test/test_background_pelagic.py` | Options, tables, dialect spelling, the turtle's slots, rendering |
+| `test/test_background_pelagic.py` | Options, tables, the one source, the turtle's slots, rendering |
 
 **No PuiKit change.** The scene renders linear HDR into the lens's scene
 target (`lens_shader()`, [BACKGROUND_LENS_SYSTEM.md](BACKGROUND_LENS_SYSTEM.md)),
@@ -134,30 +134,21 @@ describe the port before them.
 `test_the_camera_looks_slightly_up` holds the framing to the camera's closed
 form with the shader's own constants.
 
-## One body, two dialects
+## One source
 
-Every other scene keeps its MSL and its HLSL as two texts, held together by the
-dialect-parity test. Pelagic is written once, in the subset of the language the
-two share, and `_dialect()` spells it for each:
-
-| Token | MSL | HLSL |
-|---|---|---|
-| `CONST` | `constant` | `static const` |
-| `INL` | `static inline` | (nothing) |
-| `LOOP` / `UNROLL` | (nothing) | `[loop]` / `[unroll]` |
-| `F2(x)` `F3(x)` `F4(x)` | `float3(x)` | `(float3)(x)` (fxc rejects a one-argument constructor) |
-| `fract(` `mix(` | as written | `frac(` `lerp(` |
-
-The body avoids what the two dialects spell differently: no `out` or `thread&`
-parameters (`camera()` and `sph()` return values), no matrices (rotations are
-spelled out, keeping the prototype's column-major sign), no derivatives, and
-`atan2` in both. The entry points are a few lines per dialect around
-`pelagic(pos, resolution, time + START)`. `test_the_hlsl_is_spelled_for_hlsl`
-checks that no token of the wrong dialect survives.
+The scene is GLSL alone, which PuiKit translates for Metal and Direct3D (#1138,
+`BACKGROUND_ANIMATIONS_IMPLEMENTATION.md`). It was written once before that too,
+in the subset MSL and HLSL share, spelled for each by a `_dialect()` helper; the
+GLSL was made from its HLSL spelling with the comments kept, and is exactly what
+the GL ES backends ran. What that subset kept out still keeps the translation
+simple: no `out` parameters (`camera()` and `sph()` return values), no matrices
+(rotations are spelled out, keeping the prototype's column-major sign), no
+derivatives. Long loops are `PUIKIT_LOOP` (fxc's `[loop]`). The entry point is a
+few lines around `pelagic(pos, resolution, time + START)`.
 
 The `SWELL` table and the sun's direction (in air, and refracted under water)
-are computed in Python (`swell_table()`, `sun_vectors()`) and emitted to both
-dialects.
+are computed in Python (`swell_table()`, `sun_vectors()`) and emitted as
+constants.
 
 ## Port notes
 
@@ -229,7 +220,8 @@ Two closed-form cycles in scene time, set at the top of the body:
   extinction, in-scatter (up and down), shaft tint and jellyfish glow:
   blue-green (the approved look, `*_TEAL`) and a clearer open-ocean blue
   (`*_BLUE`, green absorbed faster than blue). They pass through every
-  function as a `Water` struct, because MSL has no mutable globals.
+  function as a `Water` struct (MSL, which the scene once was too, has no
+  mutable globals).
 - **The floor** (`CORAL_RATE`, about 11.5 minutes) moves the edge of a soft
   colour mask over broad noise, from `CORAL_EDGE_SAND` (no coral) to
   `CORAL_EDGE_REEF` (all coral), between white `SAND` and black `CORAL`, so dark

@@ -376,9 +376,8 @@ and post effect (`post_effects`) run in `BackgroundView.kt`: a `GLSurfaceView`
   wrap modes), half-float targets where the GPU renders to them (8-bit
   otherwise, logged), the 3D target Crystal bakes written slice by slice,
   then the frame passes, the last into the surface (or the effect's input).
-  The GLSL is PuiKit's translation of each scene's HLSL (`glsl_from_hlsl`, done
-  on the device and cached); one HLSL line in Crystal was spelled
-  componentwise for it. `seed` / `seed_prev` / `seed_mix` follow PuiKit's
+  The GLSL is each scene's own `source_glsl` (#1138), the one source every
+  backend runs. `seed` / `seed_prev` / `seed_mix` follow PuiKit's
   `SceneSeed` (fresh on set, a new one blended in over 6 s when the app is used
   again after parking).
 - **Post effects**: the web client's CRT pass. The `PocketView` draws each frame

@@ -9,7 +9,7 @@ They share Earth's PuiKit infrastructure and its lens
 
 | Where | What |
 |---|---|
-| `xefm/background_blocks.py` | The Blocks scene (MSL, HLSL port), `blocks_shader()` |
+| `xefm/background_blocks.py` | The Blocks scene (GLSL) and its per-frame passes, `blocks_shader()` |
 | `xefm/background_crystal.py` | The Crystal scene, its bake, the crystal layout (`crystal_layout()`), `crystal_shader()` |
 | `xefm/background_shaders.py` | `SHADER_KINDS` / `SCENE_OPTIONS` entries |
 | `xefm/app.py` | The `Blocks` and `Crystal` theme specs |
@@ -83,15 +83,30 @@ headless capture of the prototype.
 **Cost** (Apple M5, normal power): 4–11 ms/frame at 2160×1350 (a 1440×900-pt
 window at `resolution_scale` 0.75), depending on the shot.
 
+### Once a frame (#1138)
+
+What is the same for every pixel is computed in small passes ahead of the scene
+pass and read back (`blocks_shader`'s `_FRAME_PASSES`): the camera spline, the
+three leak targets and the swell (`xm_bframe`, a 13 x 1 target, each float as
+high and low half-float halves); the heights of the 128 x 128 cells round the
+camera, all a ray reaches before `MAX_T` (`xm_btops`); and which of their
+junctions leak (`xm_bleaks`). The edge highlights widen to the pixel (specular
+antialiasing, roughness grown by the normal's spread over the pixel) and a pixel
+within a pixel of an edge traces a second ray, which takes the dotted crawl out
+of far edges. It began as XeFM Pocket's handheld version and replaced the scene:
+on Apple silicon 9.1 -> 4.8 ms at a 1440 x 900 Retina-sized window, in the
+Windows VM (Direct3D 11) 21.8 -> 14.6 ms.
+
 ## Crystal
 
 A port of the prototype's crystal specimen only. Camera, target and key light
 are its closed forms (the page starts at `s = 24`, kept as `START`). The
 crystal layout is computed in Python with the prototype's *JavaScript* hash
-(not the GLSL one) and emitted as constant arrays in both dialects. Mutable
-globals became a `Look` struct passed through the shading functions, and the
-volume is reached through `VOL_*` macros so the same bodies serve MSL (texture
-parameters) and HLSL (globals). The three contour-stripe fixes are kept: the
+(not the GLSL one) and emitted as constant arrays. Mutable globals became a
+`Look` struct passed through the shading functions, and the volume is reached
+through `VOL_*` macros (once so the same bodies served MSL and HLSL; the
+handheld versions in `xefm/background_mobile.py` build on them). The three
+contour-stripe fixes are kept: the
 6-step settle after a hit, the faded-in relief, and AO's first taps reading the
 same (baked) detail as the surface.
 
@@ -132,13 +147,13 @@ and bloom match; the remaining difference is the prototype's slight focus lag.
 - **Brightness ceiling 0.5** (`Look.level`, the `brightness` option), as Earth.
 - **`idle: "freeze"`** — both are composed stills. The lens chain, grain and
   bake all stop with the frame.
-- **No GLSL** — the web backend runs no passes.
+- **One source** — GLSL alone, which PuiKit translates for Metal and
+  Direct3D (#1138; `BACKGROUND_ANIMATIONS_IMPLEMENTATION.md`).
 - **Built in**, like Earth: neither needs package data, but both need PuiKit
   descriptors (`Target`, `Pass`) that the `user_api` firewall keeps out of an
   extension's reach.
-- **HLSL** is a mechanical port of the MSL (dialect spellings, globals for
-  textures, uniforms read from the cbuffer, `[loop]` on long loops so fxc does
-  not unroll them).
+- **Long loops** are marked `PUIKIT_LOOP`, which becomes `[loop]` in the HLSL
+  PuiKit makes, so fxc does not unroll them.
 
 ## Open items
 

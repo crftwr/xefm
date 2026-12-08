@@ -24,7 +24,7 @@ metal_only = pytest.mark.skipif(not HAVE_METAL, reason="Metal unavailable")
 
 
 def _consts(source):
-    return dict(re.findall(r"(?:constant|static const)\s+(?:int|float)\s+(\w+)\s*=\s*([^;]+);",
+    return dict(re.findall(r"const\s+(?:int|float)\s+(\w+)\s*=\s*([^;]+);",
                            source))
 
 
@@ -52,7 +52,7 @@ class BlocksMotion(unittest.TestCase):
     def test_columns_are_mostly_slow_with_occasional_surges(self):
         # The motion crftwr asked for: speed = SLOW + SURGE s^6 is near its floor
         # most of the time and well above it only briefly.
-        body = _consts(blocks.BLOCKS_MSL_BODY)
+        body = _consts(blocks.BLOCKS_BODY)
         slow, surge = float(body["SLOW"]), float(body["SURGE"])
         speeds = [slow + surge * (0.5 + 0.5 * math.sin(0.1 * t)) ** 6 for t in range(0, 6283)]
         quick = sum(1 for v in speeds if v > 0.5 * (slow + surge)) / len(speeds)
@@ -74,7 +74,7 @@ class Options(unittest.TestCase):
 
     def test_blocks_options_are_baked_and_clamped(self):
         fields = blocks.blocks_shader(leaks=9, motion=-1, camera="fast")
-        consts = _consts(fields["source"])
+        consts = _consts(fields["source_glsl"])
         self.assertEqual(float(consts["LEAK_RATE"]), 3.0)
         self.assertEqual(float(consts["BOB"]), 0.0)
         self.assertEqual(float(consts["CAM_SPEED"]), 1.0)
@@ -91,16 +91,22 @@ class Options(unittest.TestCase):
         self.assertEqual((look.level, look.dof), (0.8, 0.0))      # focus 0 turns it off
         self.assertGreater(crystal.crystal_look().dof, 0.0)
         self.assertEqual(fields["frame_rate"], crystal.FRAME_RATE)
-        self.assertIn("puikit_bg_bake", fields["source"])
-        self.assertIn("puikit_bg_bake", fields["source_hlsl"])
+        self.assertIn("puikit_bg_bake", fields["source_glsl"])
 
-    def test_dialects_share_their_constants_and_tables(self):
-        pattern = r"(?:constant|static const)\s+(?:float[234]?|int)\s+(\w+)\[\d+\]\s*=\s*\{([^}]*)\}"
-        for msl, hlsl in ((blocks.blocks_shader()["source"], blocks.blocks_shader()["source_hlsl"]),
-                          (crystal.crystal_shader()["source"], crystal.crystal_shader()["source_hlsl"])):
-            a, b = dict(re.findall(pattern, msl)), dict(re.findall(pattern, hlsl))
-            self.assertTrue(a)
-            self.assertEqual(a, b)
+    def test_one_source_for_every_backend(self):
+        # GLSL alone: PuiKit translates it for Metal and Direct3D.
+        for fields in (blocks.blocks_shader(), crystal.crystal_shader()):
+            self.assertEqual(fields["source"], "")
+            self.assertIsNone(fields.get("source_hlsl"))
+        self.assertEqual(crystal.crystal_shader()["source_glsl"].count("const vec4 CRY_POS[12]"), 1)
+
+    def test_the_blocks_frame_passes_feed_the_slots_the_scene_reads(self):
+        fields = blocks.blocks_shader()
+        scene = next(p for p in fields["passes"] if p.entry == "puikit_bg_fragment")
+        names = dict((int(k), v) for k, v in
+                     re.findall(r"uniform sampler2D puikit_s(\d+)_(\w+);", blocks.BLOCKS_BODY))
+        self.assertEqual(names, dict(enumerate(scene.inputs)))
+        self.assertEqual({t.name for t in fields["targets"]} & set(names.values()), set(names.values()))
 
     def test_the_crystal_layout_is_twelve_leaning_crystals(self):
         layout = crystal.crystal_layout()

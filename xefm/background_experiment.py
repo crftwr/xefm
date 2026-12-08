@@ -6,13 +6,13 @@ scene type to what to change in its ``Shader`` fields before it is built::
     {"blocks": {"fields": {"pixel_density": 0.9, "adaptive_scale": false},
                 "subs": {"MAX_CELLS  = 72": "MAX_CELLS  = 24"}}}
 
-``subs`` replace text in every source dialect the scene carries; ``fields``
-are set over the scene's own. Read each time a theme's background is
-resolved, so a restart picks a change up without a build. Absent on every
-machine but a test device. With no file, every XeFM draws the handheld
-versions that look like their scene (``DEFAULTS``: Earth and Blocks), and
-XeFM Pocket draws each scene's handheld version (``POCKET_DEFAULTS``) at
-``POCKET_FRAME_RATE``.
+``subs`` replace text in every source dialect the scene carries; ``defines``
+(``{"NAME": value}``) are put ahead of its GLSL; ``fields`` are set over the
+scene's own. Read each time a theme's background is resolved, so a restart
+picks a change up without a build. Absent on every machine but a test device.
+With no file, XeFM Pocket draws each scene's handheld version
+(``POCKET_DEFAULTS``) at ``POCKET_FRAME_RATE``; Earth's and Blocks' are the
+scenes themselves, on every platform (#1138).
 """
 
 from __future__ import annotations
@@ -30,18 +30,6 @@ PATH = os.path.join("~", ".xefm", "background_experiment.json")
 
 _SOURCES = ("source", "source_hlsl", "source_glsl")
 
-#: What every XeFM draws with no file: the handheld versions that look like
-#: their scene and cost less on any GPU (#1138). Blocks' widens its edge
-#: highlights to the pixel too, which takes the crawl out of far edges on a
-#: desktop as well. On Apple silicon, at a 1440 x 900 window on a Retina
-#: display: Blocks 9.1 -> 4.8 ms, Earth 3.3 -> 2.0 ms; in the Windows VM
-#: (Direct3D 11): Blocks 21.8 -> 14.6 ms, Earth 12.8 -> 7.2 ms. A variant is GLSL
-#: alone, which PuiKit translates for Metal and Direct3D.
-DEFAULTS: dict[str, dict] = {
-    "earth": {"variant": "faster"},
-    "blocks": {"variant": "faster"},
-}
-
 #: What XeFM Pocket draws with no file: each scene's handheld version
 #: (xefm.background_mobile), as measured on the Fire tablet. A scene the file
 #: names takes the file's entry instead.
@@ -51,8 +39,7 @@ POCKET_DEFAULTS: dict[str, dict] = {
     "wave": {"variant": "mesh"},
     # The bloom read once, not three times for its colour fringe: 40 -> 32 ms
     # at full scale on the Fire tablet, the largest single cut measured.
-    "earth": {"variant": "faster", "variant_options": {"bloom_ca": False}},
-    "blocks": {"variant": "faster"},
+    "earth": {"defines": {"XEFM_LENS_MONO_BLOOM": 1}},
     "crystal": {"variant": "meshlite"},
 }
 
@@ -83,8 +70,8 @@ def apply(kind: str, fields: dict[str, Any], rebuild=None) -> dict[str, Any]:
     table = _table()
     spec = table.get(kind)
     pocket = sys.platform == "android"
-    if spec is None:
-        spec = (POCKET_DEFAULTS if pocket else DEFAULTS).get(kind)
+    if spec is None and pocket:
+        spec = POCKET_DEFAULTS.get(kind)
     if not isinstance(spec, dict):
         return {**fields, "frame_rate": POCKET_FRAME_RATE} if pocket else fields
     out = dict(fields)
@@ -98,12 +85,18 @@ def apply(kind: str, fields: dict[str, Any], rebuild=None) -> dict[str, Any]:
             logger.warning(f"Background experiment ({kind}): no variant {variant!r}")
         else:
             out = build(out, **(spec.get("variant_options") or {}))
-            # The variant is its GLSL alone: Metal and Direct3D run it
-            # translated, not the original's MSL and HLSL over its passes.
+            # The variant is its GLSL alone, as every scene is: Metal and
+            # Direct3D run it translated.
             out["source"], out["source_hlsl"] = "", None
             skip = set(spec.get("skip_passes") or ())
             if skip and "passes" in out:
                 out["passes"] = tuple(p for p in out["passes"] if p.entry not in skip)
+    defines = spec.get("defines") or {}
+    if defines and out.get("source_glsl"):
+        out["source_glsl"] = ("".join(f"#define {k} {v}\n" for k, v in defines.items())
+                              + out["source_glsl"])
+    elif defines:
+        logger.warning(f"Background experiment ({kind}): defines need a GLSL source")
     for old, new in (spec.get("subs") or {}).items():
         found = False
         for name in _SOURCES:

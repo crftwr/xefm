@@ -20,7 +20,6 @@ from puikit.backends._metal import HAVE_METAL, MetalBackground
 
 from xefm import app as xefm_app
 from xefm import background_earth as earth
-from xefm import background_experiment as experiment
 from xefm.background_lens import Look
 from xefm.background_shaders import SCENE_OPTIONS, SHADER_KINDS
 
@@ -43,7 +42,7 @@ class Options(unittest.TestCase):
 
     def test_defaults_pick_shots_and_lenses_at_random(self):
         fields = earth.earth_shader()
-        consts = _consts(fields["source"])
+        consts = _consts(fields["source_glsl"])
         self.assertEqual(consts["SHOT"].strip(), "-1")
         self.assertEqual(earth.earth_looks(), tuple(map(_capped, earth.LENSES.values())))
         self.assertEqual(int(consts["LENS_COUNT"]), len(earth.LENSES))
@@ -55,23 +54,21 @@ class Options(unittest.TestCase):
         self.assertEqual(fields["textures"], earth.TEXTURES)
 
     def test_there_are_hundreds_of_scenes(self):
-        variants = int(_consts(earth.EARTH_MSL_BODY)["VARIANTS"])
+        variants = int(_consts(earth.EARTH_BODY)["VARIANTS"])
         self.assertEqual(variants, earth.VARIANTS)
         self.assertGreaterEqual(len(earth.SHOTS) * variants * len(earth.LENSES), 300)
 
     def test_a_named_shot_is_held(self):
         for name in earth.SHOTS:
-            for dialect in ("source", "source_hlsl"):
-                consts = _consts(earth.earth_shader(shot=name)[dialect])
-                self.assertEqual(consts["SHOT"].strip(), str(earth.SHOT_COLUMNS[name]),
-                                 (name, dialect))
+            consts = _consts(earth.earth_shader(shot=name)["source_glsl"])
+            self.assertEqual(consts["SHOT"].strip(), str(earth.SHOT_COLUMNS[name]), name)
 
     def test_an_unknown_shot_cycles(self):
-        self.assertEqual(_consts(earth.earth_shader(shot="moon")["source"])["SHOT"].strip(), "-1")
+        self.assertEqual(_consts(earth.earth_shader(shot="moon")["source_glsl"])["SHOT"].strip(), "-1")
 
     def test_lens_by_name_by_dict_by_list_and_fallback(self):
         self.assertEqual(earth.earth_looks("Film"), (_capped(earth.LENSES["film"]),))
-        self.assertEqual(_consts(earth.earth_shader(lens="Film")["source"])["LENS_COUNT"].strip(),
+        self.assertEqual(_consts(earth.earth_shader(lens="Film")["source_glsl"])["LENS_COUNT"].strip(),
                          "1")
         (tuned,) = earth.earth_looks({"preset": "film", "grain": 0.0})
         self.assertEqual(tuned.grain, 0.0)
@@ -79,14 +76,14 @@ class Options(unittest.TestCase):
         self.assertEqual(earth.earth_looks(["film", "nope", "crt"]),
                          (_capped(earth.LENSES["film"]), _capped(earth.LENSES["crt"])))
         some = earth.earth_shader(lens=["film", "nope", "crt"])
-        self.assertEqual(_consts(some["source"])["LENS_COUNT"].strip(), "2")
+        self.assertEqual(_consts(some["source_glsl"])["LENS_COUNT"].strip(), "2")
         # The scene cannot be shown without a lens, so nothing bad leaves it lensless.
         for bad in ("no-such-lens", {"no_such_field": 1}, 42, []):
             looks = earth.earth_looks(bad)
             self.assertTrue(looks and all(isinstance(l, Look) for l in looks), bad)
 
     def test_numbers_are_clamped_and_bad_ones_default(self):
-        consts = _consts(earth.earth_shader(clouds=99, exposure="bright")["source"])
+        consts = _consts(earth.earth_shader(clouds=99, exposure="bright")["source_glsl"])
         self.assertEqual(float(consts["CLOUD_H"]), 8.0)
         self.assertEqual(float(consts["EXPOSURE"]), earth.DEFAULT_EXPOSURE)
 
@@ -95,33 +92,36 @@ class Options(unittest.TestCase):
         self.assertEqual(earth.earth_looks("film", brightness=0.8)[0].level, 0.8)
         self.assertEqual(earth.earth_looks("film", brightness=7)[0].level, 1.0)
 
-    def test_dialects_bake_the_same_options(self):
+    def test_one_source_for_every_backend(self):
+        # GLSL alone: PuiKit translates it for Metal and Direct3D.
         fields = earth.earth_shader(shot="rise", clouds=1.5, exposure=0.7)
-        msl, hlsl = _consts(fields["source"]), _consts(fields["source_hlsl"])
-        for name in ("SHOT", "CLOUD_H", "EXPOSURE", "LENS_COUNT", "SHOT_SECONDS",
-                     "TRANSITION", "LENS_LOOK_COUNT", "LENS_PERIOD", "LENS_TRANSITION"):
-            self.assertEqual(float(msl[name]), float(hlsl[name]), name)
+        self.assertEqual(fields["source"], "")
+        self.assertIsNone(fields.get("source_hlsl"))
+        consts = _consts(fields["source_glsl"])
+        self.assertEqual(float(consts["CLOUD_H"]), 1.5)
+        self.assertEqual(float(consts["EXPOSURE"]), 0.7)
 
-    def test_shot_tables_match_between_dialects(self):
-        # The parity test in test_background_shaders compares scalars; the shot
-        # table is arrays, and drifting one of those is the same hazard.
-        pattern = r"(?:constant|static const)\s+(?:int|float)\s+(\w+)\[\d+\]\s*=\s*\{([^}]*)\}"
-        msl = dict(re.findall(pattern, earth.EARTH_MSL_BODY))
-        hlsl = dict(re.findall(pattern, earth.EARTH_HLSL_BODY))
-        self.assertTrue(msl)
-        self.assertEqual(set(msl), set(hlsl))
-        for name in msl:
-            self.assertEqual([float(v) for v in msl[name].split(",")],
-                             [float(v) for v in hlsl[name].split(",")], name)
+    def test_the_frame_passes_feed_the_slots_the_scene_reads(self):
+        # The scene pass reads the textures, then what the passes ahead of it
+        # computed, at the slots its source names (puikit_s<slot>_<name>).
+        fields = earth.earth_shader()
+        scene = next(p for p in fields["passes"] if p.entry == "puikit_bg_fragment")
+        names = dict((int(k), v) for k, v in
+                     re.findall(r"uniform sampler2D puikit_s(\d+)_(\w+);", earth.EARTH_BODY))
+        self.assertEqual(names, dict(enumerate(scene.inputs)))
+        targets = {t.name for t in fields["targets"]}
+        for p in fields["passes"]:
+            if p.output and p.output in names.values():
+                self.assertIn(p.output, targets)
 
     def test_every_shot_name_has_a_table_column(self):
         # One column per one-slot scene, two (a half each) per two-slot scene.
-        lon = re.search(r"SHOT_LON\[(\d+)\]", earth.EARTH_MSL_BODY)
+        lon = re.search(r"SHOT_LON\[(\d+)\]", earth.EARTH_BODY)
         self.assertEqual(int(lon.group(1)), earth.REGULAR_SHOTS + 2 * earth.LONG_SHOTS)
-        consts = _consts(earth.EARTH_MSL_BODY)
+        consts = _consts(earth.EARTH_BODY)
         self.assertEqual(int(consts["REGULAR_SHOTS"]), earth.REGULAR_SHOTS)
         self.assertEqual(int(consts["LONG_SHOTS"]), earth.LONG_SHOTS)
-        part = re.search(r"SHOT_PART\[\d+\]\s*=\s*\{([^}]*)\}", earth.EARTH_MSL_BODY)
+        part = re.search(r"SHOT_PART\[\d+\]\s*=\s*int\[\d+\]\(([^)]*)\)", earth.EARTH_BODY)
         parts = [int(v) for v in part.group(1).split(",")]
         self.assertEqual(parts, [0] * earth.REGULAR_SHOTS + [1, 2] * earth.LONG_SHOTS)
 
@@ -149,18 +149,16 @@ class ThemeResolution(unittest.TestCase):
     def test_scene_options_reach_the_shader(self):
         bg = self._resolve({"type": "earth", "shot": "leo", "lens": "crt", "speed": 0.5})
         self.assertIsInstance(bg, Shader)
-        # Every XeFM draws Earth's handheld version (background_experiment's
-        # DEFAULTS): GLSL alone, made from the options' HLSL.
         self.assertEqual(bg.source, "")
         self.assertIsNone(bg.source_hlsl)
-        built = experiment.apply("earth", earth.earth_shader(shot="leo", lens="crt"))
+        built = earth.earth_shader(shot="leo", lens="crt")
         self.assertEqual(bg.source_glsl, built["source_glsl"])
         self.assertEqual(_consts(bg.source_glsl)["SHOT"].strip(), str(earth.SHOTS.index("leo")))
         self.assertEqual(bg.speed, 0.5)
 
     def test_the_bare_name_uses_the_registry_defaults(self):
         bg = self._resolve("earth")
-        built = experiment.apply("earth", SHADER_KINDS["earth"])
+        built = SHADER_KINDS["earth"]
         self.assertEqual(bg.source_glsl, built["source_glsl"])
         self.assertEqual(bg.passes, built["passes"])
 

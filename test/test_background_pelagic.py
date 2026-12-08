@@ -1,5 +1,5 @@
 """The Pelagic background scene: its options, the closed forms that keep it
-stateless, its two dialects, and what it draws.
+stateless, its one source, and what it draws.
 
 The promises every background makes (compiles, animates, freezes at speed 0,
 vanishes at zero fade, freezes when idle) are in test_background_shaders.py.
@@ -32,7 +32,7 @@ d3d_only = pytest.mark.skipif(not HAVE_D3D_SHADER, reason="D3D shader support un
 
 
 def _consts(source):
-    return dict(re.findall(r"(?:constant|static const)\s+(?:int|float)\s+(\w+)\s*=\s*([^;]+);",
+    return dict(re.findall(r"const\s+(?:int|float)\s+(\w+)\s*=\s*([^;]+);",
                            source))
 
 
@@ -40,12 +40,11 @@ class Options(unittest.TestCase):
 
     def test_options_are_baked_and_clamped(self):
         fields = pelagic.pelagic_shader(jellyfish=9, exposure="bright", brightness=2)
-        for src in (fields["source"], fields["source_hlsl"]):
-            consts = _consts(src)
-            self.assertEqual(int(consts["JELLYFISH"]), 6)
-            self.assertEqual(float(consts["EXPOSURE"]), pelagic.DEFAULT_EXPOSURE)
-        self.assertEqual(int(_consts(pelagic.pelagic_shader(jellyfish=-2)["source"])["JELLYFISH"]), 0)
-        self.assertEqual(int(_consts(pelagic.pelagic_shader(jellyfish=2.6)["source"])["JELLYFISH"]), 3)
+        consts = _consts(fields["source_glsl"])
+        self.assertEqual(int(consts["JELLYFISH"]), 6)
+        self.assertEqual(float(consts["EXPOSURE"]), pelagic.DEFAULT_EXPOSURE)
+        self.assertEqual(int(_consts(pelagic.pelagic_shader(jellyfish=-2)["source_glsl"])["JELLYFISH"]), 0)
+        self.assertEqual(int(_consts(pelagic.pelagic_shader(jellyfish=2.6)["source_glsl"])["JELLYFISH"]), 3)
         self.assertEqual(pelagic.pelagic_look(brightness=2).level, 1.0)
         self.assertEqual(pelagic.pelagic_look().level, pelagic.DEFAULT_BRIGHTNESS)
         self.assertEqual(pelagic.pelagic_look(brightness=float("nan")).level,
@@ -61,31 +60,29 @@ class Options(unittest.TestCase):
         self.assertNotIn("textures", fields)   # nothing to decode, nothing to bake
 
     def test_python_constants_match_the_shader(self):
-        consts = _consts(pelagic.pelagic_shader()["source"])
+        consts = _consts(pelagic.pelagic_shader()["source_glsl"])
         self.assertEqual(float(consts["START"]), pelagic.START)
         self.assertEqual(float(consts["TURTLE_P"]), pelagic.TURTLE_PERIOD)
         self.assertEqual(float(consts["TURTLE_D"]), pelagic.TURTLE_DURATION)
         self.assertEqual(float(consts["TURTLE_T0"]), pelagic.TURTLE_FIRST)
 
-    def test_dialects_share_their_tables(self):
-        pattern = r"(?:constant|static const)\s+(?:float[234]?|int)\s+(\w+)(?:\[\d+\])?\s*=\s*(\{[^}]*\}|float\d\([^;]*\));"
+    def test_one_source_for_every_backend(self):
+        # GLSL alone: PuiKit translates it for Metal and Direct3D.
         fields = pelagic.pelagic_shader()
-        a, b = dict(re.findall(pattern, fields["source"])), dict(re.findall(pattern, fields["source_hlsl"]))
-        for name in ("SWELL", "SUN_AIR", "SUN_W", "SIG_TEAL", "SIG_BLUE", "HI_TEAL", "HI_BLUE",
-                     "SAND", "CORAL", "CEN"):
-            self.assertIn(name, a)
-            self.assertEqual(a[name], b[name], name)
+        self.assertEqual(fields["source"], "")
+        self.assertIsNone(fields.get("source_hlsl"))
+        shader = Shader(**fields)
+        self.assertNotIn("#error", shader.program)
+        for entry, program in shader.hlsl_sources().items():
+            self.assertNotIn("#error", program, entry)
 
-    def test_the_hlsl_is_spelled_for_hlsl(self):
-        body = pelagic.source("hlsl")
-        for token in (r"\bconstant ", r"static inline", r"\[\[", r"\bfract\(", r"\bmix\(",
-                      r"\bF3\(", r"\bCONST ", r"\bLOOP ", r"\bUNROLL "):
-            self.assertNotRegex(body, token)
-        self.assertIn("[loop]", body)
-        msl = pelagic.source("msl")
-        for token in (r"static const", r"\[loop\]", r"\bfrac\(", r"\blerp\(", r"\bF3\(",
-                      r"\bCONST "):
-            self.assertNotRegex(msl, token)
+    def test_the_baked_noise_and_the_shaft_pass_are_glsl_too(self):
+        src = pelagic.source(noise_tex=True, god_pass=True)
+        self.assertIn("vec4 pelagic_bake_noise(vec4 pos)", src)
+        self.assertIn("vec4 pelagic_god(vec4 pos)", src)
+        self.assertIn(pelagic._GOD_READ, src)
+        with self.assertRaises(ValueError):
+            pelagic.source(consts={"NO_SUCH_TUNABLE": 1})
 
     def test_no_pow_of_a_signed_square(self):
         # pow() of a negative base is NaN in HLSL and in Metal's fast math; the
@@ -119,7 +116,7 @@ class Options(unittest.TestCase):
         # Snell's window (above 41.4 degrees) in the top of the frame nearly all
         # the time, and the floor along the bottom most of it: the camera's
         # closed form, with the shader's own constants.
-        c = {k: float(v) for k, v in _consts(pelagic.pelagic_shader()["source"]).items()
+        c = {k: float(v) for k, v in _consts(pelagic.pelagic_shader()["source_glsl"]).items()
              if k in ("TILT_MID", "TILT_AMP", "FOCAL")}
         half = math.degrees(math.atan(1.0 / c["FOCAL"]))
         pitches = []
@@ -210,8 +207,8 @@ class Rendering(unittest.TestCase):
         def fields(moved):
             f = pelagic.pelagic_shader(jellyfish=0)
             if moved:
-                for key in ("source", "source_hlsl"):
-                    f[key] = re.sub(r"(float TURTLE_T0 = )132\.5", r"\g<1>100000.5", f[key])
+                f["source_glsl"] = re.sub(r"(float TURTLE_T0 = )132\.5", r"\g<1>100000.5",
+                                          f["source_glsl"])
             return f
         size = dict(w=320, h=180)
         self.assertEqual(bytes(self._frame(fields(False), 110.0, **size)),
@@ -224,7 +221,7 @@ class Rendering(unittest.TestCase):
 @d3d_only
 @pytest.mark.timeout(300)
 class RenderingD3D(unittest.TestCase):
-    """The HLSL spelling, through fxc: it compiles, and draws a moving picture.
+    """The GLSL translated to HLSL, through fxc: it compiles, and draws a moving picture.
     Its own test, so a failure in another scene cannot hide this one."""
 
     def test_compiles_draws_and_moves(self):

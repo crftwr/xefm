@@ -3,8 +3,9 @@
 The scenes' own tests (test_background_earth.py, test_background_blocks_crystal.py)
 check what each scene asks of it; these check the lens on simple scenes —
 tone mapping, bloom, the masks, the brightness ceiling, depth of field, and the
-look cycle the shader runs from time and the seeds. Metal renders them
-headless; the Direct3D twin compiles and draws the same chain where it can.
+look cycle the shader runs from time and the seeds. The lens is GLSL alone:
+Metal renders it headless, translated, and Direct3D compiles and draws the
+same chain where it can.
 
 Run with: python -m pytest test/test_background_lens.py -v
 """
@@ -24,39 +25,28 @@ metal_only = pytest.mark.skipif(not HAVE_METAL, reason="Metal unavailable")
 _BACKDROP = (10, 20, 30)
 
 #: Linear HDR: a tiny, very bright disc on a dim field — what a lens is for.
-SUN_MSL = """
-fragment float4 puikit_bg_fragment(float4 pos [[position]],
-                                   constant BackgroundUniforms &u [[buffer(0)]]) {
-    float2 c = pos.xy - u.resolution * 0.5;
-    return float4(float3(length(c) < 2.0 ? 400.0 : 0.05), 1.0);
-}
-"""
-
-SUN_HLSL = """
-float4 puikit_bg_fragment(float4 pos : SV_Position) : SV_Target {
-    float2 c = pos.xy - resolution * 0.5;
-    float v = length(c) < 2.0 ? 400.0 : 0.05;
-    return float4(v, v, v, 1.0);
+SUN = """
+vec4 puikit_bg_fragment(vec4 pos) {
+    vec2 c = pos.xy - resolution * 0.5;
+    return vec4(vec3(length(c) < 2.0 ? 400.0 : 0.05), 1.0);
 }
 """
 
 #: Two flat halves at different depths (inverse depth in alpha): left near, right far.
-DEPTH_MSL = """
-fragment float4 puikit_bg_fragment(float4 pos [[position]],
-                                   constant BackgroundUniforms &u [[buffer(0)]]) {
+DEPTH = """
+vec4 puikit_bg_fragment(vec4 pos) {
     float stripe = fmod(floor(pos.y / 2.0), 2.0);
-    float near = pos.x < u.resolution.x * 0.5 ? 1.0 : 0.0;
-    return float4(float3(stripe * 0.6), mix(1.0 / 20.0, 1.0, near));
+    float near = pos.x < resolution.x * 0.5 ? 1.0 : 0.0;
+    return vec4(vec3(stripe * 0.6), mix(1.0 / 20.0, 1.0, near));
 }
 """
 
 #: Writes xefm_slot_hash(slot = pixel column, seed) into the colour channels.
 #: Not lensed: it reaches the screen as the single pass, with the hash prepended.
-HASH_MSL = bl.SLOT_HASH_MSL + """
-fragment float4 puikit_bg_fragment(float4 pos [[position]],
-                                   constant BackgroundUniforms &u [[buffer(0)]]) {
-    uint h = xefm_slot_hash(int(pos.x), u.seed);
-    return float4(float(h & 255u), float((h >> 8) & 255u), float((h >> 24) & 255u), 255.0)
+HASH = bl.SLOT_HASH_GLSL + """
+vec4 puikit_bg_fragment(vec2 pos) {
+    uint h = xefm_slot_hash(int(pos.x), seed);
+    return vec4(float(h & 255u), float((h >> 8) & 255u), float((h >> 24) & 255u), 255.0)
          / 255.0;
 }
 """
@@ -67,10 +57,11 @@ def _rgb(px, width, x, y):
     return (px[i + 2], px[i + 1], px[i])
 
 
-def _render(looks, source=SUN_MSL, w=200, h=120, t=1.0, fade=1.0, seed=0.0, seed_prev=None,
-            seed_mix=1.0, backdrop=_BACKDROP, **cycle):
+def _render(looks, source=SUN, w=200, h=120, t=1.0, fade=1.0, seed=0.0, seed_prev=None,
+            seed_mix=1.0, backdrop=_BACKDROP, defines="", **cycle):
     r = MetalBackground()
-    fields = lens_shader(source, "", looks, **cycle)
+    fields = lens_shader(source, looks, **cycle)
+    fields["source_glsl"] = defines + fields["source_glsl"]
     assert r.set_shader(Shader(backdrop=backdrop, **fields)), r.error
     return MetalBackground.texture_pixels(
         r.render_to_texture(w, h, t, fade, seed=seed, seed_prev=seed_prev, seed_mix=seed_mix))
@@ -121,31 +112,40 @@ class Graph(unittest.TestCase):
     def test_the_chain_holds_together(self):
         from puikit.backends import _bg_graph
         for looks in (Look(), (Look(), Look(streak=1.0))):
-            plan = _bg_graph.plan(Shader(**lens_shader("", "", looks)))
+            plan = _bg_graph.plan(Shader(**lens_shader("", looks)))
             self.assertIsNone(plan.error)
             self.assertEqual(plan.frame[0].entry, bl.SCENE_ENTRY)
             self.assertEqual(plan.frame[-1].entry, "lens_composite")
 
     def test_the_streak_passes_are_left_out_unless_a_look_has_one(self):
         def entries(looks):
-            return [p.entry for p in lens_shader("", "", looks)["passes"]]
+            return [p.entry for p in lens_shader("", looks)["passes"]]
         self.assertNotIn("lens_streak", entries(Look()))
         self.assertEqual(entries((Look(), Look(streak=1.0))).count("lens_streak"),
                          len(bl.STREAK_STEPS))
 
     def test_the_pyramid_halves(self):
-        targets = {t.name: t for t in lens_shader("", "", Look())["targets"]}
+        targets = {t.name: t for t in lens_shader("", Look())["targets"]}
         self.assertEqual(targets["down0"].extent(1920, 1080), (960, 540, 1))
         self.assertEqual(targets["down5"].extent(1920, 1080), (30, 16, 1))
 
-    def test_both_dialects_carry_the_same_table(self):
+    def test_the_table_carries_every_look(self):
         import re
-        fields = lens_shader("", "", (Look(), Look(grain=0.3)), period=12.0, transition=3.0)
-        nums = lambda s: re.findall(r"LENS_\w+ = ([^;]+);", s)
-        self.assertEqual(nums(fields["source"]), nums(fields["source_hlsl"]))
-        table = lambda s: s[s.index("LENS_LOOKS"):s.index("};", s.index("LENS_LOOKS"))]
-        self.assertEqual(table(fields["source"]).split("{", 1)[1],
-                         table(fields["source_hlsl"]).split("{", 1)[1])
+        looks = (Look(), Look(grain=0.3))
+        fields = lens_shader("", looks, period=12.0, transition=3.0)
+        glsl = fields["source_glsl"]
+        self.assertEqual(re.findall(r"LENS_(?:LOOK_COUNT|PERIOD|TRANSITION) = ([^;]+);", glsl),
+                         ["2", "12.0", "3.0"])
+        table = glsl[glsl.index("LENS_LOOKS"):glsl.index(");", glsl.index("LENS_LOOKS"))]
+        self.assertEqual(table.count("vec4("), len(looks) * bl.LOOK_ROWS)
+
+    def test_one_source_for_every_backend(self):
+        # GLSL alone: PuiKit translates it for Metal and Direct3D.
+        shader = Shader(**lens_shader(SUN, (Look(), Look(streak=1.0, dof=0.05))))
+        self.assertEqual((shader.source, shader.source_hlsl), ("", None))
+        self.assertNotIn("#error", shader.program)
+        for entry, program in shader.hlsl_sources().items():
+            self.assertNotIn("#error", program, entry)
 
 
 @metal_only
@@ -189,7 +189,7 @@ class Rendering(unittest.TestCase):
         # sample well inside each half: the stripes survive where the depth
         # matches the focus and wash out where it does not.
         def render(dof):
-            return _render(Look(dof=dof, bloom=0.0, vignette=0.0), source=DEPTH_MSL,
+            return _render(Look(dof=dof, bloom=0.0, vignette=0.0), source=DEPTH,
                            w=120, h=80, backdrop=(0, 0, 0))
         sharp, blurred = render(0.0), render(0.05)
         def contrast(px, x):
@@ -198,6 +198,15 @@ class Rendering(unittest.TestCase):
         self.assertGreater(contrast(sharp, 100), 60)
         self.assertTrue(contrast(blurred, 100) < contrast(sharp, 100) / 2
                         or contrast(blurred, 20) < contrast(sharp, 20) / 2)
+
+    def test_mono_bloom_drops_only_the_fringe(self):
+        # XEFM_LENS_MONO_BLOOM (XeFM Pocket's Earth) reads the bloom once: the
+        # same picture with no aberration, a different one with it.
+        mono = "#define XEFM_LENS_MONO_BLOOM 1\n"
+        flat = Look(bloom=1.0, vignette=0.0)
+        self.assertEqual(_render(flat), _render(flat, defines=mono))
+        fringed = Look(bloom=1.0, vignette=0.0, aberration=0.02)
+        self.assertNotEqual(_render(fringed), _render(fringed, defines=mono))
 
 
 @metal_only
@@ -209,7 +218,7 @@ class CycleOnTheGpu(unittest.TestCase):
 
     def test_the_gpu_hash_matches_python(self):
         r = MetalBackground()
-        self.assertTrue(r.set_shader(Shader(source=HASH_MSL)), r.error)
+        self.assertTrue(r.set_shader(Shader(source="", source_glsl=HASH)), r.error)
         for seed in (0.0, 1.0, 40321.0, 65535.0):
             px = MetalBackground.texture_pixels(r.render_to_texture(64, 1, 0.0, seed=seed))
             for x in range(64):
@@ -238,9 +247,9 @@ class CycleOnTheGpu(unittest.TestCase):
 
 
 class Direct3D(unittest.TestCase):
-    """The HLSL twin compiles and draws where Direct3D is (the Windows VM)."""
+    """The chain, translated, compiles and draws where Direct3D is (the Windows VM)."""
 
-    def test_the_hlsl_chain_draws(self):
+    def test_the_chain_draws(self):
         try:
             from puikit.backends._d3d_shader import HAVE_D3D_SHADER, D3DShaderBackground
         except (ImportError, OSError, AttributeError):
@@ -250,7 +259,7 @@ class Direct3D(unittest.TestCase):
         for look in (Look(bloom=1.0), (Look(streak=1, ghosts=1, scanlines=1), Look(dof=0.05))):
             r = D3DShaderBackground()
             self.assertTrue(r.set_shader(Shader(backdrop=_BACKDROP,
-                                                **lens_shader("", SUN_HLSL, look))), r.error)
+                                                **lens_shader(SUN, look))), r.error)
             px = r.render_pixels(200, 120, 1.0)
             r.close()
             self.assertEqual(_rgb(px, 200, 100, 60), (255, 255, 255))
