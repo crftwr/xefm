@@ -1379,6 +1379,58 @@ def _breadcrumbs(text: str, path, pad_x: float, measure, spans: list | None = No
             spans.append((0, 1))
     return crumbs
 
+#: How much of the hover's backing a path name's chip shows on a touch
+#: screen, where there is no hover: enough to read as a button, faint enough
+#: that the hovered (pressed) one still stands out.
+CRUMB_CHIP_STRENGTH = 0.5
+#: On a touch screen, the room inside a path name's chip, either side of the
+#: name, and the room either side of a separator, in pixels (#1155).
+CRUMB_CHIP_PAD_PX = 6.0
+CRUMB_SEP_GAP_PX = 4.0
+
+
+def _crumb_spacing(ctx) -> tuple[float, float]:
+    """(chip pad, separator gap) in base units."""
+    bw = (getattr(ctx, "base_size", None) or (0, 0))[0]
+    if not bw:
+        return 0.5, 0.3
+    return CRUMB_CHIP_PAD_PX / bw, CRUMB_SEP_GAP_PX / bw
+
+
+def _spaced_layout(ctx, text: str, measure, x: float = 0.0) -> list:
+    """The path ``text`` as a touch screen lays it out: ``[(start, end,
+    x0, x1, text_x)]`` per name and separator. A name that will wear a chip
+    - any but the last (the directory you are in) and an ellipsis - takes
+    :data:`CRUMB_CHIP_PAD_PX` of room either side; a separator takes
+    :data:`CRUMB_SEP_GAP_PX`. ``(x0, x1)`` is the chip of a name."""
+    chip_pad, sep_gap = _crumb_spacing(ctx)
+    tokens = list(re.finditer(r"[^/\\]+|[/\\]", text))
+    names = [m for m in tokens if m.group() not in ("/", "\\")]
+    last = names[-1].start() if names else -1
+    out = []
+    for m in tokens:
+        token = m.group()
+        w = measure(token)
+        if token in ("/", "\\"):
+            room = sep_gap
+        elif m.start() == last or "\u2026" in token:
+            room = 0.0
+        else:
+            room = chip_pad
+        out.append((m.start(), m.end(), x, x + w + 2 * room, x + room))
+        x += w + 2 * room
+    return out
+
+
+def _spaced_measure(ctx, measure):
+    """``measure`` for a whole path as :func:`_spaced_layout` lays it out
+    (what abbreviating it to the bar's width needs)."""
+    def spaced(text, *args):
+        layout = _spaced_layout(ctx, text, lambda t: measure(t, *args))
+        return layout[-1][3] if layout else 0.0
+    return spaced
+
+
 class PaneHeader(Widget):
     """The location bar above a pane: its current path, brighter when active."""
 
@@ -1420,6 +1472,10 @@ class PaneHeader(Widget):
         pad_x += edge_l
         self._pad_x = pad_x
         virtual = pane.get("virtual")
+        # On a touch screen the path is laid out wider (the names as chips,
+        # room around each separator), so it is abbreviated to fit that.
+        spaced = (not virtual) and ctx.vector_shapes and self._touch()
+        fit = _spaced_measure(ctx, ctx.measure_text) if spaced else ctx.measure_text
         if virtual:
             # Not a directory: a search-results feed or an imported list. Say so
             # (and which pane an operation will hit) first, then the root its
@@ -1428,13 +1484,13 @@ class PaneHeader(Widget):
         elif self.app._is_archive(pane["path"]):
             # A browsed archive: show [archive.zip]/sub rather than the raw URI.
             label = _archive_header_label(str(pane["path"]))
-            text = abbreviate_path(label, avail, measure=ctx.measure_text)
+            text = abbreviate_path(label, avail, measure=fit)
         elif xft.is_xft_path(pane["path"]):
-            text = _xft_header_text(pane["path"], avail, measure=ctx.measure_text)
+            text = _xft_header_text(pane["path"], avail, measure=fit)
         else:
             # Drop whole directory components rather than cutting mid-name, so
             # every name still on screen is one the user can actually read.
-            text = abbreviate_path(str(pane["path"]), avail, measure=ctx.measure_text)
+            text = abbreviate_path(str(pane["path"]), avail, measure=fit)
         fg = ctx.theme.accent if active else ctx.theme.text
         # The path centred in its row's one inset - half above, half below -
         # rather than padded on top only, where it sat low (#1019 hand check).
@@ -1451,19 +1507,68 @@ class PaneHeader(Widget):
             self._strip.clear()
         path_y = row_top + (row_h - 1.0) / 2
         path_style = Style(fg=fg, attr=TextAttribute.BOLD)
-        ctx.draw_text(pad_x, path_y, text, path_style)
         self._path_row = (row_top, row_top + row_h)
         # Measured in the bold the path is drawn in, so a click and the
         # hover below land on the names, not to their left.
         spans: list = []
+        bold = lambda t: ctx.measure_text(t, path_style)  # noqa: E731
+        if spaced:
+            # A finger has no hover to find the names by: each one above the
+            # current directory is a chip, with room inside it and around the
+            # separators, so the places to tap read apart (#1155). Measured
+            # the same spaced way, a crumb's span is its chip.
+            crumbs = _breadcrumbs(text, pane["path"], pad_x, bold, spans)
+            layout = {a: (x0, x1) for a, _b, x0, x1, _tx
+                      in _spaced_layout(ctx, text, bold, pad_x)}
+            self._crumbs = [(*layout[a], target, child)
+                            for (_x0, _x1, target, child), (a, _b) in zip(crumbs, spans)]
+            self._draw_spaced_path(ctx, text, spans, pane["path"], pad_x,
+                                   path_y, path_style)
+            return
         self._crumbs = ([] if virtual else
-                        _breadcrumbs(text, pane["path"], pad_x,
-                                     lambda t: ctx.measure_text(t, path_style), spans))
+                        _breadcrumbs(text, pane["path"], pad_x, bold, spans))
+        ctx.draw_text(pad_x, path_y, text, path_style)
         # A name in the path is a place to go: it shows so under the pointer,
         # as the status bar's hints do (#1019 hand check).
         for (x0, _x1, _target, _child), (a, b) in zip(self._crumbs, spans):
             if _hover_part(ctx, x0, text[a:b], path_style, path_y):
                 break
+
+    def _touch(self) -> bool:
+        caps = getattr(self.app.backend, "capabilities", None)
+        return bool(caps is not None and caps.supports("touch"))
+
+    def _draw_spaced_path(self, ctx, text, spans, path, x, y, style) -> None:
+        """The path laid out for a finger: each name with
+        :data:`CRUMB_CHIP_PAD_PX` of room either side, each separator with
+        :data:`CRUMB_SEP_GAP_PX` (:func:`_spaced_layout`), and behind every
+        name that is a place to go - all but the current directory - a chip
+        of the hover's backing, faint (:data:`CRUMB_CHIP_STRENGTH`), full
+        while the finger is on it. The current directory has no chip and no
+        room of its own.
+        ``self._crumbs`` was placed by the same layout, so each crumb's
+        ``(x0, x1)`` is its chip."""
+        from xefm.file_pane import DEFAULT_BG, _mix
+        from xefm.tab_strip import hover_backing
+        theme = ctx.theme
+        bar = ctx.background or theme.surface_bg("status") or DEFAULT_BG
+        opacity = getattr(ctx, "surface_opacity", 1.0)
+        pressed = hover_backing(theme, bar, opacity)
+        faint = _mix(tuple(bar)[:3], pressed, CRUMB_CHIP_STRENGTH)
+        here = str(path)
+        # Not the directory you are in, nor the root's lone separator, which
+        # touches the first name and would merge into its chip.
+        chips = {a for (_x0, _x1, target, _c), (a, b) in zip(self._crumbs, spans)
+                 if str(target) != here and text[a:b] not in ("/", "\\")}
+        for a, b, x0, x1, text_x in _spaced_layout(
+                ctx, text, lambda t: ctx.measure_text(t, style), x):
+            if a in chips:
+                on = ctx.pointer_in(x0, y, x1 - x0, 1.0)
+                ctx.round_rect(x0, y, x1 - x0, 1.0, Style(bg=pressed if on else faint),
+                               radius=4.0, hints={"fill": True})
+                if on:
+                    ctx.set_cursor("pointer")
+            ctx.draw_text(text_x, y, text[a:b], style)
 
     def _draw_tabs(self, ctx, tabs, pad_x, y, avail, active) -> None:
         """The tab strip (:mod:`xefm.tab_strip`), as a screen's (#1019): one
