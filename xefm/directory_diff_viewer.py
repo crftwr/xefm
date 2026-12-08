@@ -53,7 +53,7 @@ from xefm.path import Path
 from xefm.str_format import abbreviate_path, format_size, format_timestamp
 from xefm.text_viewer import (MONO, _ScrollBody, _header_bg, draw_status_bar, footer_height,
                              footer_key, footer_pair, looks_binary,
-                             viewer_layer_hints, viewer_pad)
+                             viewer_layer_hints, viewer_pad, VIEWER_Z)
 from xefm.binary_compare import ByteComparison, compare_bytes, show_byte_comparison
 from xefm.dialog_geometry import panel_size, animate_viewer_open, close_viewer
 from xefm.hint_bar import click_hint, key, note
@@ -2080,7 +2080,7 @@ class DirectoryDiffView(Widget):
 
 def show_directory_diff_viewer(panel: Any, left_path: Path, right_path: Path,
                                show_hidden: bool = True, background: bool = True,
-                               z: int = 80, config: Any = None,
+                               z: int = VIEWER_Z, config: Any = None,
                                monitor: Any = None) -> DirectoryDiffView:
     """Push a full-window modal :class:`DirectoryDiffView` for two directories.
 

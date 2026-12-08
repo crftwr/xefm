@@ -50,7 +50,7 @@ from xefm.hint_bar import click_hint, key, note
 from xefm.text_viewer import (MONO, _ScrollBody, _content_bg, _header_bg, _highlight,
                              _is_light, _match_bg, _read_lines, _search_help_rows,
                              _syntax_palette, draw_hscrollbar, draw_status_bar, footer_height, footer_rect,
-                             footer_key, footer_pair, search_hint, span_x, viewer_layer_hints, viewer_pad)
+                             footer_key, footer_pair, search_hint, span_x, viewer_layer_hints, viewer_pad, VIEWER_Z)
 from puikit.text import display_width
 
 def _label(action: str, fallback: str = "", context: str = _CONTEXT) -> str:
@@ -799,7 +799,7 @@ class DiffViewer(Widget):
                       title=_tr.title("dlg.show_help.title"), z=self._child_z)
 
 
-def show_diff_viewer(panel: Any, path1, path2, z: int = 80, on_edited=None,
+def show_diff_viewer(panel: Any, path1, path2, z: int = VIEWER_Z, on_edited=None,
                      titles: tuple[str | None, str | None] = (None, None),
                      on_close=None) -> DiffViewer:
     """Push a full-window modal :class:`DiffViewer` comparing two files.
