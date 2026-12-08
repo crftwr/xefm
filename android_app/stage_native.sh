@@ -11,6 +11,11 @@
 #   libmicro.so                           (build_micro.sh: the text editor,
 #                                          on PATH as micro; left out with a
 #                                          note when not built)
+#   libpython3exe.so                      (python/python_main.c, built here
+#                                          against Chaquopy's libpython: a
+#                                          python program, on PATH as python3,
+#                                          for the work XeFM runs as a process
+#                                          of its own)
 #   libarchive.so                         (a release asset of
 #                                          crftwr/xefm-bin-deps, pinned below:
 #                                          .7z .rar .iso .cab .cpio .rpm; the
@@ -40,6 +45,37 @@ libarchive_sha256() {
     esac
 }
 LIBARCHIVE_CACHE="$ANDROID_DEV_ROOT/libarchive"
+
+NDK="29.0.14206865"
+API=29   # the app's minSdk
+TC="$ANDROID_HOME/ndk/$NDK/toolchains/llvm/prebuilt/darwin-x86_64/bin"
+
+# The Python the app is built with: build.gradle.kts's chaquopy version.
+PY="$(sed -n 's/^ *version = "\(3\.[0-9]*\)".*/\1/p' "$HERE/build.gradle.kts" | head -1)"
+
+# build_python <abi> <out>: python_main.c linked against the libpython$PY.so
+# Chaquopy puts in the app - its "target" package for that Python in Gradle's
+# cache (the newest build of it, if several). Fails when there is none yet:
+# build the app once (build.sh) before the first staging.
+build_python() {
+    local abi="$1" out="$2" zip triple work
+    [ -n "$PY" ] || { echo "no chaquopy version in build.gradle.kts" >&2; return 1; }
+    zip="$(find "$GRADLE_USER_HOME/caches/modules-2/files-2.1/com.chaquo.python/target" \
+            -name "target-$PY.*-$abi.zip" 2>/dev/null | sort -V | tail -1)"
+    [ -n "$zip" ] || { echo "$abi: no Chaquopy target for Python $PY in Gradle's cache - run build.sh once" >&2; return 1; }
+    case "$abi" in
+        arm64-v8a) triple=aarch64-linux-android ;;
+        x86_64) triple=x86_64-linux-android ;;
+    esac
+    work="$(mktemp -d)"
+    unzip -q "$zip" "include/python$PY/*" "jniLibs/$abi/libpython$PY.so" -d "$work" \
+        && "$TC/clang" --target="$triple$API" -O2 -fPIE -pie \
+            -I"$work/include/python$PY" "$HERE/python/python_main.c" \
+            -L"$work/jniLibs/$abi" -lpython$PY -Wl,-rpath,'$ORIGIN' \
+            -Wl,-z,max-page-size=16384 -s -o "$out" \
+        || { rm -rf "$work"; return 1; }
+    rm -rf "$work"
+}
 
 # fetch_libarchive <abi>: the extracted asset's directory (bin/libarchive.so,
 # licenses/), downloaded once into $LIBARCHIVE_CACHE and checked against its pin
@@ -84,6 +120,12 @@ for abi in "${ABIS[@]}"; do
     else
         rm -f "$dest/libmicro.so"
         echo "$abi: no text editor - run build_micro.sh $abi to bundle micro" >&2
+    fi
+    if build_python "$abi" "$dest/libpython3exe.so.part"; then
+        mv "$dest/libpython3exe.so.part" "$dest/libpython3exe.so"
+    else
+        rm -f "$dest/libpython3exe.so" "$dest/libpython3exe.so.part"
+        echo "$abi: no python3 program - background work runs nowhere" >&2
     fi
     # A missing libarchive fails the build rather than shipping an XeFM whose
     # .7z support is quietly absent (XeFM offers only what the library loads).

@@ -1569,11 +1569,11 @@ class Config:
     # @end
     # @platform: android
     # Android runs the programs the system ships (toybox: ls, du, sha256sum,
-    # ...) and the ones XeFM brings (micro, ssh). There is no Python
-    # interpreter to run a script with, so no xefm_tool() scripts here.
+    # ...) and the ones XeFM brings (micro, ssh, and python3 for scripts).
     PROGRAMS = [
         {'name': 'Disk Usage', 'command': ['du', '-sh']},
         {'name': 'Details (ls -la)', 'command': ['ls', '-la']},
+        {'name': 'Example Tool (show XeFM environment)', 'command': [xefm_python, xefm_tool('example_tool.py')]},
 
         # Add your own programs here:
         # {'name': 'Checksums', 'command': ['sha256sum']},

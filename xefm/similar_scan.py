@@ -351,6 +351,19 @@ class ScanJob:
         shutil.rmtree(self.folder)
 
 
+#: The scans this XeFM started and has not seen end, as :class:`subprocess.Popen`
+#: objects. A scan outlives XeFM on purpose, but while XeFM runs it reaps the
+#: ones that end (:func:`reap`): one never waited for stays a zombie (and
+#: answers :func:`pid_alive`), and its Popen, dropped, warns that the process
+#: is still running.
+_children: list = []
+
+
+def reap() -> None:
+    """Collect the scans started here that have ended."""
+    _children[:] = [proc for proc in _children if proc.poll() is None]
+
+
 def start(roots: list, method: str, *, threshold: Optional[float] = None,
           base: Optional[_StdPath] = None,
           python: Optional[str] = None) -> ScanJob:
@@ -396,6 +409,8 @@ def start(roots: list, method: str, *, threshold: Optional[float] = None,
         proc = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=log,
                                 stderr=subprocess.STDOUT, env=env,
                                 cwd=str(folder), close_fds=True, **kwargs)
+    reap()
+    _children.append(proc)
     job._write_info({"method": method, "threshold": threshold,
                      "roots": [str(r) for r in roots],
                      "command": command, "pid": proc.pid, "created": time.time(),
@@ -407,6 +422,7 @@ def start(roots: list, method: str, *, threshold: Optional[float] = None,
 
 def jobs(base: Optional[_StdPath] = None) -> list[ScanJob]:
     """Every scan folder, newest first."""
+    reap()
     base = scans_dir() if base is None else base
     try:
         folders = [p for p in base.iterdir() if (p / "job.json").exists()]

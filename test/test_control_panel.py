@@ -78,6 +78,14 @@ def test_the_panel_follows_a_theme_switch(app):
     assert panel.panel.theme is app.themes[app._theme_index][1]
 
 
+def test_the_panel_inks_text_as_the_main_window_does(app):
+    """The status bar moves to the panel, and its accent-coloured parts (a
+    finished scan, the file clipboard) vanished on a status bar that is the
+    accent itself: the panel had no legibility floor."""
+    panel = _opened(app)
+    assert app.panel.auto_ink and panel.panel.auto_ink
+
+
 def test_the_panel_is_the_menu_bar_over_the_keyboard(app):
     panel = _opened(app)
     bar = panel.menu_bar

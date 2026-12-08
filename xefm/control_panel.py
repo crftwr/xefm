@@ -323,6 +323,10 @@ class ControlPanel:
             logger.warning(f"Control panel not opened: {e}")
             return False
         self.panel = Panel(backend, theme=self.app.panel.theme, window=self.window)
+        # The main window's legibility floor too: the status bar moves here,
+        # and its accent-coloured parts (a job, the file clipboard) were drawn
+        # as they are - on a theme whose status bar is the accent, invisible.
+        self.panel.auto_ink = self.app.panel.auto_ink
         if self.view is None:
             self.view = _ControlPanelView(self)
         if self.menu_bar is None:
