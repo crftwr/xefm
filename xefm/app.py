@@ -17705,30 +17705,6 @@ def _web_access_message(url: str) -> str:
     )
 
 
-def _confirm_nested_launch() -> bool:
-    """Whether to go on starting the TUI. Run from XeFM's subshell or from a
-    program XeFM started (``XEFM_ACTIVE``, which every such child gets - see
-    build_xefm_env), a second XeFM would take over the terminal the user meant
-    to leave by exiting back to the first: say so and ask, defaulting to no.
-    Without a terminal to ask on, warn and go on. ASCII only: this reaches the
-    stream before any UI exists (#829)."""
-    if not os.environ.get("XEFM_ACTIVE"):
-        return True
-    sys.stderr.write(
-        "xefm: you are already inside XeFM (this shell or program was started\n"
-        "      by it). To return to it, exit (type 'exit' or press Ctrl-D in a\n"
-        "      shell). Starting XeFM here runs a second one inside the first.\n")
-    if not (sys.stdin.isatty() and sys.stderr.isatty()):
-        return True
-    sys.stderr.write("Start another XeFM anyway? [y/N] ")
-    sys.stderr.flush()
-    try:
-        answer = sys.stdin.readline()
-    except (EOFError, KeyboardInterrupt):
-        answer = ""
-    return answer.strip().lower() in ("y", "yes")
-
-
 def main() -> None:
     # Redirected to a file or a pipe on Windows, stdout takes the ANSI code page
     # (cp932 in Japan), which cannot hold every character a config, a path or an
@@ -17831,8 +17807,6 @@ def main() -> None:
         # UI font if the bundled files are unavailable; size comes from base_font
         # (both share FONT_SIZE).
         backend_kwargs["ui_font"] = Font(family=cfg.UI_FONT_NAME)
-    if backend_name not in _WINDOWED_BACKENDS and not _confirm_nested_launch():
-        return
     backend = create_backend(backend_name, **backend_kwargs)
     with backend:
         if backend_name == "web":
