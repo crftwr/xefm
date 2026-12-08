@@ -493,6 +493,15 @@ keeps running (decided 2026-11-29; to revisit after real use). The app's
 activity is `singleTask`, so the launcher brings back the running instance
 instead of starting a second one.
 
+**Quit** (the `quit` action, or XeFM dying) is the one way out: once
+`xefm.app.main()` returns, the activity calls `finishAndRemoveTask()` and its
+`onDestroy` ends the process. Android would otherwise keep the process cached,
+and the next launch would run `main()` again in the same interpreter - the
+modules, the `config.py` already loaded (`config_manager` does not read it
+again) and every other module-level state of the last run still there - so a
+deleted `config.py` was not written anew. Ending the process makes a launch
+after Quit the fresh start a desktop restart is.
+
 ## 5. XeFM on Android: what it will meet
 
 - **Dependencies.** pygments and boto3 are pure Python; pillow comes from

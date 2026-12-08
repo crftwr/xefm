@@ -172,9 +172,17 @@ class MainActivity : Activity() {
             } catch (e: Throwable) {
                 Log.e(TAG, "python app died", e)
             }
-            runOnUiThread { finish() }
+            runOnUiThread { quitting = true; finishAndRemoveTask() }
         }, "puikit-ui").start()
     }
+
+    /** XeFM's main() has returned (Quit, or it died): the process ends with
+     *  the activity (onDestroy). Android would keep it cached, and the next
+     *  launch would run main() again in the same interpreter - modules,
+     *  the loaded config.py and every other piece of state from the last
+     *  run still there - instead of starting XeFM afresh, as a desktop
+     *  restart does. */
+    private var quitting = false
 
     /** Open a surface for a PuiKit secondary window. Called on the PuiKit UI
      *  thread; the surface is built on the main thread. Placement:
@@ -735,6 +743,10 @@ class MainActivity : Activity() {
         presentations.forEach { it.dismiss() }
         pyInput.shutdown()
         super.onDestroy()
+        if (quitting) {
+            Log.i(TAG, "XeFM quit: ending the process")
+            android.os.Process.killProcess(android.os.Process.myPid())
+        }
     }
 
     companion object {
