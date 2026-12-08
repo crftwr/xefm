@@ -405,9 +405,22 @@ class SkillMatchesTheChecker(_Tmp):
                                  "references/actions.md",
                                  "references/config-template.md",
                                  "references/try.md", "references/xefmctl.md",
-                                 "references/skills.md"})
+                                 "references/skills.md", "references/tree-files.md"})
         for ref in cited:
             self.assertTrue((ext.SKILL_DIR / ref).is_file(), ref)
+
+    def test_the_tree_file_example_is_one_xefm_reads(self):
+        import json
+        from xefm import xft
+        text = (ext.SKILL_DIR / "references" / "tree-files.md").read_text(encoding="utf-8")
+        example = re.search(r"```json\n(.*?)```", text, re.S).group(1)
+        doc = xft.parse(json.loads(example))
+        self.assertEqual(sorted(doc.root.index), ["api (2)", "worker.log"])
+        group = doc.root.index["api (2)"]
+        self.assertEqual([k.target for k in group.children],
+                         ["/var/log/app/api.log", "/var/log/app/api.log.1"])
+        self.assertEqual(doc.root.index["worker.log"].target,
+                         "ssh://build-host/var/log/worker.log")
 
     def test_the_example_manifest_passes(self):
         """Every reference the example makes is given a stub, so what is being

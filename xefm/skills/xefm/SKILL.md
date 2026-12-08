@@ -73,7 +73,8 @@ XeFM (*cannot reach XeFM*, exit status 3).
    (`ssh://`, `s3://`, archives, virtual folders): `xefmctl entries`,
    `find-files`, `find-in-files`, `read`, `fetch`. XeFM holds the connections.
 3. Show results in XeFM, not as long terminal output: `--show` on a search,
-   `xefmctl pane open-list -`, `view`, `diff`, `show-markdown`.
+   `xefmctl pane open-list -`, `view`, `diff`, `show-markdown`, or a tree
+   file of groups (`references/tree-files.md`).
 4. Change files only with `xefmctl copy|move|trash --wait`, so the user
    confirms each change in XeFM; never delete for good. `fetch` to a file you
    name, `terminal-session start`, opening files with other programs and
@@ -127,6 +128,7 @@ its exit statuses: `references/xefmctl.md` (generated), or `xefmctl help`.
 | an extension fixed that `xefm ext check` rejects | `references/extensions.md` |
 | to know what the user is looking at, search where XeFM can go, show them something, or change files with their confirmation, from a session XeFM started | `references/xefmctl.md` (generated from XeFM) |
 | a skill of their own that only the agent sessions XeFM starts get ("an XeFM skill"): to write one, or to install one from a link | `references/skills.md` |
+| to hand back a grouped result as a tree file (`.xft`): search hits by kind, duplicates, a review list | `references/tree-files.md` |
 | to see a change work in XeFM itself - an extension's dialogs, a key a config edit bound - or a recorded demo | `references/try.md` |
 
 **`config.py` or an extension?** Edit `config.py` for the user's own settings
