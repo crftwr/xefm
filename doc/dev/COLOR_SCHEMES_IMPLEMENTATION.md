@@ -122,6 +122,35 @@ framework seam, the authoritative reference is PuiKit's `docs/color_system.md`
 XeFM side, see [MOTION_IMPLEMENTATION.md](MOTION_IMPLEMENTATION.md); the built-in
 palettes themselves live in `_THEME_SPECS` in `xefm/app.py`.
 
+## Picking a theme by name: `theme:<name>` (#1061)
+
+The theme in use lives in state (`set_state("theme", ...)`), and `THEMES` only
+defines themes, so nothing but **View > Theme** and the cycling
+`toggle_color_scheme` could change it. `xefm/theme_actions.py` makes each theme
+a file-list action, `theme:<name>`, the way `xefm.agent_skills` makes each skill
+`skill:<name>`. `<name>` is `theme_actions.slug(name)` - lowercase, `+` as
+`plus`, other runs of non-alphanumerics one hyphen (`theme:gruvbox-dark`,
+`theme:dark-plus`) - because every other action name is lowercase and a
+space would need quoting in `xefmctl invoke`. `theme_of()` maps an action back
+to the theme's own name for the palette. A `THEMES` name with nothing a slug
+keeps (all Japanese, say), or whose slug another theme already has, gets no
+action and a warning in the log. `user_api._process_user_entries` registers them (source
+`"theme"`) right after the skills, before the keymap is built, so a
+`KEY_BINDINGS` entry, `xefm keys`, the command palette and `xefmctl invoke`
+all see them. Their func calls `XeFMApp.set_theme(name)` - an exact name, else
+one that matches ignoring case or by slug - which goes through `_select_theme`, so the
+choice is persisted exactly as a menu pick is. A name `THEMES` lists but that
+failed to build has an action and logs a warning when run.
+
+The names are `theme_actions.BUILTIN_THEMES` plus the new keys of `THEMES`.
+`BUILTIN_THEMES` repeats `_THEME_SPECS`' names because reading the specs would
+import the UI just to check a configuration; `test_theme_actions.py` holds the
+two equal. The description shown in the palette is the catalog's
+`[action] "filer.theme"`, with the name filled in
+(`XeFMApp._action_description`). `tools/gen_skill_references.py` lists the
+built-in actions in the skill's `actions.md` (*Themes*), so an agent can tell a
+theme from a background scene.
+
 ## The file-type palette
 
 `extras['file_types']` is what actually colors a filename, read by

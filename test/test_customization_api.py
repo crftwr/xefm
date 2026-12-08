@@ -1182,6 +1182,7 @@ def test_every_registered_filer_action_has_a_handler(app_with):
     in one and not the other is a key that resolves to nothing."""
     app, _ = app_with()
     handlers = set(app._filer_handlers())
-    registered = {a.name for a in xa.registry.actions(xa.FILER)}
+    # An action that carries its own func (a skill's, a theme's) needs none.
+    registered = {a.name for a in xa.registry.actions(xa.FILER) if a.func is None}
     assert registered - handlers == set()
     assert handlers - registered == set()

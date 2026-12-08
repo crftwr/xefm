@@ -314,9 +314,17 @@ sit at the bottom. `'terminal': True` applies here as in `PROGRAMS`.
 that does. The theme in use is picked in XeFM — **View ▸ Theme** lists them
 all, **View ▸ Theme ▸ Next Theme** cycles (the `toggle_color_scheme` action, which
 has no key by default) — takes effect at once, and is remembered in XeFM's
-own state, not in this file. So "switch to the Dracula theme" is something the
-user does in XeFM: tell them how, and do not edit the file. To add or tweak a
-theme (a restart applies `THEMES` changes):
+own state, not in this file. Each theme is also an action, `theme:<name>` with the theme's name in
+lowercase (`references/actions.md`, *Themes*, lists the built-in ones and
+how a name becomes one):
+
+- "Switch to the Dracula theme", in a session XeFM started:
+  `xefmctl invoke theme:dracula`. Outside one, tell the user to pick it in
+  **View ▸ Theme**. Do not edit the file for it.
+- "A key for the Earth theme": `'theme:earth': ['Ctrl-F7']` in
+  `KEY_BINDINGS` (a free key: see *Keys* above).
+
+To add or tweak a theme (a restart applies `THEMES` changes):
 
 ```python
 THEMES = {
@@ -328,9 +336,10 @@ THEMES = {
 }
 ```
 
-Built-ins: Dark+, Monokai, Dracula, Nord, Solarized, Gruvbox Dark, Light+,
-Solarized Light. A theme with no `base` builds on the built-in of the same
-name, else on Dark+. Every key a theme may set is listed in the comment
+The built-in themes are the `theme:<name>` actions listed in
+`references/actions.md` (*Themes*): Earth, Pelagic and the rest are themes,
+not something to define. A theme with no `base` builds on the built-in of the
+same name, else on Dark+. Every key a theme may set is listed in the comment
 above `THEMES` in `references/config-template.md`.
 
 ### AI agents: `AGENTS`, `AGENT_RULES`, `AGENT_PROMPTS`
