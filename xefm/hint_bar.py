@@ -518,7 +518,17 @@ def touch_bar_height(ctx) -> float | None:
     line of key hints (no touch, or a character grid)."""
     if _touch is None or not getattr(ctx, "vector_shapes", False):
         return None
-    return _touch.height
+    return touch_bar_height_for(getattr(ctx, "tap_height", 0.0) or 0.0)
+
+
+def touch_bar_height_for(tap: float) -> float | None:
+    """A touch bar's height in a window whose parts a finger taps at least
+    ``tap`` tall (PuiKit's tap_height, 0.0 where it has none): the bar's own,
+    or tall enough that its buttons - inset top and bottom - are ``tap``
+    whatever the font size. None off a touch device."""
+    if _touch is None:
+        return None
+    return max(_touch.height, tap + 2 * _BUTTON_INSET) if tap > 0 else _touch.height
 
 
 #: Between two buttons, and their inset from the bar's top and bottom, in

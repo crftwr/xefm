@@ -951,3 +951,19 @@ def test_a_key_held_down_repeats_until_it_is_let_go(app, monkeypatch):
     repeats = [t for t in timers if t["delay"] in (control_panel.KEY_REPEAT_DELAY,
                                                    control_panel.KEY_REPEAT_INTERVAL)]
     assert not any(t["live"] for t in repeats) and len(sent) == 3
+
+
+def test_two_screens_keep_the_panes_dense_and_one_screen_does_not(touch_app, monkeypatch):
+    """With the controls on a screen of their own the panes' screen is mostly
+    looked at, so it keeps its dense rows; docked under the panes, the panes
+    are tapped too (PuiKit's tap_height, #1155). Closing the panel gives the
+    main window its finger-sized parts back."""
+    app = touch_app
+    monkeypatch.setattr(control_panel, "single_touch_screen", lambda backend: False)
+    panel = _opened(app)
+    assert app.panel.tap_targets is False and panel.panel.tap_targets is True
+    monkeypatch.setattr(control_panel, "single_touch_screen", lambda backend: True)
+    panel._relocate()
+    assert app.panel.tap_targets is True
+    panel._on_close()
+    assert app.panel.tap_targets is True

@@ -95,6 +95,14 @@ it, and a touch that turns into a scroll or a long press runs nothing and
 closes nothing: a dialog stays open while it is scrolled, and holding a menu
 item chooses it rather than reaching what is under the menu.
 
+Everything you tap is at least about 40 dp tall - the file list's rows, the
+tabs, the path and the line under each pane, menu items, the rows of a
+dialog's list, buttons and checkboxes - so it is the same size under your
+finger on every device, whatever its screen or the font size. The file list
+shows fewer rows for it. A dialog too tall for the screen gives some of that
+height back to fit. On two screens only the controls' screen is laid out so:
+the panes' screen is mostly looked at, and keeps its denser rows.
+
 ## Typing
 
 The control panel's keyboard types into whatever has focus: a rename, a

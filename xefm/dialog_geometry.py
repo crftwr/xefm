@@ -56,6 +56,30 @@ OPEN_MS_DIALOG = 180
 OPEN_MS_VIEWER = 140
 
 
+def tap_height(where: Any) -> float:
+    """The least height of a row a finger taps, in base units - PuiKit's
+    ``tap_height`` of a draw context, a layout context or a Panel: 0.0 where
+    nothing is tapped, on a character grid, and with a PuiKit that predates
+    it."""
+    return float(getattr(where, "tap_height", 0.0) or 0.0)
+
+
+def tap_pitch(where: Any, height: float) -> float:
+    """``height`` raised to :func:`tap_height` where that is taller: a row's
+    pitch on a touch screen."""
+    return max(height, tap_height(where))
+
+
+def fit_pitch(pitch: float, least: float, rows: int, overflow: float) -> float:
+    """A row pitch for a box ``overflow`` base units taller than the screen
+    has room for: ``pitch`` lowered so ``rows`` rows give the room back, but
+    never under ``least``, the pitch a pointer gets. A box that fits keeps
+    ``pitch``."""
+    if overflow <= 0 or rows <= 0:
+        return pitch
+    return max(least, pitch - overflow / rows)
+
+
 def panel_size(panel: Any) -> tuple[float, float]:
     """The extent of ``panel``'s own window, in base units.
 

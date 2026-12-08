@@ -47,15 +47,16 @@ def top_surface(panel: Any, under: Any = None) -> Any:
     return layers[-1] if layers else None
 
 
-def strip_height(backend: Any) -> float:
+def strip_height(backend: Any, tap: float = 0.0) -> float:
     """The strip's height in base units on ``backend``: one row on a grid,
-    the taller tab and the same inset above and below it where it draws
+    the taller tab - at least ``tap``, the height a finger needs (PuiKit's
+    tap_height) - and the same inset above and below it where it draws
     vector shapes."""
     caps = getattr(backend, "capabilities", None)
     if caps is None or not caps.supports("vector_shapes"):
         return 1.0
     bh = backend.base_size[1] or 1
-    return TAB_HEIGHT_GUI + 2 * PAD_PX / bh
+    return max(TAB_HEIGHT_GUI, tap) + 2 * PAD_PX / bh
 
 
 class ScreenStrip(Widget):
@@ -92,7 +93,7 @@ class ScreenStrip(Widget):
             return SizeRequest(min=0.0, preferred=0.0, max=0.0)
         base_h = getattr(ctx, "base_h", 0) or 0
         h = 1.0 if getattr(ctx, "snap", True) else \
-            TAB_HEIGHT_GUI + (2 * PAD_PX / base_h if base_h else 0.0)
+            tab_height(ctx) + (2 * PAD_PX / base_h if base_h else 0.0)
         return SizeRequest(min=h, preferred=h, max=h)
 
     def draw(self, ctx) -> None:
@@ -188,16 +189,19 @@ class SessionFrame(Widget):
 def chrome_bands(backend: Any, *, menu_in_window: bool, strip: bool,
                  menu_height: float | None = None,
                  status_height: float | None = None,
-                 status_in_window: bool = True) -> tuple[float, float, float]:
+                 status_in_window: bool = True,
+                 tap: float = 0.0) -> tuple[float, float, float]:
     """The heights of a screen's chrome on ``backend``, in base units, as the
     file manager's layout measures them: the menu bar (none where the OS
     has it; ``menu_height`` on a pixel layout when the bar was given one),
-    the tab strip (none without a session), the status bar."""
+    the tab strip (none without a session), the status bar. ``tap`` is the
+    least height of a part a finger taps (the window's PuiKit tap_height),
+    which the menu bar and the strip are raised to."""
     caps = getattr(backend, "capabilities", None)
     pixel = caps is not None and caps.supports("pixel_layout")
     base_h = backend.base_size[1] if pixel else 0
-    menu_h = ((menu_height or CONTROL_HEIGHT) if pixel else 1.0) if menu_in_window else 0.0
-    strip_h = strip_height(backend) if strip else 0.0
+    menu_h = (max(menu_height or CONTROL_HEIGHT, tap) if pixel else 1.0) if menu_in_window else 0.0
+    strip_h = strip_height(backend, tap) if strip else 0.0
     from xefm.app import BAR_PAD_PX
     status_h = 1.0 + (BAR_PAD_PX / base_h if base_h else 0.0)
     if pixel and status_height:

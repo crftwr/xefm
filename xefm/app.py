@@ -106,10 +106,11 @@ from xefm.file_monitor_manager import FileMonitorManager
 from xefm.file_pane import LC_BODY, LC_LARGE, FilePane, _mix
 from xefm.filter_list_dialog import show_filter_list
 from xefm.hint_bar import (draw_hints, draw_touch_bar, draw_touch_keyboard, hints_text, hover_part,
-                           keyboard_width, note, run_target, touch_bar_event, touch_bar_height)
+                           keyboard_width, note, run_target, touch_bar_event, touch_bar_height,
+                           touch_bar_height_for)
 from xefm.hint_bar import touch as hint_touch
 from xefm.hint_bar import Hint, Key as HintKey, split
-from xefm.dialog_geometry import panel_size
+from xefm.dialog_geometry import panel_size, tap_height, tap_pitch
 from xefm.touch_icons import ACTION_ICONS
 from xefm.hint_bar import key as hint_key
 from xefm.history_input_dialog import show_history_input
@@ -1309,6 +1310,13 @@ def _bar_height(ctx) -> SizeRequest:
 
 
 
+def _path_row_height(ctx, pad: float) -> float:
+    """The header's path row: one line and its inset (``pad``, none on a
+    grid), or as tall as a finger needs on a touch screen (PuiKit's
+    tap_height) - the path's names are places to tap."""
+    return tap_pitch(ctx, 1.0 + pad)
+
+
 def _same_volume(sources: list, dest_dir) -> bool:
     """Whether every source lives on the volume ``dest_dir`` is on — the test
     Finder and Explorer use to pick move over copy for an unmodified drop.
@@ -1430,17 +1438,21 @@ class PaneHeader(Widget):
         fg = ctx.theme.accent if active else ctx.theme.text
         # The path centred in its row's one inset - half above, half below -
         # rather than padded on top only, where it sat low (#1019 hand check).
-        path_y = pad_y / 2
+        # On a touch screen the row is as tall as a finger needs - its names
+        # are places to tap - and the path is centred in that.
+        row_h = _path_row_height(ctx, pad_y)
+        row_top = 0.0
         tabs = self._tabs()
         if len(tabs) > 1:
             self._draw_tabs(ctx, tabs, pad_x, pad_y, avail, active)
             # The same inset below the tabs as above them (#1019 hand check).
-            path_y += tab_height(ctx) + 2 * pad_y
+            row_top = tab_height(ctx) + 2 * pad_y
         else:
             self._strip.clear()
+        path_y = row_top + (row_h - 1.0) / 2
         path_style = Style(fg=fg, attr=TextAttribute.BOLD)
         ctx.draw_text(pad_x, path_y, text, path_style)
-        self._path_row = (path_y, path_y + 1.0)
+        self._path_row = (row_top, row_top + row_h)
         # Measured in the bold the path is drawn in, so a click and the
         # hover below land on the names, not to their left.
         spans: list = []
@@ -1535,7 +1547,7 @@ class PaneHeader(Widget):
         if axis != "y":
             return SizeRequest()
         pad = 0.0 if ctx.snap else (BAR_PAD_PX / ctx.base_h if ctx.base_h else 0.0)
-        h = _bar_height(ctx).preferred
+        h = _path_row_height(ctx, pad)
         if len(self._tabs()) > 1:
             h += tab_height(ctx) + 2 * pad
         return SizeRequest(min=h, preferred=h, max=h)
@@ -1576,6 +1588,9 @@ class PaneFooter(Widget):
         text = f"{dirs} dirs, {files} files{sel}  |  {sort}{filt}{paste}"
         fg = ctx.theme.text if active else ctx.theme.muted_text
         style = Style(fg=fg, attr=TextAttribute.BOLD if active else TextAttribute.NORMAL)
+        # Centred in a row as tall as a finger needs on a touch screen: the
+        # sort and the filter are places to tap.
+        ty = (tap_pitch(ctx, 1.0) - 1.0) / 2
 
         # Free/total space of the pane's filesystem, right-aligned so it stays put
         # (and readable) while the left summary elides as the pane narrows. Absent
@@ -1595,12 +1610,12 @@ class PaneFooter(Widget):
                               f"{format_size(free)} free"):
                 disk_w = ctx.measure_text(disk_text, style)
                 if counts_w + gap + disk_w <= avail:
-                    ctx.draw_text(pad_x + avail - disk_w, 0, disk_text, style)
+                    ctx.draw_text(pad_x + avail - disk_w, ty, disk_text, style)
                     reserved = disk_w + gap
                     break
 
         left = elide(text, max(0.0, avail - reserved), measure=ctx.measure_text)
-        ctx.draw_text(pad_x, 0, left, style)
+        ctx.draw_text(pad_x, ty, left, style)
         # The sort and the filter read as settings, so a click opens them (#589)
         # — where they are still on screen after eliding.
         self._hits = []
@@ -1632,7 +1647,7 @@ class PaneFooter(Widget):
         # is on the control panel's screen) the edge's room under it.
         if axis != "y":
             return SizeRequest()
-        h = 1.0 + self.app._bottom_edge_room(ctx, status_in_window=False)
+        h = tap_pitch(ctx, 1.0) + self.app._bottom_edge_room(ctx, status_in_window=False)
         return SizeRequest(min=h, preferred=h, max=h)
 
 
@@ -6862,12 +6877,14 @@ class XeFMApp:
         touch = hint_touch()
         return chrome_bands(self.panel.backend,
                             menu_height=getattr(self.menu_bar, "height", None),
-                            status_height=(touch.height + screen_edge.room(self.backend)[1]
+                            status_height=(touch_bar_height_for(tap_height(self.panel))
+                                           + screen_edge.room(self.backend)[1]
                                            if touch is not None else None),
                             status_in_window=not getattr(self, "_chrome_elsewhere", False),
                             menu_in_window=(self.menu_bar.takes_activation_key
                                             and not getattr(self, "_chrome_elsewhere", False)),
-                            strip=len(self._screens.tabs()) > 1)
+                            strip=len(self._screens.tabs()) > 1,
+                            tap=tap_height(self.panel))
 
     def _content_band(self, sh: float) -> tuple[float, float]:
         """``(top, bottom)`` of what a session's screen shows between the

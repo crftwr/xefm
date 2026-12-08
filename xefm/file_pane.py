@@ -44,6 +44,7 @@ from xefm import layouts
 from xefm import tags as tags_mod
 from xefm import name_key
 from xefm import screen_edge
+from xefm.dialog_geometry import tap_pitch
 from xefm.dir_scan import is_hidden_path
 from xefm.i18n import core as _tr
 
@@ -471,6 +472,11 @@ class FilePane(Widget):
         #: This pane's absolute rect, captured each draw, to map a widget-local
         #: pointer back to screen coords for ``popup_menu``.
         self._abs: tuple[float, float, float, float] = (0.0, 0.0, 0.0, 0.0)
+        #: A row's height in base units: one, or the least a finger taps on a
+        #: touch screen (PuiKit's tap_height), with the text centred in it.
+        #: ``offset`` and the viewport count rows, not units.
+        self._pitch: float = 1.0
+        self._text_dy: float = 0.0
         #: First visible row in base units. Whole on whole-unit backends;
         #: fractional on backends whose scroll carries sub-unit deltas (smooth).
         self.offset: float = 0.0
@@ -697,7 +703,7 @@ class FilePane(Widget):
     def scroll_by(self, amount: float) -> None:
         """Move the viewport (not the cursor) by ``amount`` base units; clamped
         on the next draw against the real viewport height."""
-        self.offset += amount
+        self.offset += amount / self._pitch
 
     # --- draw ----------------------------------------------------------------
 
@@ -725,7 +731,12 @@ class FilePane(Widget):
         # Exact (fractional) extent so the last partial row and the scroll bounds
         # line up with the pane edge at pixel granularity, not whole base units.
         # The margin eats into it on top and bottom.
-        view_h = max(0.0, ctx.size_units[1] - 2 * my)
+        view_px = max(0.0, ctx.size_units[1] - 2 * my)
+        # A touch screen's rows are as tall as a finger needs; everything
+        # below counts rows, so the height is turned into rows here.
+        self._pitch = pitch = tap_pitch(ctx, 1.0)
+        self._text_dy = (pitch - 1.0) / 2.0
+        view_h = view_px / pitch
         self._view_h = view_h
         self._viewport_rows = max(1, int(view_h))
 
@@ -858,14 +869,16 @@ class FilePane(Widget):
                 break
             if i >= 0:
                 entry = files[i]
-                y = my + ry
+                top = my + ry * pitch
+                y = top + self._text_dy           # the text line, centred in the row
                 is_cursor, is_selected, is_match = (i == cursor, str(entry) in selected,
                                                     i in self.search_matches)
                 key = (str(entry), id(records.get(str(entry))), is_cursor, is_selected,
-                       is_match, round(y - math.floor(y), 6))
-                draw_block((self._row_gen, key), 0.0, y, (row_w, 1.0),
-                           lambda b, y=y, entry=entry, c=is_cursor, s=is_selected, m=is_match:
-                           self._draw_row(_BlockRow(b, y), y, entry, c, s, m, grid, ruled,
+                       is_match, round(top - math.floor(top), 6), pitch)
+                draw_block((self._row_gen, key), 0.0, top, (row_w, pitch),
+                           lambda b, y=y, top=top, entry=entry, c=is_cursor, s=is_selected,
+                           m=is_match:
+                           self._draw_row(_BlockRow(b, top), y, entry, c, s, m, grid, ruled,
                                           plan, records, store, content_left,
                                           content_right, band_left, band_right, measure,
                                           measure_mono))
@@ -877,8 +890,9 @@ class FilePane(Widget):
             ratio = view_h / content_h
             denom = content_h - view_h
             pos = self.offset / denom if denom > 0 else 0.0
-            ctx.draw_scrollbar(ctx.size_units[0] - 1, my, view_h, max(0.0, min(1.0, pos)), ratio)
-            self._bar = (float(ctx.size_units[0] - 1), my, view_h, count)
+            ctx.draw_scrollbar(ctx.size_units[0] - 1, my, view_px, max(0.0, min(1.0, pos)), ratio)
+            # In units, as drawn: the track's height and the content's.
+            self._bar = (float(ctx.size_units[0] - 1), my, view_px, count * pitch)
 
         # The focused pane's corner brackets, drawn last so they sit over the rows
         # and the scrollbar rather than under a row fill. Spans the pane's whole
@@ -1227,14 +1241,17 @@ class FilePane(Widget):
         # order. The cursor row always gets a solid fill so the outline sits on an
         # opaque base: its own tint when selected/matched, else the pane bg.
         fill_bg = row_bg if row_bg is not None else (base if gui_cursor else None)
+        # ``y`` is the text line; the row is ``_pitch`` tall around it (taller
+        # than the line on a touch screen).
+        row_top = y - self._text_dy
         if row_bg is not None:
-            ctx.fill_rect(content_left, y, max(0.0, content_right - content_left), 1.0,
-                          Style(bg=row_bg), opacity=MARK_OPACITY)
+            ctx.fill_rect(content_left, row_top, max(0.0, content_right - content_left),
+                          self._pitch, Style(bg=row_bg), opacity=MARK_OPACITY)
         elif fill_bg is not None:
-            ctx.fill_rect(content_left, y, max(0.0, content_right - content_left), 1.0,
-                          Style(bg=fill_bg))
+            ctx.fill_rect(content_left, row_top, max(0.0, content_right - content_left),
+                          self._pitch, Style(bg=fill_bg))
         if gui_cursor:
-            self._draw_cursor(ctx, y, band_left, band_right, grid, ruled, on=row_bg)
+            self._draw_cursor(ctx, row_top, band_left, band_right, grid, ruled, on=row_bg)
 
         # Foreground keeps the file-type color language on every row (link / dir /
         # file from the theme's file_types palette, a symlink winning over a dir),
@@ -1423,7 +1440,7 @@ class FilePane(Widget):
             bw, _ = ctx.base_size
             bleed = CURSOR_BLEED_PX / bw if bw else 0.0
             ctx.round_rect(band_left - bleed, y,
-                           max(0.0, (band_right - band_left) + 2 * bleed), 1.0,
+                           max(0.0, (band_right - band_left) + 2 * bleed), self._pitch,
                            Style(fg=color), radius=CURSOR_RADIUS)
             return
         # No bg on either spelling: the gutter sits outside the row's fill, and a
@@ -1447,7 +1464,7 @@ class FilePane(Widget):
         instead; see ``PaneHeader.menu_anchor``.)"""
         ax, ay, _aw, ah = self._abs
         x = ax + 1.0
-        y = ay + self._margin_y + (index - self.offset) + 1.0
+        y = ay + self._margin_y + (index - self.offset + 1) * self._pitch
         if ay < y <= ay + ah:
             return x, y
         return x, ay + self._margin_y
@@ -1457,7 +1474,7 @@ class FilePane(Widget):
         row: past the last one, or anywhere in an empty pane. The scroll offset
         puts the pointer in the listing and the top inner margin takes the
         chrome off, so a pointer maps to the row it is actually over."""
-        index = int(self.offset + max(0.0, (event.y or 0.0) - self._margin_y))
+        index = int(self.offset + max(0.0, (event.y or 0.0) - self._margin_y) / self._pitch)
         return index if 0 <= index < len(self.pane["files"]) else -1
 
     # --- the scrollbar (#589) -------------------------------------------------
@@ -1474,7 +1491,7 @@ class FilePane(Widget):
         _x, top, h, count = self._bar
         th = min(h, max(1.0, h * h / count))
         span = count - h
-        pos = self.offset / span if span > 0 else 0.0
+        pos = self.offset * self._pitch / span if span > 0 else 0.0
         return top + max(0.0, min(1.0, pos)) * (h - th), th
 
     def _bar_press(self, event: Event) -> None:
@@ -1496,7 +1513,7 @@ class FilePane(Widget):
         if travel <= 0:
             return
         pos = ((event.y or 0.0) - self._bar_grab - top) / travel
-        self.offset = max(0.0, min(1.0, pos)) * max(0.0, count - h)
+        self.offset = max(0.0, min(1.0, pos)) * max(0.0, count - h) / self._pitch
 
     def handle_event(self, event: Event) -> bool:
         if event.type is EventType.MOUSE_SCROLL:
@@ -1504,8 +1521,9 @@ class FilePane(Widget):
             # moves one row per notch. The viewport moves; the cursor does not.
             amount = event.hints.get("scroll_units")
             if amount is None:
-                amount = float(event.scroll)
-            self.scroll_by(-amount)
+                self.offset -= float(event.scroll)    # a notch is a row, however tall
+            else:
+                self.scroll_by(-amount)
             return True
         if event.type is EventType.MOUSE_DOWN and event.button == "left":
             if self._in_bar(event):
@@ -1575,7 +1593,7 @@ class FilePane(Widget):
                 # opens it (``menu_anchor``) — rather than from the pointer,
                 # which put its first item over the row it is for (#524).
                 if index >= 0:
-                    y = self._margin_y + (index - self.offset) + 1.0
+                    y = self._margin_y + (index - self.offset + 1) * self._pitch
                 else:
                     y = event.y or 0.0
                 self.on_context(index, rx + (event.x or 0.0), ry + y)
