@@ -502,6 +502,41 @@ again) and every other module-level state of the last run still there - so a
 deleted `config.py` was not written anew. Ending the process makes a launch
 after Quit the fresh start a desktop restart is.
 
+### Tap height (#1155)
+
+A finger needs a taller row than a line of text. PuiKit's
+`Backend.tap_height` is that least height in base units - the Android
+backend's `TAP_DP` (40 dp) over a base unit's dp height, so the same physical
+size on every device and font size - and reaches widgets as
+`ctx.tap_height` (0.0 off a touch screen and on a grid; PuiKit's
+`docs/layout_system.md` 6.3). PuiKit's lists, menus and controls take it
+themselves. XeFM's own surfaces read it through
+`dialog_geometry.tap_height` / `tap_pitch`, which also accept a PuiKit that
+predates it:
+
+- `FilePane`: a row is `_pitch` tall with the text centred (`_text_dy`);
+  `offset`, the viewport and `_viewport_rows` count rows, so the cursor,
+  paging and the scrollbar keep working in rows. `scroll_by` takes base units
+  (a drag) and turns them into rows; a wheel notch is one row.
+- The sort, options and choice dialogs: `_row_pitch(vector, where)`. A box
+  too tall for the screen lowers the pitch until it fits
+  (`dialog_geometry.fit_pitch`), never under the pointer's pitch.
+- The completion popups (`candidate_list`) and the filter list's two-column
+  rows (`_ColumnRow`, text centred).
+- The chrome: the window's tab strip and a pane's folder tabs
+  (`tab_strip.tab_height`, `screen_strip.strip_height` /
+  `chrome_bands(tap=)`), the header's path row (`_path_row_height`, its
+  click band the whole row) and the pane footer, text centred.
+
+**Two screens: the panes' screen stays dense.** There the control panel is
+what a finger works and the panes are mostly looked at, so the control panel
+sets `app.panel.tap_targets = self.single` in `_fit` (PuiKit's per-Panel
+switch: `tap_height` reads 0.0 in that window) and back to True when it
+closes. Docked on one screen, both windows are tapped and both keep it.
+
+Not raised: the text field of the input and filter dialogs (focused already
+when the dialog opens) and the agent question dialog (no agents on Android).
+
 ## 5. XeFM on Android: what it will meet
 
 - **Dependencies.** pygments and boto3 are pure Python; pillow comes from

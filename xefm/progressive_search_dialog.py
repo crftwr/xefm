@@ -81,7 +81,7 @@ from xefm.actions import FILTER_LIST, SEARCH
 from xefm.candidate_list import ROW_PAD_L, CandidateListOverlay, overlay_geometry
 from xefm.config import (format_key_for_display, get_keys_for_action,
                          is_action_for_event)
-from xefm.dialog_geometry import (panel_size, animate_open, draw_hint_row, draw_title_bar,
+from xefm.dialog_geometry import (panel_size, tap_pitch, animate_open, draw_hint_row, draw_title_bar,
                                   hint_content_bottom, pane_anchored_box)
 from xefm.hint_bar import click_hint, hints_width, key
 from xefm.i18n import core as _tr
@@ -473,7 +473,7 @@ class ProgressiveSearchDialog(FocusContainer, Widget):
         ox, oy = self._screen_origin
         a = self._popup_anchor
         sw, sh = panel_size(self._panel)
-        row_h = ctx.line_height()
+        row_h = tap_pitch(ctx, ctx.line_height())
         slot.rect = Rect(*overlay_geometry(
             ox + a.x, oy + a.y, a.h, ox + a.x + ROW_PAD_L, self._popup.candidates,
             ctx.measure_text, row_h, sw, sh))

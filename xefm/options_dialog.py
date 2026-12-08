@@ -32,7 +32,7 @@ from puikit.font import Font
 from puikit.theme import DEFAULT_THEME
 from puikit.widgets.base import Widget
 
-from xefm.dialog_geometry import (panel_size, HINT_ROWS, animate_open, draw_hint_row,
+from xefm.dialog_geometry import (panel_size, fit_pitch, tap_pitch, HINT_ROWS, animate_open, draw_hint_row,
                                   draw_title_bar)
 from xefm.hint_bar import click_hint, hints_width, key, per_language
 from xefm.i18n import core as _tr
@@ -78,9 +78,17 @@ class OptionsDialog(Widget):
 
     # --- geometry ------------------------------------------------------------
 
-    @staticmethod
-    def _row_pitch(vector: bool) -> float:
-        return _GUI_ROW_PITCH if vector else _GRID_ROW_PITCH
+    #: The most a row may be, set by show() when the screen is too short for
+    #: rows as tall as a finger wants (:func:`xefm.dialog_geometry.fit_pitch`).
+    _pitch_cap: float = float("inf")
+
+    def _row_pitch(self, vector: bool, where: Any = None) -> float:
+        """A row's pitch: taller on vector, and as tall as a finger needs on a
+        touch screen (``where``: the Panel or the draw context) as far as the
+        screen has room."""
+        if not vector:
+            return _GRID_ROW_PITCH
+        return max(_GUI_ROW_PITCH, min(tap_pitch(where, _GUI_ROW_PITCH), self._pitch_cap))
 
     @staticmethod
     def _rows_top(title_bottom: float) -> float:
@@ -110,7 +118,10 @@ class OptionsDialog(Widget):
         sw, sh = panel_size(panel)
         prop = Style(font=Font())
         measure = lambda t: panel.backend.measure_text(t, prop)  # noqa: E731
-        pitch = self._row_pitch(panel.backend.capabilities.supports("vector_shapes"))
+        pitch = self._row_pitch(panel.backend.capabilities.supports("vector_shapes"), panel)
+        self._pitch_cap = pitch = fit_pitch(
+            pitch, _GUI_ROW_PITCH, len(self.rows),
+            self._box_height(self._TITLE_ROWS, pitch) - (sh - 2.0))
         w = float(min(int(sw) - 4, self._content_width(measure) + 4.0))
         h = float(min(sh - 2.0, self._box_height(self._TITLE_ROWS, pitch)))
         panel.push_layer(self, z=z, hints={"shadow": True, "w": w, "h": h})
@@ -157,7 +168,7 @@ class OptionsDialog(Widget):
                                       border=theme.popup_border, y=1.0)
 
         line_h = ctx.line_height()
-        pitch = self._row_pitch(ctx.vector_shapes)
+        pitch = self._row_pitch(ctx.vector_shapes, ctx)
         row_vy = max(0.0, (pitch - line_h) / 2.0)
 
         self._row_hits = []

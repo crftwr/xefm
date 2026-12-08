@@ -37,7 +37,7 @@ from puikit.panel import Rect
 from puikit.widgets.base import Widget
 from puikit.widgets.text_edit import TextEdit
 
-from xefm.dialog_geometry import (panel_size, HINT_ROWS, animate_open, draw_hint_row,
+from xefm.dialog_geometry import (panel_size, tap_pitch, HINT_ROWS, animate_open, draw_hint_row,
                                   draw_title_bar, pane_anchored_box)
 from xefm.hint_bar import click_hint, key
 from xefm.i18n import core as _tr
@@ -314,7 +314,7 @@ class InputDialog(FocusContainer, Widget):
                 view = self.edit._view
                 start = max(c.completion_start_pos, view)
                 token_x = dx + field_x + 1.0 + ctx.measure_text(self.edit.text[view:start])
-                row_h = ctx.line_height(Style(fg=theme.text if theme else None))
+                row_h = tap_pitch(ctx, ctx.line_height(Style(fg=theme.text if theme else None)))
                 sw, sh = panel_size(self._panel)
                 slot.rect = Rect(*overlay_geometry(
                     dx + field_x, dy + y, 1.0, token_x, c.candidates,

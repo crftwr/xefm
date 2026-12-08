@@ -134,7 +134,9 @@ class _ColumnRow(Widget):
     def draw(self, ctx) -> None:
         theme = ctx.theme
         style = Style(fg=theme.text if theme else None)
-        wu, _hu = ctx.size_units
+        wu, hu = ctx.size_units
+        # Centred in the row: a touch screen's rows are taller than the line.
+        ty = max(0.0, (hu - ctx.line_height(style)) / 2.0)
         reserved = 0.0
         if self.right:
             right_w = ctx.measure_text(self.right, style)
@@ -142,7 +144,7 @@ class _ColumnRow(Widget):
             # The second column goes first, and only while the label keeps some
             # room beside it: on a very narrow row the name is what matters.
             if right_w + gap < wu / 2:
-                ctx.draw_text(wu - right_w - 1.0, 0, self.right,
+                ctx.draw_text(wu - right_w - 1.0, ty, self.right,
                               Style(fg=theme.muted_text if theme else None))
                 reserved = right_w + gap + 1.0
         x = 0.0
@@ -151,14 +153,14 @@ class _ColumnRow(Widget):
             # selection fill when the row is highlighted.
             mark = Style(fg=ctx.ink(rgb if rgb is not None else theme.muted_text,
                                     target=LC_LARGE) if theme else None)
-            ctx.draw_text(x, 0, text, mark)
+            ctx.draw_text(x, ty, text, mark)
             x += ctx.measure_text(text, mark)
         if self.marks:
             x += ctx.measure_text(" ", style)
         label = elide(self.label, max(0.0, wu - reserved - x), self._ellipsis or "",
                       where=self._elide_where,
                       measure=lambda t: ctx.measure_text(t, style))
-        ctx.draw_text(x, 0, label, style)
+        ctx.draw_text(x, ty, label, style)
 
 
 class FilterListDialog(FocusContainer, Widget):

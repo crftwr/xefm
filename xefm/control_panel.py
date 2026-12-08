@@ -41,6 +41,8 @@ from puikit.widgets.base import CONTROL_HEIGHT
 
 from xefm.i18n import core as _tr
 from xefm import screen_edge
+from xefm.dialog_geometry import tap_height
+from xefm.hint_bar import touch_bar_height_for
 from xefm.log_manager import getLogger
 from xefm.touch_icons import tinted_icon
 
@@ -421,6 +423,10 @@ class ControlPanel:
         - the keyboard - between; on one screen the view alone."""
         w, h = self.window.size_units
         status = self.app.status
+        # On a screen of its own this window is what a finger works; the
+        # panes' screen is mostly looked at and keeps its denser rows. Docked
+        # under the panes, both are tapped (PuiKit's tap_height, #1155).
+        self.app.panel.tap_targets = self.single
         # Its edges are a screen's: on a screen of its own all four, docked
         # under the panes all but the top (xefm.screen_edge).
         window = self.window
@@ -439,8 +445,11 @@ class ControlPanel:
         room = screen_edge.room(self.app.backend)[1]
         self.panel.remove(self._menu_band)
         band_h = 0.0 if self.single else min(room, h)
-        bar_h = 0.0 if self.single else min(TOUCH_MENU_HEIGHT, max(0.0, h - band_h))
-        status_h = 0.0 if self.single else min(TOUCH_BAR_HEIGHT + room,
+        # A finger's height at least, whatever the font size (PuiKit's
+        # tap_height; a smaller font makes a base unit fewer dp).
+        tap = tap_height(self.panel)
+        bar_h = 0.0 if self.single else min(max(TOUCH_MENU_HEIGHT, tap), max(0.0, h - band_h))
+        status_h = 0.0 if self.single else min((touch_bar_height_for(tap) or TOUCH_BAR_HEIGHT) + room,
                                                max(0.0, h - band_h - bar_h))
         if band_h:
             self.panel.add(self._menu_band, x=0, y=0, w=max(1.0, w), h=band_h,
@@ -725,6 +734,7 @@ class ControlPanel:
     def _on_close(self) -> None:
         if self.panel is not None:
             screen_edge.unregister(self.panel)
+        self.app.panel.tap_targets = True
         self.app.move_chrome_to_control_panel(False)
         self.window = None
         self.panel = None

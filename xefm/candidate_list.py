@@ -27,6 +27,8 @@ from puikit.event import Event, EventType
 from puikit.text import truncate_to_width
 from puikit.widgets.base import Widget
 
+from xefm.dialog_geometry import tap_pitch
+
 #: Most candidate rows the popup shows at once; the rest scroll.
 MAX_ROWS = 8
 #: Cap on the popup width, in base units.
@@ -88,7 +90,8 @@ class CandidateListOverlay(Widget):
         fg = theme.text if theme is not None else None
         sel_bg = theme.selection_active_bg if theme is not None else None
         text_style = Style(fg=fg)
-        row_h = ctx.line_height(text_style)
+        line_h = ctx.line_height(text_style)
+        row_h = tap_pitch(ctx, line_h)   # a finger picks a candidate
         self._row_h = row_h
 
         # A distinct surface, no frame — a terminal reads the rows by this
@@ -102,7 +105,7 @@ class CandidateListOverlay(Widget):
         bar_w = 1.0 if has_bar else 0.0
         pad_l = ROW_PAD_L
         text_w = max(1.0, wu - pad_l - bar_w)
-        ty = (row_h - 1.0) / 2.0  # center the text line within the row box
+        ty = (row_h - line_h) / 2.0  # center the text line within the row box
         measure = lambda t: ctx.measure_text(t)
 
         for row in range(vis):

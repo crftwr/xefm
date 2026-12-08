@@ -52,7 +52,7 @@ from puikit.widgets.base import Widget
 from xefm.actions import FILTER_LIST
 from xefm.config import (format_key_for_display, get_keys_for_action,
                          is_action_for_event)
-from xefm.dialog_geometry import (panel_size, HINT_ROWS, animate_open, draw_hint_row,
+from xefm.dialog_geometry import (panel_size, fit_pitch, tap_pitch, HINT_ROWS, animate_open, draw_hint_row,
                                   draw_title_bar)
 from xefm.hint_bar import click_hint, hints_width, key, per_language
 from xefm.i18n import core as _tr
@@ -126,9 +126,17 @@ class ChoiceDialog(Widget):
 
     # --- geometry ------------------------------------------------------------
 
-    @staticmethod
-    def _row_pitch(vector: bool) -> float:
-        return _GUI_ROW_PITCH if vector else _GRID_ROW_PITCH
+    #: The most a row may be, set by show() when the screen is too short for
+    #: rows as tall as a finger wants (:func:`xefm.dialog_geometry.fit_pitch`).
+    _pitch_cap: float = float("inf")
+
+    def _row_pitch(self, vector: bool, where: Any = None) -> float:
+        """A row's pitch: taller on vector, and as tall as a finger needs on a
+        touch screen (``where``: the Panel or the draw context) as far as the
+        screen has room."""
+        if not vector:
+            return _GRID_ROW_PITCH
+        return max(_GUI_ROW_PITCH, min(tap_pitch(where, _GUI_ROW_PITCH), self._pitch_cap))
 
     @staticmethod
     def _rows_top(title_bottom: float) -> float:
@@ -171,7 +179,10 @@ class ChoiceDialog(Widget):
         # count would over-size the box on a GUI backend). Mirrors SortDialog.
         prop = Style(font=Font())
         measure = lambda t: panel.backend.measure_text(t, prop)  # noqa: E731
-        pitch = self._row_pitch(panel.backend.capabilities.supports("vector_shapes"))
+        pitch = self._row_pitch(panel.backend.capabilities.supports("vector_shapes"), panel)
+        self._pitch_cap = pitch = fit_pitch(
+            pitch, _GUI_ROW_PITCH, len(self._rows),
+            self._box_height(self._TITLE_ROWS, pitch) - (sh - 2.0))
         h_needed = self._box_height(self._TITLE_ROWS, pitch)
         # A list that will scroll gets room for its arrows beside the labels.
         arrows = 2.0 if h_needed > sh - 2.0 else 0.0
@@ -290,7 +301,7 @@ class ChoiceDialog(Widget):
         # the Sort dialog does. Color only — no bold, so a proportional font
         # never reflows the row when the selection moves.
         line_h = ctx.line_height()
-        pitch = self._row_pitch(ctx.vector_shapes)
+        pitch = self._row_pitch(ctx.vector_shapes, ctx)
         row_vy = max(0.0, (pitch - line_h) / 2.0)
 
         self._row_hits = []

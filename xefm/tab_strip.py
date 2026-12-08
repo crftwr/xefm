@@ -189,8 +189,10 @@ def _snap_row(ctx, y: float, height: float) -> tuple[float, float, float]:
 
 def tab_height(ctx) -> float:
     """A tab's height in base units in ``ctx``: :data:`TAB_HEIGHT_GUI` where
-    it draws vector shapes, one row on a grid."""
-    return TAB_HEIGHT_GUI if ctx.vector_shapes else 1.0
+    it draws vector shapes - or as tall as a finger needs on a touch screen
+    (PuiKit's tap_height) - one row on a grid."""
+    from xefm.dialog_geometry import tap_pitch
+    return tap_pitch(ctx, TAB_HEIGHT_GUI) if ctx.vector_shapes else 1.0
 
 
 @dataclass
