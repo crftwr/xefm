@@ -314,9 +314,8 @@ agent's, and yours. XeFM never turns it on, off or wider.
   which ends with it. Other users of the same computer can reach the port, but
   not without the token. If your agent's settings close it (Copilot's
   `allowLocalNetwork`), the tools are not there.
-- **Being asked.** On the chat screen with Claude Code, Codex or
-  Copilot, calling XeFM's tools is not asked by the agent: XeFM asks, where it
-  would have. Antigravity asks first, and so does an agent on its own screen.
+- **Being asked.** On the chat screen, calling XeFM's tools is not asked by the
+  agent: XeFM asks, where it would have. An agent on its own screen asks first.
 
 ## Setting up agents: `AGENTS`
 

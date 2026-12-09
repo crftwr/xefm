@@ -1004,3 +1004,48 @@ def test_copilots_call_of_an_mcp_tool_is_shown_as_claude_codes_is():
     agent_acp._fold_tool(read, {"kind": "read", "title": "my-notes.txt",
                                 "rawInput": {"path": "/w/my-notes.txt"}})
     assert read.name == "Read" and read.input == {"file_path": "/w/my-notes.txt"}
+
+
+def _antigravity_mcp_call(server, call_id="call_1"):
+    """Antigravity 1.5.27's call of an MCP tool, as `agy acp` sent it."""
+    raw = {"Arguments": {"command": ["state"]}, "ServerName": server,
+           "ToolName": "xefmctl_read"}
+    return {"sessionUpdate": "tool_call", "toolCallId": call_id, "name": "call_mcp_tool",
+            "args": raw, "status": "pending", "kind": "execute",
+            "title": "MCP Tool xefmctl_read", "rawInput": raw}
+
+
+def test_antigravitys_call_of_an_mcp_tool_is_not_a_shell_command():
+    item = C.Item("tool", name="Tool")
+    agent_acp._fold_tool(item, _antigravity_mcp_call("xefm_b705ea42"))
+    agent_acp._fold_tool(item, {"sessionUpdate": "tool_call_update", "toolCallId": "call_1",
+                                "kind": "execute", "title": "MCP Tool xefmctl_read",
+                                "status": "completed"})
+    assert item.name == "mcp__xefm_b705ea42__xefmctl_read"
+    assert item.input == {"command": ["state"]}
+
+
+def test_antigravity_is_not_asked_about_xefms_own_tools():
+    """It asks for every call of one and offers no "always" (1.5.27): XeFM
+    asks in the tool what its policy asks, so it answers the agent's
+    question itself. Another server's tool is still asked."""
+    from types import SimpleNamespace
+    from xefm.agent_acp import AcpClient
+    client = AcpClient(["agy", "acp"], conv=C.Conversation(), cwd="/w", env={},
+                       post=lambda fn: fn(), on_message=lambda m: None,
+                       on_exit=lambda c, e: None,
+                       channel=SimpleNamespace(name="xefm_b705ea42"))
+    replies, asked = [], []
+    client.reply = lambda rid, result: replies.append((rid, result))
+    client._ask = lambda perm, answer, command="": asked.append(perm) or perm
+    options = [{"optionId": "allow", "name": "Allow", "kind": "allow_once"},
+               {"optionId": "deny", "name": "Deny", "kind": "reject_once"}]
+    for n in (1, 2):
+        assert client._ask_tool(n, {"toolCall": _antigravity_mcp_call(
+            "xefm_b705ea42", f"c{n}"), "options": options}) is None
+    assert asked == [] and replies == [
+        (n, {"outcome": {"outcome": "selected", "optionId": "allow"}}) for n in (1, 2)]
+    perm = client._ask_tool(3, {"toolCall": _antigravity_mcp_call("github", "c3"),
+                                "options": options})
+    assert asked == [perm] and perm.tool == "mcp__github__xefmctl_read"
+    assert len(replies) == 2
