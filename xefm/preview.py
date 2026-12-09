@@ -93,7 +93,7 @@ def preview(obj: T) -> T:
 
     A function or method comes back wrapped, so that the first call from
     outside XeFM is recorded (:func:`record_use`). A class is not: the ones
-    XeFM hands over (``TaskJob``, ``HookEvent``) are reached only through a
+    XeFM hands over (``TaskHandle``, ``HookEvent``) are reached only through a
     Preview entry point that is already recorded, and subclassing one says so
     in its own ``__init_subclass__``."""
     name = f"{obj.__module__}.{obj.__qualname__}"

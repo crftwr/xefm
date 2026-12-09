@@ -174,7 +174,7 @@ whatever the event — `event.name`, and the facts as attributes
 (`directory_changed`: `event.pane`, `event.old_path`, `event.new_path`;
 `file_open`: `event.path`, return `True` to claim the open). XeFM calls
 callbacks with exactly these arguments and never adds one: anything new
-arrives as an attribute of `ctx`, `event`, `job` or `outcome`. `xefm ext
+arrives as an attribute of `ctx`, `event`, `task` or `outcome`. `xefm ext
 check` refuses an action or hook whose `def` cannot be called that way.
 The function's docstring is its help text (first line = one-line summary).
 
@@ -185,7 +185,7 @@ modules, and from each only the names in its `__all__`:
 
 - `xefm.user_api.__all__` — `API_VERSION`, `PREVIEW_APIS`,
   `DEPRECATED_APIS`, `ActionContext`, `PaneApi`, `EntryInfo`, `HookEvent`, `extension`,
-  `TaskJob`, `TaskOutcome`, `ItemResult`, `ActionInfo`, `SchemeInfo`, `TagInfo`,
+  `TaskHandle`, `TaskOutcome`, `ItemResult`, `ActionInfo`, `SchemeInfo`, `TagInfo`,
   `AttributeInfo`, `Screen`,
   `TerminalSession`, `md_code_block`,
   `md_escape`, `Cell`, `xefm_tool`, `xefm_python`, `is_desktop_mode`,
@@ -256,7 +256,7 @@ The public names:
   program with `subprocess` outside this block
 - `ctx.copy(items, dest, *, on_done=None)` / `ctx.move(...)` (Preview) — copy
   or move files through XeFM's own operation (confirmation, conflict dialog,
-  progress, job queue). `items`: `EntryInfo`s, paths or absolute strings —
+  progress, task queue). `items`: `EntryInfo`s, paths or absolute strings —
   pass `ctx.pane.selected()` or `[ctx.pane.focused]` yourself. Returns at
   once; `on_done(ctx, outcome)` gets a `TaskOutcome` whose `value` is a list
   of `ItemResult` (`source`, `dest`, `status` done/skipped/failed, `errors`).
@@ -269,7 +269,7 @@ The public names:
   `ctx.trash`. Never remove files with `unlink`, `rmdir` or `shutil.rmtree`
   instead
 - `ctx.run_task(title, work, *, on_done=None, read_only=False)` (Preview) — run
-  `work(job)` on a worker thread behind XeFM's progress dialog (Cancel, Run in
+  `work(task)` on a worker thread behind XeFM's progress dialog (Cancel, Run in
   background); see *Long work* below
 - `ctx.message(text)` — one line in the log pane (XeFM's "log"); call it
   once per line rather than passing a string with newlines
@@ -309,7 +309,7 @@ built-in commands do, on every storage XeFM opens — local disk, `ssh://`,
 `s3://`, archives, virtual folders — so never walk a tree with `os.walk` or
 `Path.rglob` instead. Each is a **generator that reads as it goes**: call it
 in the action, then iterate it inside `ctx.run_task`'s `work`, calling
-`job.checkpoint()` once per item so Cancel stops it. (`cancel=` takes a
+`task.checkpoint()` once per item so Cancel stops it. (`cancel=` takes a
 `threading.Event` of your own, for a search run outside `run_task`.)
 
 ```python
@@ -317,10 +317,10 @@ def find_psds(ctx):
     """List the Photoshop files below this folder."""
     found = ctx.find_files(ctx.pane.path, "*.psd")    # nothing read yet
 
-    def work(job):
+    def work(task):
         paths = []
         for p in found:
-            job.checkpoint()
+            task.checkpoint()
             paths.append(p)
         return paths
 
@@ -456,11 +456,11 @@ def compute(ctx):
     paths = [e.path for e in (ctx.pane.selected() or [ctx.pane.focused])
              if e is not None and not e.is_dir]   # read ctx here, not in work
 
-    def work(job):                     # worker thread: touch only `job`
+    def work(task):                     # worker thread: touch only `task`
         lines = []
         for i, path in enumerate(paths):
-            job.checkpoint()           # unwinds if the user cancelled
-            job.progress(i, len(paths), detail=path.name)
+            task.checkpoint()           # unwinds if the user cancelled
+            task.progress(i, len(paths), detail=path.name)
             lines.append(f"{digest(path)}  {path.name}")
         return lines
 
@@ -473,15 +473,15 @@ def compute(ctx):
     ctx.run_task("Compute Digests", work, on_done=done, read_only=True)
 ```
 
-- `work` may touch only `job` — never `ctx`, a pane, or an `EntryInfo`'s
+- `work` may touch only `task` — never `ctx`, a pane, or an `EntryInfo`'s
   pane-backed fields. Take what it needs from `ctx` before starting it;
   `entry.path` and its `open('rb')` are fine on the worker.
-- `job.progress(done, total, *, detail="")` moves the bar;
-  `job.item_progress(done, total)` adds a byte bar for the current item (one
+- `task.progress(done, total, *, detail="")` moves the bar;
+  `task.item_progress(done, total)` adds a byte bar for the current item (one
   large file: call it as you read, a few times a second — do not fake a
-  percentage in `detail`); `job.checkpoint()`
+  percentage in `detail`); `task.checkpoint()`
   raises when cancelled (let it propagate — do not catch it in a broad
-  `except Exception`); `job.cancelled()` asks without raising.
+  `except Exception`); `task.cancelled()` asks without raising.
 - `on_done(ctx, outcome)` always runs once: `outcome.status` is `"done"`
   (`outcome.value` is what `work` returned), `"cancelled"` or `"failed"`
   (`outcome.error`; XeFM has already logged the traceback). `outcome.ok` is

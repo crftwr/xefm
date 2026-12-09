@@ -288,7 +288,7 @@ not listed: find it in the menus or the command palette, or give it a key in
 | `new_agent` | Open another AI agent session in this directory | — | — | — | — |
 | `resume_agent` | Pick up an AI conversation closed in XeFM | — | — | — | — |
 | `ask_agent` | Ask an AI agent about the selection | — | — | — | — |
-| `jobs` | List background jobs | `Ctrl-G` | `Ctrl-G` | `Ctrl-G` | — |
+| `tasks` | List background tasks | `Ctrl-G` | `Ctrl-G` | `Ctrl-G` | — |
 | `reread` | Re-read both panes' directories | — | `F2`, `Ctrl-R` | `Ctrl-R` | `Ctrl-L` |
 | `redraw` | Redraw the screen | `F5` | — | — | — |
 | `quit` | Quit XeFM — or close the open viewer | `Q` | `Alt-F4` | `Ctrl-Q` | `ZZ`, `ZQ` |

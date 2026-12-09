@@ -54,7 +54,7 @@ _BINDINGS = {
     "create_directory": ["F7"],
     "quick_view": ["w"],
     "file_details": ["Ctrl-G"],
-    "jobs": [],                                # Ctrl-G is file details here
+    "tasks": [],                               # Ctrl-G is file details here
     # Search, hidden files, filters
     "isearch": ["/"],
     "search_next": ["n"],

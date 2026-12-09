@@ -95,7 +95,7 @@ def shown_verb(verb: str) -> str:
     ident = _VERB_IDS.get(verb)
     return _tr.label(ident) if ident else verb
 def _home_short(path) -> str:
-    """``path`` as the jobs list shows it: under the home directory as ``~``."""
+    """``path`` as the tasks list shows it: under the home directory as ``~``."""
     text = str(path)
     home = os.path.expanduser("~")
     if text == home or text.startswith(home + os.sep):
@@ -104,7 +104,7 @@ def _home_short(path) -> str:
 
 
 def describe_operation(kind: str, targets: list, dest_dir: Optional[Path]) -> str:
-    """What an operation works on, in one line for the jobs list (#599):
+    """What an operation works on, in one line for the tasks list (#599):
     ``report.pdf  ~/Downloads → ~/Documents``, ``12 items in ~/tmp``."""
     if not targets:
         return ""

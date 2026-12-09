@@ -78,8 +78,8 @@ A screen that cannot draw pictures shows the menus' names alone.
 ## The Activity tab
 
 While the control panel is open, the log is not under the panes: it is on the
-**Activity** tab, with the [background jobs](BACKGROUND_JOBS_FEATURE.md) that
-are running over it (tap one to open the jobs list). The tab stays beside the
+**Activity** tab, with the [background tasks](BACKGROUND_TASKS_FEATURE.md) that
+are running over it (tap one to open the tasks list). The tab stays beside the
 file manager's and cannot be closed. While another tab is showing, an error or
 a warning shows on the status line for a few seconds and marks the tab with
 **⚠** until you look - red for an error, orange for a warning; the mark keeps

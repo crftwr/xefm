@@ -310,8 +310,20 @@ def app(dirs):
     a._scans_base = base
     a._refresh_scans()
     yield a
+    # A scan's watching task ends once its folder is gone (#1155).
+    shutil.rmtree(base, ignore_errors=True)
     backend.close()
     shutil.rmtree(state, ignore_errors=True)
+
+
+def _until(app, cond, timeout=10.0):
+    """Tick the app until ``cond()`` holds: a scan's watching task reads the
+    scan on its own thread, and reports back on a tick."""
+    deadline = time.monotonic() + timeout
+    while not cond():
+        assert time.monotonic() < deadline, "timed out"
+        app.backend.run_animation_ticks()
+        time.sleep(0.05)
 
 
 def test_launching_watching_and_opening_a_scan(app, dirs, monkeypatch):
@@ -330,20 +342,26 @@ def test_launching_watching_and_opening_a_scan(app, dirs, monkeypatch):
     (job,) = similar_scan.jobs(base)
     assert job.info()["threshold"] is None
     assert "--threshold" not in job.info()["command"]
+    # While it runs, the scan is a task (#1155) - in the tasks list, and
+    # left running by Quit.
+    (task,) = app.tasks.background_tasks() or [None]
+    assert task is not None and task.kind == "similar_scan" and task.outlives_app
+    assert task not in app._busy_tasks()
     assert _wait(job) == similar_scan.DONE
-    app._scans_dirty = True
-    app._pump_scans()
-    assert any("1 group" in text for _kind, text in app._jobs_parts())
-    assert any("1 group" in text for text, _s in app.log.lines)
+    _until(app, lambda: not app.tasks.background_tasks())
+    assert any("1 group" in text for _kind, text in app._task_parts())
+    # Unbound as it ships, the scans list is named by its menu item.
+    assert any("1 group" in text and "Similar File Scans" in text
+               for text, _s in app.log.lines)
 
-    app.show_jobs()
+    app.show_similar_scans()
     app.panel.dispatch_event(_key("enter"))          # the scan
     app._settle_listings()
     pane = app.active_pane()
     assert str(pane["path"]).startswith("xft://") and str(pane["path"]).endswith("#")
     assert [f.name for f in pane["files"]] == ["a.bin (1)"]
     assert job.seen
-    assert app._jobs_parts() == []
+    assert app._task_parts() == []
 
 
 def test_cancelling_the_confirmation_starts_nothing(app, dirs):
@@ -504,7 +522,7 @@ class TestMethods:
 
 def _rows(app):
     app._refresh_scans()
-    return app._jobs_parts()
+    return app._task_parts()
 
 
 def test_one_stopped_scan_gets_the_done_mark_not_the_warning(app, dirs):
@@ -523,29 +541,48 @@ def test_finished_scans_collapse_into_one_part(app, dirs):
     assert _rows(app) == [("failed", "5 scans finished, 1 failed")]
 
 
-def test_running_scans_collapse_into_one_part(app, dirs):
+def test_a_running_scan_is_a_task_with_its_progress(app, dirs):
+    """A running scan found on disk - started before this XeFM, or by
+    ctx.find_similar - is watched as a task (#1155): the status bar shows it
+    like any other, with how far it is, and more of them as "+N"."""
     _src, base = dirs
     _job(base, "20260101-000000-aaaaaa", status={"state": "running"}, pid=os.getpid())
-    assert _rows(app) == [("busy", "Similar videos extract 25%")]
+    _until(app, lambda: _rows(app) == [("busy", "Similar videos 25%")])
     _job(base, "20260102-000000-aaaaaa", status={"state": "running"}, pid=os.getpid())
     _job(base, "20260103-000000-aaaaaa", status={"state": "done"})
-    assert _rows(app) == [("busy", "2 scans running"),
-                          ("done", "Similar videos: 0 groups")]
+    _until(app, lambda: _rows(app) == [("busy", "Similar videos 25% +1"),
+                                       ("done", "Similar videos: 0 groups")])
 
 
-def _jobs_dialog(app):
+def test_cancelling_a_scan_task_stops_the_scan(app, dirs):
+    _src, base = dirs
+    job = _job(base, "20260101-000000-aaaaaa", status={"state": "running"},
+               pid=os.getpid())
+    app._refresh_scans()
+    (task,) = app.tasks.background_tasks()
+    task.request_cancel()
+    _until(app, lambda: (job.folder / "stop").exists())
+    # The scan writes its groups and says it stopped; the task then ends.
+    status = json.loads((job.folder / "status.json").read_text())
+    status.update(state="cancelled", groups=2)
+    (job.folder / "status.json").write_text(json.dumps(status))
+    _until(app, lambda: not app.tasks.background_tasks())
+    assert app._task_parts() == [("done", "Similar videos: stopped — 2 group(s) so far")]
+
+
+def _scans_dialog(app):
     from xefm.choice_dialog import ChoiceDialog
-    app.show_jobs()
+    app.show_similar_scans()
     dialog = app.panel._layers[-1].widget
     assert isinstance(dialog, ChoiceDialog)
     return dialog
 
 
-def test_the_jobs_list_marks_every_finished_scan_seen(app, dirs):
+def test_the_scans_list_marks_every_finished_scan_seen(app, dirs):
     _src, base = dirs
     for i in range(2):
         _job(base, f"2026010{i}-000000-aaaaaa", status={"state": "done"})
-    dialog = _jobs_dialog(app)
+    dialog = _scans_dialog(app)
     value, label = dialog._rows[-1]
     assert label == "Mark 2 finished scans as seen"
     tabs = len(app.pm.tabs[app.pm.active_pane])
@@ -561,7 +598,7 @@ def test_the_remove_key_deletes_a_finished_scan_but_not_a_running_one(app, dirs)
     running = _job(base, "20260102-000000-aaaaaa", status={"state": "running"},
                    pid=os.getpid())
     done = _job(base, "20260101-000000-aaaaaa", status={"state": "done"})
-    dialog = _jobs_dialog(app)
+    dialog = _scans_dialog(app)
     remove = Event(type=EventType.KEY, key="delete", modifiers=frozenset({"shift"}))
     app.panel.dispatch_event(remove)                  # the running one, first
     assert running.folder.exists()

@@ -225,6 +225,41 @@ class SshStore(_Tmp):
         self.assertIsInstance(error, tags.TagError)
         self.assertIn("'attr' package", str(error))
 
+    def test_a_long_read_runs_in_chunks_and_stops_between_them(self):
+        """One remote command per chunk of paths, and a cancel noticed between
+        chunks (#1155) - a command line has a length limit anyway."""
+        store = tags.SshTags()
+        store._hosts["local"] = ("Linux", {"getfattr", "setfattr"})
+        runs = []
+
+        class Canned:
+            hostname = "local"
+
+            def run_remote(self, command, **kwargs):
+                runs.append(command)
+                return subprocess.CompletedProcess([], 0, b"", b"")
+
+        conn = Canned()
+        paths = [_SshPath(f"/d/{i}.txt", conn) for i in range(5)]
+        store._READ_CHUNK = 2
+        self.assertEqual(len(store.read_many(paths)), 5)
+        self.assertEqual(len(runs), 3)
+
+        class Stop(Exception):
+            pass
+
+        calls = []
+
+        def checkpoint():
+            calls.append(1)
+            if len(calls) == 2:          # once the first chunk is read
+                raise Stop()
+
+        runs.clear()
+        with self.assertRaises(Stop):
+            store.read_many(paths, checkpoint=checkpoint)
+        self.assertEqual(len(runs), 1, "the second chunk was never asked for")
+
 
 class S3Store(unittest.TestCase):
     def test_tags_are_valueless_keys_and_other_tags_are_kept(self):
@@ -547,6 +582,45 @@ class AppIntegration(_Tmp):
         self.assertEqual(rows["Urgent"][2], [("●", tags.RGB["red"])],
                          "so does Search Tags")
         self.app.panel.render()  # the marks draw
+
+    def _costly_store(self, started=None):
+        class Costly(tags.TagStore):
+            cheap = False
+
+            def read(self, path):
+                if started is not None:
+                    started.set()
+                time.sleep(0.02)
+                return [Tag("Work")]
+        return Costly()
+
+    def _until(self, cond, timeout=8.0):
+        deadline = time.monotonic() + timeout
+        while not cond():
+            self.assertLess(time.monotonic(), deadline, "timed out")
+            self.app.backend.run_animation_ticks()
+            time.sleep(0.02)
+
+    def test_a_costly_tag_read_hands_its_tags_on(self):
+        got = []
+        with patch.object(self.app, "_tag_store_of", return_value=self._costly_store()):
+            self.app._read_tags_then([self.deep], got.append)
+        self._until(lambda: got)
+        self.assertEqual(got, [{str(self.deep): [Tag("Work")]}])
+
+    def test_cancelling_a_tag_read_stops_it_and_decides_nothing(self):
+        """A cancelled read stops between files (#1155), and what was to act
+        on the tags is not called with the half it read."""
+        started, got = threading.Event(), []
+        with patch.object(self.app, "_tag_store_of",
+                          return_value=self._costly_store(started)):
+            self.app._read_tags_then([self.deep] * 1000, got.append)
+        self.assertTrue(started.wait(5))
+        (task,) = [t for t in self.app.tasks.active_tasks() if t.kind == "tags"]
+        task.request_cancel()
+        self._until(lambda: task not in self.app.tasks.tasks)
+        self.assertEqual(got, [])
+        self.assertIn("cancelled", self.app.log.lines[-1][0])
 
     def test_unsupported_places_offer_no_tag_rows(self):
         with patch.object(tags, "store_for", return_value=None):

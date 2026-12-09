@@ -219,9 +219,9 @@ future terminal hand-off; not called by the app today.
 A program started without a terminal (`PROGRAMS`, Open With's XeFM rows,
 `ctx.run_program`) runs as a `Task` of `kind="program"`, submitted
 `detached=True` and `exclusive=False`: no dialog, never queued, listed in the
-jobs list and the status bar (as *running*, not a percentage). Its worker polls
+tasks list and the status bar (as *running*, not a percentage). Its worker polls
 `proc.wait()` every `_PROGRAM_POLL` seconds and, once the task is cancelled
-(the jobs list, its dialog, Quit's `cancel_all`), stops the whole tree:
+(the tasks list, its dialog, Quit's `cancel_all`), stops the whole tree:
 `xefm/process_tree.py` starts the child in a session of its own on POSIX
 (`killpg`) and in a job object on Windows (`taskkill /T` as the fallback) -
 the code the command list (`xefm/command_list.py`) already used, moved there.

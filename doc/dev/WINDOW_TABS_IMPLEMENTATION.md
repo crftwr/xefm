@@ -208,7 +208,7 @@ chrome staying put it read as the window moving under a strip that did not.
 The status bar on a session's screen says `_session_hints(session)`: a drawn
 agent's `ChatView.status_hint` (which then draws no footer of its own,
 `chrome_status`), or for a terminal the keys XeFM takes from the program -
-`terminal.*` ones, and inherited ones only as chords. The jobs on its right
+`terminal.*` ones, and inherited ones only as chords. The tasks on its right
 are the same as on the file manager. `StatusBar.handle_event` keeps refusing
 clicks under a modal layer; `click_at` is what the frame calls.
 

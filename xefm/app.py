@@ -1807,7 +1807,7 @@ class StatusBar(Widget):
     #: works there, shown whether or not a key is bound to it - a tap runs it.
     _ACTIVITY_HINTS = (
         ("help", _ids.label("hint.filer.help")),
-        ("jobs", _ids.label("hint.activity.jobs")),
+        ("tasks", _ids.label("hint.activity.tasks")),
         ("scroll_log_page_up", _ids.label("hint.activity.page_up")),
         ("scroll_log_page_down", _ids.label("hint.activity.page_down")),
         ("copy_log_all", _ids.label("hint.activity.copy_log")),
@@ -1837,10 +1837,10 @@ class StatusBar(Widget):
         #: what each runs (a file-list action, a session's part), or the key
         #: it presses.
         self._hits: list = []
-        #: The spinner in front of a running job (#599 hand check): PuiKit's
+        #: The spinner in front of a running task (#599 hand check): PuiKit's
         #: own, so it turns on its own and is one cell wide everywhere.
         self._busy = BusyIndicator()
-        #: A job waiting on an answer (#887 hand check): what its part says,
+        #: A task waiting on an answer (#887 hand check): what its part says,
         #: and when it began to, so the part blinks for a while and then
         #: stays highlighted. ``_attention_ticking`` while a blink tick runs.
         self._attention_text: str | None = None
@@ -2068,8 +2068,8 @@ class StatusBar(Widget):
             used = carried_w + ctx.measure_text("  ")
             x += used
             avail = max(0.0, avail - used)
-        # Background jobs (#567) take the right end, ahead of the hints: the
-        # hints are always the same, a job's progress is news.
+        # Background tasks (#567) take the right end, ahead of the hints: the
+        # hints are always the same, a task's progress is news.
         # On a touch device the keyboard button takes the very right end.
         # Not while a dialog is up: it takes every tap, and draws its own.
         kb = keyboard_width(avail) if touch_h is not None and not self._modal_up() else 0.0
@@ -2078,12 +2078,12 @@ class StatusBar(Widget):
             draw_touch_keyboard(ctx, self, x + avail - kb, 0.0, kb, bar_h,
                                 base=getattr(ctx, "background", None))
             avail = max(0.0, avail - kb - 0.6)
-        parts = self.app._jobs_parts()
+        parts = self.app._task_parts()
         if parts:
-            jw = self._draw_jobs(ctx, parts, x, avail, y=ty)
+            jw = self._draw_tasks(ctx, parts, x, avail, y=ty)
             avail = max(0.0, avail - jw - 2.0)
         else:
-            self._jobs_hit = None
+            self._tasks_hit = None
             self._attention_text = None
         # Each part runs what it says when clicked (#589): the bar is
         # generated from the live keymap, so the targets follow the user's
@@ -2099,21 +2099,21 @@ class StatusBar(Widget):
                                 muted=Style(fg=ctx.theme.muted_text),
                                 base=getattr(ctx, "background", None))
 
-    #: The glyph in front of a job part that is not running; a running one
+    #: The glyph in front of a task part that is not running; a running one
     #: gets the spinner instead.
     _JOB_MARKS = {"attention": "⚠", "done": "✓", "failed": "⚠"}
     _JOB_GAP = "  "
-    #: A job waiting on an answer is easy to miss as one more accent-colored
+    #: A task waiting on an answer is easy to miss as one more accent-colored
     #: word in the bar (#887 hand check), so its part is drawn highlighted —
     #: the bar's colors swapped — and blinks for the first few seconds. One
     #: blink a second (half on, half off): slow enough not to be the flashing
-    #: that troubles people sensitive to it. Then it holds still, so a job
+    #: that troubles people sensitive to it. Then it holds still, so a task
     #: left waiting for an hour does not repaint the window for an hour.
     _ATTENTION_BLINK_S = 10.0
     _ATTENTION_PERIOD_S = 1.0
 
     def _attention_lit(self) -> bool:
-        """Whether the waiting job's part is highlighted right now: in the
+        """Whether the waiting task's part is highlighted right now: in the
         "on" half of each blink, and for good once the blinking is over."""
         elapsed = time.monotonic() - self._attention_since
         if elapsed >= self._ATTENTION_BLINK_S:
@@ -2121,7 +2121,7 @@ class StatusBar(Widget):
         return (elapsed % self._ATTENTION_PERIOD_S) < self._ATTENTION_PERIOD_S / 2
 
     def _watch_attention(self, parts) -> None:
-        """Note when a job starts waiting on an answer, and blink its part:
+        """Note when a task starts waiting on an answer, and blink its part:
         a tick repaints at each flip until the blinking is over."""
         text = next((t for kind, t in parts if kind == "attention"), None)
         if text != self._attention_text:
@@ -2153,11 +2153,11 @@ class StatusBar(Widget):
         if not self._attention_ticking:
             self._attention_since -= self._ATTENTION_BLINK_S
 
-    def _draw_jobs(self, ctx, parts, x: float, avail: float, y: float = 0.0) -> float:
-        """Draw the job segment flush right in what is left of the bar and
+    def _draw_tasks(self, ctx, parts, x: float, avail: float, y: float = 0.0) -> float:
+        """Draw the task segment flush right in what is left of the bar and
         return its width: each part's mark — the spinner for a running one —
         then its text. The text gives way, elided at its end, before the
-        marks do. A click anywhere on it opens the jobs list."""
+        marks do. A click anywhere on it opens the tasks list."""
         style = Style(fg=ctx.theme.accent, attr=TextAttribute.BOLD)
         self._watch_attention(parts)
         # The highlight: the bar's background as the ink, on the text color.
@@ -2198,8 +2198,8 @@ class StatusBar(Widget):
             cx += mark_w + 1.0
             ctx.draw_text(cx, y, shown, part_style)
             cx += ctx.measure_text(shown, part_style)
-        # A click on it opens the jobs list (#599 hand check).
-        self._jobs_hit = (jx, jx + width)
+        # A click on it opens the tasks list (#599 hand check).
+        self._tasks_hit = (jx, jx + width)
         return width
 
     def handle_event(self, event) -> bool:
@@ -2246,9 +2246,9 @@ class StatusBar(Widget):
         if clip is not None and clip[0] <= x < clip[1]:
             self.app.clipboard_show()
             return True
-        jobs = getattr(self, "_jobs_hit", None)
-        if jobs is not None and jobs[0] <= x < jobs[1]:
-            self.app._jobs_part_clicked()
+        tasks = getattr(self, "_tasks_hit", None)
+        if tasks is not None and tasks[0] <= x < tasks[1]:
+            self.app._task_part_clicked()
             return True
         for hit in self._hits:
             if hit.x0 <= x < hit.x1:
@@ -2736,7 +2736,7 @@ class XeFMApp:
         self._quitting = False
         # The platform's own ways to quit -- the macOS application menu's Quit
         # and the Dock's, the window's close button -- go through the quit action
-        # like the keymap's quit key: asked, background jobs stopped, state saved.
+        # like the keymap's quit key: asked, background tasks stopped, state saved.
         # The menu's Quit item shows, and answers to, the keymap's key for it.
         self.panel.set_quit_handler(self._on_quit_request, self._quit_shortcut())
         # Android ends a backgrounded app without a quit request, so save as
@@ -2829,10 +2829,10 @@ class XeFMApp:
         from xefm.screen_strip import ScreenStrip
         self.window_tabs = ScreenStrip(self._window_tabs, on_event=self._tab_event,
                                        pinned=lambda: self._screens.pinned())
-        # The Activity screen (LOG_PLACEMENT): the jobs over the log, on a tab
+        # The Activity screen (LOG_PLACEMENT): the tasks over the log, on a tab
         # of its own pinned beside the file manager's.
-        from xefm.activity_view import ActivitySurface, JobRows
-        self.activity_jobs = JobRows(self)
+        from xefm.activity_view import ActivitySurface, TaskRows
+        self.activity_tasks = TaskRows(self)
         self._activity_surface = ActivitySurface(self)
         #: Errors and warnings logged since the Activity screen was last on.
         self.activity_unread = 0
@@ -2877,7 +2877,7 @@ class XeFMApp:
         # (the theme + picker list were resolved above, before the menu / widgets)
         self.log_info(_tr.message("log.init.xefm", path=self.pm.left_pane['path']))
         # Scans run on without XeFM (#571): say what finished while it was
-        # closed, and keep watching what is still running.
+        # closed, and watch what is still running as a task again (#1155).
         self._refresh_scans()
         unseen = [j for j, st, _t in self._scan_rows
                   if st in similar_scan.FINISHED and not j.seen]
@@ -2888,7 +2888,7 @@ class XeFMApp:
                 parts.append(f"{len(unseen)} finished while XeFM was closed")
             if running:
                 parts.append(f"{len(running)} still running")
-            self.log_info(_tr.message("log.init.similar_file_scans_shows_them", join=', '.join(parts), keys_label=self._keys_label('jobs')))
+            self.log_info(_tr.message("log.init.similar_file_scans_shows_them", join=', '.join(parts), keys_label=self._similar_scans_hint()))
 
         # Filesystem monitoring: observer threads post pane names to
         # ``reload_queue``; the main thread drains it via an animation tick (and
@@ -3660,14 +3660,13 @@ class XeFMApp:
         listed = self._process_result_queue()
         loading = self._pump_loading_indicator()
         captured = self._drain_captured_output()
-        scans = self._pump_scans()
         trees = self._pump_xft()
         tagged, self._attrs_dirty = getattr(self, "_attrs_dirty", False), False
         synced = self._pump_python_packages()
         updates = self._pump_extension_updates()
         fetched = self._pump_extension_fetch()
         later = self._pump_later()
-        return (listed or loading or captured or scans or trees or tagged or synced
+        return (listed or loading or captured or trees or tagged or synced
                 or updates or fetched or later)
 
     def _call_later(self, fn: "Callable[[], None]") -> None:
@@ -4322,8 +4321,8 @@ class XeFMApp:
         if queue_ is not None and threading.current_thread() is not self._ui_thread:
             # A file operation logs every file from its worker. LogView is not
             # thread-safe: an append that trims the buffer while the UI thread
-            # draws it raised in the draw — inside a background job's tick, which
-            # PuiKit then dropped, so the job never released the queue (#620).
+            # draws it raised in the draw — inside a background task's tick, which
+            # PuiKit then dropped, so the task never released the queue (#620).
             queue_.put((source, message))
             self._wake_pump()
             return
@@ -4955,7 +4954,8 @@ class XeFMApp:
                 "help": (self.show_help, False),
                 "command_palette": (self.show_command_palette, False),
                 "quick_view": (self.quick_view, True),
-                "jobs": (self.show_jobs, False),
+                "tasks": (self.show_tasks, False),
+                "similar_scans": (self.show_similar_scans, False),
                 "find_similar": (self.find_similar, False),
                 "menu": (self.open_menu, None),
                 "redraw": (lambda: None, True),
@@ -6114,9 +6114,12 @@ class XeFMApp:
             MenuItem(_tr.menu("tools.external_programs"), on_select=self.show_programs, shortcut=sc("programs")),
             MenuItem(_tr.menu("tools.find_similar_files"), on_select=self.find_similar,
                      shortcut=sc("find_similar")),
-            MenuItem(_tr.menu("tools.background_jobs"), on_select=self.show_jobs,
+            MenuItem(_tr.menu("tools.similar_scans"), on_select=self.show_similar_scans,
+                     when=("always", lambda: bool(self._scan_rows)),
+                     shortcut=sc("similar_scans")),
+            MenuItem(_tr.menu("tools.background_tasks"), on_select=self.show_tasks,
                      when=("always", lambda: bool(self.tasks.background_tasks())),
-                     shortcut=sc("jobs")),
+                     shortcut=sc("tasks")),
             SEPARATOR,
             # Editing the config and reloading it are the loop a user tuning
             # XeFM goes round, so they stay at the top. What is set up once or
@@ -7741,7 +7744,7 @@ class XeFMApp:
             screen.session.view.closing = False
         screens.make_current(screen)
         if screens.activity is not None and screens.activity in (screen, current):
-            # The Activity screen's jobs and log, or the panes, in the base.
+            # The Activity screen's tasks and log, or the panes, in the base.
             if screen is screens.activity:
                 self.activity_unread = 0
                 self.activity_unread_level = None
@@ -7897,7 +7900,7 @@ class XeFMApp:
                 return Tab(_tr.label("screens.files_tab"), icon=XeFMApp._TAB_ICONS["files"])
             if s.kind == ACTIVITY:
                 # Marked while an error or a warning waits unseen, as a
-                # session's tab is while it waits on you; a job running shows
+                # session's tab is while it waits on you; a task running shows
                 # as a busy session's does.
                 level = self.activity_unread_level if self.activity_unread else None
                 mark = StatusBar._JOB_MARKS["attention"] if self.activity_unread else (
@@ -8306,7 +8309,7 @@ class XeFMApp:
                 self._screens.remove(screen)
                 activity = self._screens.activity
                 if activity is not None and self._screens.current is activity:
-                    self._apply_main_layout()   # back to the jobs and the log
+                    self._apply_main_layout()   # back to the tasks and the log
             view.shown = False
             view.closing = True
             code = view.exit_code
@@ -8458,7 +8461,7 @@ class XeFMApp:
         idle = [s for s in rows if not s.busy]
         close_idle = object()
         files = self._screens.files
-        # The Activity screen (the log and the jobs, LOG_PLACEMENT 'tab') is a
+        # The Activity screen (the log and the tasks, LOG_PLACEMENT 'tab') is a
         # screen like the file manager's: listed to go to, never closed.
         activity = self._screens.activity
         fixed = [files, *([activity] if activity is not None else [])]
@@ -10165,10 +10168,12 @@ class XeFMApp:
 
     def _busy_tasks(self) -> list:
         """Every task quitting would stop: running in front or in the
-        background, or waiting for its turn."""
+        background, or waiting for its turn. A task watching work that goes
+        on without XeFM (a similar-file scan, :attr:`Task.outlives_app`) is
+        not one of them."""
         tasks = list(self.tasks.active_tasks())
         tasks += [t for t in self.tasks.background_tasks() if t not in tasks]
-        return tasks
+        return [t for t in tasks if not t.outlives_app]
 
     def confirm_quit(self, only_if_busy: bool = False) -> None:
         """A modal confirm before quitting — the canonical message-box pattern.
@@ -10182,15 +10187,15 @@ class XeFMApp:
         what a reflexive Enter should do."""
         if self._quit_confirming:
             return
-        jobs = self._busy_tasks()
+        tasks = self._busy_tasks()
         # A shell idle at its prompt loses nothing (#900): only a program
         # running, or a shell in the middle of a command, is worth asking.
         sessions = self._sessions.busy()
-        if only_if_busy and not jobs and not sessions:
+        if only_if_busy and not tasks and not sessions:
             self._quit()
             return
         self._quit_confirming = True
-        if not jobs and sessions:
+        if not tasks and sessions:
             # Programs in XeFM's own terminal end with it (#900): say so, and
             # default to Cancel - a shell may be in the middle of a build.
             n = len(sessions)
@@ -10208,7 +10213,7 @@ class XeFMApp:
                 default=1, cancel=1, on_result=answered_sessions, markdown=True)
             self.panel.render()
             return
-        if not jobs:
+        if not tasks:
             def answered(label: str) -> None:
                 self._quit_confirming = False
                 if _i18n.is_button(label, "dlg.confirm_quit.button.quit"):
@@ -10221,7 +10226,7 @@ class XeFMApp:
             )
             self.panel.render()
             return
-        n = len(jobs)
+        n = len(tasks)
 
         def on_result(label: str) -> None:
             self._quit_confirming = False
@@ -10229,14 +10234,14 @@ class XeFMApp:
                 # Let each worker reach its next checkpoint and remove the
                 # file it was half-way through, rather than die mid-write.
                 if not self.tasks.cancel_all(timeout=3.0):
-                    getLogger("Main").warning("A job did not stop in time; "
+                    getLogger("Main").warning("A task did not stop in time; "
                                               "a partly written file may be left behind")
                 self._quit()
 
         show_message_box(
             self.panel,
-            (_tr.message("dlg.confirm_quit.jobs_one") if n == 1
-             else _tr.message("dlg.confirm_quit.jobs_many", count=n))
+            (_tr.message("dlg.confirm_quit.tasks_one") if n == 1
+             else _tr.message("dlg.confirm_quit.tasks_many", count=n))
             + ((" " + (_tr.message("dlg.confirm_quit.and_sessions_one") if len(sessions) == 1
                        else _tr.message("dlg.confirm_quit.and_sessions_many",
                                         count=len(sessions))))
@@ -10245,41 +10250,48 @@ class XeFMApp:
             default=1, cancel=1, on_result=on_result, markdown=True)
         self.panel.render()
 
-    # --- background jobs (#567) ----------------------------------------------
+    # --- background tasks (#567) ---------------------------------------------
 
-    def _jobs_parts(self) -> list:
-        """The status bar's job segment, kept short (#599 hand check), as
-        ``(kind, text)`` parts: ``busy`` for the running job — its progress
-        and how many wait behind it, ``Copy 42% +2`` — or ``attention`` when
-        one waits on a prompt; then the similar-file scans (#571), running
-        (``busy``) or finished and not looked at yet (``done`` / ``failed``).
-        The bar draws the spinner or a mark in front of each. No key hint: a
-        click on it opens the list."""
+    #: Tasks with nothing to count until they say how much there is: they show
+    #: what they are doing (their busy label) rather than "0%".
+    _UNCOUNTED_KINDS = frozenset({"program", "similar_scan"})
+
+    def _task_percent(self, task) -> str | None:
+        """How far a task is, ``"42%"`` - or None for one with nothing
+        counted yet, which shows what it is doing instead."""
+        op = task.progress.get_current_operation() or {}
+        if task.kind in self._UNCOUNTED_KINDS and not op.get("total_items"):
+            return None
+        return f"{int(task.progress.get_progress_percentage())}%"
+
+    def _task_parts(self) -> list:
+        """The status bar's task segment, kept short (#599 hand check), as
+        ``(kind, text)`` parts: ``busy`` for the running task - its progress
+        and how many more run or wait beside it, ``Copy 42% +2`` - or
+        ``attention`` when one waits on a prompt; then the similar-file scans
+        that finished and were not looked at yet (``done`` / ``failed``, #571;
+        a running scan is a task like any other, #1155). The bar draws the
+        spinner or a mark in front of each. No key hint: a click on it opens
+        the list."""
         parts = []
-        jobs = self.tasks.background_tasks()
-        waiting = next((t for t in jobs if t.needs_attention), None)
+        tasks = self.tasks.background_tasks()
+        waiting = next((t for t in tasks if t.needs_attention), None)
         running = self.tasks.running_task()
-        queued = self.tasks.queued_count()
-        more = f" +{queued}" if queued else ""
+        shown = waiting or running
+        others = len(tasks) - (1 if shown in tasks else 0)
+        more = f" +{others}" if others else ""
         if waiting is not None:
             parts.append(("attention", f"{waiting.title.rstrip('… ')}{more}"))
         elif running is not None:
-            pct = ("" if running.kind == "program"
-                   else f" {int(running.progress.get_progress_percentage())}%")
+            # Short: a task with nothing counted yet shows no "Running…".
+            percent = self._task_percent(running)
+            pct = f" {percent}" if percent else ""
             held = " paused" if running.suspended else ""
             parts.append(("busy", f"{running.title.rstrip('… ')}{pct}{held}{more}"))
-        elif queued:
-            parts.append(("busy", f"+{queued}"))
-        # One part for the running scans and one for the unseen finished
-        # ones, however many there are (#822): a part each crowded the hints
-        # out of the bar.
-        running = [(j, tx) for j, st, tx in self._scan_rows
-                   if st in (similar_scan.RUNNING, similar_scan.STARTING)]
-        if len(running) == 1:
-            job, text = running[0]
-            parts.append(("busy", f"{job.label} {text}"))
-        elif running:
-            parts.append(("busy", f"{len(running)} scans running"))
+        elif others:
+            parts.append(("busy", f"+{others}"))
+        # One part for the unseen finished scans, however many there are
+        # (#822): a part each crowded the hints out of the bar.
         unseen = [(j, st, tx) for j, st, tx in self._scan_rows
                   if st in similar_scan.FINISHED and not j.seen]
         # Stopping is the user's own doing, not a problem: only a scan that
@@ -10314,13 +10326,18 @@ class XeFMApp:
                               else session.name))
         return parts
 
-    def _jobs_part_clicked(self) -> None:
-        """A click on the status bar's job segment: the jobs list, or the
-        terminal session that has something to say when that is all there
-        is."""
-        jobs_or_scans = bool(self.tasks.background_tasks() or self.tasks.running_task()
-                             or self.tasks.queued_count() or self._scan_rows)
-        if not jobs_or_scans and self._session_parts():
+    def _task_part_clicked(self) -> None:
+        """A click on the status bar's task segment: the tasks list; the
+        similar-file scans when only a finished one has something to say; or
+        the terminal session that has, when that is all there is."""
+        if self.tasks.background_tasks() or self.tasks.running_task():
+            self.show_tasks()
+            return
+        if any(st in similar_scan.FINISHED and not j.seen
+               for j, st, _t in self._scan_rows):
+            self.show_similar_scans()
+            return
+        if self._session_parts():
             noisy = [s for s in self._sessions if not s.view.shown
                      and (s.attention or s.progress is not None)]
             if len(noisy) == 1:
@@ -10328,20 +10345,24 @@ class XeFMApp:
             else:
                 self.screens()
             return
-        self.show_jobs()
+        self.show_tasks()
 
     # --- similar-file scans (#571) -------------------------------------------
 
-    #: The scans shown in the status bar and the jobs list: ``(job, state,
-    #: text)``, refreshed by :meth:`_refresh_scans` (and its poller) rather than
-    #: read from disk on every frame.
+    #: Every scan folder as ``(job, state, text)``, for the status bar's
+    #: finished-scan part and the scans list - re-read by
+    #: :meth:`_refresh_scans` when something may have changed (a scan started
+    #: or ended, the list opened), not on every frame. A running scan's own
+    #: progress is its watching task's (:meth:`_watch_scan`).
     _scan_rows: list = []
     _scans_base = None
-    _scan_poller = None
+    #: How often a scan's watching task reads its status file, in seconds.
+    _SCAN_POLL = 1.0
 
     def _refresh_scans(self) -> bool:
-        """Re-read the scan folders; True when what the bar would say changed.
-        Starts the poller while a scan runs."""
+        """Re-read the scan folders; True when what they say changed. A
+        running scan with no task watching it - found at launch, or started
+        by ``ctx.find_similar`` - gets one."""
         rows = []
         try:
             for job in similar_scan.jobs(self._scans_base):
@@ -10354,51 +10375,71 @@ class XeFMApp:
         changed = [(j.id, st, t) for j, st, t in rows] != \
             [(j.id, st, t) for j, st, t in self._scan_rows]
         self._scan_rows = rows
-        if any(st in (similar_scan.RUNNING, similar_scan.STARTING) for _j, st, _t in rows):
-            self._ensure_scan_poller()
+        for job, state, _t in rows:
+            if state not in similar_scan.FINISHED:
+                self._watch_scan(job)
         return changed
 
-    def _ensure_scan_poller(self) -> None:
-        """A daemon thread that re-reads the scans every two seconds while one
-        runs, and wakes the UI only when something changed. It ends with the
-        last running scan."""
-        with _POLLER_LOCK:
-            poller = self._scan_poller
-            if poller is not None and poller.is_alive():
-                return
+    def _similar_scans_hint(self) -> str:
+        """How to reach the scans list, for the log: its key, or - unbound,
+        as it ships - its menu item."""
+        return keys_label_for_action(
+            "similar_scans",
+            fallback=_tr.menu("tools") + " ▸ " + _tr.menu("tools.similar_scans"))
 
-            def poll() -> None:
-                while True:
-                    time.sleep(2.0)
-                    self._scans_dirty = True
-                    self._wake_pump()
-                    # Decided under the lock this method starts pollers under:
-                    # a poller still alive but on its way out would otherwise
-                    # be taken for the one watching a scan just started.
-                    with _POLLER_LOCK:
-                        if not any(st in (similar_scan.RUNNING, similar_scan.STARTING)
-                                   for _j, st, _t in self._scan_rows):
-                            self._scan_poller = None
-                            return
+    def _watch_scan(self, job) -> None:
+        """Follow a running similar-file scan as a task (#1155): in the tasks
+        list, the Activity tab and the status bar with its progress, and
+        stopped - its groups so far kept - when the task is cancelled. The
+        scan is its own process (#571), so the task outlives nothing:
+        quitting leaves the scan running, and the next XeFM watches it
+        again."""
+        watchers = self.__dict__.setdefault("_scan_watchers", {})
+        if job.id in watchers:
+            return
+        task = Task(job.title, config=self.config, kind="similar_scan",
+                    busy_label=_tr.label("task.busy.scanning"), exclusive=False,
+                    outlives_app=True)
+        roots = job.info().get("roots") or []
+        if roots:
+            task.detail = roots[0] + (f" +{len(roots) - 1}" if len(roots) > 1 else "")
+        watchers[job.id] = task
 
-            self._scan_poller = threading.Thread(target=poll, name="xefm-scan-poll",
-                                                 daemon=True)
-            self._scan_poller.start()
+        def run(t: Task) -> dict:
+            stopping = False
+            while True:
+                similar_scan.reap()
+                if not job.folder.exists():
+                    return {"gone": True}
+                state = job.state()
+                if state in similar_scan.FINISHED:
+                    return {"state": state}
+                if t.cancelled() and not stopping:
+                    job.stop()
+                    stopping = True
+                status = job.status() or {}
+                total = int(status.get("total") or 0)
+                pm = t.progress
+                op = pm.get_current_operation()
+                if op is None:
+                    pm.start_operation(OperationType.TASK, total)
+                    op = pm.get_current_operation()
+                if total > 0:
+                    if op["counting"] or op["total_items"] != total:
+                        pm.update_operation_total(total)
+                    pm.update_progress(str(status.get("phase") or ""),
+                                       processed_items=int(status.get("done") or 0))
+                time.sleep(self._SCAN_POLL)
 
-    def _pump_scans(self) -> bool:
-        """On the UI thread, from the pump: refresh the scans when the poller
-        asked, and say whether the bar needs a frame. A scan that has just
-        finished is announced in the log."""
-        if not getattr(self, "_scans_dirty", False):
-            return False
-        self._scans_dirty = False
-        before = {j.id: st for j, st, _t in self._scan_rows}
-        changed = self._refresh_scans()
-        for job, state, text in self._scan_rows:
-            if before.get(job.id) in (similar_scan.RUNNING, similar_scan.STARTING) \
-                    and state in similar_scan.FINISHED:
-                self.log_info(_tr.message("log.pump_scans.scan_to_open_it", label=job.label, text=text, keys_label=self._keys_label('jobs')))
-        return changed
+        def done(res: dict) -> None:
+            watchers.pop(job.id, None)
+            self._refresh_scans()
+            state = job.state() if job.folder.exists() else None
+            if state in similar_scan.FINISHED:
+                self.log_info(_tr.message("log.pump_scans.scan_to_open_it", label=job.label, text=job.summary(), keys_label=self._similar_scans_hint()))
+            self.panel.render()
+
+        self.tasks.submit(task, self.panel, run=run, on_done=done, detached=True)
 
     def _similar_roots(self, pane: dict) -> tuple[list, list, str | None]:
         """What a scan of ``pane`` covers: ``(roots, selected, why_not)`` —
@@ -10418,7 +10459,7 @@ class XeFMApp:
         that keeps running after XeFM closes (#571). Three steps: the method;
         the threshold, for a method that has one (#889); and a confirmation
         that lists what will be scanned, where the other pane can be scanned
-        along with this one (#890). Its groups open from the jobs list."""
+        along with this one (#890). Its groups open from the tasks list."""
         pane = self.active_pane()
         roots, selected, why = self._similar_roots(pane)
         if why is not None:
@@ -10562,12 +10603,12 @@ class XeFMApp:
         except OSError as e:
             self.log_error(_tr.message("log.start_similar_scan.could_not_start_the_scan", e=e))
             return
-        self._refresh_scans()
-        self.log_info(_tr.message("log.start_similar_scan.scan_of_started_it_keeps_running_if_you", title=job.title, what=what, keys_label=self._keys_label('jobs')))
+        self._refresh_scans()     # watches it, as a task (#1155)
+        self.log_info(_tr.message("log.start_similar_scan.scan_of_started_it_keeps_running_if_you", title=job.title, what=what, keys_label=self._keys_label('tasks')))
         self.panel.render()
 
     def _open_scan(self, job) -> None:
-        """A scan chosen in the jobs list: a running one offers to stop; a
+        """A scan chosen in the scans list: a running one offers to stop; a
         finished one takes the pane to its groups — Enter opens a group as a
         list — or, when it did not finish, to its log."""
         state = job.state()
@@ -10615,23 +10656,18 @@ class XeFMApp:
         else:
             self.log_info(_tr.message("log.show_scan_log.no_log", label=job.label))
 
-    def show_jobs(self) -> None:
-        """List the background jobs and the similar-file scans. Choosing a
-        running job brings it forward — its progress dialog, where a waiting
-        prompt is answered and Esc can cancel it; a queued one is dropped from
-        the queue. A scan opens its groups, or offers to stop it.
-
-        Finished scans are cleared here without opening each one (#822): the
-        remove key deletes a finished scan's folder, and a last row marks
-        every unseen one seen."""
-        self._refresh_scans()
-        jobs = self.tasks.background_tasks()
-        if not jobs and not self._scan_rows:
-            self.log_info(_tr.message("log.show_jobs.no_background_jobs"))
+    def show_tasks(self) -> None:
+        """List the background tasks. Choosing a running one brings it
+        forward - its progress dialog, where a waiting prompt is answered and
+        Esc can cancel it; a queued one is dropped from the queue. A
+        similar-file scan is listed while it runs, as the task watching it
+        (#1155); its results are in :meth:`show_similar_scans`."""
+        if not self.tasks.background_tasks():
+            self.log_info(_tr.message("log.show_tasks.no_background_tasks"))
             return
 
         def label(task) -> str:
-            """What the job does, where, and how far it is (#599): "Copy 12
+            """What the task does, where, and how far it is (#599): "Copy 12
             items  ~/photos → s3://bucket/ — 42% (1.2 GB / 2.9 GB)"."""
             name = task.title.rstrip("… ")
             if task.detail:
@@ -10642,10 +10678,7 @@ class XeFMApp:
                 return f"{name} — queued (Enter removes it)"
             if task.needs_attention:
                 return f"{name} — needs you"
-            # A job with nothing to count (a program, #1155) says what it is
-            # doing rather than "0%".
-            state = (str(task.busy_label) if task.kind == "program"
-                     else f"{int(task.progress.get_progress_percentage())}%")
+            state = self._task_percent(task) or str(task.busy_label)
             if task.suspended:
                 # Held while an operation in front writes (#887).
                 state += ", paused"
@@ -10655,6 +10688,37 @@ class XeFMApp:
                           f" / {format_size(op['total_bytes'], compact=True)})")
             return f"{name} — {state}"
 
+        def chosen(task) -> None:
+            if task is not None:
+                dropped = (self.tasks.is_queued(task)
+                           and task.status is not TaskStatus.RUNNING)
+                self.tasks.bring_forward(task)
+                if dropped:
+                    self.log_info(_tr.message("log.show_tasks.removed_from_the_queue", rstrip=task.title.rstrip('… ')))
+            self.panel.render()
+
+        def rows() -> list:
+            """The list as it stands now: the dialog asks again a few times a
+            second, so the progress moves while it is open (#599)."""
+            return [(t, label(t)) for t in self.tasks.background_tasks()]
+
+        show_choice_dialog(self.panel, _tr.title("dlg.show_tasks.title"), rows(),
+                           on_result=chosen, refresh=rows)
+        self.panel.render()
+
+    def show_similar_scans(self) -> None:
+        """List the similar-file scans (#571), running and finished, newest
+        first. A finished one opens its groups; a running one offers its
+        groups so far, to stop it, or its log.
+
+        Finished scans are cleared here without opening each one (#822): the
+        remove key deletes a finished scan's folder, and a last row marks
+        every unseen one seen."""
+        self._refresh_scans()
+        if not self._scan_rows:
+            self.log_info(_tr.message("log.show_similar_scans.none"))
+            return
+
         def scan_label(job, state, text) -> str:
             when = job.id[:13].replace("-", " ")
             new = "" if job.seen or state not in similar_scan.FINISHED else " · new"
@@ -10662,28 +10726,22 @@ class XeFMApp:
 
         def chosen(value) -> None:
             if value is not None:
-                kind, item = value
+                kind, job = value
                 if kind == "seen":
-                    for job, state, _t in self._scan_rows:
+                    for scan, state, _t in self._scan_rows:
                         if state in similar_scan.FINISHED:
-                            job.mark_seen()
+                            scan.mark_seen()
                     self._refresh_scans()
-                elif kind == "task":
-                    dropped = (self.tasks.is_queued(item)
-                               and item.status is not TaskStatus.RUNNING)
-                    self.tasks.bring_forward(item)
-                    if dropped:
-                        self.log_info(_tr.message("log.show_jobs.removed_from_the_queue", rstrip=item.title.rstrip('… ')))
                 else:
-                    self._open_scan(item)
+                    self._open_scan(job)
             self.panel.render()
 
         def rows() -> list:
-            """The list as it stands now: the dialog asks again a few times a
-            second, so the progress moves while it is open (#599)."""
-            items = [(("task", t), label(t)) for t in self.tasks.background_tasks()]
-            items += [(("scan", j), scan_label(j, st, tx))
-                      for j, st, tx in self._scan_rows]
+            """The list as it stands now, re-read as the dialog refreshes, so
+            a running scan's progress moves while it is open."""
+            self._refresh_scans()
+            items = [(("scan", j), scan_label(j, st, tx))
+                     for j, st, tx in self._scan_rows]
             unseen = sum(st in similar_scan.FINISHED and not j.seen
                          for j, st, _t in self._scan_rows)
             if unseen:
@@ -10710,8 +10768,9 @@ class XeFMApp:
             self._refresh_scans()
             return True
 
-        show_choice_dialog(self.panel, _tr.title("dlg.show_jobs.title"), rows(), on_result=chosen,
-                           refresh=rows, on_remove=remove, remove_label=_tr.label("hint.show_jobs.delete_scan"))
+        show_choice_dialog(self.panel, _tr.title("dlg.show_similar_scans.title"), rows(),
+                           on_result=chosen, refresh=rows, on_remove=remove,
+                           remove_label=_tr.label("hint.show_similar_scans.delete_scan"))
         self.panel.render()
 
     def show_favorites(self) -> None:
@@ -10896,7 +10955,9 @@ class XeFMApp:
     def _read_tags_then(self, targets: list, then) -> None:
         """Read ``targets``' tags — inline from a cheap store, in a task from
         one that pays per call (S3, SSH) — and hand ``{path: tags}`` to
-        ``then``; a target that failed maps to its error."""
+        ``then``; a target that failed maps to its error. A task the user
+        cancels stops reading, and ``then`` is not called (#1155): it would
+        decide on tags it never saw."""
         store = self._tag_store_of(targets)
         if store is None:
             self.log_warning(_tr.message("log.read_tags_then.tags_are_not_supported_here"))
@@ -10906,9 +10967,19 @@ class XeFMApp:
             return
         task = Task(_tr.label("tags.task.reading"), config=self.config, kind="tags",
                     busy_label=_tr.label("tags.busy.reading"), exclusive=False)
+        def done(res: dict) -> None:
+            if task.cancelled() or res.get("cancelled"):
+                self.log_info(_tr.message("log.read_tags_then.cancelled"))
+            elif res.get("error") is not None:
+                getLogger("Main").error(f"Reading tags failed: {res['error']}")
+                self.log_error(_tr.message("log.read_tags_then.failed", e=res["error"]))
+            else:
+                then(res.get("found", {}))
+            self.panel.render()
+
         self.tasks.submit(task, self.panel,
-                          run=lambda t: {"found": store.read_many(targets)},
-                          on_done=lambda res: then(res.get("found", {})))
+                          run=lambda t: {"found": store.read_many(targets, checkpoint=t.checkpoint)},
+                          on_done=done)
 
     def _write_tags(self, targets: list, compute, message: str) -> None:
         """Read the targets' tags, give each the list ``compute(current)``
@@ -10936,7 +11007,7 @@ class XeFMApp:
     def _rewrite_tags(store, targets: list, compute, checkpoint=lambda: None) -> dict:
         """Give each of ``targets`` the tags ``compute(current)`` returns,
         writing only those that change. Safe off the UI thread."""
-        found = store.read_many(targets)
+        found = store.read_many(targets, checkpoint=checkpoint)
         checkpoint()
         changes, failed = [], []
         for target in targets:
@@ -11171,7 +11242,7 @@ class XeFMApp:
                 hits = self._walk_for_tag(t, root, store, name)
         paths = list(path_list.resolve(hits, root).paths)
         t.checkpoint()
-        found = store.read_many(paths)
+        found = store.read_many(paths, checkpoint=t.checkpoint)
         folded = name.casefold()
         return [p for p in paths if isinstance(found.get(str(p)), list)
                 and any(tg.name.casefold() == folded for tg in found[str(p)])], where
@@ -12565,7 +12636,7 @@ class XeFMApp:
             # left ignored as XeFM has it, so the log pane's pipe breaking does
             # not kill it - a write then fails with EPIPE instead.
             extra = {"start_new_session": True, "restore_signals": False}
-        # One that is XeFM's to run and stop (#1155): a background job, and
+        # One that is XeFM's to run and stop (#1155): a background task, and
         # the root of a process tree, so stopping it stops what it started.
         # An editor that may outlive XeFM is not a job.
         from xefm.process_tree import tree_popen_kwargs
@@ -12618,11 +12689,11 @@ class XeFMApp:
 
     def _run_program_task(self, name: str, proc: subprocess.Popen, job,
                           on_exit=None) -> None:
-        """Follow a background program as a job (#1155): in the jobs list and
+        """Follow a background program as a task (#1155): in the tasks list and
         the status bar while it runs, its output streamed into the log as
         :meth:`_watch_program` does, and stopped - with everything it
-        started (:mod:`xefm.process_tree`) - when the job is cancelled, from
-        the jobs list, its progress dialog, or Quit."""
+        started (:mod:`xefm.process_tree`) - when the task is cancelled, from
+        the tasks list, its progress dialog, or Quit."""
         from xefm.process_tree import kill_tree
         readers = self._stream_program_output(proc)
         task = Task(name, config=self.config, kind="program",
@@ -16142,8 +16213,9 @@ class XeFMApp:
             ("go_root", _ids.action("help.go_root")),
             ("switch_pane", _ids.action("help.switch_pane")),
             ("quick_view", _ids.action("help.quick_view")),
-            ("jobs", _ids.action("help.jobs")),
+            ("tasks", _ids.action("help.tasks")),
             ("find_similar", _ids.action("help.find_similar")),
+            ("similar_scans", _ids.action("help.similar_scans")),
             ("new_tab", _ids.action("help.new_tab")),
             ("open_in_new_tab", _ids.action("help.open_in_new_tab")),
             ("close_tab", _ids.action("help.close_tab")),
@@ -16544,12 +16616,12 @@ class XeFMApp:
         (:meth:`move_chrome_to_control_panel`), the menu bar and the tab strip
         are left out: they are on the panel. While the log is on the Activity
         screen (``LOG_PLACEMENT``), the panes have the window to themselves,
-        and that screen, while it is on, shows the jobs over the log in their
+        and that screen, while it is on, shows the tasks over the log in their
         place."""
         screens = self.__dict__.get("_screens")
         if screens is not None and screens.activity is not None:
             if screens.current is screens.activity:
-                content = VSplit(Item(self.activity_jobs, size="content"),
+                content = VSplit(Item(self.activity_tasks, size="content"),
                                  Item(self.log, weight=1), divider="subtle")
             else:
                 content = self.pane_splitter
@@ -16851,7 +16923,7 @@ class XeFMApp:
         self.panel.render()
 
     def _on_task_event(self, event: str, task) -> None:
-        """A job started on a thread or ended. While one runs the platform is
+        """A task started on a thread or ended. While one runs the platform is
         told work is under way (Android keeps the app alive out of sight);
         one that ends while the window is hidden is announced with a
         notification."""

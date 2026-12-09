@@ -4,7 +4,7 @@ Driven on the memory backend, which runs animation ticks on request — the
 TaskManager's pump. A task's body waits on an Event the test releases, so
 "still running" is a state the test holds rather than a race it hopes to win.
 
-Run with: python -m pytest test/test_background_jobs.py -v
+Run with: python -m pytest test/test_background_tasks.py -v
 """
 
 import os
@@ -483,10 +483,10 @@ def app(tmp_path):
 def test_the_status_bar_names_the_running_job(app):
     task, release, done = _held_task(app.tasks, app.panel, detached=True)
     _second, release2, _ = _held_task(app.tasks, app.panel, detached=True)
-    assert app._jobs_parts() == [("busy", "Copy 0% +1")]   # short: no key, no "queued"
+    assert app._task_parts() == [("busy", "Copy 0% +1")]   # short: no key, no "queued"
     third, release3, _ = _held_task(app.tasks, app.panel)
     app.tasks.detach(third)                    # sent back: suspended, queued
-    assert app._jobs_parts() == [("busy", "Copy 0% +2")]
+    assert app._task_parts() == [("busy", "Copy 0% +2")]
     release3.set()
     release.set()
     release2.set()
@@ -506,7 +506,7 @@ def test_the_running_job_gets_the_spinner(app):
 def test_a_job_waiting_on_a_prompt_is_marked(app):
     task, release, _ = _held_task(app.tasks, app.panel, detached=True)
     task._requests.put(object())               # a prompt it is waiting on
-    assert app._jobs_parts() == [("attention", "Copy")]
+    assert app._task_parts() == [("attention", "Copy")]
     app.panel.render()
     assert "⚠ Copy" in "\n".join(app.panel.backend.snapshot())
     task._requests.get_nowait()
@@ -541,9 +541,9 @@ def test_a_click_on_the_job_segment_opens_the_list(app):
     from puikit import Event, EventType
     _task, release, _ = _held_task(app.tasks, app.panel, detached=True)
     app.panel.render()
-    x0, x1 = app.status._jobs_hit
+    x0, x1 = app.status._tasks_hit
     opened = []
-    app.show_jobs = lambda: opened.append(True)
+    app.show_tasks = lambda: opened.append(True)
     app.status.handle_event(Event(type=EventType.MOUSE_CLICK, button="left",
                                   x=(x0 + x1) / 2, y=0))
     assert opened == [True]
@@ -599,7 +599,7 @@ def test_the_jobs_list_shows_detail_and_state(app):
     rows = []
     with patch.object(xefm_app, "show_choice_dialog",
                       lambda panel, title, items, **k: rows.extend(items)):
-        app.show_jobs()
+        app.show_tasks()
     labels = [label for _value, label in rows]
     assert labels[0].startswith("Copy a.jpg  ~/photos → s3://bucket — ")
     assert labels[1].endswith("paused, queued (Enter runs it now)")
@@ -618,7 +618,7 @@ def test_the_jobs_list_follows_the_progress(app):
     app._refresh_scans = lambda: False
     task, release, done = _held_task(app.tasks, app.panel, detached=True)
     task.progress.start_operation(OperationType.COPY, 4, description="")
-    app.show_jobs()
+    app.show_tasks()
     dialog = app.panel._layers[-1].widget
     assert isinstance(dialog, ChoiceDialog)
     task.progress.update_progress("a", processed_items=2)
@@ -668,3 +668,46 @@ def test_a_repaint_that_raises_does_not_strand_the_queue(panel):
     _pump(panel, lambda: done1)
     release2.set()
     _pump(panel, lambda: done2)
+
+
+# --------------------------------------------------------------------------- #
+# Tasks that outlive XeFM, and the one word "task" (#1155)
+# --------------------------------------------------------------------------- #
+
+def test_quitting_leaves_a_task_that_outlives_the_app_alone(panel):
+    """cancel_all (Quit) neither cancels nor waits for a task watching work
+    that goes on without XeFM - a similar-file scan."""
+    tm = TaskManager()
+    stop = threading.Event()
+    watcher = Task("Scan", exclusive=False, outlives_app=True)
+    writer = Task("Copy")
+
+    def watch(t):
+        stop.wait(10)
+        return {}
+
+    def copy(t):
+        while True:
+            t.checkpoint()
+            time.sleep(0.01)
+
+    tm.submit(watcher, panel, run=watch, detached=True)
+    tm.submit(writer, panel, run=copy, detached=True)
+    assert tm.cancel_all(timeout=3.0)          # did not wait for the watcher
+    assert writer.cancelled() and not watcher.cancelled()
+    stop.set()
+
+
+def test_a_task_that_outlives_the_app_is_not_run_inline(panel):
+    """With no tick to watch on, watching would block the caller until the
+    work ends: the task is not run."""
+    ran = []
+    task = Task("Scan", exclusive=False, outlives_app=True)
+    TaskManager().submit(task, panel, run=lambda t: ran.append(1) or {},
+                         background=False)
+    assert ran == [] and task.status is TaskStatus.DONE
+
+
+def test_the_old_action_name_still_reaches_the_tasks_list():
+    from xefm import actions
+    assert actions.registry.canonical(actions.FILER, "jobs") == "tasks"

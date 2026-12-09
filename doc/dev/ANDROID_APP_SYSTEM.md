@@ -351,7 +351,7 @@ known by place rather than read: the status bar is always the lowest bar
 (`StatusBar.measure`, `chrome_bands`), the pane footers are on two screens
 (`_bottom_edge_room`), and the control panel puts a band of the menu bar's
 colour over its bar (`_MenuBand`). The file list, the pane bars, the tab
-strip, the log and the jobs, a terminal and the viewers take the side room.
+strip, the log and the tasks, a terminal and the viewers take the side room.
 Only on a touch backend (the `touch` capability); PuiKit knows nothing of it.
 
 The band is the root's, not the scene's: padding moves the main window, and

@@ -1,7 +1,7 @@
 """xefm.task — a small central task system for XeFM's background operations.
 
-XeFM runs long jobs (copy / move / delete, and later archive / search) on a worker
-thread while the UI stays live. This module gives those jobs a *single, linear*
+XeFM runs long tasks (copy / move / delete, and later archive / search) on a worker
+thread while the UI stays live. This module gives those tasks a *single, linear*
 shape instead of a callback state machine:
 
 - a :class:`Task` owns a background worker plus a :class:`ProgressManager`, a
@@ -91,7 +91,7 @@ _task_ids = itertools.count(1)
 
 
 class Task:
-    """A cancellable background job with a progress model and a blocking UI bridge.
+    """A cancellable background task with a progress model and a blocking UI bridge.
 
     The worker body is an ordinary function ``run(task)`` handed to
     :meth:`TaskManager.submit`; it drives ``task.progress`` and calls
@@ -102,7 +102,8 @@ class Task:
     _WAIT_TICK = 0.05
 
     def __init__(self, title: str, *, config: Any = None, kind: str = "",
-                 busy_label: str | None = None, exclusive: bool = True):
+                 busy_label: str | None = None, exclusive: bool = True,
+                 outlives_app: bool = False):
         self.id = next(_task_ids)
         self.title = title
         self.kind = kind
@@ -123,7 +124,7 @@ class Task:
         #: Running (or queued) without its progress dialog on screen (#567). A
         #: prompt it raises meanwhile waits until it is brought forward.
         self.background = False
-        #: What the task works on, for the jobs list (#599): "12 items
+        #: What the task works on, for the tasks list (#599): "12 items
         #: ~/photos → s3://bucket/". Empty when the title says it all.
         self.detail = ""
         #: Clear while the task is suspended (#599): the worker waits at its
@@ -141,10 +142,16 @@ class Task:
         #: Whether the task writes. A task that only reads (#632, #887) says
         #: so by clearing this. It then never waits for another task and
         #: never makes one wait: in the background it runs beside the slot's
-        #: job instead of behind it, and in front it does not suspend that job.
+        #: task instead of behind it, and in front it does not suspend that task.
         self.exclusive = exclusive
+        #: Whether the work goes on without XeFM: it runs in a process of its
+        #: own (a similar-file scan, #1155), and the task only watches it.
+        #: Quitting neither cancels nor waits for it - the work continues,
+        #: and the next XeFM watches it again - and with no thread to watch
+        #: on (synchronous mode) it is not run at all.
+        self.outlives_app = outlives_app
         #: What a writer in front is waiting for, while it waits for a
-        #: background job to pause (#887) — that job's title, for the dialog.
+        #: background task to pause (#887) — that task's title, for the dialog.
         self.waiting_for: Optional[str] = None
 
     # --- worker-side API (called on the worker thread) -----------------------
@@ -161,7 +168,7 @@ class Task:
             raise Cancelled()
         req = _UiRequest(show_fn)
         self._requests.put(req)
-        # Waiting on the user is not writing: a job blocked here counts as
+        # Waiting on the user is not writing: a task blocked here counts as
         # paused, so a writer in front need not wait for its answer (#887).
         with self.idle():
             while not req.event.wait(self._WAIT_TICK):
@@ -176,7 +183,7 @@ class Task:
         A **pausable** checkpoint also waits here while the task is suspended
         (:meth:`suspend`), until it is resumed or cancelled. Inside a transfer
         pass ``pausable=False``: a remote stream left stalled for as long as
-        another job takes can time out, so a task pauses only between files.
+        another task takes can time out, so a task pauses only between files.
 
         Passing a pausable checkpoint marks the calling thread as at work
         until it stops at the next one (or in :meth:`idle`, or a prompt):
@@ -211,7 +218,7 @@ class Task:
 
     def leave(self) -> None:
         """The calling thread has stopped working for this task — a pool
-        worker between jobs, or the worker once ``run`` returns."""
+        worker between tasks, or the worker once ``run`` returns."""
         with self._lock:
             self._inflight.discard(threading.get_ident())
 
@@ -312,7 +319,7 @@ class TaskManager:
     and services its UI bridge on the animation tick.
 
     A task can run in the **background** (#567): its dialog leaves the screen
-    and the user goes on working. Background jobs go through a **serial
+    and the user goes on working. Background tasks go through a **serial
     queue** — they compete for the same disk or connection — and only one of
     them runs at a time: the one holding the **slot** (#599). ``submit(...,
     detached=True)`` queues a task before it starts. :meth:`detach` sends a
@@ -320,28 +327,28 @@ class TaskManager:
     boundary) and then queued, and the queue resumes it when the slot frees.
 
     **One writer at a time** (#887). A foreground task that writes does not
-    wait for the queue, but it does not write beside the slot's job either:
-    that job is suspended, and the foreground task starts once it has paused
+    wait for the queue, but it does not write beside the slot's task either:
+    that task is suspended, and the foreground task starts once it has paused
     (:attr:`Task.paused`) — its dialog says it is waiting meanwhile. The slot's
-    job resumes when no writer is in front any more. :meth:`_arbitrate` holds
+    task resumes when no writer is in front any more. :meth:`_arbitrate` holds
     the rule; a task that only reads (``exclusive`` clear) is outside it.
 
-    :meth:`bring_forward` puts a job's dialog back, which is also how a
-    background job's pending prompt gets answered: a prompt never opens on its
-    own while the job is out of sight, it waits and the job is flagged
-    (:attr:`Task.needs_attention`). The slot's job keeps the slot while it is
+    :meth:`bring_forward` puts a task's dialog back, which is also how a
+    background task's pending prompt gets answered: a prompt never opens on its
+    own while the task is out of sight, it waits and the task is flagged
+    (:attr:`Task.needs_attention`). The slot's task keeps the slot while it is
     in front; a queued one brought forward leaves the queue and runs in front
     at once."""
 
-    #: How often a background job repaints, for the status bar's progress.
+    #: How often a background task repaints, for the status bar's progress.
     _BACKGROUND_REPAINT_S = 0.25
 
     def __init__(self):
         self.tasks: list[Task] = []
         self._jobs: dict[int, _Job] = {}
-        #: Background jobs waiting for the slot, in order.
+        #: Background tasks waiting for the slot, in order.
         self._queue: list[_Waiting] = []
-        #: The one background job allowed to run.
+        #: The one background task allowed to run.
         self._slot: Optional[_Job] = None
         #: Told of each task that starts on a thread (``started``) and of each
         #: that ends (``finished``): ``listener(event, task)``.
@@ -356,13 +363,13 @@ class TaskManager:
                    for t in self.tasks)
 
     def background_tasks(self) -> list[Task]:
-        """The slot's job first (in front or not), then the non-exclusive jobs
+        """The slot's task first (in front or not), then the non-exclusive tasks
         running beside it, then the queue in order."""
         running = [self._slot.task] if self._slot is not None else []
         return running + self._beside() + [entry.task for entry in self._queue]
 
     def running_task(self) -> Optional[Task]:
-        """The background job holding the slot — or, with the slot free, the
+        """The background task holding the slot — or, with the slot free, the
         first non-exclusive one running beside it — or None."""
         if self._slot is not None:
             return self._slot.task
@@ -370,7 +377,7 @@ class TaskManager:
         return beside[0] if beside else None
 
     def _beside(self) -> list[Task]:
-        """Non-exclusive background jobs, running outside the slot."""
+        """Non-exclusive background tasks, running outside the slot."""
         return [job.task for job in self._jobs.values()
                 if job.task.background and not job.task.exclusive
                 and job is not self._slot]
@@ -395,7 +402,7 @@ class TaskManager:
         dialog.
 
         ``detached`` starts the task in the background instead, with no dialog,
-        through the serial queue: it waits while another background job holds
+        through the serial queue: it waits while another background task holds
         the slot. A task that is not :attr:`Task.exclusive` never waits: it
         starts at once, beside whatever holds the slot."""
         self.tasks.append(task)
@@ -476,7 +483,7 @@ class TaskManager:
 
     def _tick(self, job: _Job) -> bool:
         """Main thread, each frame: service at most one pending prompt (only
-        while the job is in the foreground), repaint, and on completion tear
+        while the task is in the foreground), repaint, and on completion tear
         down and report the result."""
         task, panel, dialog = job.task, job.panel, job.dialog
         self._arbitrate()
@@ -484,8 +491,8 @@ class TaskManager:
             dialog.pump(panel)
         if not job.finished.is_set():
             # A repaint that raises must not end the tick: the backend drops a
-            # raising tick, and this one is the only thing that tears the job
-            # down — a background job would then hold the queue's slot for good.
+            # raising tick, and this one is the only thing that tears the task
+            # down — a background task would then hold the queue's slot for good.
             try:
                 if not task.background:
                     panel.render()
@@ -494,7 +501,7 @@ class TaskManager:
                     if now - job.last_render >= self._BACKGROUND_REPAINT_S:
                         job.last_render = now
                         panel.render()
-            except Exception as exc:  # noqa: BLE001 — logged, the job goes on
+            except Exception as exc:  # noqa: BLE001 — logged, the task goes on
                 logger.error(f"Repaint during task {task.title!r} failed: {exc}")
             return True
         # Teardown runs exactly once (the tick unregisters below), so it must
@@ -502,7 +509,7 @@ class TaskManager:
         # escaping into the backend's tick dispatch.
         dialog.close()
         self._jobs.pop(task.id, None)
-        # A suspended job can still end — cancelled while it waited.
+        # A suspended task can still end — cancelled while it waited.
         self._queue = [e for e in self._queue if e.task is not task]
         if self._slot is job:
             self._slot = None
@@ -519,7 +526,7 @@ class TaskManager:
         return False
 
     def _start_next(self) -> None:
-        """Hand the slot to the next queued job, if it is free: a suspended
+        """Hand the slot to the next queued task, if it is free: a suspended
         one, or one that has not run yet. :meth:`_arbitrate` then decides
         whether it runs at once or waits for a writer in front."""
         while self._slot is None and self._queue:
@@ -543,13 +550,13 @@ class TaskManager:
         The writers that should run are the foreground ones — the user is
         watching them — or, with none in front, the slot's job. Every other
         writer is suspended. One that should run is let go only once all the
-        others have paused, so a job suspended mid-file finishes that file
+        others have paused, so a task suspended mid-file finishes that file
         before anything else writes: a transfer cannot stop mid-file, since a
         remote stream left stalled times out. Until then it stays held, and a
         foreground one's dialog names what it waits for.
 
         Called whenever the set of writers changes and on every tick, which
-        is what notices a job has paused. A task that only reads (``exclusive``
+        is what notices a task has paused. A task that only reads (``exclusive``
         clear) is neither held nor waited for."""
         writers = [j for j in self._jobs.values()
                    if j.task.exclusive and not j.finished.is_set()]
@@ -575,11 +582,14 @@ class TaskManager:
         """Cancel every task — the running ones and the queue — and wait up to
         ``timeout`` seconds for the running workers to unwind, so a half-written
         file is cleaned up before the process exits. True when all of them
-        did. For quitting: nothing is reported, the app is going away."""
+        did. For quitting: nothing is reported, the app is going away.
+
+        A task that outlives the app (:attr:`Task.outlives_app`) is left
+        alone: its work goes on, and only the watching ends with the app."""
         for entry in self._queue:
             entry.task.request_cancel()
         self._queue.clear()
-        jobs = list(self._jobs.values())
+        jobs = [j for j in self._jobs.values() if not j.task.outlives_app]
         for job in jobs:
             job.task.request_cancel()
         deadline = time.monotonic() + timeout
@@ -617,8 +627,8 @@ class TaskManager:
                 continue
             self._queue.pop(i)
             if entry.job is not None:
-                # In front it is a writer the user watches: the slot's job is
-                # suspended, and this one runs once that job has paused.
+                # In front it is a writer the user watches: the slot's task is
+                # suspended, and this one runs once that task has paused.
                 task.background = False
                 self._arbitrate()
                 entry.job.dialog.show(entry.job.panel, z=entry.job.z)
@@ -640,6 +650,11 @@ class TaskManager:
 
     @staticmethod
     def _run_inline(task: Task, run: Callable[[Task], dict]) -> dict:
+        if task.outlives_app:
+            # Watching inline would hold the caller until the work ends -
+            # hours, for a video scan. The work goes on regardless.
+            task.result = _empty_result()
+            return _result_of(task)
         try:
             task.result = run(task)
         except BaseException as exc:  # noqa: BLE001
@@ -835,7 +850,7 @@ class ProgressDialog(Widget):
         width = max(1.0, box_w - 4)
         waiting = self.task.waiting_for
         if waiting and self.task.suspended and not self.task.cancelled():
-            # A writer in front, held until a background job pauses (#887).
+            # A writer in front, held until a background task pauses (#887).
             ctx.draw_child(self._busy, 2, 3.0, 2.0, 1.0, hints=child_hints)
             ctx.draw_text(4, 3.0, _tr.label("task.waiting_for", task=waiting), text_style)
             return

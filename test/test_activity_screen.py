@@ -112,7 +112,7 @@ def test_showing_the_activity_screen_swaps_the_panes_for_the_log(app, placement)
     activity = placement()
     app._show_screen(activity)
     widgets = _layout_widgets(app)
-    assert app.log in widgets and app.activity_jobs in widgets
+    assert app.log in widgets and app.activity_tasks in widgets
     assert app.pane_splitter not in widgets
     app._show_screen(app._screens.files)
     widgets = _layout_widgets(app)

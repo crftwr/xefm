@@ -663,7 +663,7 @@ AWS の認証情報とバケットの権限を確認してください
 - [ファイル操作](FILE_OPERATIONS_FEATURE.ja.md) - コピー、移動、複製、名前の競合の処理、進捗
 - [ゴミ箱への削除](TRASH_FEATURE.ja.md) - ゴミ箱への削除、または完全な削除
 - [ファイルクリップボード](FILE_CLIPBOARD_FEATURE.ja.md) - 今コピーまたは切り取りして、次に移動した先で貼り付け（Finder／エクスプローラーとの間でも）
-- [バックグラウンドジョブ](BACKGROUND_JOBS_FEATURE.ja.md) - コピー、移動、削除の実行中も作業を続ける
+- [バックグラウンドタスク](BACKGROUND_TASKS_FEATURE.ja.md) - コピー、移動、削除の実行中も作業を続ける
 - [類似ファイルの検索](FIND_SIMILAR_FILES_FEATURE.ja.md) - 同一ファイルと、似た画像・動画・音声を、XeFM を終了しても続くスキャンで検索
 - [一括リネーム](BATCH_RENAME_FEATURE.ja.md) - 正規表現で複数のファイルの名前を変更
 - [エディターでの名前の変更](RENAME_IN_EDITOR_FEATURE.ja.md) - テキストエディターで名前を編集して、多数のファイルの名前を変更
@@ -674,7 +674,7 @@ AWS の認証情報とバケットの権限を確認してください
 - [アーカイブ](ARCHIVE_FEATURE.ja.md) - アーカイブの作成、展開、ブラウズ（パスワード付きも含む）
 - [ファイルの詳細](FILE_DETAILS_FEATURE.ja.md) - ファイルの詳しい情報の表示
 - [ファイルを使用中のプログラム](FILE_USERS_FEATURE.ja.md) - 削除や移動ができなかったファイルをどのプログラムが開いているか、そして Retry
-- [操作パネル](CONTROL_PANEL_FEATURE.ja.md) - タッチで操作するための 2 つ目のウィンドウ。ウィンドウのタブ、メニューのボタン、キーボード。ログとバックグラウンドジョブを 1 つのタブにまとめるアクティビティタブも
+- [操作パネル](CONTROL_PANEL_FEATURE.ja.md) - タッチで操作するための 2 つ目のウィンドウ。ウィンドウのタブ、メニューのボタン、キーボード。ログとバックグラウンドタスクを 1 つのタブにまとめるアクティビティタブも
 - [XeFM Pocket](XEFM_POCKET_FEATURE.ja.md) - Android の携帯機で使う XeFM: 2 画面、ゲームパッド、タッチ操作（開発中）
 - [OS のインデックス検索](OS_INDEX_SEARCH_FEATURE.ja.md) - Spotlight と Windows Search の結果を一覧として表示
 - [ファイルリスト](FILE_LIST_IMPORT_FEATURE.ja.md) - クリップボード、ファイル、コマンドから得たパスの一覧をペインに表示

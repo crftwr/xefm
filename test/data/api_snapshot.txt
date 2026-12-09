@@ -230,11 +230,11 @@ preview	property	xefm.user_api.Screen.terminal_session	ro
 preview	class	xefm.user_api.TagInfo
 preview	attribute	xefm.user_api.TagInfo.color
 preview	attribute	xefm.user_api.TagInfo.name
-preview	class	xefm.user_api.TaskJob
-preview	method	xefm.user_api.TaskJob.cancelled	[["self", "pk", null]]
-preview	method	xefm.user_api.TaskJob.checkpoint	[["self", "pk", null]]
-preview	method	xefm.user_api.TaskJob.item_progress	[["self", "pk", null], ["done", "pk", null], ["total", "pk", null]]
-preview	method	xefm.user_api.TaskJob.progress	[["self", "pk", null], ["done", "pk", null], ["total", "pk", null], ["detail", "kw", "''"]]
+preview	class	xefm.user_api.TaskHandle
+preview	method	xefm.user_api.TaskHandle.cancelled	[["self", "pk", null]]
+preview	method	xefm.user_api.TaskHandle.checkpoint	[["self", "pk", null]]
+preview	method	xefm.user_api.TaskHandle.item_progress	[["self", "pk", null], ["done", "pk", null], ["total", "pk", null]]
+preview	method	xefm.user_api.TaskHandle.progress	[["self", "pk", null], ["done", "pk", null], ["total", "pk", null], ["detail", "kw", "''"]]
 preview	class	xefm.user_api.TaskOutcome
 preview	attribute	xefm.user_api.TaskOutcome.error
 preview	property	xefm.user_api.TaskOutcome.ok	ro

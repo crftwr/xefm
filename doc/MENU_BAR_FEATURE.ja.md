@@ -171,7 +171,8 @@ XeFM には **File**、**Edit**、**Go**、**Select**、**View**、**Tools**、*
 | Screens… | `screens` *（既定でキー未割り当て）* — 今ある画面すべての移動、終了、名前の変更 |
 | External Programs… | `programs` |
 | Find Similar Files… | `find_similar` *（既定でキー未割り当て）* — [類似ファイルの検索](FIND_SIMILAR_FILES_FEATURE.ja.md)を参照 |
-| Background Jobs… | `jobs` — [バックグラウンドジョブ](BACKGROUND_JOBS_FEATURE.ja.md)を参照 |
+| Similar File Scans… | `similar_scans` *（既定でキー未割り当て）* — スキャンがないときは無効。[類似ファイルの検索](FIND_SIMILAR_FILES_FEATURE.ja.md)を参照 |
+| Background Tasks… | `tasks` — [バックグラウンドタスク](BACKGROUND_TASKS_FEATURE.ja.md)を参照 |
 | Edit Configuration… | `edit_config` *（既定でキー未割り当て）* |
 | Reload Configuration | `reload_config` *（既定でキー未割り当て）* |
 | Advanced ▸ Keymap… | AFX スタイル、Orthodox、OS ネイティブ、Vim スタイルから、それぞれの説明を見ながら選びます — [キーマッププリセット](KEYMAP_PRESETS_FEATURE.ja.md)を参照 |

@@ -124,7 +124,7 @@ def test_a_click_on_a_sessions_part_runs_it():
                  HintHit(6.0, 9.0, 0.0, 1.0, enter)]
     bar.app = SimpleNamespace(panel=SimpleNamespace(
         render=lambda: None, dispatch_event=lambda e: ran.append(e.key)))
-    bar._clip_hit = bar._jobs_hit = None
+    bar._clip_hit = bar._tasks_hit = None
     assert bar.click_at(2.0) and bar.click_at(7.0)
     assert ran == ["x", "enter"]
     assert not bar.click_at(5.5)

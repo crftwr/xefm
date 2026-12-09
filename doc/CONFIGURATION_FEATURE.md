@@ -184,7 +184,7 @@ columns - following the window as it turns. Stacked, the left pane is the
 upper one and `DEFAULT_LEFT_PANE_RATIO` is its share of the height.
 
 `LOG_PLACEMENT` decides where the log goes. `'pane'` keeps it under the file
-panes. `'tab'` puts it on the **Activity** tab, with the background jobs over
+panes. `'tab'` puts it on the **Activity** tab, with the background tasks over
 it: a tab of the window that stays beside the file manager's and cannot be
 closed, so the panes have the window to themselves. The default, `'auto'`, is
 `'tab'` while the [control panel](CONTROL_PANEL_FEATURE.md#the-activity-tab)

@@ -19,7 +19,7 @@ APK installs over it and keeps your settings.
 
 One screen shows what you are working on - the two panes, a terminal, an
 agent's conversation, a viewer - under the window's tabs (the file manager,
-the Activity tab with the background jobs and the log, and each session; L1
+the Activity tab with the background tasks and the log, and each session; L1
 and R1 step through them). The other is the control panel: the menu bar, a
 keyboard, and the status bar's buttons at the bottom, a viewer's too while
 one is open. At first the panes take the larger screen. Android's status bar

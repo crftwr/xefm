@@ -1,4 +1,4 @@
-"""The Activity screen: the background jobs and the log, on a tab of its own.
+"""The Activity screen: the background tasks and the log, on a tab of its own.
 
 ``LOG_PLACEMENT`` decides where the log goes: under the panes (``'pane'``),
 or on the Activity screen (``'tab'``), a tab of the window pinned beside the
@@ -6,7 +6,7 @@ file manager's that cannot be closed - and ``'auto'`` puts it there while
 the control panel is open (XeFM Pocket), whose screen has no room for a log
 under the panes. The screen is :data:`xefm.screens.ACTIVITY`; what it shows
 is the Panel's base, swapped for the panes while it is on
-(``XeFMApp._apply_main_layout``): :class:`JobRows` over the app's log view.
+(``XeFMApp._apply_main_layout``): :class:`TaskRows` over the app's log view.
 
 On the Activity screen the keys act on the log and the window, never on the
 panes hidden behind it (:data:`ACTIONS`); the command palette offers the
@@ -26,13 +26,13 @@ from xefm import surface_actions
 if TYPE_CHECKING:
     from xefm.app import XeFMApp
 
-#: Background jobs listed over the log, at most.
-JOB_ROWS = 3
+#: Background tasks listed over the log, at most.
+TASK_ROWS = 3
 
 #: The file list's actions that still mean something on the Activity screen:
-#: the app-wide ones, the log's, the jobs list, the palette and the menu bar.
+#: the app-wide ones, the log's, the tasks list, the palette and the menu bar.
 ACTIONS = frozenset(surface_actions.APP_WIDE | {
-    "command_palette", "menu", "jobs",
+    "command_palette", "menu", "tasks",
     "scroll_log_up", "scroll_log_down", "scroll_log_page_up", "scroll_log_page_down",
     "copy_log_selection", "copy_log_all",
 })
@@ -48,8 +48,8 @@ def wanted(config: Any, control_panel_open: bool) -> bool:
     return control_panel_open
 
 
-class JobRows(Widget):
-    """The running background jobs, one row each (a tap opens the jobs
+class TaskRows(Widget):
+    """The running background tasks, one row each (a tap opens the tasks
     list), over the log; one row saying there are none when none run."""
 
     focusable = False
@@ -58,7 +58,7 @@ class JobRows(Widget):
         self.app = app
 
     def _rows(self) -> int:
-        return min(max(len(self.app.tasks.background_tasks()), 1), JOB_ROWS)
+        return min(max(len(self.app.tasks.background_tasks()), 1), TASK_ROWS)
 
     def measure(self, ctx, axis, available):
         from puikit.layout import SizeRequest
@@ -75,20 +75,22 @@ class JobRows(Widget):
         edge_l, _t, edge_r, _b = screen_edge.sides(ctx)
         x = 0.5 + edge_l
         avail = w - 1.0 - edge_l - edge_r
-        jobs = self.app.tasks.background_tasks()
-        if not jobs:
-            ctx.draw_text(x, 0, _tr.label("activity.no_jobs"), Style(fg=theme.muted_text))
+        tasks = self.app.tasks.background_tasks()
+        if not tasks:
+            ctx.draw_text(x, 0, _tr.label("activity.no_tasks"), Style(fg=theme.muted_text))
             return
         style = Style(fg=theme.text)
-        for y, task in enumerate(jobs[:JOB_ROWS]):
+        for y, task in enumerate(tasks[:TASK_ROWS]):
             text = task.title.rstrip("… ")
             if task.detail:
                 text = f"{text} {task.detail}"
+            # How far it is, as the tasks list says it (#1155).
+            text += f" — {self.app._task_percent(task) or task.busy_label}"
             ctx.draw_text(x, y, elide_start(ctx, text, avail, style), style)
 
     def handle_event(self, event) -> bool:
         if event.type is EventType.MOUSE_CLICK and self.app.tasks.background_tasks():
-            self.app.show_jobs()
+            self.app.show_tasks()
             self.app.panel.render()
             return True
         return False

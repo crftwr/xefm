@@ -589,12 +589,15 @@ _FILER_ACTIONS = [
     _a("clipboard_show", FILER, default_keys=()),
     # Quick view (#569): the other pane previews the cursor item.
     _a("quick_view", FILER),
-    # Background jobs (#567). Ctrl-G: a plain Ctrl+letter every terminal sends
-    # and nothing else uses.
-    _a("jobs", FILER),
+    # Background tasks (#567). Ctrl-G: a plain Ctrl+letter every terminal
+    # sends and nothing else uses. "jobs" until the UI said "task" throughout
+    # (#1155).
+    _a("tasks", FILER, aliases=("jobs",)),
     # Similar-file scans (#571), run by similar-files as their own process.
-    # Unbound: the Tools menu and the palette reach it.
+    # Unbound: the Tools menu and the palette reach them.
     _a("find_similar", FILER,
+       default_keys=()),
+    _a("similar_scans", FILER,
        default_keys=()),
     # Folder tabs (#563), per pane. All on keys a terminal delivers: Ctrl-TAB
     # never arrives there, so next/previous are Ctrl-PAGE_DOWN / Ctrl-PAGE_UP.

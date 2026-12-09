@@ -173,7 +173,7 @@ term across the docs. Add a row when a new recurring term comes up.
 | AI coding agent | AI コーディングエージェント | |
 | archive | アーカイブ | |
 | attribute (file list) | 属性 | `ATTRIBUTES`; a value known about an entry |
-| background job | バックグラウンドジョブ | |
+| background task | バックグラウンドタスク | |
 | bucket (S3) | バケット | |
 | built-in (viewer, handler) | 内蔵 | |
 | clipboard | クリップボード | |

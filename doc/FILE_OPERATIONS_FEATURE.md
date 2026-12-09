@@ -223,7 +223,7 @@ question back; the dialog then says the rest were not checked.
 
 The questions above are asked when the operation starts. If something with the
 same name turns up at the destination after that — another program wrote it,
-or a background job ran there in the meantime — XeFM notices when it gets to
+or a background task ran there in the meantime — XeFM notices when it gets to
 that file, and asks then, with the same dialog. Nothing is merged or skipped
 without your say:
 
@@ -240,10 +240,10 @@ without your say:
 - A **move** that leaves anything at the destination alone keeps its source.
   Nothing is deleted from the source that didn't arrive at the destination.
 - A job in the background waits with the question until you bring it forward
-  (see [Background Jobs](BACKGROUND_JOBS_FEATURE.md#when-a-job-needs-an-answer)).
+  (see [Background Tasks](BACKGROUND_TASKS_FEATURE.md#when-a-task-needs-an-answer)).
 
 XeFM runs one writing operation at a time (see
-[Background Jobs](BACKGROUND_JOBS_FEATURE.md#one-at-a-time)), so between
+[Background Tasks](BACKGROUND_TASKS_FEATURE.md#one-at-a-time)), so between
 checking a name and writing it, no other XeFM operation can get in. A program
 outside XeFM still can, as with any file manager.
 
@@ -302,7 +302,7 @@ video/trip.mov                    310.5M / 1.4G
 
 While an operation's progress dialog is open, the rest of XeFM waits for it.
 To keep working instead, send the operation to the
-[background](BACKGROUND_JOBS_FEATURE.md) with the dialog's **Run in
+[background](BACKGROUND_TASKS_FEATURE.md) with the dialog's **Run in
 background** button.
 
 Press **Cancel** (or **ESC**), then **Cancel operation**, to cancel. It asks first, and

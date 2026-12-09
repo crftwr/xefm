@@ -409,11 +409,11 @@ would have leaked. Internally a job is already a function plus a `Task`
 making `Task` public would have published all of it — `progress` (a
 `ProgressManager`), `status`, `background`, `paused`, and `ask(show_fn(panel,
 deliver))`, whose signature carries a PuiKit panel. So the worker is handed a
-`TaskJob` that starts small — `progress(done, total, detail=)`, `checkpoint()`,
+`TaskHandle` (`TaskJob` before #1155) that starts small — `progress(done, total, detail=)`, `checkpoint()`,
 `cancelled()` — and grows by addition; a worker-side `confirm` / `choose` can
 come later by wrapping `Task.ask`.
 
-- **Threading rule.** The worker may touch only the `TaskJob` (and
+- **Threading rule.** The worker may touch only the `TaskHandle` (and
   `user_api.extension(__name__)`, whose `state` is safe from any thread).
   `on_done` gets a *new* `ActionContext`, because the one the action held
   belongs to a moment that has passed.
@@ -432,9 +432,9 @@ come later by wrapping `Task.ask`.
   once; sent back with *Run in background*, it is neither suspended nor queued.
   `TaskManager.background_tasks()` lists such jobs after the slot's, and
   `running_task()` falls back to one when the slot is free, so the status bar
-  and the jobs list see them. The policy can change — a cap on concurrent
+  and the tasks list see them. The policy can change — a cap on concurrent
   readers, say — without an API change.
-- **Progress.** `TaskJob.progress` drives the task's `ProgressManager` under a
+- **Progress.** `TaskHandle.progress` drives the task's `ProgressManager` under a
   new `OperationType.TASK`: the first call starts the operation, a changed
   total updates it, and the dialog shows its spinner until a nonzero total
   arrives. The progress dialog itself is unchanged.

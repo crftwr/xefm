@@ -53,7 +53,7 @@ do not own.
 |---|---|
 | `PaneApi.open_list` | Renamed once (`show_list`), and its semantics are intricate |
 | `ActionContext.input` / `choose` / `confirm` | Whether the callback shape is livable is still open (CUSTOMIZATION_API_IMPLEMENTATION §8) |
-| `ActionContext.run_task`, `TaskJob`, `TaskOutcome` | 2026-10-22; `item_progress` arrived the same week |
+| `ActionContext.run_task`, `TaskHandle` (`TaskJob` until #1155), `TaskOutcome` | 2026-10-22; `item_progress` arrived the same week |
 | `ActionContext.show_markdown` / `copy_text`, `md_code_block`, `md_escape` | 2026-10-22 |
 | `extension()`, `manifest.settings` | 2026-10-22, when it replaced `ctx.extension` |
 | `config.EVENT_HOOKS`, `HookEvent`, `manifest.contributes.event_hooks` | The `(ctx, event)` shape is from 2026-10-22. Whether `directory_changed` fires on virtual panes is open. |
@@ -291,7 +291,7 @@ would tell an author that they rely on Preview. It ships with `API_VERSION` 1.
 | Target | How it is found | Confidence |
 |---|---|---|
 | Manifest sections (`contributes.menus`, `[settings]`, `[requires]`, `[extension] updates`, …) | The manifest itself | exact |
-| Preview names from `xefm.user_api` / `xefm.path_base` (`TaskJob`, `md_escape`, `extension`, `UriPathImpl`, …) | The existing lint already binds these modules and resolves names | exact |
+| Preview names from `xefm.user_api` / `xefm.path_base` (`TaskHandle`, `md_escape`, `extension`, `UriPathImpl`, …) | The existing lint already binds these modules and resolves names | exact |
 | A `ReadOnlyPathImpl` subclass defining a Preview tier-B member (`listdir_attrs`, `CAPABILITIES`, `parse_uri`, …) | Class bodies whose bases resolve to path_base classes | exact |
 | A `PATH_SCHEMES` entry with `"override": True` in a manifest-referenced table | The table entry | exact |
 | `ctx.<member>` / `ctx.pane.<member>` where the member is Preview (`run_task`, `show_markdown`, `copy_text`, `input`, `choose`, `confirm`, `open_list`) | Attribute access whose receiver is the first parameter of a function, or a name `ctx` (entry points take `ctx` first; so do `on_done` callbacks), matched against the Preview member names of `ActionContext` / `PaneApi` | near-exact |
@@ -333,7 +333,7 @@ never needs a hand-kept list.
     itself.
 - After the first call, the cost is one set lookup.
 - Subclassing `UriPathImpl` is recorded from `__init_subclass__`. Classes that
-  XeFM instantiates and hands over (`TaskJob`, `TaskOutcome`, `HookEvent`) are
+  XeFM instantiates and hands over (`TaskHandle`, `TaskOutcome`, `HookEvent`) are
   not wrapped: they are reached only through a Preview entry point that is
   already recorded.
 - Config tables keep their existing `preview_notice()` line. An extension's

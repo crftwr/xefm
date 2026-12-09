@@ -190,9 +190,9 @@ what is there (greyed whole, it did not open at all).
 ```python
 MenuItem("Rename…", on_select=self.rename, when="entry", shortcut=sc("rename"))
 
-MenuItem("Background Jobs…", on_select=self.show_jobs,
+MenuItem("Background Tasks…", on_select=self.show_tasks,
          when=("always", lambda: bool(self.tasks.background_tasks())),
-         shortcut=sc("jobs"))
+         shortcut=sc("tasks"))
 
 MenuItem("Advanced", when="always", submenu=Menu(  # its items inherit it
     MenuItem("Keymap…", on_select=self.choose_keymap),

@@ -397,11 +397,11 @@ def sha256_selection(ctx):
     paths = [e.path for e in (ctx.pane.selected() or [ctx.pane.focused])
              if e is not None and not e.is_dir]
 
-    def work(job):                       # on the worker thread
+    def work(task):                       # on the worker thread
         lines = []
         for i, path in enumerate(paths):
-            job.checkpoint()             # stops here if the user cancelled
-            job.progress(i, len(paths), detail=path.name)
+            task.checkpoint()             # stops here if the user cancelled
+            task.progress(i, len(paths), detail=path.name)
             digest = hashlib.sha256()
             with path.open('rb') as f:
                 for block in iter(lambda: f.read(1 << 20), b''):
@@ -418,24 +418,24 @@ def sha256_selection(ctx):
     ctx.run_task("SHA-256", work, on_done=done, read_only=True)
 ```
 
-- **The worker touches only `job`.** Not `ctx`, not a pane: take what it needs
+- **The worker touches only `task`.** Not `ctx`, not a pane: take what it needs
   — paths, settings — before the task starts. `entry.path` works on any
   thread, and `path.open('rb')` reads a file on disk, inside an archive or on
   SSH / S3 alike.
-- `job.progress(done, total, detail='')` moves the bar and shows `detail` under
+- `task.progress(done, total, detail='')` moves the bar and shows `detail` under
   the title; before the first call the dialog shows a spinner.
-  `job.item_progress(done, total)` adds a second bar for the current item, in
+  `task.item_progress(done, total)` adds a second bar for the current item, in
   bytes (`1.2 GB / 30.0 GB`), as a copy shows for a large file — call it while
-  reading one file, and the next `job.progress` clears it.
-  `job.checkpoint()` stops the work when the user cancels — let it pass through
-  rather than catching it in an `except Exception`. `job.cancelled()` asks
+  reading one file, and the next `task.progress` clears it.
+  `task.checkpoint()` stops the work when the user cancels — let it pass through
+  rather than catching it in an `except Exception`. `task.cancelled()` asks
   without stopping.
 - `on_done(ctx, outcome)` runs once, however the work ended, with a new `ctx`.
   `outcome.status` is `'done'` (with `outcome.value`, what `work` returned),
   `'cancelled'`, or `'failed'` (with `outcome.error`; the traceback is already
   in the log). `outcome.ok` is true for `'done'`.
 - `read_only=True` says the work changes nothing. XeFM otherwise runs one
-  writing job at a time: a task started during a long background copy waits
+  writing task at a time: a task started during a long background copy waits
   for it, and pauses it at its next file while the task runs in front. A
   read-only one runs beside it instead.
 
@@ -660,7 +660,7 @@ def backup_selection(ctx):
   not inside an archive, and an item cannot be copied into its own folder —
   both are errors at once.
 - The call returns at once. `on_done(ctx, outcome)` runs when the operation is
-  over — after a wait in the job queue or in the background, too — with a
+  over — after a wait in the task queue or in the background, too — with a
   new `ctx`:
   - `outcome.status` is `'done'`, `'cancelled'` (at the confirmation, in the
     conflict dialog or during the run) or `'failed'` (the operation broke;

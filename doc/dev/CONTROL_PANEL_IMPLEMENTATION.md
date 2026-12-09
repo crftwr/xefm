@@ -251,7 +251,7 @@ arrow, a part without keys stays text. The strip is drawn through a child
 touch drag (PocketView sends it as a left press, moves and a release) past
 `_SWIPE_SLOP` scrolls it and swallows the click after it.
 
-Three kinds of owner: `StatusBar` (drawing the clipboard and the jobs as
+Three kinds of owner: `StatusBar` (drawing the clipboard and the tasks as
 before, the keyboard button at the very right - not while a dialog is up
 (`_modal_up`), which takes every tap and has its own - the strip between;
 `pointer()` takes every pointer event, from its slot or from `_chrome_event`
@@ -298,14 +298,14 @@ start, when the panel opens or closes, and on a config reload.
   from a session by `screen.session is None` now asks `screen.kind == FILES`
   where it means the file manager (the menu's `files` preset).
 - What it shows is the Panel's base, as the panes are the file manager's:
-  `_apply_main_layout` puts `VSplit(JobRows, log)` where the panes go while
+  `_apply_main_layout` puts `VSplit(TaskRows, log)` where the panes go while
   it is current, and `pane_splitter` alone (no log) while another screen is.
   `_show_screen` lays out again when the Activity screen is the one shown or
   left. Its group still takes what is opened while it is on (a dialog), so
   that hides with it like any screen's.
 - Keys: with no layer up, `XeFMApp._activity_key` takes every KEY while it
   is on. An action in `activity_view.ACTIONS` (the app-wide ones of
-  `surface_actions.APP_WIDE`, the log's, `jobs`, `menu`, `command_palette`)
+  `surface_actions.APP_WIDE`, the log's, `tasks`, `menu`, `command_palette`)
   runs; any other key goes to the `LogView` (the arrows scroll), so nothing
   reaches the hidden panes. `_palette_surface()` returns `ActivitySurface`,
   so the palette lists those actions and no file action.

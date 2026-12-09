@@ -103,8 +103,9 @@ the user picked in **Tools ▸ Advanced ▸ Keymap…**; ask which if `KEY_PRESE
 | `clipboard_clear` | Empty the file clipboard | — | — | — | — |
 | `clipboard_show` | Show what the file clipboard holds | — | — | — | — |
 | `quick_view` | Preview the item under the cursor in the other pane | `Shift-V` | `Ctrl-Q` | `Alt-P` | `w` |
-| `jobs` | List background jobs | `Ctrl-G` | `Ctrl-G` | `Ctrl-G` | — |
+| `tasks` | List background tasks | `Ctrl-G` | `Ctrl-G` | `Ctrl-G` | — |
 | `find_similar` | Find identical files, or similar images, videos or audio | — | — | — | — |
+| `similar_scans` | List similar-file scans, running or finished, and open their groups | — | — | — | — |
 | `new_tab` | Open a new folder tab in this pane, at the same place | `T` | `Ctrl-T` | `Ctrl-T` | — |
 | `open_in_new_tab` | Open the directory under the cursor in a new folder tab | `Shift-T` | `Ctrl-UP` | — | — |
 | `close_tab` | Close this pane's current folder tab | `Ctrl-W` | `Ctrl-W` | `Ctrl-W` | `Ctrl-W` |
@@ -685,6 +686,7 @@ action leave it unclear which keys win.
 | `sort_menu` | `sort` |
 | `drives_dialog` | `drives` |
 | `connect_to_server` | `connect_server` |
+| `jobs` | `tasks` |
 | `search` | `isearch` |
 | `image_zoom_in` | `image_viewer.zoom_in` |
 | `image_zoom_out` | `image_viewer.zoom_out` |
