@@ -98,6 +98,16 @@ If background jobs are still running or queued, **Quit** says so and starts on
 where they are. XeFM waits a few seconds for the file in progress to be
 cleaned up before it exits.
 
+## External programs
+
+A program started from [External Programs](EXTERNAL_PROGRAMS_FEATURE.md) (one
+that is not given a terminal) is a background job while it runs. It has no
+percentage, so the list says *running*; choosing it brings up its dialog, where
+**Cancel** stops the program and everything it started. It never waits in the
+one-at-a-time queue. The editor, diff and file-association commands from
+`config.py` (`TEXT_EDITOR`, `TEXT_DIFF`, `FILE_ASSOCIATIONS`) are not jobs:
+they may stay open after XeFM quits.
+
 ## Similar-file scans
 
 [Find Similar Files](FIND_SIMILAR_FILES_FEATURE.md) scans appear in the same

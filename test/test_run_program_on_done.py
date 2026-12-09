@@ -27,6 +27,10 @@ def run(app, func):
 def _pump(app, until, timeout=5.0):
     deadline = time.monotonic() + timeout
     while not until() and time.monotonic() < deadline:
+        # A background program is a job (#1155): its end lands on a tick.
+        ticks = getattr(app.backend, "run_animation_ticks", None)
+        if ticks is not None:
+            ticks()
         app._pump_later()
         time.sleep(0.01)
 

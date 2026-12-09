@@ -94,6 +94,11 @@ command-line arguments. Its output — stdout and stderr — streams into the lo
 pane, in both terminal and desktop mode, and a nonzero exit code is reported
 there too. XeFM stays fully responsive throughout.
 
+While it runs, the program is a [background job](BACKGROUND_JOBS_FEATURE.md):
+the status bar names it, **Tools → Background Jobs…** lists it as running, and
+cancelling it there stops the program together with anything it started.
+Quitting XeFM while one runs asks first, as for any job.
+
 By default the program's input is closed at launch, so interactive terminal
 programs can't run this way. Give such an entry `'terminal': True`
 instead: in terminal mode XeFM suspends its own display and hands the program
