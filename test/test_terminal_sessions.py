@@ -1105,6 +1105,43 @@ def test_antigravitys_rules_name_the_folder_of_a_terminal_session_alone(tmp_path
     assert drawn.name == "antigravity-drawn" and "session's folder" not in plain
 
 
+def test_antigravitys_session_folder_comes_before_its_rules_folder_on_windows(
+        monkeypatch, tmp_path):
+    # Its shell starts in whichever workspace folder comes first as a string
+    # (1.5.27, #1001): `C:` (the session's) comes before `c:` (the rules').
+    import sys
+    from xefm import agents
+    terminal = agents.normalize({"name": "A", "command": ["agy"], "preset": "antigravity",
+                                 "terminal": True})
+    drawn = dict(terminal, terminal=False)
+    monkeypatch.setattr(sys, "platform", "win32")
+    values = {"workspace_dir": "C:\\Users\\me\\.xefm\\cache\\x", "{settings_file}": "s"}
+    argv = agents.argv(terminal, values)
+    assert argv[argv.index("--add-dir") + 1] == "c:\\Users\\me\\.xefm\\cache\\x"
+    assert agents.start_folder(terminal, "c:\\Users\\me\\work") == "C:\\Users\\me\\work"
+    assert agents.start_folder(terminal, "\\\\server\\share") == "\\\\server\\share"
+    assert agents.start_folder(drawn, "c:\\work") == "c:\\work"  # over ACP it starts there
+    other = agents.normalize({"name": "C", "command": ["codex"], "preset": "codex"})
+    assert agents.start_folder(other, "c:\\work") == "c:\\work"
+    # Elsewhere there is no drive letter to change.
+    monkeypatch.setattr(sys, "platform", "linux")
+    assert agents.start_folder(terminal, "c:/work") == "c:/work"
+    assert agents.argv(terminal, values)[2] == "C:\\Users\\me\\.xefm\\cache\\x"
+
+
+def test_an_agent_session_starts_in_its_start_folder(monkeypatch, tmp_path):
+    from xefm import agents
+    app, _ = _antigravity_app(monkeypatch, tmp_path)
+    monkeypatch.setattr(agents, "start_folder", lambda entry, cwd: f"{cwd}-started")
+    seen = {}
+    real = app._start_session
+    app._start_session = lambda argv, **kw: seen.update(kw) or real(argv, **kw)
+    app.open_agent()
+    assert seen["cwd"] == "/tmp-started"
+    told = next(tmp_path.glob("*/sessions/antigravity-*/AGENTS.md")).read_text(encoding="utf-8")
+    assert '"/tmp-started"' in told  # the rules name the same folder
+
+
 def _antigravity_app(monkeypatch, tmp_path):
     app = _agent_app(monkeypatch, tmp_path, [
         {"name": "Antigravity", "command": ["agy"], "preset": "antigravity", "terminal": True}])

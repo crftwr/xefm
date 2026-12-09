@@ -345,6 +345,26 @@ to the session's folder, and give file tools absolute paths.
 """
 
 
+def _with_drive(path: str, upper: bool) -> str:
+    """On Windows, ``path`` with its drive letter in upper or lower case;
+    elsewhere, and for a path without one (``\\\\server\\share``), as it is."""
+    if (sys.platform != "win32" or len(path) < 2 or path[1] != ":"
+            or not ("a" <= path[0].lower() <= "z")):
+        return path
+    return (path[0].upper() if upper else path[0].lower()) + path[1:]
+
+
+def start_folder(entry: dict, cwd: str) -> str:
+    """The folder a session starts in: ``cwd``, with an upper-case drive
+    letter for an Antigravity terminal session on Windows. Its shell starts in
+    whichever workspace folder comes first as a string (1.5.27, #1001), and
+    :func:`argv` writes the rules folder's drive in lower case, which comes
+    after every upper-case one."""
+    if entry.get("preset") == ANTIGRAVITY and not drawn(entry):
+        return _with_drive(str(cwd), upper=True)
+    return str(cwd)
+
+
 def _for_windows_powershell(name: str, data: bytes) -> bytes:
     """A skill file as a session gets it. On Windows an agent reads it with
     Windows PowerShell's ``Get-Content``, which takes a file without a BOM
@@ -443,7 +463,9 @@ def prepare(config: Any, entry: dict, *, root: _FsPath | None = None,
             if cwd:
                 # Its shell starts in whichever workspace folder sorts first,
                 # and ~/.xefm sorts before nearly all (1.5.16, #1001); over ACP
-                # it starts in the session's. As JSON: a folder's name may hold
+                # it starts in the session's. On Windows the drive letters'
+                # case puts the session's first (start_folder); elsewhere this
+                # rule is all there is. As JSON: a folder's name may hold
                 # a line break, and is no rule. With slashes: a model may take
                 # a backslash for an escape.
                 name = json.dumps(_FsPath(cwd).as_posix(), ensure_ascii=False)
@@ -725,7 +747,8 @@ def argv(entry: dict, values: dict, prompt: str | None = None) -> list[str]:
             out += ["-i", prompt]  # interactive, starting with the request
         return out
     if entry.get("preset") == ANTIGRAVITY:
-        out += ["--add-dir", values["workspace_dir"],
+        # Lower case: so it comes after the session's folder (start_folder).
+        out += ["--add-dir", _with_drive(values["workspace_dir"], upper=False),
                 "--settings", values["{settings_file}"]]
         if prompt:
             out += ["-i", prompt]  # interactive, starting with the request

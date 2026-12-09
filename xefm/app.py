@@ -7247,6 +7247,7 @@ class XeFMApp:
             cwd = os.path.expanduser("~")  # an agent works on the local disk
         if resume is not None and os.path.isdir(resume.cwd):
             cwd = resume.cwd
+        cwd = agents.start_folder(entry, cwd)
         policy = AGENT if entry["restrict"] else USER
         channel = self._agent_channel(policy, str(cwd))
         values = {"channel": channel}
