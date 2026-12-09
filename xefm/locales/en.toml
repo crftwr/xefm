@@ -1989,7 +1989,7 @@
 "tip.tap_double_tap_long_press.title" = "Tap, double tap, press and hold"
 "tip.tap_double_tap_long_press.body" = "Tap a file to put the cursor on it, double-tap it to open it, and press and hold for its context menu ({key:context_menu}). A tap on the other pane makes it the active one. Drag up or down to scroll, and flick to keep it going."
 "tip.the_gamepad.title" = "The gamepad"
-"tip.the_gamepad.body" = "The D-pad moves the cursor. The bottom button opens, and the right one goes up a folder ({key:go_parent}) or closes a dialog. The left button marks files ({key:toggle_select_down}), the top one opens the context menu ({key:context_menu}), SELECT the menu bar ({key:menu}) and START the command palette ({key:command_palette}). L1 and R1 step through the tabs; held, they make the other buttons do more."
+"tip.the_gamepad.body" = "The D-pad moves the cursor. The bottom button opens what is under it, and the right one goes back: up a folder, or out of a dialog. The left button marks files, the top one opens the context menu, SELECT the menu bar and START the command palette. L1 and R1 step through the tabs; held, they make the other buttons do more - **Help ▸ Keyboard Shortcuts…** lists them all."
 "tip.two_screens.title" = "Two screens"
 "tip.two_screens.body" = "On a handheld with two screens, the panes take one and the control panel the other: the menu bar, a keyboard and the status bar's buttons. To trade them: {key:swap_displays}."
 "tip.typing_on_a_touch_screen.title" = "Typing"

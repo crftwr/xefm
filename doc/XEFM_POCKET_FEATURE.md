@@ -127,7 +127,10 @@ the same under every preset. The first time you attach a physical keyboard,
 it asks which [keymap preset](KEYMAP_PRESETS_FEATURE.md) to use, as the
 desktop version does at its first launch. If a viewer, a dialog or a
 terminal is open at that moment, it asks once you are back on the file list.
-While a keyboard is attached, the status bar's buttons name their keys too.
+While a keyboard is attached, the status bar's buttons name their keys too,
+and the menus show each item's key. Without one, the menus show the gamepad
+button for an item once a gamepad is in use, and nothing on a touch screen
+alone.
 
 Android keeps some keys for itself (the Meta key's shortcuts, switching apps
 and input methods), and many tablet keyboards have no function keys or no
