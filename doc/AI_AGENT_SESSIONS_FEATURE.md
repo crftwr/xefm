@@ -314,9 +314,8 @@ agent's, and yours. XeFM never turns it on, off or wider.
   which ends with it. Other users of the same computer can reach the port, but
   not without the token. If your agent's settings close it (Copilot's
   `allowLocalNetwork`), the tools are not there.
-- **Being asked.** On the chat screen with Claude Code, Codex or
-  Copilot, calling XeFM's tools is not asked by the agent: XeFM asks, where it
-  would have. Antigravity asks first, and so does an agent on its own screen.
+- **Being asked.** On the chat screen, calling XeFM's tools is not asked by the
+  agent: XeFM asks, where it would have. An agent on its own screen asks first.
 
 ## Setting up agents: `AGENTS`
 
@@ -354,9 +353,10 @@ so one in your `~/.codex/config.toml` is not used there; put what you want
 every session to know in `AGENT_RULES` (or Codex's own `AGENTS.md`).
 
 In a terminal session, Copilot and Antigravity ask whether you trust a folder
-the first time they start there; answer it in the session. Antigravity may run a
-shell command in XeFM's own folder of rules instead of yours; XeFM tells it
-which folder is yours. The chat screen does not have this.
+the first time they start there; answer it in the session. On macOS and Linux,
+Antigravity may run a shell command in XeFM's own folder of rules instead of
+yours; XeFM tells it which folder is yours. On Windows and on the chat screen it
+starts in yours.
 
 A `config.py` that has its own `AGENTS` keeps it: add the Codex, Copilot or
 Antigravity line to it to get that agent.

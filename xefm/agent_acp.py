@@ -37,6 +37,20 @@ _KINDS = {"read": "Read", "edit": "Edit", "delete": "Delete", "move": "Move",
 #: a read-only one, else ``other``). Copilot 1.0.115, measured (#995).
 _MCP_TITLE = re.compile(r"\A([A-Za-z0-9_.]+)-([A-Za-z0-9_.-]+)\Z")
 
+
+def _mcp_call(call: dict) -> tuple[str, str, dict] | None:
+    """The server, tool and arguments of a call of an MCP server's tool as
+    Antigravity sends it: ``kind`` ``execute``, title ``MCP Tool <tool>`` and
+    ``rawInput`` ``{"ServerName", "ToolName", "Arguments"}`` (1.5.27,
+    measured), or None."""
+    raw = call.get("rawInput")
+    if not isinstance(raw, dict):
+        return None
+    server, tool, args = raw.get("ServerName"), raw.get("ToolName"), raw.get("Arguments")
+    if not (isinstance(server, str) and server and isinstance(tool, str) and tool):
+        return None
+    return server, tool, args if isinstance(args, dict) else {}
+
 #: A stop that is not simply the end of the turn, in words.
 _STOPS = {"cancelled": "Interrupted", "max_tokens": "Stopped: the reply's length limit",
           "max_turn_requests": "Stopped: too many steps in one turn",
@@ -439,6 +453,14 @@ class AcpClient(RpcClient):
             self._tool_update(dict(call))
         elif item is not None and probe.patch and not item.patch:
             item.patch, item.input = probe.patch, dict(probe.input)
+        if self._own_tool(call) and "allow_once" in by_kind:
+            # XeFM's own tools: XeFM asks what its policy asks, in the tool, so
+            # the agent's question is answered here. Antigravity asks for every
+            # call and offers no "always" (1.5.27), and takes no option to let
+            # them through as Copilot does (--allow-tool, :func:`agents.chat_argv`).
+            self.reply(request_id, {"outcome": {"outcome": "selected",
+                                                "optionId": by_kind["allow_once"]}})
+            return None
 
         def answer(response: dict) -> None:
             behavior = response.get("behavior")
@@ -454,6 +476,16 @@ class AcpClient(RpcClient):
                                     else {"outcome": "selected", "optionId": option}})
         command = probe.input.get("command") if probe.name == "Shell" else ""
         return self._ask(perm, answer, str(command or ""))
+
+    def _own_tool(self, call: dict) -> bool:
+        """Whether ``call`` is of a tool of XeFM's MCP server, this session's."""
+        if self.channel is None:
+            return False
+        name = _mcp_call(call)
+        if name is not None:
+            return name[0] == self.channel.name
+        mcp = _MCP_TITLE.match(str(call.get("title") or ""))
+        return bool(mcp) and mcp[1] == self.channel.name
 
     def _ask_form(self, request_id: Any, params: dict) -> Permission | None:
         """A question with a form to fill in: each field one question."""
@@ -545,12 +577,21 @@ def _fold_tool(item: Item, update: dict) -> None:
     path = _path_of(update, raw)
     mcp = _MCP_TITLE.match(title) if kind in ("read", "other") and not path \
         and isinstance(raw, dict) else None
-    if mcp and item.name in ("Tool", "Read"):
+    named = _mcp_call(update)
+    if named is not None and item.name in ("Tool", "Shell"):
+        # Antigravity's call of an MCP server's tool: an `execute` titled
+        # "MCP Tool <tool>", not a shell command.
+        item.name = f"mcp__{named[0]}__{named[1]}"
+        item.input = dict(named[2])
+        kind = None
+    elif mcp and item.name in ("Tool", "Read"):
         # Named as Claude Code names one, so it is shown the same way
         # (``server: tool`` and its arguments), not as a Read of nothing.
         item.name = f"mcp__{mcp[1]}__{mcp[2]}"
         item.input = dict(raw)
         kind = None
+    if item.name.startswith("mcp__"):
+        kind = None  # an update's kind and title say no more than the call did
     if isinstance(kind, str):
         command = _first(raw, "command", "CommandLine", "cmd")
         data: dict[str, Any] = {}

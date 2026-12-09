@@ -78,9 +78,13 @@ asked, and a client gives up on silence.
 - **The server's name is not to be guessed** (`xefm_` and eight hex digits). XeFM
   answers the agent's question about its own tools - one question, not two - and
   goes by the name: `mcp__<name>__` for Claude Code, `serverName` for Codex, and
-  `--allow-tool=<name>` for Copilot. A repository's own MCP server called `xefm`
-  must not be answered for. Only in drawn sessions. Antigravity's request was not
-  measured, so it is asked.
+  `--allow-tool=<name>` for Copilot, `rawInput.ServerName` for Antigravity. A
+  repository's own MCP server called `xefm` must not be answered for. Only in
+  drawn sessions. Antigravity (1.5.27, measured over `agy acp`) asks for every
+  call - an `execute` titled `MCP Tool <tool>`, with `rawInput` `{ServerName,
+  ToolName, Arguments}` - and offers only `allow_once` and `reject_once`, so it
+  was asked each time until `AcpClient._own_tool` answered it; the call is shown
+  as `mcp__<server>__<tool>`, not as a shell command (`agent_acp._mcp_call`).
 - **The first message** of a JSON-RPC agent waits until it has asked for the
   tools (`TOOLS_WAIT` at most). An ACP agent is given the server only where its
   `mcpCapabilities` say `http`.
