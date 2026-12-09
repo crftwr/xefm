@@ -738,8 +738,16 @@ launcher's other `mode`s are development probes.
   (`android_backend.set_bridge`) and calls `xefm.app.main()` with
   `--backend android`; XeFM treats it as a windowed backend and counts it as
   desktop mode. The `"gui"` alias means the Android backend on Android.
-- **Shared storage** lists with "All files access" (`MANAGE_EXTERNAL_STORAGE`,
-  asked for at start until granted).
+- **Shared storage** lists with "All files access" (`MANAGE_EXTERNAL_STORAGE`).
+  XeFM asks for it itself (#1155), not the activity: `xefm/android_storage.py`
+  asks `Environment.isExternalStorageManager()` and opens
+  `ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION` (a new task from the app's
+  context) through Chaquopy's `java` bridge. Without it, `XeFMApp.run()` shows
+  an explaining dialog (Open Settings / Not Now) at launch, an empty pane on a
+  shared path says so (`FilePane.empty_notice`) and a tap on it brings the
+  dialog back, and the app looks again every 2 s (`_STORAGE_RECHECK`: nothing
+  reports the return from the setting) until it is given, then re-lists both
+  panes. Android 10 has no such setting: the question answers None there.
 - **Images.** The backend sends a file path per asset id (a `RasterImage` is
   encoded to a temporary file on a worker thread first); the View decodes on its
   own thread, downscaled to a 2048 px longest side. XeFM's image viewer shows a

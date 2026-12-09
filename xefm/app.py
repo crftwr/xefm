@@ -2779,6 +2779,7 @@ class XeFMApp:
             on_middle=lambda i: self._on_middle_click("left", i),
             on_drop_query=lambda i, paths, op: self._drop_effect("left", i, paths, op),
             on_nav=lambda step: self._on_nav_button("left", step),
+            empty_notice=self._storage_notice,
         )
         self.right_view = FilePane(
             self.pm.right_pane,
@@ -2790,6 +2791,7 @@ class XeFMApp:
             on_middle=lambda i: self._on_middle_click("right", i),
             on_drop_query=lambda i, paths, op: self._drop_effect("right", i, paths, op),
             on_nav=lambda step: self._on_nav_button("right", step),
+            empty_notice=self._storage_notice,
         )
         # Attribute values (#633) — tags, a layout's extra columns — are
         # computed on workers, which flag a repaint through the pump when they
@@ -4416,6 +4418,9 @@ class XeFMApp:
         self.pm.active_pane = pane_name
         self._sync_active()
         if index < 0:
+            pane = self.active_pane()
+            if not pane["files"] and self._storage_notice(str(pane["path"])):
+                self._explain_storage_access()   # what the pane says to tap
             return
         pane = self.active_pane()
         files = pane["files"]
@@ -16626,6 +16631,62 @@ class XeFMApp:
         show_markdown(self.panel, body + "\n\n" + md_code_block(self._SSH_HOST_EXAMPLE),
                       title=_tr.title("dlg.ssh_session.no_hosts"))
 
+    # --- shared storage on Android (#1155) -------------------------------------
+
+    #: Seconds between looks at whether All files access was given, while it
+    #: is not: the setting is another app's page, and nothing says when the
+    #: user comes back from it.
+    _STORAGE_RECHECK = 2.0
+
+    def _check_storage_access(self, at_launch: bool = False) -> bool:
+        """Note whether XeFM may read Android's shared storage, and watch
+        for the answer to change. At launch, without it, explain and offer
+        the setting; True when that dialog opened. Elsewhere (None) nothing
+        happens."""
+        from xefm import android_storage
+        access = android_storage.all_files_access()
+        before = self.__dict__.get("_storage_access")
+        self._storage_access = access
+        if access is False:
+            if at_launch:
+                getLogger("Storage").warning("No all files access: shared storage is out of reach")
+            self.panel.call_later(self._STORAGE_RECHECK, self._check_storage_access)
+            if at_launch:
+                self._explain_storage_access()
+                return True
+        elif access and before is False:
+            # Given in the setting: the panes read their folders again.
+            getLogger("Storage").info("All files access given; reading the panes again")
+            self._relist_both()
+            self.panel.render()
+        return False
+
+    def _storage_notice(self, path: str) -> str | None:
+        """What an empty pane on shared storage says while XeFM may not read
+        it (FilePane.empty_notice), instead of "(empty)"."""
+        if self.__dict__.get("_storage_access") is not False:
+            return None
+        from xefm import android_storage
+        if not android_storage.is_shared(path):
+            return None
+        return str(_tr.label("file_pane.no_storage_access"))
+
+    def _explain_storage_access(self) -> None:
+        """Say why shared storage looks empty, and offer the system setting
+        that opens it."""
+        from xefm import android_storage
+
+        def answered(label) -> None:
+            if _i18n.is_button(label, "dlg.storage_access.open"):
+                android_storage.open_settings()
+
+        show_message_box(self.panel, _tr.message("storage_access.body"),
+                         title=_tr.title("dlg.storage_access"),
+                         buttons=(_tr.button("dlg.storage_access.open"),
+                                  _tr.button("dlg.storage_access.later")),
+                         default=0, cancel=1, on_result=answered, markdown=True)
+        self.panel.render()
+
     def show_ssh_key(self) -> None:
         """``show_ssh_key``: the public key a server needs (made first, with
         ``ssh-keygen``, when there is none), shown and put on the clipboard."""
@@ -17782,7 +17843,8 @@ class XeFMApp:
         # After the first full render, so the dialog opens over a live UI.
         # Here rather than __init__: tests construct the app without run().
         # The first launch's keymap question comes before any tip of the day.
-        if not self._maybe_ask_keymap_preset(at_launch=True):
+        if not self._maybe_ask_keymap_preset(at_launch=True) \
+                and not self._check_storage_access(at_launch=True):
             self._maybe_show_startup_tip()
         self._layout_refresh_tick(first=True)
         try:

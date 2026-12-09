@@ -314,6 +314,7 @@
 "xefmctl.confirm" = "確認"
 "dlg.ssh_session" = "SSH 工作階段"
 "dlg.ssh_session.no_hosts" = "沒有 SSH 主機"
+"dlg.storage_access" = "允許存取檔案"
 "dlg.gamepad_setup.title" = "遊戲控制器"
 
 [action]
@@ -980,6 +981,7 @@
 "drives.disconnecting" = "正在中斷 {name}…"
 "drives.ejecting" = "正在退出 {name}…"
 "file_pane.loading" = "正在載入…"
+"file_pane.no_storage_access" = "無法存取共用儲存空間 - 輕觸以允許"
 "file_users.looking" = "正在尋找…"
 "file_users.task" = "尋找正在使用 {what} 的程式"
 "filter_dialog.heading" = "篩選與歷史"
@@ -1703,6 +1705,7 @@
 "xefmctl.ask.end_session" = "{asker} 想要結束終端機工作階段 {name}。"
 "log.ssh_session.no_hosts" = "~/.ssh/config 中沒有主機"
 "ssh_session.no_hosts.body" = "**{menu}** 會列出 `{path}` 中寫明的主機，但其中還沒有任何主機。請像下面的範例那樣為每台伺服器新增一個 `Host` 項目，然後再次選擇該選單項目。同樣的主機也會出現在磁碟機對話方塊中，可在窗格中瀏覽。"
+"storage_access.body" = "XeFM 需要**所有檔案存取權**，才能顯示此裝置共用儲存空間（Download、Documents、相機照片）以及 SD 卡和 USB 隨身碟中的檔案。沒有此權限時，這些資料夾看起來是空的。\n\n選擇**開啟設定**，為 XeFM 開啟權限後返回：窗格會重新讀取其資料夾。XeFM 自己的主資料夾在任何情況下都能使用。"
 "gamepad_setup.bottom" = "請按控制器右側四個按鍵中**下方**的那個。"
 "gamepad_setup.confirm" = "請按你用來確認的按鍵：**A** 或 **B**。"
 "gamepad_setup.not_bottom" = "剛才按的是 {letter}。請按四個中下方的那個。"
@@ -1789,6 +1792,8 @@
 "similar.scan_this" = "掃描此窗格"
 "control_panel.keyboard" = "鍵盤"
 "dlg.ssh_key.ok" = "確定"
+"dlg.storage_access.open" = "開啟設定"
+"dlg.storage_access.later" = "稍後再說"
 "gamepad_setup.later" = "稍後"
 
 [prompt]

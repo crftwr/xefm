@@ -314,6 +314,7 @@
 "xefmctl.confirm" = "Bekräfta"
 "dlg.ssh_session" = "SSH-session"
 "dlg.ssh_session.no_hosts" = "Inga SSH-värdar"
+"dlg.storage_access" = "Tillåt åtkomst till filer"
 "dlg.gamepad_setup.title" = "Handkontroll"
 
 [action]
@@ -980,6 +981,7 @@
 "drives.disconnecting" = "Kopplar från {name}…"
 "drives.ejecting" = "Matar ut {name}…"
 "file_pane.loading" = "Läser in…"
+"file_pane.no_storage_access" = "Ingen åtkomst till delad lagring - tryck för att tillåta"
 "file_users.looking" = "Letar…"
 "file_users.task" = "Letar efter program som använder {what}"
 "filter_dialog.heading" = "Filter och historik"
@@ -1703,6 +1705,7 @@
 "xefmctl.ask.end_session" = "{asker} vill avsluta terminalsessionen {name}."
 "log.ssh_session.no_hosts" = "Inga värdar i ~/.ssh/config"
 "ssh_session.no_hosts.body" = "**{menu}** listar värdarna i `{path}`, och där finns ännu ingen. Lägg till en `Host`-post för varje server, som den nedan, och välj menyalternativet igen. Samma värdar visas i dialogrutan Enheter, så att du kan bläddra i dem i en panel."
+"storage_access.body" = "XeFM behöver **Åtkomst till alla filer** för att visa filerna i enhetens delade lagring (Download, Documents, kamerans foton) och på SD-kort och USB-enheter. Utan den ser de mapparna tomma ut.\n\nVälj **Öppna inställningar**, slå på det för XeFM och kom tillbaka: panelerna läser sina mappar igen. XeFM:s egen hemmapp fungerar i vilket fall som helst."
 "gamepad_setup.bottom" = "Tryck på den **nedersta** av de fyra knapparna till höger på handkontrollen."
 "gamepad_setup.confirm" = "Tryck på knappen du bekräftar med: **A** eller **B**."
 "gamepad_setup.not_bottom" = "Det var {letter}. Tryck på den nedersta av de fyra."
@@ -1789,6 +1792,8 @@
 "similar.scan_this" = "Sök igenom den här panelen"
 "control_panel.keyboard" = "Tangentbord"
 "dlg.ssh_key.ok" = "OK"
+"dlg.storage_access.open" = "Öppna inställningar"
+"dlg.storage_access.later" = "Inte nu"
 "gamepad_setup.later" = "Senare"
 
 [prompt]

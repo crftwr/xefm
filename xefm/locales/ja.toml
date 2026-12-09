@@ -324,6 +324,7 @@
 "xefmctl.confirm" = "確認"
 "dlg.ssh_session" = "SSH セッション"
 "dlg.ssh_session.no_hosts" = "SSH ホストなし"
+"dlg.storage_access" = "ファイルへのアクセスの許可"
 "dlg.gamepad_setup.title" = "ゲームパッド"
 
 [action]
@@ -1000,6 +1001,7 @@
 "drives.disconnecting" = "{name} の接続を解除中…"
 "drives.ejecting" = "{name} を取り出し中…"
 "file_pane.loading" = "読み込み中…"
+"file_pane.no_storage_access" = "共有ストレージにアクセスできません - タップして許可"
 "file_users.looking" = "調べています…"
 "file_users.task" = "{what} を使用中のプログラムを検索"
 "filter_dialog.heading" = "フィルターと履歴"
@@ -1723,6 +1725,7 @@
 "xefmctl.ask.end_session" = "{asker} がターミナルセッション {name} を終了しようとしています。"
 "log.ssh_session.no_hosts" = "~/.ssh/config にホストなし"
 "ssh_session.no_hosts.body" = "**{menu}** は `{path}` に書かれたホストを一覧にしますが、まだ1つも書かれていません。下の例のように、サーバーごとに `Host` の項目を追加してから、もう一度このメニュー項目を選んでください。同じホストはドライブダイアログにも並び、ペインで中を見られます。"
+"storage_access.body" = "この端末の共有ストレージ（Download、Documents、カメラの写真）や SD カード、USB ドライブのファイルを XeFM で表示するには、**すべてのファイルへのアクセス** が必要です。許可がないと、それらのフォルダーは空に見えます。\n\n**設定を開く** を選び、XeFM の許可をオンにしてから戻ってください。ペインがフォルダーを読み直します。XeFM 自身のホームフォルダーは、許可がなくても使えます。"
 "gamepad_setup.bottom" = "ゲームパッド右側の 4 つのボタンのうち、**下**のボタンを押してください。"
 "gamepad_setup.confirm" = "決定に使うボタンを押してください：**A** または **B**。"
 "gamepad_setup.not_bottom" = "今のは {letter} です。4 つのうち下のボタンを押してください。"
@@ -1809,6 +1812,8 @@
 "similar.scan_this" = "このペインを走査"
 "control_panel.keyboard" = "キーボード"
 "dlg.ssh_key.ok" = "OK"
+"dlg.storage_access.open" = "設定を開く"
+"dlg.storage_access.later" = "あとで"
 "gamepad_setup.later" = "後で"
 
 [prompt]

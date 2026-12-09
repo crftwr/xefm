@@ -314,6 +314,7 @@
 "xefmctl.confirm" = "Підтвердження"
 "dlg.ssh_session" = "Сеанс SSH"
 "dlg.ssh_session.no_hosts" = "Немає SSH-хостів"
+"dlg.storage_access" = "Дозволити доступ до файлів"
 "dlg.gamepad_setup.title" = "Геймпад"
 
 [action]
@@ -980,6 +981,7 @@
 "drives.disconnecting" = "Від’єднання {name}…"
 "drives.ejecting" = "Вилучення {name}…"
 "file_pane.loading" = "Завантаження…"
+"file_pane.no_storage_access" = "Немає доступу до спільного сховища - торкніться, щоб дозволити"
 "file_users.looking" = "Пошук…"
 "file_users.task" = "Пошук програм, що використовують {what}"
 "filter_dialog.heading" = "Фільтри та історія"
@@ -1703,6 +1705,7 @@
 "xefmctl.ask.end_session" = "{asker} хоче завершити сеанс термінала {name}."
 "log.ssh_session.no_hosts" = "У ~/.ssh/config немає хостів"
 "ssh_session.no_hosts.body" = "**{menu}** показує хости з `{path}`, але там ще немає жодного. Додайте запис `Host` для кожного сервера, як у прикладі нижче, і знову виберіть цей пункт меню. Ті самі хости з'являються в діалозі «Диски», щоб переглядати їх у панелі."
+"storage_access.body" = "XeFM потрібен **доступ до всіх файлів**, щоб показувати файли у спільному сховищі цього пристрою (Download, Documents, фото з камери), на SD-картах і USB-накопичувачах. Без нього ці папки здаються порожніми.\n\nВиберіть **Відкрити налаштування**, увімкніть доступ для XeFM і поверніться: панелі заново прочитають свої папки. Власна домашня папка XeFM працює в будь-якому разі."
 "gamepad_setup.bottom" = "Натисніть **нижню** з чотирьох кнопок праворуч на геймпаді."
 "gamepad_setup.confirm" = "Натисніть кнопку, якою підтверджуєте: **A** або **B**."
 "gamepad_setup.not_bottom" = "Це була {letter}. Натисніть нижню з чотирьох."
@@ -1789,6 +1792,8 @@
 "similar.scan_this" = "Сканувати цю панель"
 "control_panel.keyboard" = "Клавіатура"
 "dlg.ssh_key.ok" = "Гаразд"
+"dlg.storage_access.open" = "Відкрити налаштування"
+"dlg.storage_access.later" = "Не зараз"
 "gamepad_setup.later" = "Пізніше"
 
 [prompt]

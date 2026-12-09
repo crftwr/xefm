@@ -314,6 +314,7 @@
 "xefmctl.confirm" = "Onayla"
 "dlg.ssh_session" = "SSH oturumu"
 "dlg.ssh_session.no_hosts" = "SSH sunucusu yok"
+"dlg.storage_access" = "Dosyalara Erişime İzin Ver"
 "dlg.gamepad_setup.title" = "Oyun kumandası"
 
 [action]
@@ -980,6 +981,7 @@
 "drives.disconnecting" = "{name} bağlantısı kesiliyor…"
 "drives.ejecting" = "{name} çıkarılıyor…"
 "file_pane.loading" = "Yükleniyor…"
+"file_pane.no_storage_access" = "Paylaşılan depolamaya erişim yok - izin vermek için dokunun"
 "file_users.looking" = "Aranıyor…"
 "file_users.task" = "{what} kullanan programlar aranıyor"
 "filter_dialog.heading" = "Filtreler ve geçmiş"
@@ -1703,6 +1705,7 @@
 "xefmctl.ask.end_session" = "{asker}, {name} terminal oturumunu sonlandırmak istiyor."
 "log.ssh_session.no_hosts" = "~/.ssh/config içinde sunucu yok"
 "ssh_session.no_hosts.body" = "**{menu}**, `{path}` içinde tanımlı sunucuları listeler ve henüz hiç sunucu yok. Her sunucu için aşağıdaki gibi bir `Host` girdisi ekleyin ve menü öğesini yeniden seçin. Aynı sunucular Sürücüler iletişim kutusunda da görünür, böylece onlara bir bölmede göz atabilirsiniz."
+"storage_access.body" = "XeFM'in bu cihazın paylaşılan depolamasındaki (Download, Documents, kamera fotoğrafları) ve SD kartlar ile USB sürücülerdeki dosyaları gösterebilmesi için **Tüm dosyalara erişim** izni gerekir. Bu izin olmadan o klasörler boş görünür.\n\n**Ayarları Aç**'ı seçin, XeFM için açın ve geri dönün: paneller klasörlerini yeniden okur. XeFM'in kendi ana klasörü her durumda çalışır."
 "gamepad_setup.bottom" = "Kumandanın sağındaki dört düğmeden **alttakine** basın."
 "gamepad_setup.confirm" = "Onaylamak için kullandığınız düğmeye basın: **A** veya **B**."
 "gamepad_setup.not_bottom" = "Bu {letter} idi. Dördünden alttakine basın."
@@ -1789,6 +1792,8 @@
 "similar.scan_this" = "Bu bölmeyi tara"
 "control_panel.keyboard" = "Klavye"
 "dlg.ssh_key.ok" = "OK"
+"dlg.storage_access.open" = "Ayarları Aç"
+"dlg.storage_access.later" = "Şimdi Değil"
 "gamepad_setup.later" = "Daha sonra"
 
 [prompt]

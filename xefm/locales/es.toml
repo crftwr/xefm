@@ -314,6 +314,7 @@
 "xefmctl.confirm" = "Confirmar"
 "dlg.ssh_session" = "Sesión SSH"
 "dlg.ssh_session.no_hosts" = "No hay hosts SSH"
+"dlg.storage_access" = "Permitir el acceso a los archivos"
 "dlg.gamepad_setup.title" = "Mando"
 
 [action]
@@ -980,6 +981,7 @@
 "drives.disconnecting" = "Desconectando {name}…"
 "drives.ejecting" = "Expulsando {name}…"
 "file_pane.loading" = "Cargando…"
+"file_pane.no_storage_access" = "Sin acceso al almacenamiento compartido - toca para permitirlo"
 "file_users.looking" = "Buscando…"
 "file_users.task" = "Buscando los programas que usan {what}"
 "filter_dialog.heading" = "Filtros e historial"
@@ -1703,6 +1705,7 @@
 "xefmctl.ask.end_session" = "{asker} quiere terminar la sesión de terminal {name}."
 "log.ssh_session.no_hosts" = "No hay hosts en ~/.ssh/config"
 "ssh_session.no_hosts.body" = "**{menu}** muestra los hosts definidos en `{path}`, y aún no hay ninguno. Añade una entrada `Host` para cada servidor, como la de abajo, y vuelve a elegir el elemento del menú. Los mismos hosts aparecen en el diálogo Unidades, para explorarlos en un panel."
+"storage_access.body" = "XeFM necesita **Acceso a todos los archivos** para mostrar los archivos del almacenamiento compartido de este dispositivo (Download, Documents, las fotos de la cámara) y de las tarjetas SD y unidades USB. Sin él, esas carpetas parecen vacías.\n\nElige **Abrir ajustes**, actívalo para XeFM y vuelve: los paneles leen sus carpetas de nuevo. La carpeta personal de XeFM funciona en cualquier caso."
 "gamepad_setup.bottom" = "Pulsa el botón **inferior** de los cuatro de la derecha del mando."
 "gamepad_setup.confirm" = "Pulsa el botón con el que confirmas: **A** o **B**."
 "gamepad_setup.not_bottom" = "Ese era {letter}. Pulsa el inferior de los cuatro."
@@ -1789,6 +1792,8 @@
 "similar.scan_this" = "Analizar este panel"
 "control_panel.keyboard" = "Teclado"
 "dlg.ssh_key.ok" = "OK"
+"dlg.storage_access.open" = "Abrir ajustes"
+"dlg.storage_access.later" = "Ahora no"
 "gamepad_setup.later" = "Más tarde"
 
 [prompt]

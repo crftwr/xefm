@@ -314,6 +314,7 @@
 "xefmctl.confirm" = "Confirmar"
 "dlg.ssh_session" = "Sessão SSH"
 "dlg.ssh_session.no_hosts" = "Nenhum host SSH"
+"dlg.storage_access" = "Permitir acesso aos arquivos"
 "dlg.gamepad_setup.title" = "Controle"
 
 [action]
@@ -980,6 +981,7 @@
 "drives.disconnecting" = "Desconectando {name}…"
 "drives.ejecting" = "Ejetando {name}…"
 "file_pane.loading" = "Carregando…"
+"file_pane.no_storage_access" = "Sem acesso ao armazenamento compartilhado - toque para permitir"
 "file_users.looking" = "Procurando…"
 "file_users.task" = "Procurando os programas que usam {what}"
 "filter_dialog.heading" = "Filtros e histórico"
@@ -1703,6 +1705,7 @@
 "xefmctl.ask.end_session" = "{asker} quer encerrar a sessão de terminal {name}."
 "log.ssh_session.no_hosts" = "Nenhum host em ~/.ssh/config"
 "ssh_session.no_hosts.body" = "**{menu}** lista os hosts definidos em `{path}`, e ainda não há nenhum. Adicione uma entrada `Host` para cada servidor, como a abaixo, e escolha o item de menu novamente. Os mesmos hosts aparecem na caixa de diálogo Unidades, para navegar neles em um painel."
+"storage_access.body" = "O XeFM precisa de **Acesso a todos os arquivos** para mostrar os arquivos do armazenamento compartilhado deste dispositivo (Download, Documents, as fotos da câmera) e de cartões SD e unidades USB. Sem ele, essas pastas parecem vazias.\n\nEscolha **Abrir configurações**, ative para o XeFM e volte: os painéis leem suas pastas de novo. A pasta pessoal do próprio XeFM funciona de qualquer forma."
 "gamepad_setup.bottom" = "Pressione o botão de **baixo** dos quatro à direita do controle."
 "gamepad_setup.confirm" = "Pressione o botão que você usa para confirmar: **A** ou **B**."
 "gamepad_setup.not_bottom" = "Esse foi o {letter}. Pressione o de baixo dos quatro."
@@ -1789,6 +1792,8 @@
 "similar.scan_this" = "Verificar este painel"
 "control_panel.keyboard" = "Teclado"
 "dlg.ssh_key.ok" = "OK"
+"dlg.storage_access.open" = "Abrir configurações"
+"dlg.storage_access.later" = "Agora não"
 "gamepad_setup.later" = "Mais tarde"
 
 [prompt]

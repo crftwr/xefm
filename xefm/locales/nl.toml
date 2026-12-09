@@ -314,6 +314,7 @@
 "xefmctl.confirm" = "Bevestigen"
 "dlg.ssh_session" = "SSH-sessie"
 "dlg.ssh_session.no_hosts" = "Geen SSH-hosts"
+"dlg.storage_access" = "Toegang tot bestanden toestaan"
 "dlg.gamepad_setup.title" = "Gamepad"
 
 [action]
@@ -980,6 +981,7 @@
 "drives.disconnecting" = "{name} loskoppelen…"
 "drives.ejecting" = "{name} uitwerpen…"
 "file_pane.loading" = "Laden…"
+"file_pane.no_storage_access" = "Geen toegang tot gedeelde opslag - tik om toe te staan"
 "file_users.looking" = "Zoeken…"
 "file_users.task" = "Programma’s zoeken die {what} gebruiken"
 "filter_dialog.heading" = "Filters en geschiedenis"
@@ -1703,6 +1705,7 @@
 "xefmctl.ask.end_session" = "{asker} wil de terminalsessie {name} beëindigen."
 "log.ssh_session.no_hosts" = "Geen hosts in ~/.ssh/config"
 "ssh_session.no_hosts.body" = "**{menu}** toont de hosts uit `{path}`, en daar staat er nog geen. Voeg voor elke server een `Host`-item toe zoals hieronder en kies het menu-item opnieuw. Dezelfde hosts verschijnen in het dialoogvenster Stations, om ze in een paneel te bekijken."
+"storage_access.body" = "XeFM heeft **Toegang tot alle bestanden** nodig om de bestanden in de gedeelde opslag van dit apparaat (Download, Documents, de foto's van de camera) en op SD-kaarten en USB-sticks te tonen. Zonder deze toegang lijken die mappen leeg.\n\nKies **Instellingen openen**, zet het aan voor XeFM en kom terug: de panelen lezen hun mappen opnieuw. De eigen thuismap van XeFM werkt hoe dan ook."
 "gamepad_setup.bottom" = "Druk op de **onderste** van de vier knoppen rechts op de gamepad."
 "gamepad_setup.confirm" = "Druk op de knop waarmee je bevestigt: **A** of **B**."
 "gamepad_setup.not_bottom" = "Dat was {letter}. Druk op de onderste van de vier."
@@ -1789,6 +1792,8 @@
 "similar.scan_this" = "Dit paneel scannen"
 "control_panel.keyboard" = "Toetsenbord"
 "dlg.ssh_key.ok" = "OK"
+"dlg.storage_access.open" = "Instellingen openen"
+"dlg.storage_access.later" = "Niet nu"
 "gamepad_setup.later" = "Later"
 
 [prompt]

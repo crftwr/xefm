@@ -407,6 +407,7 @@ class FilePane(Widget):
         on_middle: Callable[[int], None] | None = None,
         on_nav: Callable[[str], None] | None = None,
         on_drop_query: Callable[[int, list, "str | None"], str] | None = None,
+        empty_notice: Callable[[str], "str | None"] | None = None,
     ):
         self.pane = pane_data
         #: XeFM Config; read for SEPARATE_EXTENSIONS / MAX_EXTENSION_LENGTH so the
@@ -457,6 +458,10 @@ class FilePane(Widget):
         #: Asked, while files are dragged over a row, what a drop there would
         #: do ("copy" / "move" / "none"), for the cursor's badge.
         self.on_drop_query = on_drop_query
+        #: Asked with the path what an empty (or unreadable) listing should
+        #: say instead of "(empty)" or the error - why it is empty, when the
+        #: app knows (no access to Android's shared storage, #1155).
+        self.empty_notice = empty_notice
         #: Counts presses on one row into single / double clicks.
         self._clicks = MultiClickTracker()
         self._click_count = 1
@@ -749,10 +754,15 @@ class FilePane(Widget):
                 # deferred-indicator threshold (``_loading_shown``), so a fast
                 # (local) listing swaps in without ever flashing "Loading…".
                 msg = _tr.label("file_pane.loading") if self.pane.get("_loading_shown") else ""
-            elif self.pane.get("error"):
-                msg = str(self.pane["error"])
             else:
-                msg = "(empty)"
+                notice = (self.empty_notice(str(self.pane.get("path", "")))
+                          if self.empty_notice is not None else None)
+                if notice:
+                    msg = notice
+                elif self.pane.get("error"):
+                    msg = str(self.pane["error"])
+                else:
+                    msg = "(empty)"
             if msg:
                 self._draw_message(ctx, msg, mx, my, cursor_pad)
             self._draw_frame(ctx, not ctx.vector_shapes)

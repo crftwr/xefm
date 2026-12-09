@@ -314,6 +314,7 @@
 "xefmctl.confirm" = "确认"
 "dlg.ssh_session" = "SSH 会话"
 "dlg.ssh_session.no_hosts" = "没有 SSH 主机"
+"dlg.storage_access" = "允许访问文件"
 "dlg.gamepad_setup.title" = "游戏手柄"
 
 [action]
@@ -980,6 +981,7 @@
 "drives.disconnecting" = "正在断开 {name}…"
 "drives.ejecting" = "正在推出 {name}…"
 "file_pane.loading" = "正在加载…"
+"file_pane.no_storage_access" = "无法访问共享存储空间 - 点按以允许"
 "file_users.looking" = "正在查找…"
 "file_users.task" = "查找正在使用 {what} 的程序"
 "filter_dialog.heading" = "筛选与历史"
@@ -1703,6 +1705,7 @@
 "xefmctl.ask.end_session" = "{asker} 想要结束终端会话 {name}。"
 "log.ssh_session.no_hosts" = "~/.ssh/config 中没有主机"
 "ssh_session.no_hosts.body" = "**{menu}** 会列出 `{path}` 中写明的主机，但其中还没有任何主机。请像下面的示例那样为每台服务器添加一个 `Host` 条目，然后再次选择该菜单项。同样的主机也会出现在驱动器对话框中，可在窗格中浏览。"
+"storage_access.body" = "XeFM 需要**所有文件访问权限**，才能显示此设备共享存储空间（Download、Documents、相机照片）以及 SD 卡和 USB 驱动器中的文件。没有该权限时，这些文件夹看起来是空的。\n\n选择**打开设置**，为 XeFM 开启该权限后返回：窗格会重新读取其文件夹。XeFM 自己的主文件夹在任何情况下都可以使用。"
 "gamepad_setup.bottom" = "请按手柄右侧四个按键中**下方**的那个。"
 "gamepad_setup.confirm" = "请按你用来确认的按键：**A** 或 **B**。"
 "gamepad_setup.not_bottom" = "刚才按的是 {letter}。请按四个中下方的那个。"
@@ -1789,6 +1792,8 @@
 "similar.scan_this" = "扫描此窗格"
 "control_panel.keyboard" = "键盘"
 "dlg.ssh_key.ok" = "确定"
+"dlg.storage_access.open" = "打开设置"
+"dlg.storage_access.later" = "以后再说"
 "gamepad_setup.later" = "稍后"
 
 [prompt]
