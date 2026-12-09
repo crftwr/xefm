@@ -6353,7 +6353,33 @@ class XeFMApp:
         never mentions: the flat lookup reads ``KEY_BINDINGS`` alone and would
         show nothing at all for an action added after that config was written."""
         keys, _ = self.keys.get_keys_for_action(action, _ctx.FILER)
-        return Shortcut(self.keys.format_key_for_display(keys[0]) if keys else "", action)
+        return Shortcut(self._shortcut_for_input(keys), action)
+
+    def _shortcut_for_input(self, keys) -> str:
+        """The key a menu item names, for the input in hand (#1155): a
+        keyboard's key while there is a keyboard, else a gamepad button once
+        a pad is in use, else nothing - a touch screen alone has no key to
+        name, and "Ctrl-C" beside an item only says what cannot be pressed."""
+        from xefm.keymaps import gamepad
+        inputs = (self._keyboard_in_hand(), self._pad_in_hand())
+        self._menu_inputs = inputs   # what the built menu was named for
+        board = [k for k in keys if not gamepad.is_button(k)]
+        pad = [k for k in keys if gamepad.is_button(k)]
+        if inputs[0] and board:
+            return self.keys.format_key_for_display(board[0])
+        if inputs[1] and pad:
+            return self.keys.format_key_for_display(pad[0])
+        return ""
+
+    def _sync_menu_inputs(self) -> None:
+        """A keyboard or a pad came (or a keyboard went): name the menu's
+        keys for what is in hand now."""
+        before = self.__dict__.get("_menu_inputs")
+        if before is None or before == (self._keyboard_in_hand(), self._pad_in_hand()):
+            return
+        self.menu_bar.set_menu(self._build_menu())
+        for session in self.__dict__.get("_sessions", ()):
+            self._share_menu_bar(session.view)
 
     def _focused_entry(self):
         """The entry under the cursor in the active pane, or None if empty."""
@@ -8659,6 +8685,17 @@ class XeFMApp:
         caps = getattr(getattr(self, "backend", None), "capabilities", None)
         return bool(caps is not None and caps.supports("gamepad"))
 
+    def _pad_in_hand(self) -> bool:
+        """Whether a gamepad is in use, not just possible: the platform takes
+        one (Android always says it can) and one was set up or pressed. A
+        tablet without a pad never names a button."""
+        if not self._has_gamepad():
+            return False
+        if self.__dict__.get("_gamepad_pressed"):
+            return True
+        state = getattr(self, "state_manager", None)
+        return state is not None and gamepad_setup.settled(self.config, state)
+
     def setup_gamepad(self) -> None:
         """Tools > Advanced > Gamepad...: ask where the pad's A sits and
         whether A or B confirms, by having the user press the buttons
@@ -8729,6 +8766,9 @@ class XeFMApp:
         one with nothing settled - what starts it. True when it was taken."""
         if not (event.type is EventType.KEY and gamepad_setup.is_gamepad_press(event)):
             return False
+        if not self.__dict__.get("_gamepad_pressed"):
+            self._gamepad_pressed = True
+            self._sync_menu_inputs()   # the menu names buttons from now on
         if self._gamepad_setup is not None:
             self._gamepad_setup.press(event)
             self.panel.render()
@@ -17621,6 +17661,7 @@ class XeFMApp:
             # 'auto', a window turned upright stacks the panes.
             if self._arrange_panes():
                 self._apply_main_layout()
+            self._sync_menu_inputs()
             self._maybe_ask_keymap_preset()
             self.panel.render()
             return
