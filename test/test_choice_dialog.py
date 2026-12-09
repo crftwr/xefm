@@ -257,6 +257,13 @@ class TestRemove:
                             remove_label="delete scan")._hint())
         assert "delete scan" in hint and hint.endswith("Esc cancel")
 
+    def test_a_list_that_only_shows_says_close_not_cancel(self):
+        # The tasks list: "Esc cancel" read as cancelling the task (#1155).
+        assert hints_text(ChoiceDialog("Tasks", ROWS, close_only=True)._hint()).endswith("Esc close")
+        hint = hints_text(ChoiceDialog("Scans", ROWS, on_remove=lambda v: True,
+                                       remove_label="delete scan", close_only=True)._hint())
+        assert "delete scan" in hint and hint.endswith("Esc close")
+
     def test_without_on_remove_the_key_does_nothing(self, dialog):
         dialog.handle_event(self._remove_key())
         assert len(dialog._rows) == len(ROWS) and not dialog._closed

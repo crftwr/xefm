@@ -767,6 +767,7 @@
 "hint.batch_rename_dialog.switch_field" = "alan değiştir"
 "hint.choice_dialog.apply" = "uygula"
 "hint.choice_dialog.cancel" = "iptal"
+"hint.choice_dialog.close" = "kapat"
 "hint.choice_dialog.default_remove_label" = "kaldır"
 "hint.choice_dialog.jump_to" = "Git: {buffer}"
 "hint.choice_dialog.or_type_to_choose" = "veya seçmek için yazın"

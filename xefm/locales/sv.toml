@@ -767,6 +767,7 @@
 "hint.batch_rename_dialog.switch_field" = "byt fält"
 "hint.choice_dialog.apply" = "verkställ"
 "hint.choice_dialog.cancel" = "avbryt"
+"hint.choice_dialog.close" = "stäng"
 "hint.choice_dialog.default_remove_label" = "ta bort"
 "hint.choice_dialog.jump_to" = "Hoppa till: {buffer}"
 "hint.choice_dialog.or_type_to_choose" = "eller skriv för att välja"

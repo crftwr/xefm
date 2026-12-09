@@ -767,6 +767,7 @@
 "hint.batch_rename_dialog.switch_field" = "ganti kolom"
 "hint.choice_dialog.apply" = "terapkan"
 "hint.choice_dialog.cancel" = "batal"
+"hint.choice_dialog.close" = "tutup"
 "hint.choice_dialog.default_remove_label" = "hapus"
 "hint.choice_dialog.jump_to" = "Lompat ke: {buffer}"
 "hint.choice_dialog.or_type_to_choose" = "atau ketik untuk memilih"

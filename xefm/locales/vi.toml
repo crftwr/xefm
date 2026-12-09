@@ -767,6 +767,7 @@
 "hint.batch_rename_dialog.switch_field" = "đổi trường"
 "hint.choice_dialog.apply" = "áp dụng"
 "hint.choice_dialog.cancel" = "hủy"
+"hint.choice_dialog.close" = "đóng"
 "hint.choice_dialog.default_remove_label" = "xóa"
 "hint.choice_dialog.jump_to" = "Nhảy tới: {buffer}"
 "hint.choice_dialog.or_type_to_choose" = "hoặc gõ để chọn"

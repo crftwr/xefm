@@ -767,6 +767,7 @@
 "hint.batch_rename_dialog.switch_field" = "zmień pole"
 "hint.choice_dialog.apply" = "zastosuj"
 "hint.choice_dialog.cancel" = "anuluj"
+"hint.choice_dialog.close" = "zamknij"
 "hint.choice_dialog.default_remove_label" = "usuń"
 "hint.choice_dialog.jump_to" = "Przejdź do: {buffer}"
 "hint.choice_dialog.or_type_to_choose" = "lub wpisz, aby wybrać"

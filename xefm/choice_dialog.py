@@ -99,8 +99,13 @@ class ChoiceDialog(Widget):
                  on_result: Callable[[Optional[Any]], None] | None = None,
                  refresh: Callable[[], list[tuple[Any, str]]] | None = None,
                  on_remove: Callable[[Any], bool] | None = None,
-                 remove_label: str | None = None):
+                 remove_label: str | None = None,
+                 close_only: bool = False):
         self.title = title
+        #: Esc only closes the list - nothing was pending to cancel - so the
+        #: hint says "close": a "cancel" in the tasks list read as cancelling
+        #: the task (#1155).
+        self.close_only = close_only
         self.on_result = on_result
         #: Called with a row's value on the remove key; True drops the row.
         self.on_remove = on_remove
@@ -161,13 +166,16 @@ class ChoiceDialog(Widget):
     def _hint(self) -> tuple:
         """The key hint, naming the remove key — as the keymap has it — only
         where a row can be removed."""
+        hint = self._HINT
+        if self.close_only:
+            hint = hint[:-1] + (key("Esc", _tr.label("hint.choice_dialog.close")),)
         if self.on_remove is None:
-            return self._HINT
+            return hint
         keys, _ = get_keys_for_action(_REMOVE_ACTION, FILTER_LIST)
         if not keys:
-            return self._HINT
-        return self._HINT[:-1] + (key(format_key_for_display(keys[0]), self.remove_label),
-                                  self._HINT[-1])
+            return hint
+        return hint[:-1] + (key(format_key_for_display(keys[0]), self.remove_label),
+                            hint[-1])
 
     # --- lifecycle -----------------------------------------------------------
 
@@ -422,16 +430,19 @@ def show_choice_dialog(panel: Any, title: str, rows: list[tuple[Any, str]], *,
                        z: int = 90,
                        refresh: Callable[[], list[tuple[Any, str]]] | None = None,
                        on_remove: Callable[[Any], bool] | None = None,
-                       remove_label: str | None = None
+                       remove_label: str | None = None,
+                       close_only: bool = False
                        ) -> ChoiceDialog:
     """Push a modal :class:`ChoiceDialog` over ``panel`` and return it.
     ``rows`` are ``(value, label)`` pairs; ``current`` seeds the selection on
     the row with that value (first row otherwise). The chosen row's value is
     reported through ``on_result`` — ``None`` on cancel. ``refresh`` makes the
     rows live: it returns them as they are now. ``on_remove`` binds the
-    remove key to it, labelled ``remove_label`` in the hint."""
+    remove key to it, labelled ``remove_label`` in the hint. ``close_only``
+    names Esc "close" rather than "cancel", for a list that only shows what
+    is there (the tasks list), where "cancel" would read as acting on a row."""
     dialog = ChoiceDialog(title, rows, current=current, on_result=on_result,
                           refresh=refresh, on_remove=on_remove,
-                          remove_label=remove_label)
+                          remove_label=remove_label, close_only=close_only)
     dialog.show(panel, z=z)
     return dialog

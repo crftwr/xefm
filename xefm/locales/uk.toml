@@ -767,6 +767,7 @@
 "hint.batch_rename_dialog.switch_field" = "змінити поле"
 "hint.choice_dialog.apply" = "застосувати"
 "hint.choice_dialog.cancel" = "скасувати"
+"hint.choice_dialog.close" = "закрити"
 "hint.choice_dialog.default_remove_label" = "прибрати"
 "hint.choice_dialog.jump_to" = "Перейти до: {buffer}"
 "hint.choice_dialog.or_type_to_choose" = "або введіть для вибору"

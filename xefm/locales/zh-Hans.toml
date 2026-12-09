@@ -767,6 +767,7 @@
 "hint.batch_rename_dialog.switch_field" = "切换字段"
 "hint.choice_dialog.apply" = "应用"
 "hint.choice_dialog.cancel" = "取消"
+"hint.choice_dialog.close" = "关闭"
 "hint.choice_dialog.default_remove_label" = "移除"
 "hint.choice_dialog.jump_to" = "跳转到：{buffer}"
 "hint.choice_dialog.or_type_to_choose" = "或输入以选择"
