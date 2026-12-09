@@ -25,7 +25,10 @@
 # PuiKit is XeFM's UI/rendering framework (the TUI/GUI backend layer), published
 # on PyPI as of 1.0. For co-development against a local checkout, ``make venv``
 # additionally installs it editable from ../puikit, which overrides this pin.
-# 1.51.0 is the floor for geometry passes on macOS and Windows (puikit#295,
+# 1.52.0 is the floor for Windows paths in Markdown (puikit#309): a backslash
+# before anything but ASCII punctuation stays, so `C:\Users\me` in an AI agent's
+# reply no longer reads `C:Usersme`. Soft: on 1.51.0 only such text is wrong.
+# 1.51.0 was the floor before for geometry passes on macOS and Windows (puikit#295,
 # #1138): a pass with a vertex stage - the mesh variants of Starfield, Hologram,
 # Wave, Crystal and Pelagic - draws on Metal and Direct3D 11 as on Android.
 # Soft: on 1.50.0 only those variants fall back to the plain backdrop on desktop.
@@ -441,7 +444,7 @@
 # itself from under a covering confirm box -- issue #333), and
 # ``MenuBar.open_menu`` / ``open_menu_mnemonic`` (keyboard menu activation --
 # issue #304).
-puikit>=1.51.0
+puikit>=1.52.0
 pygments
 boto3
 watchdog
