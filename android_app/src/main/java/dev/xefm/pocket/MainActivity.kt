@@ -8,7 +8,6 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.os.Environment
-import android.provider.Settings
 import android.os.Looper
 import android.os.Process
 import android.os.SystemClock
@@ -143,7 +142,6 @@ class MainActivity : Activity() {
         }
         listenForTestBanner()
         Perf.enabled = (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
-        askForAllFilesAccess()
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
                 android.content.pm.PackageManager.PERMISSION_GRANTED)
@@ -611,19 +609,6 @@ class MainActivity : Activity() {
         }
         top.deliver?.invoke(JSONObject().put("type", "displays").put("screens", screens)
             .put("device", this.screens.describe(hereId())).toString())
-    }
-
-    /** Shared storage by plain path needs "All files access"; without it XeFM
-     *  sees only the app's own directories. Asked once per start until given. */
-    private fun askForAllFilesAccess() {
-        if (Environment.isExternalStorageManager()) return
-        Log.i(TAG, "asking for all files access")
-        try {
-            startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                Uri.parse("package:$packageName")))
-        } catch (e: Exception) {
-            Log.w(TAG, "cannot open the all-files-access setting", e)
-        }
     }
 
     /** Drawn to the screen's edges. The navigation bar comes back on an edge

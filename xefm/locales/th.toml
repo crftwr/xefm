@@ -314,6 +314,7 @@
 "xefmctl.confirm" = "ยืนยัน"
 "dlg.ssh_session" = "เซสชัน SSH"
 "dlg.ssh_session.no_hosts" = "ไม่มีโฮสต์ SSH"
+"dlg.storage_access" = "อนุญาตให้เข้าถึงไฟล์"
 "dlg.gamepad_setup.title" = "เกมแพด"
 
 [action]
@@ -980,6 +981,7 @@
 "drives.disconnecting" = "กำลังตัดการเชื่อมต่อ {name}…"
 "drives.ejecting" = "กำลังนำ {name} ออก…"
 "file_pane.loading" = "กำลังโหลด…"
+"file_pane.no_storage_access" = "เข้าถึงพื้นที่เก็บข้อมูลที่ใช้ร่วมกันไม่ได้ - แตะเพื่ออนุญาต"
 "file_users.looking" = "กำลังค้นหา…"
 "file_users.task" = "ค้นหาโปรแกรมที่ใช้ {what}"
 "filter_dialog.heading" = "ตัวกรองและประวัติ"
@@ -1703,6 +1705,7 @@
 "xefmctl.ask.end_session" = "{asker} ต้องการจบเซสชันเทอร์มินัล {name}"
 "log.ssh_session.no_hosts" = "ไม่มีโฮสต์ใน ~/.ssh/config"
 "ssh_session.no_hosts.body" = "**{menu}** แสดงรายการโฮสต์ที่ระบุใน `{path}` แต่ยังไม่มีเลย เพิ่มรายการ `Host` สำหรับแต่ละเซิร์ฟเวอร์ตามตัวอย่างด้านล่าง แล้วเลือกรายการเมนูนี้อีกครั้ง โฮสต์เดียวกันจะปรากฏในกล่องโต้ตอบไดรฟ์ด้วย เพื่อเรียกดูในบานหน้าต่าง"
+"storage_access.body" = "XeFM ต้องได้รับ **สิทธิ์เข้าถึงไฟล์ทั้งหมด** เพื่อแสดงไฟล์ในพื้นที่เก็บข้อมูลที่ใช้ร่วมกันของอุปกรณ์นี้ (Download, Documents, รูปจากกล้อง) รวมถึงการ์ด SD และไดรฟ์ USB หากไม่มีสิทธิ์นี้ โฟลเดอร์เหล่านั้นจะดูว่างเปล่า\n\nเลือก **เปิดการตั้งค่า** เปิดสิทธิ์ให้ XeFM แล้วกลับมา บานหน้าต่างจะอ่านโฟลเดอร์ใหม่ โฟลเดอร์หลักของ XeFM เองใช้ได้เสมอ"
 "gamepad_setup.bottom" = "กดปุ่ม**ล่าง**ของปุ่มทั้งสี่ทางด้านขวาของเกมแพด"
 "gamepad_setup.confirm" = "กดปุ่มที่คุณใช้ยืนยัน: **A** หรือ **B**"
 "gamepad_setup.not_bottom" = "นั่นคือ {letter} กดปุ่มล่างของทั้งสี่ปุ่ม"
@@ -1789,6 +1792,8 @@
 "similar.scan_this" = "สแกนบานนี้"
 "control_panel.keyboard" = "แป้นพิมพ์"
 "dlg.ssh_key.ok" = "ตกลง"
+"dlg.storage_access.open" = "เปิดการตั้งค่า"
+"dlg.storage_access.later" = "ไว้ทีหลัง"
 "gamepad_setup.later" = "ภายหลัง"
 
 [prompt]

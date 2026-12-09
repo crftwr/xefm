@@ -314,6 +314,7 @@
 "xefmctl.confirm" = "Bestätigen"
 "dlg.ssh_session" = "SSH-Sitzung"
 "dlg.ssh_session.no_hosts" = "Keine SSH-Hosts"
+"dlg.storage_access" = "Zugriff auf Dateien erlauben"
 "dlg.gamepad_setup.title" = "Gamepad"
 
 [action]
@@ -980,6 +981,7 @@
 "drives.disconnecting" = "{name} wird getrennt…"
 "drives.ejecting" = "{name} wird ausgeworfen…"
 "file_pane.loading" = "Wird geladen…"
+"file_pane.no_storage_access" = "Kein Zugriff auf den freigegebenen Speicher - zum Erlauben tippen"
 "file_users.looking" = "Wird gesucht…"
 "file_users.task" = "Programme suchen, die {what} verwenden"
 "filter_dialog.heading" = "Filter und Verlauf"
@@ -1703,6 +1705,7 @@
 "xefmctl.ask.end_session" = "{asker} möchte die Terminalsitzung {name} beenden."
 "log.ssh_session.no_hosts" = "Keine Hosts in ~/.ssh/config"
 "ssh_session.no_hosts.body" = "**{menu}** listet die Hosts aus `{path}` auf, und dort ist noch keiner eingetragen. Fügen Sie für jeden Server einen `Host`-Eintrag wie den unten hinzu und wählen Sie den Menüpunkt erneut. Dieselben Hosts erscheinen auch im Laufwerke-Dialog, um sie in einem Bereich zu durchsuchen."
+"storage_access.body" = "XeFM braucht **Zugriff auf alle Dateien**, um die Dateien im freigegebenen Speicher dieses Geräts (Download, Documents, die Fotos der Kamera) sowie auf SD-Karten und USB-Laufwerken anzuzeigen. Ohne ihn wirken diese Ordner leer.\n\nWähle **Einstellungen öffnen**, schalte den Zugriff für XeFM ein und kehre zurück: Die Bereiche lesen ihre Ordner neu. Der eigene Home-Ordner von XeFM funktioniert in jedem Fall."
 "gamepad_setup.bottom" = "Drücke die **untere** der vier Tasten rechts am Gamepad."
 "gamepad_setup.confirm" = "Drücke die Taste, mit der du bestätigst: **A** oder **B**."
 "gamepad_setup.not_bottom" = "Das war {letter}. Drücke die untere der vier."
@@ -1789,6 +1792,8 @@
 "similar.scan_this" = "Diesen Bereich durchsuchen"
 "control_panel.keyboard" = "Tastatur"
 "dlg.ssh_key.ok" = "OK"
+"dlg.storage_access.open" = "Einstellungen öffnen"
+"dlg.storage_access.later" = "Später"
 "gamepad_setup.later" = "Später"
 
 [prompt]

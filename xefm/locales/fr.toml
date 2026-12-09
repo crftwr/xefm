@@ -314,6 +314,7 @@
 "xefmctl.confirm" = "Confirmer"
 "dlg.ssh_session" = "Session SSH"
 "dlg.ssh_session.no_hosts" = "Aucun hôte SSH"
+"dlg.storage_access" = "Autoriser l'accès aux fichiers"
 "dlg.gamepad_setup.title" = "Manette"
 
 [action]
@@ -980,6 +981,7 @@
 "drives.disconnecting" = "Déconnexion de {name}…"
 "drives.ejecting" = "Éjection de {name}…"
 "file_pane.loading" = "Chargement…"
+"file_pane.no_storage_access" = "Pas d'accès au stockage partagé - touchez pour l'autoriser"
 "file_users.looking" = "Recherche…"
 "file_users.task" = "Recherche des programmes qui utilisent {what}"
 "filter_dialog.heading" = "Filtres et historique"
@@ -1703,6 +1705,7 @@
 "xefmctl.ask.end_session" = "{asker} veut terminer la session de terminal {name}."
 "log.ssh_session.no_hosts" = "Aucun hôte dans ~/.ssh/config"
 "ssh_session.no_hosts.body" = "**{menu}** liste les hôtes définis dans `{path}`, et il n'y en a encore aucun. Ajoutez une entrée `Host` pour chaque serveur, comme celle ci-dessous, puis choisissez à nouveau l'élément de menu. Les mêmes hôtes apparaissent dans la boîte de dialogue Lecteurs, pour les parcourir dans un panneau."
+"storage_access.body" = "XeFM a besoin de l'**accès à tous les fichiers** pour afficher les fichiers du stockage partagé de cet appareil (Download, Documents, les photos de l'appareil photo) et des cartes SD et clés USB. Sans lui, ces dossiers semblent vides.\n\nChoisissez **Ouvrir les paramètres**, activez-le pour XeFM, puis revenez : les volets relisent leurs dossiers. Le dossier personnel de XeFM fonctionne dans tous les cas."
 "gamepad_setup.bottom" = "Appuyez sur le bouton du **bas** parmi les quatre à droite de la manette."
 "gamepad_setup.confirm" = "Appuyez sur le bouton qui sert à valider : **A** ou **B**."
 "gamepad_setup.not_bottom" = "C'était {letter}. Appuyez sur celui du bas parmi les quatre."
@@ -1789,6 +1792,8 @@
 "similar.scan_this" = "Analyser ce panneau"
 "control_panel.keyboard" = "Clavier"
 "dlg.ssh_key.ok" = "OK"
+"dlg.storage_access.open" = "Ouvrir les paramètres"
+"dlg.storage_access.later" = "Plus tard"
 "gamepad_setup.later" = "Plus tard"
 
 [prompt]

@@ -314,6 +314,7 @@
 "xefmctl.confirm" = "확인"
 "dlg.ssh_session" = "SSH 세션"
 "dlg.ssh_session.no_hosts" = "SSH 호스트 없음"
+"dlg.storage_access" = "파일 접근 허용"
 "dlg.gamepad_setup.title" = "게임패드"
 
 [action]
@@ -980,6 +981,7 @@
 "drives.disconnecting" = "{name} 연결 해제하는 중…"
 "drives.ejecting" = "{name} 꺼내는 중…"
 "file_pane.loading" = "불러오는 중…"
+"file_pane.no_storage_access" = "공유 저장공간에 접근할 수 없음 - 탭하여 허용"
 "file_users.looking" = "찾는 중…"
 "file_users.task" = "{what}을(를) 사용하는 프로그램 찾기"
 "filter_dialog.heading" = "필터 및 기록"
@@ -1703,6 +1705,7 @@
 "xefmctl.ask.end_session" = "{asker}이(가) 터미널 세션 {name}을(를) 종료하려고 합니다."
 "log.ssh_session.no_hosts" = "~/.ssh/config에 호스트 없음"
 "ssh_session.no_hosts.body" = "**{menu}**은(는) `{path}`에 적힌 호스트를 나열하지만, 아직 하나도 없습니다. 아래 예처럼 서버마다 `Host` 항목을 추가한 뒤 메뉴 항목을 다시 선택하세요. 같은 호스트가 드라이브 대화 상자에도 나타나 창에서 탐색할 수 있습니다."
+"storage_access.body" = "이 기기의 공유 저장공간(Download, Documents, 카메라 사진)과 SD 카드, USB 드라이브의 파일을 XeFM에서 보려면 **모든 파일 접근 권한**이 필요합니다. 권한이 없으면 해당 폴더가 비어 보입니다.\n\n**설정 열기**를 선택해 XeFM에 권한을 켠 뒤 돌아오세요. 패널이 폴더를 다시 읽습니다. XeFM 자체의 홈 폴더는 권한 없이도 사용할 수 있습니다."
 "gamepad_setup.bottom" = "게임패드 오른쪽 네 버튼 중 **아래쪽** 버튼을 누르세요."
 "gamepad_setup.confirm" = "확인에 사용할 버튼을 누르세요: **A** 또는 **B**."
 "gamepad_setup.not_bottom" = "방금 누른 것은 {letter}입니다. 네 개 중 아래쪽 버튼을 누르세요."
@@ -1789,6 +1792,8 @@
 "similar.scan_this" = "이 창 검사"
 "control_panel.keyboard" = "키보드"
 "dlg.ssh_key.ok" = "확인"
+"dlg.storage_access.open" = "설정 열기"
+"dlg.storage_access.later" = "나중에"
 "gamepad_setup.later" = "나중에"
 
 [prompt]

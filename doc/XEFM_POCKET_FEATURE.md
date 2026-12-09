@@ -151,8 +151,13 @@ cancelled.
 
 ## Files and other apps
 
-XeFM asks for **All files access** at first start, so the panes can reach your
-shared storage by plain paths. The panes first open there, with its Download
+XeFM needs **All files access** to reach your shared storage (and SD cards and
+USB drives) by plain paths. Until it has it, XeFM says so when it starts, with
+**Open Settings**, which takes you to the switch, and **Not Now**; a pane on
+shared storage reads "No access to shared storage - tap to allow" instead of
+looking empty, and a tap on it brings the same choice back. Once you allow it
+and come back, the panes read their folders again. XeFM's home works either way.
+The panes first open there, with its Download
 folder on the left. The favorites and the Drives dialog list its usual folders
 (Download, Documents, the camera's pictures), an SD card or a USB drive when one
 is in, and XeFM's own home - the app's folder, where your `config.py` and

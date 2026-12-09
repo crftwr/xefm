@@ -314,6 +314,7 @@
 "xefmctl.confirm" = "Konfirmasi"
 "dlg.ssh_session" = "Sesi SSH"
 "dlg.ssh_session.no_hosts" = "Tidak ada host SSH"
+"dlg.storage_access" = "Izinkan Akses ke File"
 "dlg.gamepad_setup.title" = "Gamepad"
 
 [action]
@@ -980,6 +981,7 @@
 "drives.disconnecting" = "Memutuskan {name}…"
 "drives.ejecting" = "Mengeluarkan {name}…"
 "file_pane.loading" = "Memuat…"
+"file_pane.no_storage_access" = "Tidak ada akses ke penyimpanan bersama - ketuk untuk mengizinkan"
 "file_users.looking" = "Mencari…"
 "file_users.task" = "Mencari program yang memakai {what}"
 "filter_dialog.heading" = "Filter dan riwayat"
@@ -1703,6 +1705,7 @@
 "xefmctl.ask.end_session" = "{asker} ingin mengakhiri sesi terminal {name}."
 "log.ssh_session.no_hosts" = "Tidak ada host di ~/.ssh/config"
 "ssh_session.no_hosts.body" = "**{menu}** menampilkan host yang tercantum di `{path}`, dan belum ada satu pun. Tambahkan entri `Host` untuk setiap server, seperti contoh di bawah, lalu pilih item menu itu lagi. Host yang sama juga muncul di dialog Drive, untuk dijelajahi di panel."
+"storage_access.body" = "XeFM memerlukan **Akses semua file** untuk menampilkan file di penyimpanan bersama perangkat ini (Download, Documents, foto kamera) serta di kartu SD dan drive USB. Tanpa itu, folder-folder tersebut tampak kosong.\n\nPilih **Buka Setelan**, aktifkan untuk XeFM, lalu kembali: panel membaca ulang foldernya. Folder home milik XeFM sendiri tetap berfungsi."
 "gamepad_setup.bottom" = "Tekan tombol **bawah** dari empat tombol di sisi kanan gamepad."
 "gamepad_setup.confirm" = "Tekan tombol yang Anda pakai untuk mengonfirmasi: **A** atau **B**."
 "gamepad_setup.not_bottom" = "Itu tadi {letter}. Tekan yang paling bawah dari keempatnya."
@@ -1789,6 +1792,8 @@
 "similar.scan_this" = "Pindai panel ini"
 "control_panel.keyboard" = "Papan ketik"
 "dlg.ssh_key.ok" = "OK"
+"dlg.storage_access.open" = "Buka Setelan"
+"dlg.storage_access.later" = "Nanti"
 "gamepad_setup.later" = "Nanti"
 
 [prompt]

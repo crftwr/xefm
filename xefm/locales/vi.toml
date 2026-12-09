@@ -314,6 +314,7 @@
 "xefmctl.confirm" = "Xác nhận"
 "dlg.ssh_session" = "Phiên SSH"
 "dlg.ssh_session.no_hosts" = "Không có máy chủ SSH"
+"dlg.storage_access" = "Cho phép truy cập tệp"
 "dlg.gamepad_setup.title" = "Tay cầm"
 
 [action]
@@ -980,6 +981,7 @@
 "drives.disconnecting" = "Đang ngắt kết nối {name}…"
 "drives.ejecting" = "Đang đẩy {name} ra…"
 "file_pane.loading" = "Đang tải…"
+"file_pane.no_storage_access" = "Không có quyền truy cập bộ nhớ dùng chung - nhấn để cho phép"
 "file_users.looking" = "Đang tìm…"
 "file_users.task" = "Tìm các chương trình đang dùng {what}"
 "filter_dialog.heading" = "Bộ lọc và lịch sử"
@@ -1703,6 +1705,7 @@
 "xefmctl.ask.end_session" = "{asker} muốn kết thúc phiên terminal {name}."
 "log.ssh_session.no_hosts" = "Không có máy chủ trong ~/.ssh/config"
 "ssh_session.no_hosts.body" = "**{menu}** liệt kê các máy chủ có trong `{path}`, nhưng hiện chưa có máy chủ nào. Hãy thêm một mục `Host` cho mỗi máy chủ, như ví dụ bên dưới, rồi chọn lại mục menu này. Các máy chủ đó cũng xuất hiện trong hộp thoại Ổ đĩa để duyệt trong một ngăn."
+"storage_access.body" = "XeFM cần **Quyền truy cập mọi tệp** để hiển thị các tệp trong bộ nhớ dùng chung của thiết bị này (Download, Documents, ảnh từ máy ảnh) cũng như trên thẻ SD và ổ USB. Không có quyền này, các thư mục đó trông như trống.\n\nChọn **Mở cài đặt**, bật quyền cho XeFM rồi quay lại: các ngăn sẽ đọc lại thư mục của chúng. Thư mục chính của XeFM vẫn dùng được trong mọi trường hợp."
 "gamepad_setup.bottom" = "Nhấn nút **dưới** trong bốn nút bên phải tay cầm."
 "gamepad_setup.confirm" = "Nhấn nút bạn dùng để xác nhận: **A** hoặc **B**."
 "gamepad_setup.not_bottom" = "Đó là {letter}. Hãy nhấn nút dưới trong bốn nút."
@@ -1789,6 +1792,8 @@
 "similar.scan_this" = "Quét ngăn này"
 "control_panel.keyboard" = "Bàn phím"
 "dlg.ssh_key.ok" = "OK"
+"dlg.storage_access.open" = "Mở cài đặt"
+"dlg.storage_access.later" = "Để sau"
 "gamepad_setup.later" = "Để sau"
 
 [prompt]
