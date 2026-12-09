@@ -39,12 +39,14 @@ def run(bridge, mode, home=None, display=None, storage=None, left=None, right=No
         _run_xefm(bridge, home, storage, left, right)
         return
     if mode == "script":
-        # Development probe: run <home>/probe.py (pushed with run-as), no UI.
+        # Development probe: run <home>/probe.py (pushed with run-as), no UI
+        # unless it makes a backend of its own from `bridge`.
         import os, runpy, traceback
         if home:
             os.environ["HOME"] = home
         try:
-            runpy.run_path(os.path.join(home or ".", "probe.py"), run_name="__main__")
+            runpy.run_path(os.path.join(home or ".", "probe.py"), run_name="__main__",
+                           init_globals={"bridge": bridge, "backends": _backends})
         except BaseException:
             logger.error("probe failed:\n%s", traceback.format_exc())
         logger.info("probe done")

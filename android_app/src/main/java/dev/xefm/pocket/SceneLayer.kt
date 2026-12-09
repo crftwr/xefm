@@ -21,7 +21,8 @@ import javax.microedition.khronos.opengles.GL10
  * below its UI layer - xefm#1034).
  *
  * - **A background** is the scene's GLSL ES 3.00 program (the web backend's
- *   single-pass form), or for a scene with passes and textures a ShaderGraph.
+ *   single-pass form), or for a scene with passes and textures a ShaderGraph,
+ *   or for a Scene(graph=) (PuiKit's render graph, "rgraph") a RenderGraph.
  *   The PocketView then clears to transparent, so the scene shows wherever the
  *   UI paints no fill.
  * - **A post effect** is not drawn here any more: its colour is the UI's own
@@ -119,7 +120,7 @@ class SceneLayer(private val context: Context, private val name: String, z: Int,
     /** The "background" message: a scene to run, or none. */
     fun setShader(msg: JSONObject) {
         val kind = msg.optString("kind")
-        if (kind != "shader" && kind != "graph") {
+        if (kind != "shader" && kind != "graph" && kind != "rgraph") {
             active = false
             renderer.clearScene()
             settle()
@@ -139,6 +140,7 @@ class SceneLayer(private val context: Context, private val name: String, z: Int,
         renderer.pixelScale = density * bgScale
         val ink = rgba(msg.optJSONArray("ink"))
         if (kind == "graph") renderer.graph(msg, ink)
+        else if (kind == "rgraph") renderer.rgraph(msg.getJSONObject("graph"), rgba(msg.optJSONArray("backdrop")))
         else renderer.program(msg.getString("source"), ink, rgba(msg.optJSONArray("backdrop")))
         seed = random.nextInt(65536).toDouble()
         seedPrev = seed
@@ -150,6 +152,16 @@ class SceneLayer(private val context: Context, private val name: String, z: Int,
         active = true
         settle()
         noteInput()
+    }
+
+    /** The "scene_params" message (Backend.set_scene_params): a render
+     *  graph's new parameter targets, eased there; reduced motion jumps. */
+    fun setParams(msg: JSONObject) {
+        val values = msg.optJSONObject("values") ?: return
+        val transition = if (msg.isNull("transition")) null else msg.optDouble("transition")
+        renderer.params(values, transition, reducedMotion)
+        // Parked, the tick wakes to draw the easing (and parks again once settled).
+        if (showing && !running) start()
     }
 
     private fun rgba(a: JSONArray?): FloatArray =
@@ -242,7 +254,8 @@ class SceneLayer(private val context: Context, private val name: String, z: Int,
                 reseedOwed = false
             }
             if (seedMix < 1.0) seedMix = minOf(1.0, seedMix + dt / SEED_BLEND_S)
-            val parked = !active || (rate <= 0.0 && fade == fadeTarget)
+            // A render graph's parameters still easing keep it drawing.
+            val parked = !active || (rate <= 0.0 && fade == fadeTarget && renderer.settled)
             // Due once the interval less half a tick has passed: the tick
             // nearest it draws, whichever side it falls. "At least the
             // interval" skipped every early tick: 40 frames a second of 60,
@@ -275,6 +288,8 @@ class SceneLayer(private val context: Context, private val name: String, z: Int,
         @Volatile var scaleBusy = false
         @Volatile var viewW = 0
         @Volatile var viewH = 0
+        /** No render graph parameter is easing (RenderGraph.settled). */
+        @Volatile var settled = true
         val cal = ScaleCalibration()
         private var sceneId = 0
         private var sizeSeen = ""
@@ -283,6 +298,7 @@ class SceneLayer(private val context: Context, private val name: String, z: Int,
         private var shownOpacity = -1f
         @Volatile private var pending: Triple<String?, FloatArray?, FloatArray?>? = null
         @Volatile private var pendingGraph: JSONObject? = null
+        @Volatile private var pendingRGraph: JSONObject? = null
         @Volatile private var clearPending = false
         private var prog = 0
         private var buf = 0
@@ -303,8 +319,13 @@ class SceneLayer(private val context: Context, private val name: String, z: Int,
         private var lastSource: String? = null
         private var graph: ShaderGraph? = null
         private var graphMsg: JSONObject? = null
+        private var rgraph: RenderGraph? = null
+        /** The render graph's message, its values the latest targets: built
+         *  again from it when the context is lost. */
+        private var rgraphMsg: JSONObject? = null
         fun program(source: String?, ink: FloatArray?, backdrop: FloatArray?) {
             pendingGraph = null
+            pendingRGraph = null
             pending = Triple(source, ink, backdrop)
             requestRender()
         }
@@ -313,7 +334,31 @@ class SceneLayer(private val context: Context, private val name: String, z: Int,
         fun graph(msg: JSONObject, ink: FloatArray) {
             this.ink = ink
             pending = null
+            pendingRGraph = null
             pendingGraph = msg
+            requestRender()
+        }
+
+        /** A Scene(graph=): the wire graph (RenderGraph), over [backdrop]. */
+        fun rgraph(wire: JSONObject, backdrop: FloatArray) {
+            pending = null
+            pendingGraph = null
+            pendingBackdrop = backdrop
+            pendingRGraph = wire
+            requestRender()
+        }
+        @Volatile private var pendingBackdrop: FloatArray? = null
+
+        /** New parameter targets for the render graph (GL thread). */
+        fun params(values: JSONObject, transition: Double?, jump: Boolean) = layer.queueEvent {
+            val waiting = pendingRGraph
+            // Kept as the message's values: a graph built from it later starts there.
+            (waiting ?: rgraphMsg)?.let { m ->
+                val into = m.optJSONObject("values") ?: JSONObject().also { m.put("values", it) }
+                for (k in values.keys()) into.put(k, values.get(k))
+            }
+            if (waiting == null) rgraph?.setParams(values, transition, jump)
+            settled = rgraph?.settled ?: true
             requestRender()
         }
 
@@ -321,6 +366,7 @@ class SceneLayer(private val context: Context, private val name: String, z: Int,
          *  textures and targets go now, not when a scene is set again. GL thread. */
         fun free() {
             graph?.release(); graph = null; graphMsg = null
+            rgraph?.release(); rgraph = null; rgraphMsg = null; settled = true
             if (prog != 0) { GLES30.glDeleteProgram(prog); prog = 0 }
             if (buf != 0) { GLES30.glDeleteBuffers(1, intArrayOf(buf), 0); buf = 0 }
             freePart()
@@ -330,7 +376,7 @@ class SceneLayer(private val context: Context, private val name: String, z: Int,
         }
 
         fun clearScene() {
-            pending = null; pendingGraph = null; clearPending = true
+            pending = null; pendingGraph = null; pendingRGraph = null; clearPending = true
             requestRender()
         }
 
@@ -350,6 +396,8 @@ class SceneLayer(private val context: Context, private val name: String, z: Int,
             lastSource?.let { pending = Triple(it, ink, backdrop) }
             graph = null
             graphMsg?.let { pendingGraph = it }
+            rgraph = null
+            rgraphMsg?.let { pendingRGraph = it }
         }
 
         override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
@@ -361,11 +409,12 @@ class SceneLayer(private val context: Context, private val name: String, z: Int,
             val now = SystemClock.uptimeMillis() / 1000.0
             val bw = w
             val bh = h
-            val hasBg = graph != null || prog != 0
+            val hasBg = graph != null || rgraph != null || prog != 0
             // The scale: measured when the scene or the settled size is new.
             val key = "$sceneId:${bw}x$bh"
             if (key != sizeSeen) { sizeSeen = key; sizeSince = now }
-            if (hasBg && now - sizeSince >= 0.3 && (graph?.ready() ?: true)) {
+            if (hasBg && now - sizeSince >= 0.3 && (graph?.ready() ?: true)
+                    && (rgraph?.ready() ?: true)) {
                 val newScene = cal.pending || (cal.key as String).substringBefore(':') != "$sceneId"
                 cal.begin(key, newScene, now, adaptive)
             }
@@ -429,7 +478,12 @@ class SceneLayer(private val context: Context, private val name: String, z: Int,
         }
 
         private fun takePending() {
-            if (clearPending || pendingGraph != null || pending != null) { sceneId += 1; cal.reset() }
+            if (clearPending || pendingGraph != null || pendingRGraph != null || pending != null) {
+                sceneId += 1; cal.reset()
+            }
+            if (clearPending || pendingGraph != null || pending != null) {
+                rgraph?.release(); rgraph = null; rgraphMsg = null; settled = true
+            }
             if (clearPending) {
                 clearPending = false
                 graph?.release(); graph = null; graphMsg = null
@@ -446,6 +500,17 @@ class SceneLayer(private val context: Context, private val name: String, z: Int,
                 // Debug: per-pass GPU times when files/.xefm/passtime exists.
                 graph?.timePasses = Perf.enabled &&
                     java.io.File(context.filesDir, ".xefm/passtime").exists()
+            }
+            pendingRGraph?.let { wire ->
+                pendingRGraph = null
+                graph?.release(); graph = null; graphMsg = null
+                if (prog != 0) { GLES30.glDeleteProgram(prog); prog = 0 }
+                lastSource = null
+                rgraph?.release()
+                rgraphMsg = wire
+                pendingBackdrop?.let { backdrop = it }
+                rgraph = RenderGraph(wire, transparent).takeIf { it.build() }
+                settled = rgraph?.settled ?: true
             }
             pending?.let { (source, i, b) ->
                 pending = null
@@ -530,6 +595,12 @@ class SceneLayer(private val context: Context, private val name: String, z: Int,
                 GLES30.glViewport(0, 0, bw, bh)
                 GLES30.glClearColor(0f, 0f, 0f, 0f)
                 GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+            }
+            rgraph?.let { g ->
+                g.draw(bw, bh, RenderGraph.Uniforms(frame.time, opacity * frame.presence, backdrop,
+                    frame.seed, frame.seedPrev, frame.seedMix, pixelScale * f), fbo, f)
+                settled = g.settled
+                return
             }
             graph?.let { g ->
                 g.draw(bw, bh, ShaderGraph.Uniforms(frame.time, opacity * frame.presence, ink,

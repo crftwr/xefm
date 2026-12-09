@@ -62,6 +62,8 @@ class Bridge(private val activity: MainActivity, private val view: PocketView,
             "foreground" -> activity.runOnUiThread { activity.setForeground(msg) }
             // Backend.set_scene_budget: each scene's share of the GPU.
             "budget" -> activity.runOnUiThread { activity.setBudget(msg) }
+            // Backend.set_scene_params: a render graph scene's parameters.
+            "scene_params" -> activity.runOnUiThread { activity.setSceneParams(msg) }
             // Backend.set_post_effect: the effect over the main window.
             "posteffect" -> activity.runOnUiThread { activity.setPostEffect(msg) }
             "background_work" -> activity.runOnUiThread {
@@ -256,13 +258,16 @@ class MainActivity : Activity() {
 
     /** The "background" message: a scene to run behind the panes, or none. */
     fun setBackground(msg: JSONObject) {
-        val on = msg.optString("kind") in setOf("shader", "graph")
+        val on = msg.optString("kind") in setOf("shader", "graph", "rgraph")
         top.transparentBackground = on
         background.setShader(msg)
     }
 
     /** The "foreground" message: a scene over everything, or none. */
     fun setForeground(msg: JSONObject) = foreground.setShader(msg)
+
+    fun setSceneParams(msg: JSONObject) =
+        (if (msg.optString("layer") == "foreground") foreground else background).setParams(msg)
 
     fun setBudget(msg: JSONObject) {
         background.setBudget(msg.optDouble("background", 0.25))
