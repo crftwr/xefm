@@ -10264,9 +10264,10 @@ class XeFMApp:
         if waiting is not None:
             parts.append(("attention", f"{waiting.title.rstrip('… ')}{more}"))
         elif running is not None:
-            pct = int(running.progress.get_progress_percentage())
+            pct = ("" if running.kind == "program"
+                   else f" {int(running.progress.get_progress_percentage())}%")
             held = " paused" if running.suspended else ""
-            parts.append(("busy", f"{running.title.rstrip('… ')} {pct}%{held}{more}"))
+            parts.append(("busy", f"{running.title.rstrip('… ')}{pct}{held}{more}"))
         elif queued:
             parts.append(("busy", f"+{queued}"))
         # One part for the running scans and one for the unseen finished
@@ -10641,7 +10642,10 @@ class XeFMApp:
                 return f"{name} — queued (Enter removes it)"
             if task.needs_attention:
                 return f"{name} — needs you"
-            state = f"{int(task.progress.get_progress_percentage())}%"
+            # A job with nothing to count (a program, #1155) says what it is
+            # doing rather than "0%".
+            state = (str(task.busy_label) if task.kind == "program"
+                     else f"{int(task.progress.get_progress_percentage())}%")
             if task.suspended:
                 # Held while an operation in front writes (#887).
                 state += ", paused"
@@ -10925,7 +10929,7 @@ class XeFMApp:
         task = Task(_tr.label("tags.task.writing"), config=self.config, kind="tags",
                     busy_label=_tr.label("tags.busy.writing"))
         self.tasks.submit(task, self.panel,
-                          run=lambda t: self._rewrite_tags(store, targets, compute),
+                          run=lambda t: self._rewrite_tags(store, targets, compute, t.checkpoint),
                           on_done=done)
 
     @staticmethod
@@ -12561,6 +12565,12 @@ class XeFMApp:
             # left ignored as XeFM has it, so the log pane's pipe breaking does
             # not kill it - a write then fails with EPIPE instead.
             extra = {"start_new_session": True, "restore_signals": False}
+        # One that is XeFM's to run and stop (#1155): a background job, and
+        # the root of a process tree, so stopping it stops what it started.
+        # An editor that may outlive XeFM is not a job.
+        from xefm.process_tree import tree_popen_kwargs
+        popen_extra, job = ((dict(SUBPROCESS_NO_WINDOW, **extra), None) if outlives
+                            else tree_popen_kwargs(dict(SUBPROCESS_NO_WINDOW)))
         try:
             # Pipes, never the terminal: in TUI mode a direct write would corrupt
             # the screen we own; in desktop mode there may be no terminal at all.
@@ -12572,20 +12582,29 @@ class XeFMApp:
                 resolve_command(argv, env), cwd=cwd, env=env,
                 stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE, text=True, errors="replace",
-                **SUBPROCESS_NO_WINDOW, **extra)
+                **popen_extra)
         except FileNotFoundError:
+            if job is not None:
+                job.close()
             self.log_error(_tr.message("log.start_program.command_not_found", value=argv[0]))
             exited(None)
             self.panel.render()
             return False, None
         except Exception as exc:
+            if job is not None:
+                job.close()
             self.log_error(_tr.message("log.start_program.failed_to_launch", label=label, exc=exc))
             exited(None)
             self.panel.render()
             return False, None
+        if job is not None:
+            job.attach(proc.pid)
         if announce:
             self.log_info(_tr.message("log.start_program.launched", label=label))
-        self._watch_program(label, proc, on_exit=exited if on_exit else None)
+        if outlives:
+            self._watch_program(label, proc, on_exit=exited if on_exit else None)
+        else:
+            self._run_program_task(label, proc, job, on_exit=exited if on_exit else None)
         if announce:
             self.panel.render()
         return True, None
@@ -12594,17 +12613,55 @@ class XeFMApp:
     #: rest of its output: a child it started may hold the pipe for longer.
     _OUTPUT_DRAIN_S = 1.0
 
-    def _watch_program(self, name: str, proc: subprocess.Popen,
-                       on_exit=None) -> None:
-        """Stream a launched program's output into the log pane without blocking
-        the UI. Reader threads post complete lines to ``_log_queue`` — the same
-        channel as captured stdout/stderr, drained only by the UI thread — and a
-        waiter thread reports a nonzero exit code once the program has exited.
+    #: Seconds between a program task's looks at whether it was cancelled.
+    _PROGRAM_POLL = 0.2
 
-        The exit is the program's own, not the pipes closing: a launcher such
-        as ``code`` may leave the editor it started holding them for as long
-        as it runs. The report waits briefly for the output still in flight;
-        anything later still reaches the log."""
+    def _run_program_task(self, name: str, proc: subprocess.Popen, job,
+                          on_exit=None) -> None:
+        """Follow a background program as a job (#1155): in the jobs list and
+        the status bar while it runs, its output streamed into the log as
+        :meth:`_watch_program` does, and stopped - with everything it
+        started (:mod:`xefm.process_tree`) - when the job is cancelled, from
+        the jobs list, its progress dialog, or Quit."""
+        from xefm.process_tree import kill_tree
+        readers = self._stream_program_output(proc)
+        task = Task(name, config=self.config, kind="program",
+                    busy_label=_tr.label("task.busy.running_program"), exclusive=False)
+
+        def run(t: Task) -> dict:
+            try:
+                while True:
+                    try:
+                        code = proc.wait(timeout=self._PROGRAM_POLL)
+                        break
+                    except subprocess.TimeoutExpired:
+                        if t.cancelled():
+                            kill_tree(proc, job)
+                            return {"cancelled": True, "code": proc.wait()}
+                deadline = time.monotonic() + self._OUTPUT_DRAIN_S
+                for reader in readers:
+                    reader.join(max(0.0, deadline - time.monotonic()))
+                return {"code": code}
+            finally:
+                if job is not None:
+                    job.close()
+
+        def done(res: dict) -> None:
+            code = res.get("code")
+            if res.get("cancelled"):
+                self.log_info(_tr.message("log.start_program.stopped", label=name))
+            elif code:
+                self._log_queue.put(("STDERR", f"'{name}' exited with code {code}"))
+                self._wake_pump()
+            if on_exit is not None:
+                on_exit(code)
+            self.panel.render()
+
+        self.tasks.submit(task, self.panel, run=run, on_done=done, detached=True)
+
+    def _stream_program_output(self, proc: subprocess.Popen) -> list:
+        """Reader threads posting ``proc``'s output, line by line, to the log
+        pane's queue - drained only by the UI thread."""
         def reader(stream, source):
             for line in stream:
                 self._log_queue.put((source, line.rstrip("\n")))
@@ -12619,6 +12676,20 @@ class XeFMApp:
         ]
         for t in readers:
             t.start()
+        return readers
+
+    def _watch_program(self, name: str, proc: subprocess.Popen,
+                       on_exit=None) -> None:
+        """Stream a launched program's output into the log pane without blocking
+        the UI. Reader threads post complete lines to ``_log_queue`` — the same
+        channel as captured stdout/stderr, drained only by the UI thread — and a
+        waiter thread reports a nonzero exit code once the program has exited.
+
+        The exit is the program's own, not the pipes closing: a launcher such
+        as ``code`` may leave the editor it started holding them for as long
+        as it runs. The report waits briefly for the output still in flight;
+        anything later still reaches the log."""
+        readers = self._stream_program_output(proc)
 
         def waiter():
             code = proc.wait()

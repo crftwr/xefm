@@ -109,6 +109,17 @@ class RunProgramBase(unittest.TestCase):
         self.app = xefm_app.XeFMApp(self.backend, self.tmp, self.tmp,
                                     left_provided=True, right_provided=True,
                                     state_manager=self.sm)
+        # A background program is a job (#1155): its exit is reported when
+        # the job ends, on a tick - and a tick drains the log queue into the
+        # log pane, so the lines are recorded as they are put.
+        self.put_lines = []
+        put = self.app._log_queue.put
+
+        def record(item, *args, **kwargs):
+            self.put_lines.append(item)
+            put(item, *args, **kwargs)
+
+        self.app._log_queue.put = record
 
     def tearDown(self):
         try:
@@ -121,17 +132,16 @@ class RunProgramBase(unittest.TestCase):
         shutil.rmtree(self.tmp, ignore_errors=True)
         shutil.rmtree(self.cfgdir, ignore_errors=True)
 
-    def collect_log_lines(self, until, timeout=15.0):
-        """Drain the app's log queue until ``until(lines)`` is satisfied."""
-        lines = []
+    def collect_log_lines(self, until, timeout=8.0):
+        """The lines put on the app's log queue, once ``until(lines)`` holds."""
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
-            try:
-                lines.append(self.app._log_queue.get(timeout=0.1))
-            except queue.Empty:
-                pass
+            self.backend.run_animation_ticks()
+            lines = list(self.put_lines)
             if until(lines):
                 return lines
+            time.sleep(0.05)
+        lines = list(self.put_lines)
         self.fail(f"Timed out waiting for program output; got: {lines}")
 
 
@@ -569,3 +579,64 @@ class TestAutoReturnDeprecation(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TestProgramIsAJob(RunProgramBase):
+    """A background program is a job (#1155): listed while it runs, and
+    cancelling the job stops it and what it started."""
+
+    def test_a_running_program_is_listed_and_cancelling_stops_its_tree(self):
+        marker = os.path.join(self.tmp, "child.pid")
+        child = ("import os, time\n"
+                 f"open({marker!r}, 'w').write(str(os.getpid()))\n"
+                 "time.sleep(60)\n")
+        program = {
+            'name': 'Sleeper',
+            'command': [sys.executable, '-c',
+                        "import subprocess, sys, time\n"
+                        f"subprocess.Popen([sys.executable, '-c', {child!r}])\n"
+                        "time.sleep(60)\n"],
+        }
+        self.app._run_program(program)
+        jobs = self.app.tasks.background_tasks()
+        self.assertEqual([t.title for t in jobs], ['Sleeper'])
+        self.assertEqual(jobs[0].kind, 'program')
+        deadline = time.monotonic() + 5
+        while not os.path.exists(marker) and time.monotonic() < deadline:
+            time.sleep(0.05)
+        with open(marker) as f:
+            child_pid = int(f.read())
+
+        jobs[0].request_cancel()
+        deadline = time.monotonic() + 5
+        while self.app.tasks.background_tasks() and time.monotonic() < deadline:
+            self.backend.run_animation_ticks()
+            time.sleep(0.05)
+        self.assertEqual(self.app.tasks.background_tasks(), [])
+        # The child went with it (its own session's group, or the job object).
+        # On Windows os.kill would itself end the process: POSIX only.
+        if os.name == "nt":
+            return
+        deadline = time.monotonic() + 3
+        alive = True
+        while alive and time.monotonic() < deadline:
+            try:
+                os.kill(child_pid, 0)
+                time.sleep(0.05)
+            except ProcessLookupError:
+                alive = False
+            except PermissionError:
+                break
+        self.assertFalse(alive)
+
+    def test_the_jobs_list_says_running_not_a_percentage(self):
+        program = {'name': 'Sleeper',
+                   'command': [sys.executable, '-c', "import time; time.sleep(30)"]}
+        self.app._run_program(program)
+        [job] = self.app.tasks.background_tasks()
+        self.assertEqual(self.app._jobs_parts()[0], ("busy", "Sleeper"))
+        job.request_cancel()
+        deadline = time.monotonic() + 5
+        while self.app.tasks.background_tasks() and time.monotonic() < deadline:
+            self.backend.run_animation_ticks()
+            time.sleep(0.05)

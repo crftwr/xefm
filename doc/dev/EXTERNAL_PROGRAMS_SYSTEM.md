@@ -214,6 +214,22 @@ echoes output to the log pane. Errors are logged with a hint to use
 colors, and restores stdio capture. Kept as the reference implementation for a
 future terminal hand-off; not called by the app today.
 
+### A background program is a job (#1155)
+
+A program started without a terminal (`PROGRAMS`, Open With's XeFM rows,
+`ctx.run_program`) runs as a `Task` of `kind="program"`, submitted
+`detached=True` and `exclusive=False`: no dialog, never queued, listed in the
+jobs list and the status bar (as *running*, not a percentage). Its worker polls
+`proc.wait()` every `_PROGRAM_POLL` seconds and, once the task is cancelled
+(the jobs list, its dialog, Quit's `cancel_all`), stops the whole tree:
+`xefm/process_tree.py` starts the child in a session of its own on POSIX
+(`killpg`) and in a job object on Windows (`taskkill /T` as the fallback) -
+the code the command list (`xefm/command_list.py`) already used, moved there.
+The nonzero-exit line and `on_exit` come from the task's `on_done`, on a tick.
+Commands from `config.py` (`_run_configured`: `TEXT_EDITOR`, `TEXT_DIFF`,
+`FILE_ASSOCIATIONS`) start with `outlives=True` and stay outside: they may be
+left open after XeFM quits, so `_watch_program` follows them as before.
+
 ## Comparison with sub-shell mode
 
 | | External program | Sub-shell mode |
