@@ -787,6 +787,7 @@
 "hint.batch_rename_dialog.switch_field" = "欄の切り替え"
 "hint.choice_dialog.apply" = "適用"
 "hint.choice_dialog.cancel" = "キャンセル"
+"hint.choice_dialog.close" = "閉じる"
 "hint.choice_dialog.default_remove_label" = "削除"
 "hint.choice_dialog.jump_to" = "移動先: {buffer}"
 "hint.choice_dialog.or_type_to_choose" = "または入力して選択"

@@ -10638,7 +10638,7 @@ class XeFMApp:
             return [(t, label(t)) for t in self.tasks.background_tasks()]
 
         show_choice_dialog(self.panel, _tr.title("dlg.show_tasks.title"), rows(),
-                           on_result=chosen, refresh=rows)
+                           on_result=chosen, refresh=rows, close_only=True)
         self.panel.render()
 
     def show_similar_scans(self) -> None:
@@ -10705,7 +10705,8 @@ class XeFMApp:
 
         show_choice_dialog(self.panel, _tr.title("dlg.show_similar_scans.title"), rows(),
                            on_result=chosen, refresh=rows, on_remove=remove,
-                           remove_label=_tr.label("hint.show_similar_scans.delete_scan"))
+                           remove_label=_tr.label("hint.show_similar_scans.delete_scan"),
+                           close_only=True)
         self.panel.render()
 
     def show_favorites(self) -> None:

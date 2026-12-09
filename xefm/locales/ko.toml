@@ -767,6 +767,7 @@
 "hint.batch_rename_dialog.switch_field" = "필드 전환"
 "hint.choice_dialog.apply" = "적용"
 "hint.choice_dialog.cancel" = "취소"
+"hint.choice_dialog.close" = "닫기"
 "hint.choice_dialog.default_remove_label" = "제거"
 "hint.choice_dialog.jump_to" = "이동: {buffer}"
 "hint.choice_dialog.or_type_to_choose" = "또는 입력하여 선택"

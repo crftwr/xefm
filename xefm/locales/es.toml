@@ -767,6 +767,7 @@
 "hint.batch_rename_dialog.switch_field" = "cambiar campo"
 "hint.choice_dialog.apply" = "aplicar"
 "hint.choice_dialog.cancel" = "cancelar"
+"hint.choice_dialog.close" = "cerrar"
 "hint.choice_dialog.default_remove_label" = "quitar"
 "hint.choice_dialog.jump_to" = "Ir a: {buffer}"
 "hint.choice_dialog.or_type_to_choose" = "o escribe para elegir"

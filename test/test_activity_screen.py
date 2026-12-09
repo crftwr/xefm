@@ -1,5 +1,5 @@
 """The Activity screen (LOG_PLACEMENT, xefm/activity_view.py): the background
-jobs and the log on a tab of the window pinned beside the file manager's; and
+tasks and the log on a tab of the window pinned beside the file manager's; and
 the SSH actions that took the control panel's Hosts page's place."""
 
 import os
@@ -295,3 +295,24 @@ def test_the_ssh_items_are_on_the_tools_menu(app, monkeypatch):
     advanced = next(i for i in tools.submenu.items if str(getattr(i, "label", "")) == "Advanced")
     assert "SSH Session…" in labels
     assert "SSH Public Key…" in [str(getattr(i, "label", "")) for i in advanced.submenu.items]
+
+
+class _Tasks:
+    def __init__(self, n):
+        self._tasks = [types.SimpleNamespace(title="Copy", detail="", busy_label="busy")
+                       for _ in range(n)]
+
+    def background_tasks(self):
+        return self._tasks
+
+
+@pytest.mark.parametrize("ctx, pitch", [
+    (types.SimpleNamespace(), 1.0),                                  # a character grid
+    (types.SimpleNamespace(vector_shapes=True), 1.3),                 # a pointer
+    (types.SimpleNamespace(vector_shapes=True, tap_height=2.4), 2.4),  # a finger
+])
+def test_task_rows_are_as_tall_as_a_finger_needs(ctx, pitch):
+    """The rows are tapped on XeFM Pocket: a character row was too low (#1155)."""
+    rows = activity_view.TaskRows(types.SimpleNamespace(tasks=_Tasks(2)))
+    request = rows.measure(ctx, "y", 100.0)
+    assert request.preferred == pytest.approx(2 * pitch)

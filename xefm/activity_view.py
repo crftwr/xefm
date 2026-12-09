@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING, Any
 from puikit import EventType, Style
 from puikit.widgets import Widget
 
+from xefm.dialog_geometry import tap_pitch
 from xefm.i18n import core as _tr
 from xefm import surface_actions
 
@@ -28,6 +29,10 @@ if TYPE_CHECKING:
 
 #: Background tasks listed over the log, at most.
 TASK_ROWS = 3
+
+#: A row's pitch on vector (the choice dialog's), raised to a finger's on a
+#: touch screen.
+_GUI_ROW_PITCH = 1.3
 
 #: The file list's actions that still mean something on the Activity screen:
 #: the app-wide ones, the log's, the tasks list, the palette and the menu bar.
@@ -60,11 +65,17 @@ class TaskRows(Widget):
     def _rows(self) -> int:
         return min(max(len(self.app.tasks.background_tasks()), 1), TASK_ROWS)
 
+    @staticmethod
+    def _pitch(ctx) -> float:
+        """A row's pitch: a character row on a grid, a little more on vector,
+        and as tall as a finger needs on a touch screen - a row is tapped."""
+        return tap_pitch(ctx, _GUI_ROW_PITCH if getattr(ctx, "vector_shapes", False) else 1.0)
+
     def measure(self, ctx, axis, available):
         from puikit.layout import SizeRequest
         if axis != "y":
             return SizeRequest()
-        h = float(self._rows())
+        h = self._rows() * self._pitch(ctx)
         return SizeRequest(min=h, preferred=h, max=h)
 
     def draw(self, ctx) -> None:
@@ -75,12 +86,16 @@ class TaskRows(Widget):
         edge_l, _t, edge_r, _b = screen_edge.sides(ctx)
         x = 0.5 + edge_l
         avail = w - 1.0 - edge_l - edge_r
+        pitch = self._pitch(ctx)
+        # The text sits in the middle of its row.
+        inset = (pitch - 1.0) / 2
         tasks = self.app.tasks.background_tasks()
         if not tasks:
-            ctx.draw_text(x, 0, _tr.label("activity.no_tasks"), Style(fg=theme.muted_text))
+            ctx.draw_text(x, inset, _tr.label("activity.no_tasks"), Style(fg=theme.muted_text))
             return
         style = Style(fg=theme.text)
-        for y, task in enumerate(tasks[:TASK_ROWS]):
+        for i, task in enumerate(tasks[:TASK_ROWS]):
+            y = i * pitch + inset
             text = task.title.rstrip("… ")
             if task.detail:
                 text = f"{text} {task.detail}"

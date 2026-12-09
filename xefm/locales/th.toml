@@ -767,6 +767,7 @@
 "hint.batch_rename_dialog.switch_field" = "สลับช่อง"
 "hint.choice_dialog.apply" = "นำไปใช้"
 "hint.choice_dialog.cancel" = "ยกเลิก"
+"hint.choice_dialog.close" = "ปิด"
 "hint.choice_dialog.default_remove_label" = "นำออก"
 "hint.choice_dialog.jump_to" = "ไปที่: {buffer}"
 "hint.choice_dialog.or_type_to_choose" = "หรือพิมพ์เพื่อเลือก"
