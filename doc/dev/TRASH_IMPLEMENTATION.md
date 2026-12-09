@@ -1,6 +1,6 @@
 # Delete to the Trash — Implementation
 
-Issue #591, part 2 of discussion #468 (part 1 is background jobs, #567). The
+Issue #591, part 2 of discussion #468 (part 1 is background tasks, #567). The
 user chose to write it in-house rather than depend on Send2Trash.
 
 ## `xefm/trash.py`

@@ -1224,7 +1224,7 @@ class Config:
     # @end
     # Where the log goes.
     # 'pane': under the file panes.
-    # 'tab': on the Activity tab, with the background jobs - a tab of the
+    # 'tab': on the Activity tab, with the background tasks - a tab of the
     # window that stays beside the file manager's and cannot be closed - so
     # the panes have the window to themselves.
     # 'auto': 'tab' while the control panel is open, else 'pane'.

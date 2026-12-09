@@ -248,7 +248,7 @@ Choices worth keeping:
   - `diff_files` from `=` (the filter, here) to nothing;
   - `context_menu` from `/` (search) to Apps / Shift-F10;
   - `index_search` from Ctrl-F (page down) to nothing;
-  - `jobs` from Ctrl-G (file details, vifm's) to nothing.
+  - `tasks` from Ctrl-G (file details, vifm's) to nothing.
 - **`v` is `select_range`, not a visual mode.** It fills from the nearest
   mark, which is what a visual block ends as.
 - **`dd` is the Trash, and `p` pastes the file clipboard.** vifm's `P` (move a

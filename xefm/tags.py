@@ -94,12 +94,15 @@ class TagStore:
         deleting a tag (#792) asks this first, as Finder does."""
         return None
 
-    def read_many(self, paths: list) -> dict[str, list[Tag]]:
+    def read_many(self, paths: list, *, checkpoint=None) -> dict[str, list[Tag]]:
         """Tags of several paths, keyed by ``str(path)``; a path that could not
         be read maps to its :class:`TagError` instead. Stores that pay per
-        call (SSH) override this to ask once."""
+        call (SSH) override this to ask once. ``checkpoint`` - a task's - is
+        called between reads, so a cancel stops the reading (#1155)."""
         out: dict = {}
         for path in paths:
+            if checkpoint is not None:
+                checkpoint()
             try:
                 out[str(path)] = self.read(path)
             except (TagError, OSError) as exc:
@@ -408,39 +411,49 @@ class SshTags(TagStore):
             groups.setdefault(host, (conn, []))[1].append((item, remote))
         return groups
 
-    def read_many(self, paths: list) -> dict:
+    #: Paths read by one remote command: a command line has a length limit,
+    #: and a cancel is noticed between commands (#1155).
+    _READ_CHUNK = 256
+
+    def read_many(self, paths: list, *, checkpoint=None) -> dict:
         import shlex
         out: dict = {}
-        for host, (conn, items) in self._by_host(paths).items():
+        for host, (conn, all_items) in self._by_host(paths).items():
+            if checkpoint is not None:
+                checkpoint()
             try:
                 system = self._tools(conn, host, "getfattr" if self._system(conn, host)[0]
                                      == "Linux" else "xattr")
             except TagError as exc:
-                for path, _ in items:
+                for path, _ in all_items:
                     out[str(path)] = exc
                 continue
-            if system == "Linux":
-                body = ('printf "%s\\0" "$f"; getfattr --only-values -n user.xdg.tags '
-                        '-- "$f" 2>/dev/null; printf "\\0"')
-            else:
-                body = (f'printf "%s\\0" "$f"; xattr -px {_FINDER_ATTR_STR} "$f" '
-                        '2>/dev/null | tr -d " \\n"; printf "\\0"')
-            script = f'for f in "$@"; do {body}; done'
-            command = "sh -c " + shlex.quote(script) + " sh " + " ".join(
-                shlex.quote(remote) for _, remote in items)
-            result = self._run(conn, command)
-            fields = result.stdout.split(b"\0")
-            values = dict(zip(fields[0::2], fields[1::2]))
-            for path, remote in items:
-                raw = values.get(remote.encode("utf-8"), b"")
+            for start in range(0, len(all_items), self._READ_CHUNK):
+                if checkpoint is not None and start:
+                    checkpoint()
+                items = all_items[start:start + self._READ_CHUNK]
                 if system == "Linux":
-                    names = raw.decode("utf-8", "replace").split(",")
-                    out[str(path)] = [Tag(n.strip()) for n in names if n.strip()]
+                    body = ('printf "%s\\0" "$f"; getfattr --only-values -n user.xdg.tags '
+                            '-- "$f" 2>/dev/null; printf "\\0"')
                 else:
-                    try:
-                        out[str(path)] = parse_finder(bytes.fromhex(raw.decode())) if raw else []
-                    except ValueError:
-                        out[str(path)] = []
+                    body = (f'printf "%s\\0" "$f"; xattr -px {_FINDER_ATTR_STR} "$f" '
+                            '2>/dev/null | tr -d " \\n"; printf "\\0"')
+                script = f'for f in "$@"; do {body}; done'
+                command = "sh -c " + shlex.quote(script) + " sh " + " ".join(
+                    shlex.quote(remote) for _, remote in items)
+                result = self._run(conn, command)
+                fields = result.stdout.split(b"\0")
+                values = dict(zip(fields[0::2], fields[1::2]))
+                for path, remote in items:
+                    raw = values.get(remote.encode("utf-8"), b"")
+                    if system == "Linux":
+                        names = raw.decode("utf-8", "replace").split(",")
+                        out[str(path)] = [Tag(n.strip()) for n in names if n.strip()]
+                    else:
+                        try:
+                            out[str(path)] = parse_finder(bytes.fromhex(raw.decode())) if raw else []
+                        except ValueError:
+                            out[str(path)] = []
         return out
 
     def write_many(self, changes: list) -> list[str]:

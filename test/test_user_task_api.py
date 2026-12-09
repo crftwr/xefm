@@ -1,5 +1,5 @@
 """The public API an extension needs for a long, read-only job with a result
-to show (#632): ``ctx.run_task`` and its ``TaskJob`` / ``TaskOutcome``,
+to show (#632): ``ctx.run_task`` and its ``TaskHandle`` / ``TaskOutcome``,
 ``ctx.show_markdown`` with copyable code blocks, ``ctx.copy_text``, the
 ``md_code_block`` / ``md_escape`` helpers, and ``MENU_ITEMS``.
 
@@ -28,7 +28,7 @@ from xefm import user_api  # noqa: E402
 from xefm._config import Config as DefaultConfig  # noqa: E402
 from xefm.task import Task, TaskManager, TaskStatus  # noqa: E402
 from xefm.text_dialog import MarkdownDialog  # noqa: E402
-from xefm.user_api import (ActionContext, TaskJob, md_code_block,  # noqa: E402
+from xefm.user_api import (ActionContext, TaskHandle, md_code_block,  # noqa: E402
                            md_escape)
 
 
@@ -106,12 +106,12 @@ def test_md_escape_reads_back_literally(name):
 
 
 # --------------------------------------------------------------------------- #
-# TaskJob
+# TaskHandle
 # --------------------------------------------------------------------------- #
 
 def test_job_progress_drives_the_dialog_bar():
     task = Task("Hash")
-    job = TaskJob(task)
+    job = TaskHandle(task)
     assert task.progress.get_current_operation() is None
     job.progress(0, 4, detail="a.txt")
     op = task.progress.get_current_operation()
@@ -123,13 +123,13 @@ def test_job_progress_drives_the_dialog_bar():
 
 def test_job_progress_without_a_total_stays_a_spinner():
     task = Task("Hash")
-    TaskJob(task).progress(3, 0)
+    TaskHandle(task).progress(3, 0)
     assert task.progress.get_current_operation()["counting"]
 
 
 def test_item_progress_drives_the_byte_bar_of_the_current_item():
     task = Task("Hash")
-    job = TaskJob(task)
+    job = TaskHandle(task)
     job.progress(0, 2, detail="big.iso")
     job.item_progress(3 * 2**30, 30 * 2**30)
     op = task.progress.get_current_operation()
@@ -144,7 +144,7 @@ def test_item_progress_leaves_the_item_bar_to_the_item_count():
     """#686: bytes read within an item, with no byte total for the whole
     task, must not move the item bar — it filled after 8 KiB."""
     task = Task("Hash")
-    job = TaskJob(task)
+    job = TaskHandle(task)
     job.progress(0, 1, detail="big")
     for read in (1024, 2**20, 6 * 2**30, 12 * 2**30):
         job.item_progress(read, 12 * 2**30)
@@ -165,7 +165,7 @@ def test_items_and_bytes_still_weigh_together_with_a_byte_total():
 
 def test_item_progress_alone_counts_the_work_as_one_item():
     task = Task("Hash")
-    TaskJob(task).item_progress(10, 100)
+    TaskHandle(task).item_progress(10, 100)
     op = task.progress.get_current_operation()
     assert op["total_items"] == 1 and not op["counting"]
     assert op["file_bytes_total"] == 100
@@ -174,7 +174,7 @@ def test_item_progress_alone_counts_the_work_as_one_item():
 def test_the_dialog_shows_the_byte_bar(app):
     from xefm.task import ProgressDialog
     task = Task("Compute Hash")
-    job = TaskJob(task)
+    job = TaskHandle(task)
     job.progress(0, 1, detail="huge.bin")
     job.item_progress(512 * 2**20, 2**30)
     dialog = ProgressDialog(task)
@@ -188,7 +188,7 @@ def test_the_dialog_shows_the_byte_bar(app):
 
 def test_job_checkpoint_raises_once_cancelled():
     task = Task("Hash")
-    job = TaskJob(task)
+    job = TaskHandle(task)
     job.checkpoint()
     task.request_cancel()
     assert job.cancelled()
@@ -501,7 +501,7 @@ from xefm.preview import NOTE, is_preview  # noqa: E402
 def test_a_preview_api_says_so_in_its_docstring():
     assert ActionContext.run_task.__doc__.startswith(NOTE)
     assert ActionContext.input.__doc__.startswith(NOTE)
-    assert user_api.TaskJob.__doc__.startswith(NOTE)
+    assert user_api.TaskHandle.__doc__.startswith(NOTE)
     assert path_base.UriPathImpl.__doc__.startswith(NOTE)
     for stable in (ActionContext.pane, ActionContext.api_version,
                    user_api.PaneApi, path_base.ReadOnlyPathImpl):
@@ -509,6 +509,9 @@ def test_a_preview_api_says_so_in_its_docstring():
 
 
 def test_a_class_entry_covers_its_members():
+    assert is_preview("xefm.user_api.TaskHandle.progress")
+    # The name it had before #1155, kept for annotations, is Preview too.
+    assert user_api.TaskJob is user_api.TaskHandle
     assert is_preview("xefm.user_api.TaskJob.progress")
     assert not is_preview("xefm.user_api.PaneApi.cd")
     assert not is_preview("xefm.user_api.ActionContext.api_version")

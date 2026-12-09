@@ -289,11 +289,11 @@ def sha256_selection(ctx):
     paths = [e.path for e in (ctx.pane.selected() or [ctx.pane.focused])
              if e is not None and not e.is_dir]
 
-    def work(job):                       # on the worker thread
+    def work(task):                       # on the worker thread
         lines = []
         for i, path in enumerate(paths):
-            job.checkpoint()             # stops here if the user cancelled
-            job.progress(i, len(paths), detail=path.name)
+            task.checkpoint()             # stops here if the user cancelled
+            task.progress(i, len(paths), detail=path.name)
             digest = hashlib.sha256()
             with path.open('rb') as f:
                 for block in iter(lambda: f.read(1 << 20), b''):
@@ -310,10 +310,10 @@ def sha256_selection(ctx):
     ctx.run_task("SHA-256", work, on_done=done, read_only=True)
 ```
 
-- **ワーカーが触れるのは `job` だけです。** `ctx` にもペインにも触れません。パスや設定など、必要なものはタスクを始める前に取り出しておいてください。`entry.path` はどのスレッドでも使え、`path.open('rb')` はディスク上でも、アーカイブの中でも、SSH / S3 上でも同じようにファイルを読み込めます。
-- `job.progress(done, total, detail='')` はバーを進め、タイトルの下に `detail` を表示します。最初に呼び出すまでは、ダイアログにスピナーが表示されます。`job.item_progress(done, total)` は、コピーが大きなファイルについて表示するのと同じように、現在の項目についての 2 本目のバーをバイト単位（`1.2 GB / 30.0 GB`）で追加します。1 つのファイルを読み込んでいる間に呼び出してください。次の `job.progress` で消えます。`job.checkpoint()` は、ユーザーがキャンセルしたときに処理を止めます。`except Exception` で捕まえずに、そのまま通してください。`job.cancelled()` は、止めずにキャンセルされたかどうかだけを尋ねます。
+- **ワーカーが触れるのは `task` だけです。** `ctx` にもペインにも触れません。パスや設定など、必要なものはタスクを始める前に取り出しておいてください。`entry.path` はどのスレッドでも使え、`path.open('rb')` はディスク上でも、アーカイブの中でも、SSH / S3 上でも同じようにファイルを読み込めます。
+- `task.progress(done, total, detail='')` はバーを進め、タイトルの下に `detail` を表示します。最初に呼び出すまでは、ダイアログにスピナーが表示されます。`task.item_progress(done, total)` は、コピーが大きなファイルについて表示するのと同じように、現在の項目についての 2 本目のバーをバイト単位（`1.2 GB / 30.0 GB`）で追加します。1 つのファイルを読み込んでいる間に呼び出してください。次の `task.progress` で消えます。`task.checkpoint()` は、ユーザーがキャンセルしたときに処理を止めます。`except Exception` で捕まえずに、そのまま通してください。`task.cancelled()` は、止めずにキャンセルされたかどうかだけを尋ねます。
 - `on_done(ctx, outcome)` は、処理がどう終わったかにかかわらず 1 回だけ、新しい `ctx` を受け取って実行されます。`outcome.status` は `'done'`（`outcome.value` に `work` の戻り値が入ります）、`'cancelled'`、`'failed'`（`outcome.error` が入ります。トレースバックはすでにログに出ています）のいずれかです。`outcome.ok` は `'done'` のときに真になります。
-- `read_only=True` は、その処理が何も変更しないことを示します。通常、XeFM は書き込むジョブを 1 つずつ実行します。長いバックグラウンドのコピー中に始めたタスクはその完了を待ち、フォアグラウンドで実行する間はそのコピーを次のファイルで一時停止させます。読み取り専用のタスクはコピーと並行して実行されます。
+- `read_only=True` は、その処理が何も変更しないことを示します。通常、XeFM は書き込むタスクを 1 つずつ実行します。長いバックグラウンドのコピー中に始めたタスクはその完了を待ち、フォアグラウンドで実行する間はそのコピーを次のファイルで一時停止させます。読み取り専用のタスクはコピーと並行して実行されます。
 
 ### アクションをメニューに入れる：`MENU_ITEMS`（Preview）
 
@@ -466,7 +466,7 @@ def backup_selection(ctx):
 
 - `items` には、`ctx.pane.selected()` が返すもの、パス、絶対パスの文字列を渡せます。カーソル位置のアイテムに自動で切り替わることはありません。それが必要なら、自分で `[ctx.pane.focused]` を渡してください。
 - `dest` はフォルダーで、なければ作成されます。SSH や S3 の上でもかまいませんが、アーカイブの中は指定できません。また、アイテムをそれ自身のフォルダーにはコピーできません。どちらも呼び出した時点でエラーになります。
-- 呼び出しはすぐに戻ります。`on_done(ctx, outcome)` は、操作が終わったときに新しい `ctx` を渡して実行されます。ジョブキューで待った場合やバックグラウンドで実行した場合も同じです。
+- 呼び出しはすぐに戻ります。`on_done(ctx, outcome)` は、操作が終わったときに新しい `ctx` を渡して実行されます。タスクのキューで待った場合やバックグラウンドで実行した場合も同じです。
   - `outcome.status` は `'done'`、`'cancelled'`（確認、競合ダイアログ、実行中のいずれかで取り消した場合）、`'failed'`（操作自体が失敗した場合。理由は `outcome.error`）のいずれかです。
   - `outcome.value` は、アイテムごとの結果を渡した順に並べたリストです。`r.source`、`r.dest`、`r.status`（`'done'`、競合ダイアログでの `'skipped'`、`'failed'`）、`r.errors`（その下で起きた失敗の `(name, message)` の組）を持ちます。ほとんどのファイルをコピーできたフォルダーは `'done'` になり、コピーできなかったものは `r.errors` に入ります。
 

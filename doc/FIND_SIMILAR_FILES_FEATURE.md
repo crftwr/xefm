@@ -38,22 +38,26 @@ The scan starts and **runs as a program of its own**. A video scan can
 take hours. You can keep using XeFM, or quit it: the scan carries on, and the
 next time XeFM starts it tells you what finished while it was closed.
 
-The status bar's right end shows how it is going:
+While it runs, the scan is a [background task](BACKGROUND_TASKS_FEATURE.md):
+the status bar's right end shows how it is going, and **Tools → Background
+Tasks…** lists it with the others:
 
 ```
-⠋ Similar videos extract 42%
+⠋ Similar videos 42%
 ```
 
-and says when it is done:
+When it is done, the status bar says so until you look at it:
 
 ```
 ✓ Similar videos: 12 groups
 ```
 
-With several scans, the bar keeps to one entry for those running
-(`⠋ 2 scans running`) and one for those finished and not looked at yet
+With several finished scans not looked at yet, the bar keeps to one entry
 (`✓ 3 scans finished`). A stopped scan counts as finished; `⚠` means one
 failed or ended without finishing.
+
+**Tools → Similar File Scans…** (`similar_scans`) lists every scan, running or
+finished, newest first.
 
 ## Threshold
 
@@ -69,12 +73,12 @@ your own:
 | **Another value…** | type a number from 0 to 1 (1 means the same) |
 
 Standard is 0.8 for images and 0.7 for video and audio. Loose and strict sit
-0.1 below and above it. The jobs list shows each scan with the threshold it
+0.1 below and above it. The scans list shows each scan with the threshold it
 used, for example `Similar images (threshold 0.9)`.
 
 ## Looking at the results
 
-Click that, or open **Tools → Background Jobs…**, and choose the scan. Its
+Click that, or open **Tools → Similar File Scans…**, and choose the scan. Its
 results open in a **new tab** of the pane, a [tree file](TREE_FILES_FEATURE.md)
 with one folder per group. The folder you were in stays in its own tab, and
 closing the results tab (`Ctrl-W`) takes you back to it. In each group, the file the others were compared with comes
@@ -87,7 +91,7 @@ first.
 - `Backspace` goes back up to the list of groups.
 
 **You don't have to wait for the end.** While a scan runs, choosing it in the
-jobs list offers **Look at the groups so far**. The results are rewritten
+scans list offers **Look at the groups so far**. The results are rewritten
 every few minutes as the scan goes, and the pane follows. Those groups are
 provisional: a file the scan reads later can still join a group or start a
 new one. The header says so until the scan is done. Groups of identical files
@@ -97,8 +101,9 @@ Nothing is ever deleted for you. Deciding which copy to keep is up to you.
 
 ## Stopping a scan
 
-Choose a running scan in the jobs list, then **Stop the scan**. It stops within
-a second or so, and the groups it had found are kept.
+Choose a running scan in the scans list, then **Stop the scan**; or cancel its
+task from **Tools → Background Tasks…**. It stops within a second or so, and
+the groups it had found are kept. Quitting XeFM does not stop it.
 
 Stopping, putting the computer to sleep or restarting it doesn't waste the
 work done. similar-files remembers what it has already read, so running the
@@ -107,10 +112,10 @@ same scan again picks up quickly.
 ## Clearing finished scans
 
 A finished scan stays in the status bar until you open it. To clear them
-without opening each one, open **Tools → Background Jobs…**:
+without opening each one, open **Tools → Similar File Scans…**:
 
 - **Mark N finished scans as seen**, the last row, clears them all from the
-  status bar. Their results stay, and the jobs list still shows them.
+  status bar. Their results stay, and the scans list still shows them.
 - The **remove** key (`remove_list_item`, see
   [Keymap Presets](KEYMAP_PRESETS_FEATURE.md)) deletes the highlighted scan:
   its results and its log. A running scan has to be stopped first.
@@ -124,7 +129,7 @@ without opening each one, open **Tools → Background Jobs…**:
   finished scans are kept; when there are more, the ones you have already
   looked at go first.
 - If a scan ends without finishing (its process was killed, for example), the
-  jobs list says so, and choosing it shows its log.
+  scans list says so, and choosing it shows its log.
 - **similar-files comes with XeFM** (0.6 or later), with numpy, which lets a
   library of thousands of videos be grouped in minutes rather than an hour.
   Video and audio scans still need ffmpeg and fpcalc, as listed above.
@@ -135,4 +140,4 @@ without opening each one, open **Tools → Background Jobs…**:
 ## See also
 
 - [Tree Files](TREE_FILES_FEATURE.md): browsing the results, and acting on the real files
-- [Background Jobs](BACKGROUND_JOBS_FEATURE.md): the jobs list
+- [Background Tasks](BACKGROUND_TASKS_FEATURE.md): a running scan as a task

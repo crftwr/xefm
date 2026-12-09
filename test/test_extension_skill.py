@@ -258,7 +258,7 @@ class PreviewUses(_Tmp):
 
     def test_names_taken_from_the_public_modules(self):
         found = self.uses('''
-            from xefm.user_api import TaskJob, EntryInfo
+            from xefm.user_api import TaskHandle, EntryInfo
             from xefm import user_api as ua
             from xefm.path_base import UriPathImpl, ReadOnlyPathImpl
 
@@ -266,7 +266,7 @@ class PreviewUses(_Tmp):
                 return ua.md_escape, ua.PaneApi
         ''')
         self.assertEqual(sorted(line.split(": ")[2].split(" - ")[0] for line in found),
-                         ["path_base.UriPathImpl", "user_api.TaskJob",
+                         ["path_base.UriPathImpl", "user_api.TaskHandle",
                           "user_api.md_escape"])
 
     def test_ctx_members_through_ctx_and_through_a_first_parameter(self):

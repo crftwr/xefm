@@ -384,7 +384,7 @@ a glob is refused at load. See
   read_only=False)` — and breaking in the direction XeFM calls *them*: a
   callback written `fn(ctx, pane)` fails the day XeFM passes a third
   argument. So every callback has a fixed, small shape — an action
-  `fn(ctx)`, a hook `fn(ctx, event)`, `work(job)`, `on_done(ctx, outcome)`,
+  `fn(ctx)`, a hook `fn(ctx, event)`, `work(task)`, `on_done(ctx, outcome)`,
   a sort key or filter `fn(entry)`, a dialog's `on_result(value)` — and
   anything new arrives as an **attribute** of the object it is handed.
   Adapting to each callback's signature by inspection was rejected: wrappers

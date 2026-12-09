@@ -36,7 +36,7 @@ ACTION_ICONS = {
     "go_forward": "arrow_forward",
     "drives": "sd_storage",
     # The Activity screen's.
-    "jobs": "list",
+    "tasks": "list",
     "scroll_log_page_up": "expand_less",
     "scroll_log_page_down": "expand_more",
     "copy_log_all": "content_copy",

@@ -43,10 +43,10 @@ A shared ceiling (one budget per host, which every operation draws from) would
 honour the declaration exactly. It would also make a task that stops while
 holding requests block every other task on that storage:
 
-- A background job **suspended** at a checkpoint waits for the queue's slot,
+- A background task **suspended** at a checkpoint waits for the queue's slot,
   which the running job holds; the running job would wait for the suspended
   one's requests. Neither can move.
-- A background job **asking** (the conflict dialog, off screen until brought
+- A background task **asking** (the conflict dialog, off screen until brought
   forward) would hold its requests until the user answers, while the
   foreground copy waits for them with nothing on screen saying why.
 - The **UI thread** waiting for a request would stop the dialog that answers the
@@ -57,7 +57,7 @@ holding requests block every other task on that storage:
 Per-operation ceilings have none of these, because no operation ever waits on
 another's requests. The cost is that two operations on one storage together ask
 more than it declared. How many operations run at once is already small: one
-foreground task, the one background job holding the queue's slot, and read-only
+foreground task, the one background task holding the queue's slot, and read-only
 tasks (`Task.exclusive = False`). So the overshoot is bounded at a few times the
 declaration, which SFTP absorbs as a longer queue in one session and S3 is far
 from throttling at.

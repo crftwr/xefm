@@ -31,7 +31,7 @@ and `--format tree` / `--snapshot-interval`):
 | `start(roots, method, threshold=, base=, python=)` | Makes the job folder, writes `job.json` (with `threshold`, None for identical), starts `python -m similar_files scan … --out result.xft --format tree --method M [--threshold T] --status status.json --stop-file stop`, with stdout and stderr going to `scan.log`. A threshold given with `identical` is dropped: similar-files refuses it there |
 | `default_threshold(method)` / `threshold_steps(method)` | similar-files' own `default_threshold` for the extractor, and loose / standard / strict around it (`THRESHOLD_STEP` = 0.1, clamped to 0-1); empty for identical (#889) |
 | `merge_roots(roots)` | Drops a root equal to an earlier one or inside another root, compared by `realpath` + `normcase`, keeping order and spelling (#890) |
-| `ScanJob` | One folder: `info()`, `threshold`, `title` (label + threshold, for the jobs list), `status()`, `state()`, `progress_text()`, `summary()`, `seen` / `mark_seen()`, `stop()`, `remove()` (deletes the folder; `ValueError` while running) |
+| `ScanJob` | One folder: `info()`, `threshold`, `title` (label + threshold, for the tasks list), `status()`, `state()`, `progress_text()`, `summary()`, `seen` / `mark_seen()`, `stop()`, `remove()` (deletes the folder; `ValueError` while running) |
 | `jobs(base)` | Every scan folder, newest first (ids are `YYYYmmdd-HHMMSS-<hex>`) |
 | `prune(base, keep=10)` | Removes finished scans beyond the newest ten, seen ones before unseen (#822). Never a running one |
 | `unavailable(method)` | Why a method cannot run (similar-files missing or older than 0.2, the extractor's own `install_hint()`), or None |
@@ -85,26 +85,44 @@ reboot, but a status that stopped changing cannot be mistaken for a live one.
   because the CLI reads local paths. The active pane being refused stops
   before the first dialog; the other pane being refused only leaves out the
   second button. Roots are re-read at the confirmation, after the dialogs.
-- `_scan_rows`: `(job, state, text)` for the status bar and the jobs list,
-  rebuilt by `_refresh_scans()`, never read per frame. While any scan runs, a
-  daemon poller sets `_scans_dirty` every 2 s and calls `_wake_pump()`.
-  `_pump_monitoring` calls `_pump_scans()`, which refreshes the rows, logs a
-  scan that has just finished, and asks for a frame only when the rows
-  changed. The poller ends with the last running scan.
-- `_jobs_parts` appends, after the in-process jobs, **at most two** scan
-  parts (#822): the running scans (`busy`, behind the spinner: `Similar
-  videos extract 42%`, or `2 scans running`) and the finished, unseen ones
-  (`✓ Similar videos: 12 groups`, or `✓ 3 scans finished`). A part each let
-  ten finished scans squeeze the hints down to `F…`, since the job segment
-  takes its width first. A stopped (`cancelled`) scan is `done`; `failed`
-  (`⚠`, with `, N failed` in the count) is only for failed or lost ones.
-- `show_jobs` lists in-process jobs and scans together. A running scan offers
-  **Look at the groups so far** (once `result.xft` exists), **Stop the scan**
-  (`job.stop()`) and **Show its log**. A finished one is marked seen. For both,
-  the active pane goes into `xft://<job>/result.xft#` (#573), and the
-  tree's own provisional handling (header, re-read on rewrite, follow by
-  anchor) does the rest. A failed or lost one opens its log.
-- Clearing without opening (#822): the jobs list ends with **Mark N finished
+- **A running scan is a task** (#1155). `_watch_scan(job)` submits a
+  `Task(kind="similar_scan", exclusive=False, outlives_app=True)`, detached,
+  whose worker is a watcher: every `_SCAN_POLL` (1 s) it reaps, reads
+  `status.json` into the task's `ProgressManager` (`phase` as the detail,
+  `done` / `total` as the count), and returns once the scan is `FINISHED`
+  or its folder is gone. Cancelling the task writes the stop file
+  (`job.stop()`) and goes on watching until the scan has written its groups
+  and ended, so the dialog reads *Cancelling…* meanwhile. `on_done` refreshes
+  the rows and logs the result. So the status bar, the tasks list and the
+  Activity rows show a running scan with no code of their own, and its
+  progress dialog's **Cancel** stops it.
+- `outlives_app` (`xefm/task.py`) is what keeps the scan outside XeFM's
+  lifetime: `TaskManager.cancel_all` (Quit) neither cancels nor waits for
+  such a task, `_busy_tasks` leaves it out of Quit's count, and with no
+  animation tick to watch on (`_run_inline`) it is not run at all - watching
+  inline would block for hours.
+- `_scan_rows`: `(job, state, text)` for every scan folder, rebuilt by
+  `_refresh_scans()` when something may have changed (a scan started or
+  ended, the scans list open), never per frame. It also adopts: a running
+  scan with no watcher - one found at launch, or started by
+  `ctx.find_similar`, which posts `_watch_scan` through `_call_later` - gets
+  one. There is no poller of its own any more: the watchers are the polling.
+- `_task_parts` appends, after the tasks, **one** part for the finished,
+  unseen scans (#822): `✓ Similar videos: 12 groups`, or `✓ 3 scans
+  finished`. A part each let ten finished scans squeeze the hints down to
+  `F…`, since the task segment takes its width first. A stopped
+  (`cancelled`) scan is `done`; `failed` (`⚠`, with `, N failed` in the
+  count) is only for failed or lost ones. A click there opens the scans list
+  when no task is running.
+- `show_similar_scans` (action `similar_scans`, Tools → Similar File Scans…)
+  lists every scan, newest first, re-reading the folders as it refreshes. A
+  running scan offers **Look at the groups so far** (once `result.xft`
+  exists), **Stop the scan** (`job.stop()`; the watcher sees it end) and
+  **Show its log**. A finished one is marked seen. For both, the active pane
+  goes into `xft://<job>/result.xft#` (#573), and the tree's own provisional
+  handling (header, re-read on rewrite, follow by anchor) does the rest. A
+  failed or lost one opens its log.
+- Clearing without opening (#822): the scans list ends with **Mark N finished
   scans as seen** while any is unseen, and its `ChoiceDialog` gets
   `on_remove`, so `remove_list_item` (the filter-list key, read by action)
   deletes a finished scan with `ScanJob.remove()` and refuses a running one.
@@ -152,8 +170,10 @@ session, and lists newest first; a running scan with a tree offers its
 provisional groups. Hand-written job folders cover a fresh
 heartbeat, stale with a dead pid (`lost`), stale with a live pid (`running`),
 finished states, no status yet, the stop file, and prune keeping running
-scans. In the app, the launcher's dialog starts a scan, the poller's pump
-reports it finished, and the jobs list takes the pane to its groups. A remote
+scans. In the app, the launcher's dialog starts a scan, which runs as a task
+Quit leaves alone; its watcher reports it finished, and the scans list takes
+the pane to its groups. A scan found on disk becomes a task with its
+progress, and cancelling the task writes the stop file. A remote
 pane is refused. The threshold question appears for images (seeded on
 standard) and not for identical files; a chosen step and a typed value land
 in `job.json` and the command line. Two panes with a shared copy group it

@@ -16,7 +16,7 @@ resets it, so a mistyped jump costs a beat, not an Esc.
 
 With ``refresh``, the rows are live (#599): the dialog asks for them again on
 every draw and repaints itself a few times a second, keeping the selection on
-the same value, and closes once there are none left. The background jobs list
+the same value, and closes once there are none left. The background tasks list
 uses it for its progress.
 
 With ``on_remove``, the ``remove_list_item`` key hands the selected row's
@@ -32,7 +32,7 @@ that color — ``rgb`` None for the muted ink. Type-ahead and sizing read the
 runs' text joined (:func:`label_text`).
 
 Users: the text viewer's encoding picker, Add to Favorites' "this
-directory or the cursor item" choice, and the background jobs list. The Sort dialog predates this widget and
+directory or the cursor item" choice, and the background tasks list. The Sort dialog predates this widget and
 keeps its own two-axis layout (key rows × an order segment) — this one is for
 flat pick-one lists.
 """

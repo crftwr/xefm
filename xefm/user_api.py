@@ -90,7 +90,7 @@ Actions and hooks run **on the UI thread**, synchronously, while XeFM waits.
 Long work belongs in :meth:`ActionContext.run_task`, which runs a function on a
 worker thread behind XeFM's progress dialog — Cancel, *Run in background* and
 all — and hands its outcome back on the UI thread. The worker touches only the
-:class:`TaskJob` it is given, never ``ctx``. Prompts are the same story from the
+:class:`TaskHandle` it is given, never ``ctx``. Prompts are the same story from the
 other side: the app never blocks on a modal, so :meth:`ActionContext.input`,
 :meth:`~ActionContext.choose` and :meth:`~ActionContext.confirm` hand their
 answer to a callback rather than returning it.
@@ -171,7 +171,7 @@ __all__ = [
     # an extension package's own settings, state and files
     "extension",
     # background work
-    "TaskJob", "TaskOutcome",
+    "TaskHandle", "TaskOutcome",
     # what ctx.copy / ctx.move report per item
     "ItemResult",
     # what ctx.actions(), path_schemes(), tags() and attributes() describe
@@ -635,7 +635,7 @@ def md_escape(text: str) -> str:
 # --------------------------------------------------------------------------- #
 
 @preview
-class TaskJob:
+class TaskHandle:
     """The handle a :meth:`ActionContext.run_task` worker is given — the one
     thing it may touch, on its own thread.
 
@@ -687,6 +687,13 @@ class TaskJob:
         """Whether the user cancelled — for a worker that would rather wind
         down on its own than be unwound by :meth:`checkpoint`."""
         return self._task.cancelled()
+
+
+#: The name :class:`TaskHandle` had before XeFM said "task" throughout
+#: (#1155) - an extension that names the type in an annotation keeps working.
+#: Not in ``__all__``: new code says ``TaskHandle``.
+TaskJob = TaskHandle
+_PREVIEW_APIS.add("xefm.user_api.TaskJob")
 
 
 @preview
@@ -1457,7 +1464,7 @@ class ActionContext:
         is ``"identical"``, ``"image"``, ``"video"`` or ``"audio"``;
         ``threshold`` (0-1) replaces the method's default, and is ignored for
         identical files. The scan runs in a process of its own and shows in
-        XeFM's jobs list like any other. A generator that yields once the scan
+        XeFM's tasks list like any other. A generator that yields once the scan
         has ended: ``{"group": n, "name": str, "paths": [Path, ...],
         "similarity": [float, ...]}``, the group's anchor first. Setting
         ``cancel`` stops the scan, which still yields the groups found so far.
@@ -1488,6 +1495,9 @@ class ActionContext:
         cancel = cancel if cancel is not None else _threading.Event()
         job = _scan.start(_scan.merge_roots([str(p) for p in paths]), method,
                           threshold=None if threshold is None else float(threshold))
+        app = self._app
+        # In the tasks list like a scan started from the menu (#1155).
+        app._call_later(lambda: app._watch_scan(job))
 
         def groups():
             import json as _json
@@ -1845,14 +1855,14 @@ class ActionContext:
     # --- background work ---------------------------------------------------- #
 
     @preview
-    def run_task(self, title: str, work: Callable[[TaskJob], Any], *,
+    def run_task(self, title: str, work: Callable[[TaskHandle], Any], *,
                  on_done: Callable[["ActionContext", TaskOutcome], None] | None = None,
                  read_only: bool = False) -> None:
-        """Run ``work(job)`` on a worker thread, the way XeFM runs a copy: a
+        """Run ``work(task)`` on a worker thread, the way XeFM runs a copy: a
         progress dialog headed ``title``, with Cancel and *Run in background*.
         Returns at once.
 
-        ``work`` may touch only ``job`` (:class:`TaskJob`) — never ``ctx``, a
+        ``work`` may touch only ``task`` (:class:`TaskHandle`) — never ``ctx``, a
         pane, or anything else of XeFM's, which belong to the UI thread. What
         it reads (an ``EntryInfo.path``, a setting) it should take from the
         action before the task starts.
@@ -1874,10 +1884,10 @@ class ActionContext:
         app = self._app
         task = Task(str(title), config=app.config, kind="user",
                     busy_label=_tr.label("task.busy.working"), exclusive=not read_only)
-        job = TaskJob(task)
+        handle = TaskHandle(task)
 
         def run(_task) -> dict:
-            return {"value": work(job)}
+            return {"value": work(handle)}
 
         def done(result: dict) -> None:
             if task.error is not None and not task.cancelled():

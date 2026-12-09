@@ -212,7 +212,7 @@ Vim や Vim 風のファイルマネージャーとの違いは次のとおり�
 | `new_agent` | このディレクトリで別の AI エージェントのセッションを開く | — | — | — | — |
 | `resume_agent` | XeFM で閉じた AI の会話を再開する | — | — | — | — |
 | `ask_agent` | 選択項目について AI エージェントに尋ねる | — | — | — | — |
-| `jobs` | バックグラウンドジョブの一覧 | `Ctrl-G` | `Ctrl-G` | `Ctrl-G` | — |
+| `tasks` | バックグラウンドタスクの一覧 | `Ctrl-G` | `Ctrl-G` | `Ctrl-G` | — |
 | `reread` | 両方のペインのディレクトリを読み直す | — | `F2`、`Ctrl-R` | `Ctrl-R` | `Ctrl-L` |
 | `redraw` | 画面を再描画 | `F5` | — | — | — |
 | `quit` | XeFM を終了、またはビューアーを閉じる | `Q` | `Alt-F4` | `Ctrl-Q` | `ZZ`、`ZQ` |

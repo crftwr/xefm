@@ -198,8 +198,8 @@ file manager staying on screen:
 one of at least `_LONG_COMMAND_S` (10 s) ending while the session is hidden
 sets `session.attention` (`done` / `failed`). A failed exit while hidden, a
 notification while hidden, and progress (`session.progress`) do the same.
-`_session_parts` adds those to `_jobs_parts`, so they share the job
-segment's drawing; a click goes to `_jobs_part_clicked`, which shows the
+`_session_parts` adds those to `_task_parts`, so they share the task
+segment's drawing; a click goes to `_task_part_clicked`, which shows the
 session (or the list) when nothing else is in the segment. Showing a session
 clears its `attention`.
 

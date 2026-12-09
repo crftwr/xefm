@@ -182,7 +182,7 @@ the OS index (Spotlight, Windows Search) (index_search).
 
 groups of similar files below local folders, found by the similar-files scan (find_similar).
 
-One line per file: the group's number, then the path; the first file of a group is the one the others are like. The scan runs in a process of its own and shows in XeFM's jobs list; nothing is printed until it ends. With --show the groups open in the pane as a tree.
+One line per file: the group's number, then the path; the first file of a group is the one the others are like. The scan runs in a process of its own and shows in XeFM's tasks list; nothing is printed until it ends. With --show the groups open in the pane as a tree.
 - `URL`: the folders or files to scan (default: the pane's folder)
 - `--method METHOD`: what to compare (required): identical (the same content), image, video or audio
 - `--threshold T`: how alike: loose, standard, strict, or a number from 0 to 1 (not for identical)

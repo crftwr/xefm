@@ -634,7 +634,7 @@ class TestProgramIsAJob(RunProgramBase):
                    'command': [sys.executable, '-c', "import time; time.sleep(30)"]}
         self.app._run_program(program)
         [job] = self.app.tasks.background_tasks()
-        self.assertEqual(self.app._jobs_parts()[0], ("busy", "Sleeper"))
+        self.assertEqual(self.app._task_parts()[0], ("busy", "Sleeper"))
         job.request_cancel()
         deadline = time.monotonic() + 5
         while self.app.tasks.background_tasks() and time.monotonic() < deadline:

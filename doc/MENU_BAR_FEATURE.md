@@ -212,7 +212,8 @@ none); **New ... Here** always starts another, in the active pane's folder.
 | Screens… | `screens` *(ships unbound)* — every screen there is, to go to, close or rename |
 | External Programs… | `programs` |
 | Find Similar Files… | `find_similar` *(ships unbound)* — see [Find Similar Files](FIND_SIMILAR_FILES_FEATURE.md) |
-| Background Jobs… | `jobs` — see [Background Jobs](BACKGROUND_JOBS_FEATURE.md) |
+| Similar File Scans… | `similar_scans` *(ships unbound)* — off while there are no scans; see [Find Similar Files](FIND_SIMILAR_FILES_FEATURE.md) |
+| Background Tasks… | `tasks` — see [Background Tasks](BACKGROUND_TASKS_FEATURE.md) |
 | Edit Configuration… | `edit_config` *(ships unbound)* |
 | Reload Configuration | `reload_config` *(ships unbound)* |
 | Advanced ▸ Keymap… | Choose AFX style, Orthodox, OS native or Vim style, each described — see [Keymap Presets](KEYMAP_PRESETS_FEATURE.md) |

@@ -1,9 +1,9 @@
-# Background Jobs — Implementation
+# Background Tasks — Implementation
 
 [#567](https://github.com/crftwr/xefm/issues/567) and
 [#599](https://github.com/crftwr/xefm/issues/599), part 1 of discussion
 [#468](https://github.com/crftwr/xefm/discussions/468). User-facing behavior is
-in [`doc/BACKGROUND_JOBS_FEATURE.md`](../BACKGROUND_JOBS_FEATURE.md). The task
+in [`doc/BACKGROUND_TASKS_FEATURE.md`](../BACKGROUND_TASKS_FEATURE.md). The task
 system it extends is described in
 [TASK_FRAMEWORK_IMPLEMENTATION.md](TASK_FRAMEWORK_IMPLEMENTATION.md).
 
@@ -21,20 +21,20 @@ changes.
 |---|---|
 | `_Job` | One running task: its dialog, `finished` event, `on_done`, `z` |
 | `_Waiting` | One queue entry: a task not started yet (with its `run`, `on_done`, `z`), or a started one suspended (`job`) |
-| `_slot` | The one background job allowed to run |
+| `_slot` | The one background task allowed to run |
 | `submit(..., detached=True)` | Queue the task; `_start_next` starts it when the slot is free |
 | `detach(task)` | Close the dialog, set `task.background`; unless it holds the slot, suspend it and queue it |
 | `bring_forward(task)` | Show the dialog again; a suspended queued task leaves the queue and resumes in front; a not-started one is dropped |
-| `background_tasks()`, `running_task()`, `queued_count()`, `is_queued()` | For the status bar and the jobs list |
+| `background_tasks()`, `running_task()`, `queued_count()`, `is_queued()` | For the status bar and the tasks list |
 | `_tick(job)` | The per-frame pump, per job; teardown frees the slot and drops the task from the queue |
 | `_start_next()` | Give the slot to the next queued job: resume a suspended one, or start one |
 
-**The serial queue** (#599). At most one background job runs: the one in
+**The serial queue** (#599). At most one background task runs: the one in
 `_slot`. #567 first queued only the jobs *started* detached. A job sent back
 from the foreground kept running, so several ran at once, and the status bar,
 which named one running job and the queue's length, under-reported them.
 Now a job sent back that does not already hold the slot is **suspended
-first, then queued**. Every background job in motion other than the slot's
+first, then queued**. Every background task in motion other than the slot's
 is therefore in the queue and stopped. `_start_next` runs on every teardown
 and every enqueue. The slot's job keeps the slot while it is brought forward,
 so answering its prompt does not let the next one start. A foreground
@@ -50,6 +50,25 @@ it starts at once; sent back, it keeps running. It holds up no writer, so
 there is nothing to serialize it against. `background_tasks()` lists these
 after the slot's job (`_beside()`), and `running_task()` names one when the
 slot is free. Tag *writes* stay exclusive: they write, if only metadata.
+
+**Tasks that outlive XeFM** (#1155). `Task(..., outlives_app=True)` watches
+work done by a process of its own that goes on after XeFM quits - a
+similar-file scan ([SIMILAR_SCAN_IMPLEMENTATION.md](SIMILAR_SCAN_IMPLEMENTATION.md)).
+Such a task is non-exclusive, and `cancel_all` (Quit) neither cancels nor
+waits for it: only the watching ends with the app, and the next XeFM starts
+watching again. `XeFMApp._busy_tasks` leaves it out of Quit's count.
+`_run_inline` does not run it, since watching on the caller's thread would
+block until the work ends. Cancelling it is the watcher's business: the scan
+watcher writes the scan's stop file and keeps watching until it ends.
+
+**One word, "task"** (#1155). The UI said "job" (Background Jobs, the `jobs`
+action) for what the code calls a task. Once a similar-file scan became a
+task too, nothing was left that a job named and a task did not, so the UI
+says task throughout: **Background Tasks…**, the `tasks` action (with
+`aliases=("jobs",)`, so a config binding `jobs` keeps working), and
+`TaskHandle` for what `ctx.run_task` hands its worker (`TaskJob` stays as an
+alias, Preview like it). `_Job` here is still the manager's private record
+of one running task.
 
 **One writer at a time** (#887). A foreground writer used to run beside the
 slot's job, and its conflicts were decided against that job's half-written
@@ -72,7 +91,7 @@ paused), and a suspended job brought forward waits the same way.
   `ProgressDialog` shows `Waiting for <title> to pause…` instead of its
   progress. A writer cancelled while it waits never runs: its result is
   `cancelled`.
-- A held slot job reads `paused` in the jobs list and the status bar.
+- A held slot job reads `paused` in the tasks list and the status bar.
 
 **Suspension.** `Task.suspend()` clears `_running`, and the worker waits at
 its next **pausable** `checkpoint()`. `resume()` and `request_cancel()` both
@@ -101,7 +120,7 @@ blocked in `ask` stays there until brought forward, which resumes it.
 **Prompts wait.** `Task.ask` already blocks the worker on a request that the
 main thread services. The wait is `idle()`: a job blocked on a prompt writes
 nothing, so it counts as paused. `_tick` now calls `dialog.pump` only while the task is
-in the foreground. A background job's request stays queued.
+in the foreground. A background task's request stays queued.
 `Task.needs_attention` (background and a request pending) is what the status
 bar shows. `bring_forward` puts the dialog back, and the next tick's pump
 opens the prompt. This is #468's option (a). Option (b), a policy chosen when
@@ -141,15 +160,15 @@ to `TaskManager.submit`.
 
 ## The app
 
-- `StatusBar.draw` draws `XeFMApp._jobs_parts()` at the right end, in the
+- `StatusBar.draw` draws `XeFMApp._task_parts()` at the right end, in the
   accent color, and the key hints give way to it. The segment is kept short
-  (#599): `Copy 42% +2`, no key hint. Each part is `(kind, text)`. A `busy`
+  (#599): `Copy 42% +2` (`+N`: the other tasks, beside or queued), no key hint. Each part is `(kind, text)`. A `busy`
   part is drawn behind PuiKit's `BusyIndicator`, which runs its own animation
   ticks and is one cell wide on every backend. That is why it is not an
   emoji: emoji widths disagree between terminals, and an emoji ignores the
   accent color. `attention` (a job waiting on a prompt), `done` and `failed`
   get a still glyph, `⚠` or `✓`. An `attention` part is easy to miss as one
-  more accent-colored word (#887 hand check), so `StatusBar._draw_jobs` draws
+  more accent-colored word (#887 hand check), so `StatusBar._draw_tasks` draws
   it highlighted — the status surface's background as the ink, on the theme's
   text color — and blinks it: `_watch_attention` notes when a wait begins and
   registers an animation tick that repaints at each flip, half of each
@@ -157,10 +176,10 @@ to `TaskManager.submit`.
   tick ends and the part stays lit, so a job left waiting for an hour does not
   repaint the window for an hour. A backend that cannot tick shows the still
   highlight at once. One style on every backend, no capability branch. When the bar is short of room, the texts are
-  elided and the marks are kept. The segment's rect is kept as `_jobs_hit`,
-  and a click there opens `show_jobs`, the way `_clip_hit` opens the
+  elided and the marks are kept. The segment's rect is kept as `_tasks_hit`,
+  and a click there opens `show_tasks`, the way `_clip_hit` opens the
   clipboard.
-- `show_jobs` (action `jobs`, `Ctrl-G`, Tools → Background Jobs…) is a
+- `show_tasks` (action `tasks`, `Ctrl-G`, Tools → Background Tasks…) is a
   `ChoiceDialog` of `background_tasks()`. Each row is the title,
   `Task.detail` (set by `FileOperationService` through
   `describe_operation`: "12 items  ~/photos → s3://bucket", "3 items in
@@ -170,21 +189,21 @@ to `TaskManager.submit`.
   makes the `ChoiceDialog` ask for them again on every draw and repaint
   itself every 0.5 s on its own animation tick. The selection stays on the
   same value, and the dialog closes when no rows are left.
-- `confirm_quit` with background jobs names them and defaults to Cancel.
+- `confirm_quit` with background tasks names them and defaults to Cancel.
   Quitting anyway calls `TaskManager.cancel_all(timeout=3.0)`, which cancels
   the queue and every running task and waits for the workers to unwind at
   their next checkpoint (which removes a half-written file) instead of dying
   mid-write with the process. A worker still busy after three seconds is
   logged and abandoned.
 
-`on_done` needed nothing new. A background job's completion runs the same
+`on_done` needed nothing new. A background task's completion runs the same
 callback on the main thread, which refreshes the panes and logs the summary.
 
 ## Not done
 
 From #468: delete to the trash, the operation journal and undo, a guard
 against operating on paths a job owns, a conflict policy at detach time, and
-parallel background jobs.
+parallel background tasks.
 
 From #887: a foreground operation can still move or delete what a suspended
 job reads from or writes to; that job reports errors when it resumes, and
@@ -194,7 +213,7 @@ each other.
 
 ## Tests
 
-`test/test_background_jobs.py`, on the memory backend with real animation
+`test/test_background_tasks.py`, on the memory backend with real animation
 ticks. Each task body waits on an `Event` the test releases, and calls
 `checkpoint()` while it waits. Covered:
 
@@ -214,7 +233,7 @@ ticks. Each task body waits on an `Event` the test releases, and calls
   that job resuming after it, the writer waiting (and saying so) while the
   job's file lands, a read-only task leaving it running, a waiting writer sent
   back, a writer cancelled while it waits, and `paused` over several threads;
-- `describe_operation`, and the jobs list's detail and states;
+- `describe_operation`, and the tasks list's detail and states;
 - the copy confirmation's Background button copying with no dialog, and
   delete still defaulting to Cancel;
 - the status bar text, the quit guard, and `cancel_all` waiting for the

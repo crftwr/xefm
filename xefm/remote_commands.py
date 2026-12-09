@@ -210,7 +210,7 @@ COMMANDS: tuple[Command, ...] = (
             text="{group}\t{path}", stream=True,
             details="One line per file: the group's number, then the path; the "
                     "first file of a group is the one the others are like. The "
-                    "scan runs in a process of its own and shows in XeFM's jobs "
+                    "scan runs in a process of its own and shows in XeFM's tasks "
                     "list; nothing is printed until it ends. With --show the "
                     "groups open in the pane as a tree."),
     Command(("path-scheme", "list"), "the kinds of place XeFM can open besides the "
