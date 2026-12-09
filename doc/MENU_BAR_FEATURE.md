@@ -257,6 +257,12 @@ Items enable and disable based on context. For example, **Copy/Move/Delete** and
 require a focused item; **Parent Directory** is disabled at the filesystem root.
 Disabled items appear grayed out.
 
+An item the platform has no way to do is not in the menu at all, rather than
+grayed out: **Connect to Server** and the OS index search (**Search Spotlight** /
+**Search Windows Search**) appear only on macOS and Windows, and **Reveal in
+File Manager** only where there is a system file manager (not on Android). The
+help and the command palette leave them out too.
+
 ## Keyboard Shortcuts
 
 ### How shortcut hints are produced

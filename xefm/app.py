@@ -2593,6 +2593,21 @@ def _flat_files(root, cancel, show_hidden: bool):
             yield entry, attrs
 
 
+
+def _has_os_file_manager() -> bool:
+    """Whether there is a system file manager to reveal a file in: Finder,
+    Explorer, or a Linux desktop's (through xdg-open). Android has none an
+    app can point at a file."""
+    if sys.platform == "android":
+        return False
+    return platform.system() in ("Darwin", "Windows") or shutil.which("xdg-open") is not None
+
+
+def _has_network_mount() -> bool:
+    """Whether Go > Connect to Server can mount a share here - the cheap
+    platform test, not :mod:`xefm.netmount`'s (which loads a framework)."""
+    return platform.system() in ("Darwin", "Windows")
+
 class XeFMApp:
     """Controller: owns pane state and maps key actions onto it."""
 
@@ -5951,8 +5966,11 @@ class XeFMApp:
                      shortcut=sc("file_details")),
             MenuItem(_tr.menu("file.programs_using_it"), on_select=self.show_file_users,
                      when="entry", shortcut=sc("show_file_users")),
-            MenuItem(_tr.menu("file.reveal_in_file_manager"), on_select=self.reveal_in_os,
-                     when="entry", shortcut=sc("reveal_in_os")),
+            # What the platform has no way to do is left out, not greyed
+            # (#1155): a greyed item says "not now", and this is never.
+            *([MenuItem(_tr.menu("file.reveal_in_file_manager"), on_select=self.reveal_in_os,
+                        when="entry", shortcut=sc("reveal_in_os"))]
+              if _has_os_file_manager() else []),
             SEPARATOR,
             MenuItem(_tr.menu("file.new_folder"), on_select=self.create_directory, shortcut=sc("create_directory")),
             MenuItem(_tr.menu("file.new_file"), on_select=self.create_file, shortcut=sc("create_file")),
@@ -6036,14 +6054,13 @@ class XeFMApp:
                      shortcut=sc("add_favorite")),
             MenuItem(_tr.menu("go.jump_to_path"), on_select=self.jump_to_path, shortcut=sc("jump_to_path")),
             MenuItem(_tr.menu("go.drives"), on_select=self.show_drives, shortcut=sc("drives")),
-            MenuItem(_tr.menu("go.connect_to_server"), on_select=self.show_connect_server,
-                     shortcut=sc("connect_server"),
-                     # The cheap platform test rather than
-                     # ``netmount.is_supported()``: this predicate runs while
-                     # the menu is built, and the real check loads a system
-                     # framework the user may never need. The action itself
-                     # asks properly, and says so if the answer is no.
-                     when=lambda: platform.system() in ("Darwin", "Windows")),
+            # Only where the OS mounts shares; the cheap platform test rather
+            # than ``netmount.is_supported()``, which loads a system framework
+            # the user may never need. The action itself asks properly, and
+            # says so if the answer is no.
+            *([MenuItem(_tr.menu("go.connect_to_server"), on_select=self.show_connect_server,
+                        shortcut=sc("connect_server"))]
+              if _has_network_mount() else []),
             MenuItem(_tr.menu("go.history"), on_select=self.show_history, shortcut=sc("history")),
             MenuItem(_tr.menu("go.back"), on_select=self.go_back, shortcut=sc("go_back")),
             MenuItem(_tr.menu("go.forward"), on_select=self.go_forward, shortcut=sc("go_forward")),
@@ -6177,14 +6194,13 @@ class XeFMApp:
             MenuItem(_tr.menu("view.filter"), on_select=self.enter_filter, shortcut=sc("filter")),
             MenuItem(_tr.menu("view.search_files"), on_select=self.show_search, shortcut=sc("find_files")),
             MenuItem(_tr.menu("view.search_content"), on_select=self.show_content_search, shortcut=sc("find_in_files")),
-            # The OS index (#579): named for what it is on this platform.
-            MenuItem(_tr.menu("view.search_spotlight") if os_index.engine() == "Spotlight"
-                     else _tr.menu("view.search_windows_search")
-                     if os_index.engine() == "Windows Search"
-                     else _tr.menu("view.search_index"),
-                     on_select=lambda: self._menu("index_search"),
-                     when=lambda: os_index.engine() is not None,
-                     shortcut=sc("index_search")),
+            # The OS index (#579): named for what it is on this platform, and
+            # left out where there is none.
+            *([MenuItem(_tr.menu("view.search_spotlight") if os_index.engine() == "Spotlight"
+                        else _tr.menu("view.search_windows_search"),
+                        on_select=lambda: self._menu("index_search"),
+                        shortcut=sc("index_search"))]
+              if os_index.engine() is not None else []),
             MenuItem(_tr.menu("view.search_tags"), on_select=lambda: self._menu("find_by_tag"),
                      when=lambda: tags.store_for(self.active_pane()["path"]) is not None,
                      shortcut=sc("find_by_tag")),
@@ -9805,6 +9821,10 @@ class XeFMApp:
         if entry is None:
             if focused is not None:
                 self.log_warning(_tr.message("log.reveal_in_os.points_at_no_file", name=focused.name))
+            return
+        if not _has_os_file_manager():
+            # Android, or a Linux without xdg-open: nothing to show it in.
+            self.log_warning(_tr.message("log.reveal_in_os.no_file_manager", name=entry.name))
             return
         system = platform.system()
         try:
@@ -16219,6 +16239,11 @@ class XeFMApp:
         "move_screen_right": lambda self: self._has_screens(),
         "new_shell": lambda self: not in_terminal(),
         "setup_gamepad": lambda self: self._has_gamepad(),
+        # What the platform has to offer (#1155: Android has none of these).
+        # The menu, the help and the palette all leave it out.
+        "reveal_in_os": lambda self: _has_os_file_manager(),
+        "index_search": lambda self: os_index.engine() is not None,
+        "connect_server": lambda self: _has_network_mount(),
     }
 
     def _help_entries(self, entries):
@@ -17322,10 +17347,9 @@ class XeFMApp:
     #: What :data:`xefm.tips.NEEDS` names, as the question this XeFM answers
     #: for each - the way its menus decide whether the feature is there.
     _TIP_NEEDS = {
-        "os_file_manager": lambda self: platform.system() in ("Darwin", "Windows")
-        or shutil.which("xdg-open") is not None,
+        "os_file_manager": lambda self: _has_os_file_manager(),
         # As Go > Connect to Server decides (the cheap test, not netmount's).
-        "network_mount": lambda self: platform.system() in ("Darwin", "Windows"),
+        "network_mount": lambda self: _has_network_mount(),
         "cli": lambda self: updates.has_cli(),
         "os_index": lambda self: os_index.engine() is not None,
         "tags": lambda self: tags.store_for(self.active_pane()["path"]) is not None,

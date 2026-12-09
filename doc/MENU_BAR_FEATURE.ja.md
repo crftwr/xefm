@@ -202,6 +202,8 @@ Advanced には、一度だけ、あるいはときどき設定するものが�
 
 項目は状況に応じて有効・無効が切り替わります。たとえば **Copy/Move/Delete** と **Create Archive** には選択が必要で、**Rename**、**View**、**Details** にはフォーカスされた項目が必要です。**Parent Directory** はファイルシステムのルートでは無効になります。無効な項目はグレー表示されます。
 
+プラットフォームに実現する手段のない項目は、グレー表示ではなく、メニューに表示されません。**Connect to Server** と OS のインデックス検索（**Search Spotlight** / **Search Windows Search**）は macOS と Windows にだけ、**Reveal in File Manager** はシステムのファイルマネージャーがある環境（Android 以外）にだけ表示されます。ヘルプとコマンドパレットにも表示されません。
+
 ## キーボードショートカット
 
 ### ショートカット表示の作られ方
