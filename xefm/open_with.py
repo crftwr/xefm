@@ -91,7 +91,11 @@ def os_apps_available(desktop: bool, env: Optional[dict] = None) -> bool:
     """Whether the OS's applications mean anything to the user: always in the
     desktop app; in a terminal only when it runs on the machine the user sits
     at — not over SSH, where the applications are on another machine — and,
-    on Linux, only with a graphical session to show them in."""
+    on Linux, only with a graphical session to show them in. Not on
+    Android: its own chooser is **Open With > Default App** (an intent), and
+    there is no list of its apps to read here."""
+    if sys.platform == "android":
+        return False
     if desktop:
         return True
     env = os.environ if env is None else env

@@ -164,6 +164,13 @@ file with the system's default. A long copy goes on with XeFM in the
 background, and a notification says when it is done. Archives work as on the
 desktop, `.7z`, `.rar` and `.iso` included ([Archives](ARCHIVE_FEATURE.md)).
 
+Android has nothing for a few desktop features, so they are left out of the
+menus, the help and the command palette: **File > Reveal in File Manager**, the
+OS index search (Spotlight, Windows Search) and **Go > Connect to Server...** (a
+network share mounted by the OS - SMB, NFS, WebDAV; `ssh://` works, see below). **Open With >
+Choose App...** lists XeFM's own viewers and programs; Android's own chooser is
+**Open With > Default App**.
+
 ## SSH and SFTP
 
 `ssh://host/path` panes and `ssh` in the terminal work as on the desktop,
