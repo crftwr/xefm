@@ -44,7 +44,12 @@ PY="$BUILD/stage/python"
 rm -rf "$PY"
 mkdir -p "$PY"
 EXCLUDES=(--exclude __pycache__ --exclude '*.pyc')
-rsync -a "${EXCLUDES[@]}" "$ROOT/xefm/" "$PY/xefm/"
+rsync -a "${EXCLUDES[@]}" --exclude assets/shaders/ "$ROOT/xefm/" "$PY/xefm/"
+# The graph background scenes (Earth) precompiled, GL ES only: the device has
+# no shader tools. Made here with the PuiKit that ships, never committed.
+PYTHONPATH="$(dirname "$PUIKIT_SRC"):$ROOT" python3 "$ROOT/tools/make_shader_bundle.py" \
+    --targets essl --out "$PY/xefm/assets/shaders/bundle.zip" \
+    || { echo "shader bundle not made: brew install glslang spirv-cross" >&2; exit 1; }
 rsync -a "${EXCLUDES[@]}" "$PUIKIT_SRC/" "$PY/puikit/"
 CATALOG="$(dirname "$PUIKIT_SRC")/examples/demo_catalog"
 [ -d "$CATALOG" ] && rsync -a "${EXCLUDES[@]}" "$CATALOG/" "$PY/demo_catalog/"

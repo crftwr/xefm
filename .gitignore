@@ -95,3 +95,7 @@ xefm/_bin/
 # the config before and after, QUESTIONS.md, REPORT.md, FINDINGS.md. Scratch;
 # `git add -f` a room worth keeping.
 cleanroom/
+
+# The graph background scenes precompiled (tools/make_shader_bundle.py): made
+# by the builds that ship them (make build, android_app/build.sh), never committed.
+xefm/assets/shaders/
