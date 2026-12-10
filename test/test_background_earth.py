@@ -82,6 +82,15 @@ class Options(unittest.TestCase):
             looks = earth.earth_looks(bad)
             self.assertTrue(looks and all(isinstance(l, Look) for l in looks), bad)
 
+    def test_the_replaced_looks_names_open_their_replacements(self):
+        # cyanotype and night-vision were dropped (one colour flattened the
+        # Earth); a theme naming one gets the look that replaced it.
+        self.assertEqual(earth.earth_looks("cyanotype"), (_capped(earth.LENSES["duotone"]),))
+        self.assertEqual(earth.earth_looks(" Night-Vision "), (_capped(earth.LENSES["bleach"]),))
+        (tuned,) = earth.earth_looks({"preset": "night-vision", "grain": 0.0})
+        self.assertEqual((tuned.grain, tuned.saturation), (0.0, earth.LENSES["bleach"].saturation))
+        self.assertFalse(set(earth.LENS_ALIASES) & set(earth.LENSES))   # not in "auto"
+
     def test_numbers_are_clamped_and_bad_ones_default(self):
         consts = _consts(earth.earth_shader(clouds=99, exposure="bright")["source_glsl"])
         self.assertEqual(float(consts["CLOUD_H"]), 8.0)
@@ -305,9 +314,9 @@ class Rendering(unittest.TestCase):
 
     def test_no_pixel_passes_the_ceiling(self):
         # Whatever the shot and the look — the sunlit disc, the glint, the
-        # night-vision gain — file names never sit on more than 35% of white.
+        # duotone's contrast — file names never sit on more than 35% of white.
         for shot in ("day", "glint", "rise"):
-            for lens in ("clean", "night-vision", "flare"):
+            for lens in ("clean", "duotone", "flare"):
                 px = self._frame(earth.earth_shader(shot=shot, lens=lens))
                 brightest = max(max(px[i], px[i + 1], px[i + 2]) for i in range(0, len(px), 4))
                 self.assertLessEqual(brightest, 90, (shot, lens))

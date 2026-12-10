@@ -125,13 +125,19 @@ def scene_at(slot: int, seed: float, lens_count: int, shot: int = -1) -> "tuple[
 #: mask, no rounded tube corners and no fisheye (whose barrel pulls the corners
 #: off the frame). The picture sits behind the panes and should reach every
 #: edge of them. There is no grey monochrome either — a grey Earth reads as the
-#: Moon — so the one-colour look is a blue print (``cyanotype``), and
-#: ``vivid`` goes the other way, pushing the colour up.
+#: Moon — so the one-colour look is a split tone (``duotone``: navy shadows,
+#: cream lights), ``bleach`` mutes the colour under a hard contrast, and
+#: ``vivid`` goes the other way, pushing the colour up. Tinting the whole
+#: picture one colour was tried and dropped (2026-12-10): ``cyanotype`` (all
+#: Prussian blue) and ``night-vision`` (all green, at 2.4x gain) flattened the
+#: clouds into the oceans; those names now open the two looks that replaced
+#: them (:data:`LENS_ALIASES`).
 LENSES: "dict[str, Look]" = {
     "clean": Look(vignette=0.0),
     "aberration": Look(aberration=0.018, vignette=0.0, bloom=0.45),
-    "cyanotype": Look(saturation=0.0, mono_tint=(0.42, 0.72, 1.22), contrast=1.2,
-                      highlight_tint=(1.12, 1.06, 0.94), grain=0.3, vignette=0.0, bloom=0.35),
+    "duotone": Look(saturation=0.0, mono_tint=(0.75, 0.88, 1.08), contrast=1.35,
+                    shadow_tint=(0.55, 0.75, 1.3), highlight_tint=(1.2, 1.08, 0.88),
+                    grain=0.2, vignette=0.0, bloom=0.4),
     "vivid": Look(saturation=1.65, contrast=1.12, bloom=0.4, vignette=0.0,
                   shadow_tint=(0.92, 0.98, 1.1)),
     "film": Look(halation=0.9, grain=0.32, vignette=0.0, saturation=0.88, contrast=1.08,
@@ -144,10 +150,13 @@ LENSES: "dict[str, Look]" = {
                 vignette=0.0, contrast=1.1, threshold=1.0),
     "infrared": Look(color_matrix=(0.1, 1.3, -0.5, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0),
                      saturation=1.15, contrast=1.1, bloom=0.4, grain=0.15, vignette=0.0),
-    "night-vision": Look(saturation=0.0, mono_tint=(0.35, 1.0, 0.45), gain=2.4, grain=0.9,
-                         bloom=0.8, contrast=1.15, scanlines=0.25, threshold=1.0,
-                         vignette=0.0),
+    "bleach": Look(saturation=0.45, contrast=1.3, highlight_tint=(1.05, 1.02, 0.96),
+                   grain=0.2, vignette=0.0, bloom=0.4),
 }
+
+#: Names of looks that were replaced, and the look each now opens, so a theme
+#: that names one keeps working. Not in the ``"auto"`` cycle.
+LENS_ALIASES = {"cyanotype": "duotone", "night-vision": "bleach"}
 
 #: The defaults a theme gets for the options it does not name. ``"auto"`` lets
 #: every look come up, one per scene.
@@ -1186,16 +1195,23 @@ PIXEL_DENSITY = 2 * RESOLUTION_SCALE
 OPTIONS = ("shot", "lens", "clouds", "exposure", "brightness")
 
 
+def _lens_name(name: str) -> str:
+    """A lens name as :data:`LENSES` keys it: trimmed, lower case, a replaced
+    look's name (:data:`LENS_ALIASES`) as the look that replaced it."""
+    name = name.strip().lower()
+    return LENS_ALIASES.get(name, name)
+
+
 def _one_lens(value) -> "Look | None":
     """One look: a preset name, a params dict (``preset`` names the base, the rest
     override it) or a ``Look``; ``None`` for anything else."""
     if isinstance(value, Look):
         return value
     if isinstance(value, str):
-        return LENSES.get(value.strip().lower())
+        return LENSES.get(_lens_name(value))
     if isinstance(value, dict):
         params = dict(value)
-        base = LENSES.get(str(params.pop("preset", "clean")).lower(), LENSES["clean"])
+        base = LENSES.get(_lens_name(str(params.pop("preset", "clean"))), LENSES["clean"])
         try:
             return replace(base, **params)
         except TypeError:

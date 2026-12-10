@@ -416,17 +416,20 @@ never distorted, blurred or grained:
 |--------|------|
 | `clean` | A light glow around the brightest light. |
 | `aberration` | Colour fringing toward the edges. |
-| `cyanotype` | One colour, as a blueprint: the Earth in shades of Prussian blue, with grain. |
+| `duotone` | Two colours: navy shadows and oceans, cream clouds and light, with grain. |
 | `vivid` | Saturated colour: deep blue oceans, rich deserts and forests. |
 | `film` | Warm highlights, cool shadows, a red halo around light, grain. |
 | `anamorphic` | A blue horizontal streak through the sun, faint flare. |
 | `flare` | Lens-flare ghosts mirrored through the centre of the frame. |
 | `crt` | Scanlines and an aperture grille. |
 | `infrared` | False colour, as infrared film renders foliage and sky. |
-| `night-vision` | A green intensified image. |
+| `bleach` | Muted colour under a hard contrast, as bleach-bypass film. |
 
 None of the looks darkens the edges or crops the frame: the picture always
 reaches every edge of the window.
+
+`cyanotype` and `night-vision`, the names of two earlier looks, still work:
+they now give `duotone` and `bleach`.
 
 The textures are NASA's Blue Marble imagery; their credits are in
 `xefm/assets/earth/SOURCES.md`. On a laptop the scene costs noticeably more GPU

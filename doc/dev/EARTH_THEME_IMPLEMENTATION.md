@@ -413,7 +413,7 @@ for surfaces, a `drop_shadow`, and the scene's brightness ceiling (`Look.level`
 0.35, lowered from 0.5 on 2026-11-21): whatever the shot and the look, no background pixel is brighter than 35 % of
 white, which a test asserts over the brightest shots and looks. That replaced an
 earlier `opacity` 0.85 / `exposure` 0.85 trim, which still let the glint and the
-night-vision gain through.
+gain of the old night-vision look through.
 
 ## The looks
 
@@ -422,9 +422,16 @@ uses `letterbox`, `scope`, `curvature` or a strong `distortion` (a fisheye's
 barrel pulls the corners off the frame, which `lens_in_frame` blacks out).
 The picture is behind the panes and should reach every edge of them; those
 `Look` fields stay in `background_lens` for other scenes. The grey `mono` look
-was replaced: a grey Earth reads as the Moon, so the one-colour look is
-`cyanotype` (Prussian blue, highlights a little warm) — monochrome away from
-grey, not toward it. `vivid` (saturation 1.65) takes the place of `fisheye`.
+was replaced: a grey Earth reads as the Moon. Its replacements, `cyanotype`
+(all Prussian blue) and `night-vision` (all green, gain 2.4), were dropped
+on 2026-12-10: tinting the whole picture one colour flattened the clouds into
+the oceans and read as a flat disc. They became `duotone` (no saturation,
+split toned: navy shadows, cream lights, contrast 1.35), which keeps the
+blue print's idea with the range of a print, and `bleach` (saturation 0.45,
+contrast 1.3, as bleach-bypass film). The old names open them
+(`LENS_ALIASES`), so a theme naming one keeps working; they are not in the
+`"auto"` cycle, which has the same ten looks as before. `vivid`
+(saturation 1.65) takes the place of `fisheye`.
 
 ## Built in, not an extension
 

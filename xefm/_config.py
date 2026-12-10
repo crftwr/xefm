@@ -188,8 +188,8 @@ class Config:
     #   #             'crescent' | 'leo' | 'terminator' | 'glint' | 'rise' | 'polar' |
     #   #             'horizon' | 'ocean'
     #   #       lens: 'auto' (default: a random one per scene) | 'clean' |
-    #   #             'aberration' | 'cyanotype' | 'vivid' | 'film' | 'anamorphic' |
-    #   #             'flare' | 'crt' | 'infrared' | 'night-vision' — a list to
+    #   #             'aberration' | 'duotone' | 'vivid' | 'film' | 'anamorphic' |
+    #   #             'flare' | 'crt' | 'infrared' | 'bleach' — a list to
     #   #             pick among, or {'preset': 'film', 'grain': 0} to tune one
     #   #     'blocks' takes leaks, leak_strength, motion, camera (each 1 as tuned),
     #   #     exposure and brightness; 'crystal' takes focus (1 as tuned, 0 = all
