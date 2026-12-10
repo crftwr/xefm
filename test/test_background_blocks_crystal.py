@@ -13,7 +13,7 @@ import unittest
 
 import pytest
 
-from puikit.background import Pass, Shader, Target
+from puikit.background import Pass, Scene, Shader, Target
 from puikit.backends._metal import HAVE_METAL, MetalBackground
 
 from xefm import app as xefm_app
@@ -122,10 +122,29 @@ class Options(unittest.TestCase):
 
     def test_the_themes_are_built_in(self):
         themes = dict(xefm_app.THEMES)
-        for name, kind in (("Blocks", blocks), ("Crystal", crystal)):
-            bg = themes[name].extras["background"]
-            self.assertIsInstance(bg, Shader, name)
-            self.assertEqual(bg.passes[-1].entry, "lens_composite", name)
+        bg = themes["Crystal"].extras["background"]
+        self.assertIsInstance(bg, Scene)
+        # Its desktop version draws its own lens (xefm.background_mobile).
+        self.assertEqual(bg.graph.passes[-1].label, "ml_final")
+        # Each is a render graph; the theme's colours reach it as parameters.
+        bg = themes["Blocks"].extras["background"]
+        self.assertIsInstance(bg, Scene)
+        self.assertEqual(bg.graph.passes[-1].label, "lens_composite")
+        self.assertEqual(bg.params["ink"], (99 / 255, 214 / 255, 1.0, 1.0))
+        self.assertEqual(bg.params["backdrop"], (10 / 255, 22 / 255, 38 / 255, 1.0))
+
+    def test_blocks_options_are_graph_parameters_and_clamped(self):
+        graph = blocks.blocks_graph(leaks=9, motion=-1, camera="fast", brightness=0.7)
+        defaults = {p.name: p.default for p in graph.params}
+        self.assertEqual((defaults["leaks"], defaults["motion"], defaults["camera"]),
+                         (3.0, 0.0, 1.0))
+        self.assertEqual(set(defaults) & {"ink", "backdrop"}, {"ink", "backdrop"})
+        # The source is the same whatever a theme sets: one bundle serves them all.
+        self.assertEqual({p.fragment_source for p in graph.pipelines},
+                         {p.fragment_source for p in blocks.blocks_graph().pipelines})
+        fields = blocks.blocks_scene()
+        self.assertEqual((fields["idle"], fields["resolution_scale"]),
+                         ("freeze", blocks.RESOLUTION_SCALE))
 
 
 @metal_only
@@ -155,6 +174,53 @@ class Rendering(unittest.TestCase):
         def detail(px, w=200):
             return sum(abs(px[i] - px[i + 4]) for i in range(0, len(px) - 4, 4) if (i // 4) % w != w - 1)
         self.assertGreater(detail(sharp), detail(soft) * 1.1)
+
+
+@metal_only
+class BlocksGraphParity(unittest.TestCase):
+    """The render graph draws what the Shader draws: the same frame, option
+    for option and in the theme's colours, at the same time and seed."""
+
+    W, H = 160, 100
+    INK, BACKDROP = (99, 214, 255), (10, 22, 38)
+
+    def _graph_frame(self, graph, t, seed):
+        from puikit import gpu
+        from puikit.gpu import graph as g
+
+        from xefm.background_graph import theme_params
+        try:
+            dev = gpu.Device()
+        except gpu.GpuError as e:
+            self.skipTest(f"no GPU device: {e}")
+        runner = g.GraphRunner(graph, g.ParamState(
+            graph.params, theme_params(graph, self.INK, self.BACKDROP)))
+        px = dev.read_texture(g.render(dev, graph, self.W, self.H, time=t, seed=seed,
+                                       runner=runner))
+        out = bytearray()
+        for i in range(0, len(px), 4):      # premultiplied, over the backdrop
+            a = px[i + 3] / 255
+            out += bytes(min(255, round(self.BACKDROP[k] * (1 - a) + px[i + k]))
+                         for k in range(3))
+        return out
+
+    def _shader_frame(self, fields, t, seed):
+        r = MetalBackground()
+        self.assertTrue(r.set_shader(Shader(ink=self.INK, backdrop=self.BACKDROP, **fields)),
+                        r.error)
+        bgra = MetalBackground.texture_pixels(r.render_to_texture(self.W, self.H, t, 1.0,
+                                                                  seed=seed))
+        return bytes(b for i in range(0, len(bgra), 4)
+                     for b in (bgra[i + 2], bgra[i + 1], bgra[i]))
+
+    def test_the_graph_matches_the_shader(self):
+        for options, t, seed in (({}, 20.0, 123.0),
+                                 ({"leaks": 2, "leak_strength": 1.5, "motion": 0.5,
+                                   "camera": 2, "exposure": 2, "brightness": 0.8}, 100.0, 7.0)):
+            with self.subTest(options=options):
+                a = self._shader_frame(blocks.blocks_shader(**options), t, seed)
+                b = self._graph_frame(blocks.blocks_graph(**options), t, seed)
+                self.assertLessEqual(max(abs(x - y) for x, y in zip(a, b)), 2)
 
 
 if __name__ == "__main__":

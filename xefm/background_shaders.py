@@ -49,10 +49,10 @@ from __future__ import annotations
 
 from typing import Callable
 
-from xefm.background_blocks import OPTIONS as BLOCKS_OPTIONS, blocks_shader
-from xefm.background_crystal import OPTIONS as CRYSTAL_OPTIONS, crystal_shader
-from xefm.background_earth import OPTIONS as EARTH_OPTIONS, earth_shader
-from xefm.background_pelagic import OPTIONS as PELAGIC_OPTIONS, pelagic_shader
+from xefm.background_blocks import OPTIONS as BLOCKS_OPTIONS, blocks_scene, blocks_shader
+from xefm.background_crystal import OPTIONS as CRYSTAL_OPTIONS, crystal_scene, crystal_shader
+from xefm.background_earth import OPTIONS as EARTH_OPTIONS, earth_scene, earth_shader
+from xefm.background_pelagic import OPTIONS as PELAGIC_OPTIONS, pelagic_scene, pelagic_shader
 
 #: A flowing sheet of particles — a wave surface rendered as a point cloud.
 #:
@@ -1618,7 +1618,9 @@ def _glsl(source: str) -> dict:
     return {"source": "", "source_glsl": source}
 
 
-SHADER_KINDS: dict[str, dict] = {
+#: The scenes as PuiKit ``Shader`` fields, kept while each scene's render graph
+#: is checked against it (the parity tests); ``SHADER_KINDS`` draws the graphs.
+LEGACY_KINDS: dict[str, dict] = {
     # The wave keeps its scale: its sparkles are tuned at one render pixel per
     # point, and the GPU budget's softening (PuiKit's adaptive scale) made every
     # dot a larger, dimmer blob - grain instead of glitter.
@@ -1650,7 +1652,8 @@ SHADER_KINDS: dict[str, dict] = {
     # The one picture rather than motion, and so the one scene that says
     # "freeze": parked, it holds a composed shot of the planet. It also brings its
     # own textures and lens - see xefm.background_earth. These are its defaults; a theme's options
-    # rebuild them through SCENE_OPTIONS below.
+    # rebuild them through SCENE_OPTIONS below. A render graph (``Scene``
+    # fields, see is_graph), one source for every GPU backend.
     "earth": earth_shader(),
     # Composed stills too, both of them: a field of metal columns with light
     # leaking up between them (xefm.background_blocks), and a macro of crystals
@@ -1662,6 +1665,39 @@ SHADER_KINDS: dict[str, dict] = {
     # and then (xefm.background_pelagic). Physically coloured, like Earth.
     "pelagic": pelagic_shader(),
 }
+
+
+def _picture(kind: str) -> dict:
+    """A line scene's ``Scene`` fields: its source as a render graph
+    (``background_graph.picture_graph``), drawn at the scale and with the
+    idle behaviour its ``Shader`` had."""
+    from xefm.background_graph import picture_graph
+    fields = LEGACY_KINDS[kind]
+    out = {k: v for k, v in fields.items() if k not in ("source", "source_glsl", "source_hlsl")}
+    out["graph"] = picture_graph(fields["source_glsl"], kind)
+    return out
+
+
+#: Every background scene by the name a theme's ``animation`` gives, as the
+#: ``Scene`` fields of a PuiKit render graph, which every GPU backend runs
+#: from one GLSL source. These are the defaults; a scene with options
+#: rebuilds them through SCENE_OPTIONS below.
+SHADER_KINDS: dict[str, dict] = {
+    **{k: _picture(k) for k in ("wave", "rain", "starfield", "grid", "constellation",
+                                "datastream", "hologram")},
+    "earth": earth_scene(),
+    "blocks": blocks_scene(),
+    "crystal": crystal_scene(),
+    "pelagic": pelagic_scene(),
+}
+
+
+def is_graph(fields: dict) -> bool:
+    """Whether a SHADER_KINDS entry is a render graph's ``Scene`` fields
+    rather than a ``Shader``'s: the scenes moved to PuiKit's RenderGraph
+    (Earth first), which every GPU backend runs from one GLSL source."""
+    return "graph" in fields
+
 
 #: Scenes that take options of their own beyond the shared ``speed``/``opacity``/
 #: ``color``: the option keys a theme's ``animation`` dict may carry, and the
@@ -1677,8 +1713,18 @@ FOREGROUND_KINDS: dict[str, dict] = {
 
 
 SCENE_OPTIONS: dict[str, tuple[tuple[str, ...], Callable[..., dict]]] = {
-    "earth": (EARTH_OPTIONS, earth_shader),
-    "blocks": (BLOCKS_OPTIONS, blocks_shader),
-    "crystal": (CRYSTAL_OPTIONS, crystal_shader),
-    "pelagic": (PELAGIC_OPTIONS, pelagic_shader),
+    "earth": (EARTH_OPTIONS, earth_scene),
+    "blocks": (BLOCKS_OPTIONS, blocks_scene),
+    "crystal": (CRYSTAL_OPTIONS, crystal_scene),
+    "pelagic": (PELAGIC_OPTIONS, pelagic_scene),
+}
+
+
+#: The Shader builders that take a scene's options, for the geometry versions
+#: built over a scene's passes (background_experiment's ``_graph_variant``).
+LEGACY_OPTIONS: dict[str, Callable[..., dict]] = {
+    "earth": earth_shader,
+    "blocks": blocks_shader,
+    "crystal": crystal_shader,
+    "pelagic": pelagic_shader,
 }

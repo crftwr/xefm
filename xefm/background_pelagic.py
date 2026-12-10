@@ -169,6 +169,19 @@ const int   JELLYFISH = {jellyfish};
 const float EXPOSURE = {exposure};
 """
 
+#: The options in a render graph: parameters in a block at binding 11, so the
+#: source is the same whatever a theme sets.
+_OPTIONS_GRAPH = """
+// --- per-theme options (xefm.background_pelagic.pelagic_graph's parameters) --
+// The idle fade is answered inside the picture (the jellyfish and the surface
+// fade out by OPACITY), so the lens keeps the picture whole over the backdrop.
+#define XEFM_LENS_OPACITY(o) 1.0
+layout(std140, set = 0, binding = 11) uniform PelagicOptions {{
+    int   JELLYFISH;
+    float EXPOSURE;
+}};
+"""
+
 #: The scene (see the module docstring).
 BODY = r"""
 const float START = 40.0;
@@ -894,7 +907,9 @@ vec4 pelagic_god(vec4 pos) {
     float tEnd = 90.0;
     if (rd.y > 0.0) tEnd = min(tEnd, (SURF - ro.y) / rd.y);
     if (rd.y < 0.0) tEnd = min(tEnd, (FLOOR_Y - ro.y) / rd.y);
-    return vec4(godRays(ro, rd, tEnd, t, h21(pos.xy), W), 1.0);
+    // No jitter: dithered at this size, the shafts read as blotches once they
+    // are stretched to the screen. GOD_STEPS is raised instead (MESH_TUNING).
+    return vec4(godRays(ro, rd, tEnd, t, 0.5, W), 1.0);
 }
 """
 
@@ -903,10 +918,15 @@ def _god_fetch(slot: int) -> str:
     return f"""
 uniform sampler2D puikit_s{slot}_pgod;
 vec3 godFetch(vec2 pos, vec2 res) {{
+#ifdef XEFM_GRAPH
+    // A render graph's target is the size it reads, sampled clamped at its edges.
+    return textureLod(puikit_s{slot}_pgod, pos / res, float(0)).rgb;
+#else
     vec4 info = pass_inputs[{slot}];
     float s = info.w > 0.0 ? info.w : 1.0;
     vec2 h = 0.5 / max(info.xy, vec2(1.0, 1.0));
     return textureLod(puikit_s{slot}_pgod, clamp(pos / res, h, 1.0 - h) * s, float(0)).rgb;
+#endif
 }}
 """
 
@@ -923,7 +943,7 @@ def _tables() -> str:
 
 
 def source(jellyfish=DEFAULT_JELLYFISH, exposure=DEFAULT_EXPOSURE,
-           noise_tex=False, consts=None, god_pass=False) -> str:
+           noise_tex=False, consts=None, god_pass=False, graph=False) -> str:
     """The scene's source (GLSL) with the options baked in.
 
     ``noise_tex`` reads ``vn`` from the baked tile (:data:`NOISE_TARGET`);
@@ -940,7 +960,8 @@ def source(jellyfish=DEFAULT_JELLYFISH, exposure=DEFAULT_EXPOSURE,
     if god_pass:
         assert _GOD_CALL in body
         body = body.replace(_GOD_CALL, _GOD_READ)
-    out = (_OPTIONS.format(jellyfish=int(jellyfish), exposure=repr(float(exposure)))
+    head = _OPTIONS_GRAPH if graph else _OPTIONS
+    out = (head.format(jellyfish=int(jellyfish), exposure=repr(float(exposure)))
            + _tables() + (_NOISE if noise_tex else "")
            + (_god_fetch(1 if noise_tex else 0) if god_pass else "") + body + _ENTRY)
     if noise_tex:
@@ -986,8 +1007,8 @@ def _experiment() -> dict:
     import sys
     path = os.path.expanduser(EXPERIMENT_PATH)
     if not os.path.exists(path):
-        # XeFM Pocket draws the tuned geometry version.
-        return {"mesh": True} if sys.platform == "android" else {}
+        # XeFM Pocket draws the tuned geometry version, its noise baked.
+        return {"mesh": True, "noise_tex": True} if sys.platform == "android" else {}
     try:
         with open(path, encoding="utf-8") as f:
             data = json.load(f)
@@ -1019,19 +1040,34 @@ def _fewer_bloom_levels(fields: dict, levels: int) -> dict:
     return {**fields, "passes": tuple(passes), "targets": targets}
 
 
-def pelagic_shader(jellyfish=None, exposure=None, brightness=None) -> dict:
+#: The geometry version's tuning, on every platform: the shafts at an eighth
+#: of the size in GOD_STEPS 48, unjittered (32 steps band at that size), and
+#: the bells marched at half size in 16 steps - at 1440 x 900 on a Retina
+#: display none of it shows against the volume scene, which takes 21 ms to
+#: this version's 3.7 (Apple silicon).
+MESH_TUNING = {"god_scale": 0.125, "jelly_scale": 0.5,
+               "consts": {"BELL_STEPS": 16, "GOD_STEPS": 48}}
+
+
+def pelagic_shader(jellyfish=None, exposure=None, brightness=None, mesh=None,
+                   noise_tex=None) -> dict:
     """The ``Shader`` fields for the Pelagic scene with a theme's options applied:
     ``jellyfish`` (0..6, 6 as tuned), ``exposure`` (0.1..4, 1 as tuned) and
     ``brightness`` (the picture's ceiling, 0..1, default 0.7). Bad values fall
-    back to the defaults."""
+    back to the defaults. ``mesh``: the geometry version (:data:`MESH_TUNING`),
+    or not; ``None`` asks the device (:func:`_experiment`). ``noise_tex``: the
+    geometry version reads its value noise from a baked tile (XeFM Pocket's:
+    one fetch for four hashes, but the tile repeats every 64 cells, which lays
+    the shafts out differently and a little darker than the scene's)."""
     from puikit.background import Pass, Target
-    ex = _experiment()
+    ex = _experiment() if mesh is None else ({"mesh": True} if mesh else {})
     if ex.get("mesh"):
-        # The tuned geometry version (Fire tablet, full density, >60 fps): the
-        # noise baked, the shafts at an eighth, the bells marched at half size
-        # in 16 steps. Each can still be set by the experiment file.
-        ex = {"noise_tex": True, "god_scale": 0.125, "jelly_scale": 0.5, **ex,
-              "consts": {"BELL_STEPS": 16, **(ex.get("consts") or {})}}
+        # The tuned geometry version (MESH_TUNING; on XeFM Pocket the noise
+        # baked too). Each can still be set by the experiment file.
+        if noise_tex is not None:
+            ex = {**ex, "noise_tex": bool(noise_tex)}
+        ex = {**MESH_TUNING, **ex,
+              "consts": {**MESH_TUNING["consts"], **(ex.get("consts") or {})}}
     count = int(round(_clamped(ex.get("jellyfish", jellyfish), DEFAULT_JELLYFISH, 0, 6)))
     exp_ = _clamped(exposure, DEFAULT_EXPOSURE, 0.1, 4.0)
     tex = bool(ex.get("noise_tex"))
@@ -1109,3 +1145,50 @@ def pelagic_shader(jellyfish=None, exposure=None, brightness=None) -> dict:
         fields["source_glsl"] += glsl
     fields.update(ex.get("fields") or {})
     return fields
+
+
+def pelagic_graph(jellyfish=None, exposure=None, brightness=None):
+    """The Pelagic scene with a theme's options applied, as a render graph
+    (``Scene(graph=)``, every backend from one source): the scene pass of
+    :func:`pelagic_shader` filmed through the lens. ``jellyfish`` and
+    ``exposure`` are the graph's parameters and ``brightness`` its look
+    table, so the source is the same for every theme. The idle fade is the
+    scene's: it reads the opacity and fades its jellyfish and surface
+    (``opacity="scene"``)."""
+    from puikit.gpu import graph as g
+
+    from .background_lens import lens_graph
+
+    params = (g.Param("jellyfish", "int",
+                      int(round(_clamped(jellyfish, DEFAULT_JELLYFISH, 0, 6))), min=0, max=6),
+              g.Param("exposure", "float", _clamped(exposure, DEFAULT_EXPOSURE, 0.1, 4.0),
+                      min=0.1, max=4.0))
+    options = g.Block({"JELLYFISH": g.param("jellyfish"), "EXPOSURE": g.param("exposure")})
+    return lens_graph(source(graph=True), pelagic_look(brightness), label="Pelagic",
+                      params=params, shared={11: options}, opacity="scene")
+
+
+def pelagic_scene(jellyfish=None, exposure=None, brightness=None, mesh=None,
+                  noise_tex=None) -> dict:
+    """The ``Scene`` fields for the Pelagic scene with a theme's options
+    applied: :func:`pelagic_graph`'s render graph; or, for the geometry
+    version (``mesh``, what every platform draws by default -
+    ``background_experiment``'s ``DEFAULTS``; ``None`` asks the device) and a
+    test device's experiment, :func:`pelagic_shader`'s passes as one
+    (``background_graph.graph_from_fields``). ``noise_tex``: as
+    :func:`pelagic_shader`'s."""
+    from .background_graph import graph_from_fields
+
+    ex = _experiment() if mesh is None else ({"mesh": True} if mesh else {})
+    fields = {"resolution_scale": RESOLUTION_SCALE, "pixel_density": PIXEL_DENSITY,
+              "frame_rate": FRAME_RATE, "idle": "fade"}
+    if not ex:
+        return {**fields, "graph": pelagic_graph(jellyfish, exposure, brightness)}
+    if noise_tex is None:
+        noise_tex = ex.get("noise_tex")
+    passes = pelagic_shader(jellyfish, exposure, brightness, mesh=bool(ex.get("mesh")),
+                            noise_tex=noise_tex)
+    fields.update({k: v for k, v in passes.items() if k in fields or k == "adaptive_scale"})
+    return {**fields, "graph": graph_from_fields(passes, "pelagic", theme=False,
+                                                 opacity="scene")}
+

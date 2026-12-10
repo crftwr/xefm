@@ -456,10 +456,15 @@ JELLY_TARGET = "pjelly"
 JELLY_FETCH = """
 uniform sampler2D puikit_s{slot}_pjelly;
 vec4 jellyFetch(vec2 pos, vec2 res) {{
+#ifdef XEFM_GRAPH
+    // A render graph's target is the size it reads, sampled clamped at its edges.
+    return textureLod(puikit_s{slot}_pjelly, pos / res, float(0));
+#else
     vec4 info = pass_inputs[{slot}];
     float s = info.w > 0.0 ? info.w : 1.0;
     vec2 h = 0.5 / max(info.xy, vec2(1.0, 1.0));
     return textureLod(puikit_s{slot}_pjelly, clamp(pos / res, h, 1.0 - h) * s, float(0));
+#endif
 }}
 """
 JELLY_COMPOSITE = ("    col = col * jT + jc;\n",

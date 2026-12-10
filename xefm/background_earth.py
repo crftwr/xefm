@@ -176,6 +176,31 @@ const float SHOT_SECONDS = {period};     // how long each scene holds
 const float TRANSITION   = {transition}; // the move to the next, within those
 """
 
+#: What the passes read, by name: the three maps, then the targets of the
+#: passes ahead of the scene pass. For a ``Shader`` (PuiKit's pass form) the
+#: name's ``puikit_s<N>_`` is its input slot.
+_INPUTS = ("day", "clouds", "relief", "xmcam", "xmati", "xmatt", "xmmw", "xmtr")
+EARTH_INPUTS_SHADER = "".join(f"uniform sampler2D puikit_s{i}_{n};\n"
+                              for i, n in enumerate(_INPUTS))
+#: ... and for a render graph: binding N + 1 (0 is the pass block).
+EARTH_INPUTS_GRAPH = "".join(f"layout(set = 0, binding = {i + 1}) uniform sampler2D "
+                             f"puikit_s{i}_{n};\n" for i, n in enumerate(_INPUTS))
+
+#: The per-theme options in a render graph: parameters (``shot``, ``clouds``,
+#: ``exposure``) in a block at binding 11, so the source is the same whatever
+#: a theme sets; the look count is the lens table's.
+_OPTIONS_GRAPH = """
+// --- per-theme options (xefm.background_earth.earth_graph's parameters) ------
+layout(std140, set = 0, binding = 11) uniform EarthOptions {{
+    int   SHOT;       // -1 picks at random; else one shot
+    float CLOUD_H;    // cloud height exaggeration (1 = real ~14 km)
+    float EXPOSURE;
+}};
+#define LENS_COUNT LENS_LOOK_COUNT
+const float SHOT_SECONDS = {period};     // how long each scene holds
+const float TRANSITION   = {transition}; // the move to the next, within those
+"""
+
 EARTH_BODY = """
 // --- tunables ---------------------------------------------------------------
 const float PI          = 3.14159265;
@@ -258,9 +283,8 @@ const float LIMB_AT_Y   = 0.05;
 
 const vec3 BR = vec3(5.8e-3, 13.5e-3, 33.1e-3);   // Rayleigh, 1/km
 
-uniform sampler2D puikit_s0_day;
-uniform sampler2D puikit_s1_clouds;
-uniform sampler2D puikit_s2_relief;
+// The textures and targets the passes read: EARTH_INPUTS_SHADER or
+// EARTH_INPUTS_GRAPH, ahead of this body.
 
 
 
@@ -704,7 +728,6 @@ vec3 xm_sun_att_calc(vec3 p, vec3 L) {
     return d.x < 0.0 ? vec3(0.0, 0.0, 0.0) : exp(-(BR * d.x + BM * 1.1 * d.y));
 }
 
-uniform sampler2D puikit_s7_xmtr;
 const float XM_TR_H = 80.0;
 float xm_horizon(float r) { return -sqrt(max(1.0 - (RE / r) * (RE / r), 0.0)); }
 vec4 xm_trans_bake(vec4 pos) {
@@ -793,7 +816,6 @@ float fbm(vec3 p) {
 // starry shot's frame. A once pass bakes them into an equirectangular tile one
 // column wider than its period (the last column repeats the first, so the
 // clamped bilinear fetch wraps without a seam); the sky reads it.
-uniform sampler2D puikit_s6_xmmw;
 vec4 xm_milky_bake(vec4 pos) {
     float W = pass_target.x - 1.0;
     float phi = floor(pos.x) / W * 2.0 * PI - PI;
@@ -904,7 +926,6 @@ vec4 xm_camera(vec4 pos) {
     float a = v[2 * k], b = v[2 * k + 1];
     return vec4(xm_hi(a), a - xm_hi(a), xm_hi(b), b - xm_hi(b));
 }
-uniform sampler2D puikit_s3_xmcam;
 Cam xm_cam() {
     Cam c;
     float v[20];
@@ -946,8 +967,6 @@ Cam xm_cam() {
 // down), the angle split at the limb into a ground half and a sky half, each
 // denser toward the limb, so the edge of the planet never blends across and
 // the thin bright air along it keeps its resolution.
-uniform sampler2D puikit_s4_xmati;
-uniform sampler2D puikit_s5_xmatt;
 void xm_atmo_frame(Cam cam, out vec3 down, out vec3 sp, out vec3 sw, out float aE) {
     down = -normalize(cam.ro);
     aE = asin(clamp(RE / length(cam.ro), 0.0, 1.0));
@@ -1235,11 +1254,78 @@ def earth_shader(shot=None, lens=None, clouds=None, exposure=None,
                    lens_count=len(looks),
                    period=repr(SHOT_SECONDS), transition=repr(TRANSITION))
     return {
-        **lens_shader(_OPTIONS.format(**options) + EARTH_BODY,
+        **lens_shader(_OPTIONS.format(**options) + EARTH_INPUTS_SHADER + EARTH_BODY,
                       looks, period=SHOT_SECONDS, transition=TRANSITION,
                       scene_inputs=(*(t.name for t in TEXTURES), *_FRAME_INPUTS),
                       scene_targets=_FRAME_TARGETS, scene_once=_FRAME_PASSES),
         "textures": TEXTURES,
+        "resolution_scale": RESOLUTION_SCALE,
+        "pixel_density": PIXEL_DENSITY,
+        "idle": "freeze",
+    }
+
+
+def earth_graph(shot=None, lens=None, clouds=None, exposure=None, brightness=None,
+                defines=None):
+    """The Earth scene with a theme's options applied, as a render graph
+    (``Scene(graph=)``, every backend from one source): the passes of
+    :func:`earth_shader`, each reading its inputs at the bindings
+    :data:`EARTH_INPUTS_GRAPH` gives them. The options are those of
+    :func:`earth_shader`; ``shot``, ``clouds`` and ``exposure`` are the
+    graph's parameters, ``lens`` and ``brightness`` its look table, so the
+    source - and a shader bundle of it - is the same for every theme.
+    ``defines`` (``{"NAME": value}``) go ahead of the source: a fixed variant,
+    such as XeFM Pocket's ``XEFM_LENS_MONO_BLOOM``."""
+    from puikit.gpu import graph as g
+
+    from .background_graph import HDR, HDR_FALLBACK, Step
+    from .background_lens import lens_graph
+
+    name = shot.strip().lower() if isinstance(shot, str) else None
+    looks = earth_looks(lens, brightness)
+    params = (g.Param("shot", "int", SHOT_COLUMNS.get(name, -1), min=-1,
+                      max=max(SHOT_COLUMNS.values()) + 1),
+              g.Param("clouds", "float", _clamped(clouds, DEFAULT_CLOUDS, 0.0, 8.0),
+                      min=0.0, max=8.0),
+              g.Param("exposure", "float", _clamped(exposure, DEFAULT_EXPOSURE, 0.1, 4.0),
+                      min=0.1, max=4.0))
+    options = g.Block({"SHOT": g.param("shot"), "CLOUD_H": g.param("clouds"),
+                       "EXPOSURE": g.param("exposure")})
+    binding = {n: i + 1 for i, n in enumerate(_INPUTS)}
+    maps = ("day", "clouds", "relief")
+
+    def hdr(n, size):
+        return g.Target(n, format=HDR, size=size, fallback=HDR_FALLBACK)
+
+    targets = (hdr("xmcam", (CAMERA_TEXELS, 1)), hdr("xmati", ATMO_SIZE),
+               hdr("xmatt", ATMO_SIZE), g.Target("xmmw", size=MILKY_SIZE),
+               hdr("xmtr", TRANS_SIZE))
+    atmo_in = {binding[n]: n for n in (*maps, "xmcam")}
+    steps = (Step("xm_trans_bake", "xmtr", when="once"),
+             Step("xm_milky_bake", "xmmw", when="once"),
+             Step("xm_camera", "xmcam"),
+             Step("xm_atmo", "xmati", atmo_in, (0.0,)),
+             Step("xm_atmo", "xmatt", atmo_in, (1.0,)))
+    images = tuple(g.Image(t.name, path=t.path,
+                           format="rgba8unorm-srgb" if t.srgb else "rgba8unorm",
+                           mip_levels="full") for t in TEXTURES)
+    head = "".join(f"#define {k} {v}\n" for k, v in (defines or {}).items())
+    source = (head + _OPTIONS_GRAPH.format(period=repr(SHOT_SECONDS),
+                                           transition=repr(TRANSITION))
+              + EARTH_INPUTS_GRAPH + EARTH_BODY)
+    return lens_graph(source, looks, period=SHOT_SECONDS, transition=TRANSITION,
+                      scene_inputs={binding[n]: n for n in _INPUTS},
+                      scene_targets=targets, scene_steps=steps, images=images,
+                      label="Earth", params=params, shared={11: options})
+
+
+def earth_scene(shot=None, lens=None, clouds=None, exposure=None, brightness=None,
+                defines=None) -> dict:
+    """The ``Scene`` fields for the Earth scene with a theme's options applied:
+    :func:`earth_graph`'s render graph, drawn at the scale :func:`earth_shader`
+    draws at and frozen when the app idles. ``defines`` as :func:`earth_graph`."""
+    return {
+        "graph": earth_graph(shot, lens, clouds, exposure, brightness, defines),
         "resolution_scale": RESOLUTION_SCALE,
         "pixel_density": PIXEL_DENSITY,
         "idle": "freeze",

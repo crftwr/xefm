@@ -235,6 +235,8 @@ void main() {
     @Volatile private var loaded: Map<String, Any>? = null
     private var uploaded = false
     private val screenName = msg.optString("screen", "screen")
+    /** The graph answers its opacity and idle fade itself (wire "opacity": "scene"). */
+    private val selfOpacity = wire.optString("opacity", "composite") == "scene"
 
     val settled get() = !built || params.settled
 
@@ -558,6 +560,7 @@ void main() {
         "seed_mix" -> doubleArrayOf(u.seedMix.toDouble())
         "slice" -> doubleArrayOf(z.toDouble())
         "target_size" -> doubleArrayOf(size[0].toDouble(), size[1].toDouble(), size[2].toDouble())
+        "opacity" -> doubleArrayOf(u.opacity.toDouble())
         else -> doubleArrayOf(0.0)
     }
 
@@ -760,7 +763,9 @@ void main() {
         GLES30.glBindSampler(0, 0)
         GLES30.glUniform1i(compLoc[0], 0)
         GLES30.glUniform4fv(compLoc[1], 1, u.backdrop, 0)
-        GLES30.glUniform4f(compLoc[2], u.opacity, if (transparent) 1f else 0f, 0f, 0f)
+        // A graph that answers its opacity itself is put over the backdrop whole.
+        GLES30.glUniform4f(compLoc[2], if (selfOpacity) 1f else u.opacity,
+            if (transparent) 1f else 0f, 0f, 0f)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, 0)
     }

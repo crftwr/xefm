@@ -62,7 +62,7 @@ def _set_shader_cache_dir(path) -> None:
     """Where PuiKit keeps compiled shaders."""
     from puikit.background import set_shader_cache_dir
     set_shader_cache_dir(path)
-from puikit.background import Shader, Wallpaper
+from puikit.background import Scene, Shader, Wallpaper
 from puikit.posteffect import PRESETS as _POST_EFFECT_PRESETS
 from puikit.backends import create_backend
 from puikit.menu import Menu, SEPARATOR
@@ -90,7 +90,7 @@ from xefm.keymaps import gamepad as _gamepad_keys
 from xefm import gamepad_setup
 # Every background scene XeFM offers is a fragment shader; a theme's ``animation`` key
 # names one of these and ``_resolve_background`` turns it into a puikit ``Shader``.
-from xefm.background_shaders import FOREGROUND_KINDS, SCENE_OPTIONS, SHADER_KINDS
+from xefm.background_shaders import FOREGROUND_KINDS, SCENE_OPTIONS, SHADER_KINDS, is_graph
 from xefm.config import (BUILTIN_HANDLERS, KeyBindings, apply_wide_chars, config_manager,
                          deprecated_names_notice,
                          get_action_for_file, get_builtin_handler_for_file,
@@ -313,14 +313,14 @@ def _resolve_background(animation, wallpaper, *, color, backdrop):
     malformed value resolves to ``None`` for the same reason."""
     try:
         if wallpaper:
-            if isinstance(wallpaper, (Shader, Wallpaper)):
+            if isinstance(wallpaper, (Scene, Shader, Wallpaper)):
                 return wallpaper
             spec = wallpaper if isinstance(wallpaper, dict) else {"image": wallpaper}
             params = {k: spec[k] for k in _WALLPAPER_PARAMS if k in spec}
             params.setdefault("backdrop", backdrop)
             return Wallpaper(image=spec.get("image") or spec["wallpaper"], **params)
         if animation:
-            if isinstance(animation, (Shader, Wallpaper)):
+            if isinstance(animation, (Scene, Shader, Wallpaper)):
                 return animation
             params = dict(_ANIM_DEFAULTS)
             options: dict = {}
@@ -335,12 +335,26 @@ def _resolve_background(animation, wallpaper, *, color, backdrop):
                 return None
             # A scene with options of its own (earth's shot and lens) rebuilds its
             # fields from them; the rest take their registry entry as it stands.
-            fields = SCENE_OPTIONS[atype][1](**options) if options else SHADER_KINDS[atype]
+            builder = SCENE_OPTIONS.get(atype, ((), None))[1]
+            fields = builder(**options) if options else SHADER_KINDS[atype]
             # A test device's tuning overrides (absent elsewhere).
             from xefm.background_experiment import apply as _experiment
-            fields = _experiment(atype, fields, SCENE_OPTIONS.get(atype, ((), None))[1])
+            rebuild = (lambda **o: builder(**{**options, **o})) if builder else None
+            fields = _experiment(atype, fields, rebuild, options=options)
             params.setdefault("color", color)
             params.setdefault("backdrop", backdrop)
+            if is_graph(fields):
+                # Compiled ahead where the shader tools are absent (Pocket, a
+                # packaged Windows app): tools/make_shader_bundle.py.
+                from xefm.background_graph import load_bundle, theme_params
+                load_bundle()
+                # The theme's colours reach a graph as parameters, where it
+                # declares them (Blocks' leak light and fog).
+                scene = {**fields, "label": atype}
+                scene["params"] = {**(fields.get("params") or {}), **theme_params(
+                    fields["graph"], params["color"], params["backdrop"])} or None
+                return Scene(speed=params["speed"], opacity=params["opacity"],
+                             backdrop=params["backdrop"], **scene)
             # ``color`` is the theme foreground, which a shader receives as its
             # ``ink`` uniform — same intent, the name the GPU contract uses.
             # ``label`` names the scene in PuiKit's GPU failure report (#892).

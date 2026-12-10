@@ -97,6 +97,33 @@ of far edges. It began as XeFM Pocket's handheld version and replaced the scene:
 on Apple silicon 9.1 -> 4.8 ms at a 1440 x 900 Retina-sized window, in the
 Windows VM (Direct3D 11) 21.8 -> 14.6 ms.
 
+### A render graph (route A)
+
+Blocks is drawn as a PuiKit `Scene(graph=)` (`blocks_scene` / `blocks_graph`),
+the second theme moved off `Shader` after Earth; the shape is the one
+`EARTH_THEME_IMPLEMENTATION.md` ("A render graph") describes. What is Blocks'
+own:
+
+- **Options as parameters.** `leaks`, `leak_strength`, `motion`, `camera` and
+  `exposure` are graph parameters in the `BlocksOptions` block at binding 11,
+  so the source, and the shader bundle made from it, is the same for every
+  theme; `brightness` is the lens's look table.
+- **The theme's colours as parameters.** The leak light is the theme's ink
+  and the fog its backdrop, so the graph declares `ink` and `backdrop`
+  (`vec4`, 0..1 sRGB values, what a `Shader` gets as its uniforms) in the same
+  block. `_resolve_background` fills them from the theme
+  (`background_graph.theme_params`); a graph that declares neither gets none.
+- **The frame targets at bindings 1-3** (`_GRAPH_INPUTS`): the body's
+  `puikit_sN_` declarations get a binding each, so one body serves the
+  `Shader` and the graph. The targets are half floats, as the `Shader`'s
+  were (`xm_bframe` splits each float into high and low halves).
+- **Checked (2026-12-09):** Metal matches the `Shader` to within 1 of 255 for
+  the default and a non-default set of options; WebGL2 (headless Chrome,
+  ANGLE on Metal) matches Metal except 5-17 isolated edge pixels in 57,600;
+  Direct3D 11 in the Windows VM, from the bundle, matches the `Shader` there
+  to within 1; the Android emulator draws it from the bundle at 30 fps
+  (about 6 ms of GPU at 1152 x 612).
+
 ## Crystal
 
 A port of the prototype's crystal specimen only. Camera, target and key light
@@ -141,6 +168,38 @@ the picture is unchanged (mean difference 0.3 of a level).
 Validated against headless captures of the prototype at fixed times (a patched
 copy that bakes in one frame and freezes the clock): framing, materials, focus
 and bloom match; the remaining difference is the prototype's slight focus lag.
+
+### A render graph (route A)
+
+Crystal is a `Scene(graph=)` too (`crystal_scene` / `crystal_graph`), the lens
+chain over a bake step: `puikit_bg_bake` writes each slice of the 3D half-float
+target `rock` once (`when="once"`), and every pass after reads it as
+`sampler3D` at binding 1. `exposure` is a graph parameter (the
+`CrystalOptions` block at binding 11); `brightness` and `focus` are the lens's
+look table; the theme's ink reaches the glass as the `ink` parameter.
+
+The desktop draws the `desktop` version and XeFM Pocket `meshlite`, both
+geometry versions built over the `Shader`'s passes (`graph_from_fields`, with
+the theme's options; `brightness` and `focus` reach their own lens as
+`ML_LEVEL` and `ML_DOF`). `meshlite` approximates what a handheld's screen
+hides; at 1440x900 on a Retina display that shows - the crystals lose the
+chlorite coat and the inclusions and turn a flat cyan, the rock its crests.
+`desktop` is `meshlook` with two things brought back: the rock grid at 320
+with its heights settled onto the full-detail surface (`XM_RRAD_DETAIL`), and
+each crystal's pixels shaded as the scene shades them (`shadeCrystal`,
+`glassMix`'s coat, `lightTransmit`, `calcAO`), what lies behind read from the
+screen. 8-9 ms to the scene's 31. What it still lacks is the depth of the
+cracks between the rock's blocks: the scene's exact normal per pixel draws
+them, at 22 ms; the baked normal map softens their walls (a larger map or a
+tighter bake does not help).
+
+Its depth tests need
+the depth written by one pass to survive into the next, which is why PuiKit's
+graph depth attachments store rather than discard. Metal matches the `Shader`
+within 1/255 at the default options and for `meshlite`, `meshlook` and
+`meshonly`; a few pixels a frame differ by 3-4 with non-default options. The
+experiment variants `fast`, `faster`, `mesh`, `shadow` and `shadow2` no longer
+build even as a `Shader` (they predate the lens's `lens_fit`).
 
 ## Shared choices
 
