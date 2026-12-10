@@ -15,7 +15,7 @@ import unittest
 
 import pytest
 
-from puikit.background import Shader
+from puikit.background import Scene, Shader
 from puikit.backends._metal import HAVE_METAL, MetalBackground
 
 try:
@@ -134,8 +134,10 @@ class Options(unittest.TestCase):
 
     def test_the_theme_is_built_in(self):
         bg = dict(xefm_app.THEMES)["Pelagic"].extras["background"]
-        self.assertIsInstance(bg, Shader)
-        self.assertEqual(bg.passes[-1].entry, "lens_composite")
+        self.assertIsInstance(bg, Scene)
+        self.assertEqual(bg.graph.passes[-1].label, "lens_composite")
+        # Pelagic answers the idle fade itself (its jellyfish and surface).
+        self.assertEqual(bg.graph.opacity, "scene")
         self.assertEqual(bg.speed, 1.0)
 
 

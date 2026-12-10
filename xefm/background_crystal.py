@@ -135,6 +135,19 @@ uniform sampler3D puikit_s0_vol;
 #define VOL_SAMPLE(uvw) textureLod(puikit_s0_vol, (uvw), float(0))
 """
 
+#: The options in a render graph: a parameter in a block at binding 11, so the
+#: source is the same whatever a theme sets; the volume at binding 1.
+_OPTIONS_GRAPH = """
+// --- per-theme options (xefm.background_crystal.crystal_graph's parameters) --
+layout(std140, set = 0, binding = 11) uniform CrystalOptions {
+    float EXPOSURE;
+};
+layout(set = 0, binding = 1) uniform sampler3D puikit_s0_vol;
+#define VOL_PARAMS float vol_unused
+#define VOL_ARGS 0.0
+#define VOL_SAMPLE(uvw) textureLod(puikit_s0_vol, (uvw), float(0))
+"""
+
 CRYSTAL_BODY = """
 // --- tunables ---------------------------------------------------------------
 const float PI       = 3.14159265;
@@ -758,3 +771,35 @@ def crystal_shader(exposure=None, brightness=None, focus=None) -> dict:
         "frame_rate": FRAME_RATE,
         "idle": "freeze",
     }
+
+
+def crystal_graph(exposure=None, brightness=None, focus=None):
+    """The Crystal scene with a theme's options applied, as a render graph
+    (``Scene(graph=)``, every backend from one source): the passes of
+    :func:`crystal_shader` - the volume baked once, slice by slice, then the
+    scene filmed through the lens. ``exposure`` is the graph's parameter,
+    ``brightness`` and ``focus`` its look table, and the glass follows the
+    theme's ink, so the source is the same for every theme."""
+    from puikit.gpu import graph as g
+
+    from .background_graph import HDR, HDR_FALLBACK, Step
+    from .background_lens import lens_graph
+
+    params = (g.Param("exposure", "float", _clamped(exposure, 1.25, 0.1, 4.0),
+                      min=0.1, max=4.0),)
+    rock = g.Target("rock", format=HDR, size=VOLUME_SIZE, fallback=HDR_FALLBACK)
+    return lens_graph(_OPTIONS_GRAPH + CRYSTAL_BODY.replace("// @LAYOUT@", _layout_constants()),
+                      crystal_look(brightness, focus), scene_inputs={1: "rock"},
+                      scene_targets=(rock,),
+                      scene_steps=(Step("puikit_bg_bake", "rock", when="once"),),
+                      label="Crystal", params=params,
+                      shared={11: g.Block({"EXPOSURE": g.param("exposure")})}, theme=True)
+
+
+def crystal_scene(exposure=None, brightness=None, focus=None) -> dict:
+    """The ``Scene`` fields for the Crystal scene with a theme's options
+    applied: :func:`crystal_graph`'s render graph, at the scale and frame rate
+    :func:`crystal_shader` draws at, frozen when the app idles."""
+    return {"graph": crystal_graph(exposure, brightness, focus),
+            "resolution_scale": RESOLUTION_SCALE, "frame_rate": FRAME_RATE, "idle": "freeze"}
+

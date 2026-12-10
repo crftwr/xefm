@@ -653,6 +653,23 @@ _FRAME_PASSES = (
     Pass("xm_bleaks", "xmbl", inputs=("xmbf",)),
 )
 
+#: The options in a render graph: parameters in a block at binding 11, so the
+#: source is the same whatever a theme sets. The theme's colours come in the
+#: graph's theme block (``xefm.background_graph.THEME_GLSL``).
+_OPTIONS_GRAPH = """
+// --- per-theme options (xefm.background_blocks.blocks_graph's parameters) ----
+layout(std140, set = 0, binding = 11) uniform BlocksOptions {
+    float LEAK_RATE;   // how often light leaks (1 = as tuned)
+    float LEAK_POWER;  // how bright a leak gets
+    float BOB;         // how far the columns rise and fall
+    float CAM_SPEED;   // camera speed along its loop
+    float EXPOSURE;
+};
+"""
+
+#: The frame targets' names, at the bindings the scene's passes read them.
+_GRAPH_INPUTS = {"xmbf": 1, "xmbt": 2, "xmbl": 3}
+
 #: The lens: bloom carries the glow of the leaks and the edge highlights.
 LENS = Look(bloom=0.9, threshold=0.55, vignette=0.12)
 
@@ -670,6 +687,16 @@ def blocks_look(brightness=None) -> Look:
     return replace(LENS, level=_clamped(brightness, DEFAULT_BRIGHTNESS, 0.0, 1.0))
 
 
+def _options(leaks, leak_strength, motion, camera, exposure) -> dict:
+    return dict(leaks=_clamped(leaks, 1.0, 0.0, 3.0),
+                leak_strength=_clamped(leak_strength, 1.0, 0.0, 3.0),
+                motion=_clamped(motion, 1.0, 0.0, 2.0),
+                camera=_clamped(camera, 1.0, 0.0, 3.0),
+                # three.js's ACES divides the exposure by 0.6 before the curve
+                # the lens uses; 0.95 there is 1.58 here.
+                exposure=_clamped(exposure, 1.58, 0.1, 4.0))
+
+
 def blocks_shader(leaks=None, leak_strength=None, motion=None, camera=None,
                   exposure=None, brightness=None) -> dict:
     """The ``Shader`` fields for the Blocks scene with a theme's options applied:
@@ -677,17 +704,64 @@ def blocks_shader(leaks=None, leak_strength=None, motion=None, camera=None,
     (0..3), ``motion`` (how far the columns rise and fall, 0..2), ``camera``
     (camera speed, 0..3), ``exposure`` (0.1..4) and ``brightness`` (the
     picture's ceiling, 0..1, default 0.5). Bad values fall back to the defaults."""
-    options = dict(leaks=repr(_clamped(leaks, 1.0, 0.0, 3.0)),
-                   leak_strength=repr(_clamped(leak_strength, 1.0, 0.0, 3.0)),
-                   motion=repr(_clamped(motion, 1.0, 0.0, 2.0)),
-                   camera=repr(_clamped(camera, 1.0, 0.0, 3.0)),
-                   # three.js's ACES divides the exposure by 0.6 before the curve
-                   # the lens uses; 0.95 there is 1.58 here.
-                   exposure=repr(_clamped(exposure, 1.58, 0.1, 4.0)))
+    options = {k: repr(v) for k, v in
+               _options(leaks, leak_strength, motion, camera, exposure).items()}
     return {
         **lens_shader(_OPTIONS.format(**options) + BLOCKS_BODY, blocks_look(brightness),
                       scene_inputs=("xmbf", "xmbt", "xmbl"),
                       scene_targets=_FRAME_TARGETS, scene_once=_FRAME_PASSES),
+        "resolution_scale": RESOLUTION_SCALE,
+        "pixel_density": PIXEL_DENSITY,
+        "idle": "freeze",
+    }
+
+
+def blocks_graph(leaks=None, leak_strength=None, motion=None, camera=None,
+                 exposure=None, brightness=None):
+    """The Blocks scene with a theme's options applied, as a render graph
+    (``Scene(graph=)``, every backend from one source): the passes of
+    :func:`blocks_shader`, the frame targets read at :data:`_GRAPH_INPUTS`.
+    The options are :func:`blocks_shader`'s; all but ``brightness`` (the lens
+    table's) are the graph's parameters, with the theme's ``ink`` and
+    ``backdrop``, so the source - and a shader bundle of it - is the same for
+    every theme."""
+    from puikit.gpu import graph as g
+
+    from .background_graph import HDR, HDR_FALLBACK, Step, theme_graph_params
+    from .background_lens import lens_graph
+
+    o = _options(leaks, leak_strength, motion, camera, exposure)
+    ranges = {"leaks": (0.0, 3.0), "leak_strength": (0.0, 3.0), "motion": (0.0, 2.0),
+              "camera": (0.0, 3.0), "exposure": (0.1, 4.0)}
+    params = tuple(g.Param(k, "float", o[k], min=lo, max=hi) for k, (lo, hi) in ranges.items())
+    params += theme_graph_params(ink=(99, 214, 255), backdrop=(10, 22, 38))
+    options = g.Block({"LEAK_RATE": g.param("leaks"), "LEAK_POWER": g.param("leak_strength"),
+                       "BOB": g.param("motion"), "CAM_SPEED": g.param("camera"),
+                       "EXPOSURE": g.param("exposure")})
+    targets = tuple(g.Target(t.name, format=HDR, size=t.size, fallback=HDR_FALLBACK)
+                    for t in _FRAME_TARGETS)
+    b = _GRAPH_INPUTS
+    steps = (Step("xm_bframe", "xmbf"),
+             Step("xm_btops", "xmbt", {b["xmbf"]: "xmbf"}),
+             Step("xm_bleaks", "xmbl", {b["xmbf"]: "xmbf"}))
+    body = BLOCKS_BODY
+    for i, name in enumerate(_GRAPH_INPUTS):
+        decl = f"uniform sampler2D puikit_s{i}_{name};"
+        assert decl in body, decl
+        body = body.replace(decl, f"layout(set = 0, binding = {b[name]}) {decl}")
+    return lens_graph(_OPTIONS_GRAPH + body, blocks_look(brightness),
+                      scene_inputs={v: k for k, v in b.items()}, scene_targets=targets,
+                      scene_steps=steps, label="Blocks", params=params,
+                      shared={11: options}, theme=True)
+
+
+def blocks_scene(leaks=None, leak_strength=None, motion=None, camera=None,
+                 exposure=None, brightness=None) -> dict:
+    """The ``Scene`` fields for the Blocks scene with a theme's options applied:
+    :func:`blocks_graph`'s render graph, drawn at the scale :func:`blocks_shader`
+    draws at and frozen when the app idles."""
+    return {
+        "graph": blocks_graph(leaks, leak_strength, motion, camera, exposure, brightness),
         "resolution_scale": RESOLUTION_SCALE,
         "pixel_density": PIXEL_DENSITY,
         "idle": "freeze",

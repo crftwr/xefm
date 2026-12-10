@@ -17,7 +17,7 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(_HERE, ".."))
 
 from xefm import app as xefm_app  # noqa: E402
-from puikit.background import Shader, Wallpaper  # noqa: E402
+from puikit.background import Scene, Shader, Wallpaper  # noqa: E402
 from xefm.background_shaders import SHADER_KINDS  # noqa: E402
 
 
@@ -35,9 +35,10 @@ class ResolveBackground(unittest.TestCase):
 
     def test_animation_type_string(self):
         bg = _resolve(animation="rain")
-        self.assertIsInstance(bg, Shader)
+        self.assertIsInstance(bg, Scene)
         self.assertEqual(bg.speed, 0.6)           # tuned default
-        self.assertEqual(bg.ink, _COLOR)          # theme fg fills the ink uniform
+        self.assertEqual(bg.params["ink"],        # theme fg fills the ink parameter
+                         tuple(c / 255.0 for c in _COLOR) + (1.0,))
         self.assertEqual(bg.backdrop, _BACKDROP)  # theme bg filled in
 
     def test_animation_is_labelled_with_its_scene(self):
@@ -51,11 +52,11 @@ class ResolveBackground(unittest.TestCase):
     def test_animation_true_is_the_tuned_default(self):
         # An unnamed animation gets XeFM's default scene.
         self.assertIn(xefm_app._ANIM_DEFAULT_KIND, SHADER_KINDS)
-        self.assertIsInstance(_resolve(animation=True), Shader)
+        self.assertIsInstance(_resolve(animation=True), Scene)
 
     def test_animation_params_dict(self):
         bg = _resolve(animation={"type": "rain", "speed": 1.5})
-        self.assertIsInstance(bg, Shader)
+        self.assertIsInstance(bg, Scene)
         self.assertEqual(bg.speed, 1.5)
 
     def test_wallpaper_string_and_dict(self):
@@ -74,7 +75,7 @@ class ResolveBackground(unittest.TestCase):
         # A wallpaper dict with no image resolves to solid (None), not a crash.
         self.assertIsNone(_resolve(wallpaper={"fit": "fill"}))
         # A truthy animation with no type yields the default scene.
-        self.assertIsInstance(_resolve(animation=True), Shader)
+        self.assertIsInstance(_resolve(animation=True), Scene)
         # A name that is not one of XeFM's scenes degrades to solid: a scene *is* a
         # shader now, so there is nothing else for it to resolve to.
         self.assertIsNone(_resolve(animation="snow"))
@@ -88,7 +89,7 @@ class ThemeCarriesBackground(unittest.TestCase):
 
     def test_animation_in_extras(self):
         t = xefm_app._theme(**self._base(animation="rain"))
-        self.assertIsInstance(t.extras.get("background"), Shader)
+        self.assertIsInstance(t.extras.get("background"), Scene)
 
     def test_no_background_has_none(self):
         self.assertIsNone(xefm_app._theme(**self._base()).extras.get("background"))
@@ -104,7 +105,7 @@ class ThemeCarriesBackground(unittest.TestCase):
         themes = dict(xefm_app._build_theme_list(cfg))
         t = themes["Phosphor"]
         self.assertEqual(t.surfaces.get("content"), (4, 15, 7))          # color kept
-        self.assertIsInstance(t.extras.get("background"), Shader)          # content kept
+        self.assertIsInstance(t.extras.get("background"), Scene)          # content kept
 
     def test_config_wallpaper_key(self):
         cfg = types.SimpleNamespace(THEMES={"Pic": {

@@ -380,6 +380,18 @@ and post effect (`post_effects`) run in `BackgroundView.kt`: a `GLSurfaceView`
   backend runs. `seed` / `seed_prev` / `seed_mix` follow PuiKit's
   `SceneSeed` (fresh on set, a new one blended in over 6 s when the app is used
   again after parking).
+- **Render graph scenes** (PuiKit `Scene(graph=)`, layer 2, @preview): PuiKit
+  sends the graph as data (`kind: "rgraph"`, PuiKit's `gpu/_wire.py`) and
+  `RenderGraph.kt` runs it. It is a port of the web client's `makeRenderGraph`:
+  pipelines already GLSL ES 3.00, uniform blocks packed per draw from built-ins
+  and parameters, every pass into a texture, then a composite into the
+  surface. Files (images, vertex buffers, raw images) arrive as paths and are
+  read off the GL thread. `scene_params` messages set new parameter targets,
+  eased here; while they ease the scene does not park. The app says it runs
+  graphs with `"features": ["rgraph"]` in its resize message, which turns
+  PuiKit's `scene_graph` capability on. Python on the device has no shader
+  tools, so the stages come from a precompiled bundle (PuiKit's
+  `shaderc.add_bundle`) that the app ships with its scenes.
 - **Post effects**: the web client's CRT pass. The `PocketView` draws each frame
   into a bitmap (`capture`, three in turn) and shows nothing (it still takes the
   input); the background renders into an offscreen texture and the pass

@@ -53,6 +53,7 @@ implicit-derivative sample inside the ghost loop is an error once it is HLSL.
 from __future__ import annotations
 
 from dataclasses import dataclass, fields
+from typing import Any, Mapping
 
 from puikit.background import Pass, Target
 
@@ -255,6 +256,80 @@ uint xefm_slot_hash(int slot, float seed) {
 """
 
 
+#: The lens passes' inputs and output for a ``Shader`` (PuiKit's pass form):
+#: the inputs by slot name, their sizes from ``pass_inputs``, and the finished
+#: picture mixed over the backdrop by ``a`` here. A scene run as a render graph
+#: takes :data:`LENS_INPUTS_GRAPH` instead (``xefm.background_graph``).
+LENS_INPUTS_SHADER = """
+uniform sampler2D puikit_s0_lens_t0;
+uniform sampler2D puikit_s1_lens_t1;
+uniform sampler2D puikit_s2_lens_t2;
+#ifdef XEFM_GRAPH
+// Passes of a Shader's form made a render graph (background_graph.graph_from_fields).
+vec4 lens_input0() { return vec4(vec2(textureSize(puikit_s0_lens_t0, 0)), 1.0, 1.0); }
+vec4 lens_input1() { return vec4(vec2(textureSize(puikit_s1_lens_t1, 0)), 1.0, 1.0); }
+vec4 lens_input2() { return vec4(vec2(textureSize(puikit_s2_lens_t2, 0)), 1.0, 1.0); }
+vec4 lens_out(vec3 col, float a) { return vec4(col * a, a); }
+vec2 lens_fit(int slot, vec2 uv) { return uv; }   // whole inputs, clamped at their edges
+#else
+vec4 lens_input0() { return pass_inputs[0]; }
+vec4 lens_input1() { return pass_inputs[1]; }
+vec4 lens_input2() { return pass_inputs[2]; }
+vec4 lens_out(vec3 col, float a) { return vec4(mix(backdrop.rgb, col, a), 1.0); }
+#endif
+"""
+
+#: The most looks a render graph's table holds (``LensLooks``): every preset
+#: and a few more. A longer cycle keeps its first ones.
+LENS_MAX_LOOKS = 16
+
+#: The binding of the look table in a render graph: a uniform buffer, data the
+#: theme's ``lens`` and ``brightness`` options make, so one source serves them
+#: all (a shader bundle holds it once).
+LENS_LOOKS_BINDING = 12
+
+#: The table and the cycle in a render graph: what :func:`_constants` bakes
+#: into a ``Shader``'s source, read from :data:`LENS_LOOKS_BINDING` instead.
+def _looks_graph(period: float, transition: float) -> str:
+    rows = LENS_MAX_LOOKS * LOOK_ROWS
+    return (f"layout(std140, set = 0, binding = {LENS_LOOKS_BINDING}) uniform LensLooks {{\n"
+            f"    int LENS_LOOK_COUNT;\n    vec4 LENS_LOOKS[{rows}];\n}};\n"
+            f"const float LENS_PERIOD = {float(period)!r};\n"
+            f"const float LENS_TRANSITION = {float(transition)!r};\n")
+
+
+def looks_buffer(looks: "tuple[Look, ...]") -> bytes:
+    """``looks`` as the ``LensLooks`` block's bytes (std140: the count, then
+    the rows from offset 16)."""
+    import struct
+    looks = tuple(looks)[:LENS_MAX_LOOKS]
+    rows = [r for look in looks for r in _look_rows(look)]
+    rows += [(0.0, 0.0, 0.0, 0.0)] * (LENS_MAX_LOOKS * LOOK_ROWS - len(rows))
+    return (struct.pack("<i12x", len(looks))
+            + b"".join(struct.pack("<4f", *map(float, r)) for r in rows))
+
+
+#: The bindings of the lens inputs in a render graph: above any a scene's own
+#: passes use (1..12; 0 is the pass block), within the 16 texture units every
+#: GL ES 3 GPU has.
+LENS_BINDINGS = (13, 14, 15)
+
+#: The same for a render graph: the inputs at :data:`LENS_BINDINGS`, their
+#: sizes from the textures themselves (a graph's screen-sized targets are the
+#: size the frame draws, all of them in use), and the picture premultiplied by
+#: ``a``, which PuiKit's composite mixes over the backdrop (times the scene's
+#: opacity and idle fade).
+LENS_INPUTS_GRAPH = f"""
+layout(set = 0, binding = {LENS_BINDINGS[0]}) uniform sampler2D puikit_s0_lens_t0;
+layout(set = 0, binding = {LENS_BINDINGS[1]}) uniform sampler2D puikit_s1_lens_t1;
+layout(set = 0, binding = {LENS_BINDINGS[2]}) uniform sampler2D puikit_s2_lens_t2;
+vec4 lens_input0() {{ return vec4(vec2(textureSize(puikit_s0_lens_t0, 0)), 1.0, 1.0); }}
+vec4 lens_input1() {{ return vec4(vec2(textureSize(puikit_s1_lens_t1, 0)), 1.0, 1.0); }}
+vec4 lens_input2() {{ return vec4(vec2(textureSize(puikit_s2_lens_t2, 0)), 1.0, 1.0); }}
+vec4 lens_out(vec3 col, float a) {{ return vec4(col * a, a); }}
+"""
+
+
 def _table(looks: "tuple[Look, ...]") -> str:
     rows = [r for look in looks for r in _look_rows(look)]
     body = ",\n    ".join("vec4(" + ", ".join(repr(float(v)) for v in r) + ")" for r in rows)
@@ -284,9 +359,6 @@ struct LensLook { vec4 r[12]; };
 // r[4] mono  r[5] shadow  r[6] high  r[7] streak tint  r[8..10] colour matrix
 // r[11] dof, focus_range, threshold, -
 
-uniform sampler2D puikit_s0_lens_t0;
-uniform sampler2D puikit_s1_lens_t1;
-uniform sampler2D puikit_s2_lens_t2;
 const float LENS_FOCUS_SPREAD = 0.012;   // the autofocus taps' distance from the middle
 
 LensLook lens_entry(int i) {
@@ -335,20 +407,24 @@ LensLook lens_look() {
 // Input slot i's coordinates: a backend may draw only part of a drawable-sized
 // target (PassUniforms.inputs[i].w, the fraction in use; 0 or 1 = all of it),
 // so 0..1 maps onto that part, kept half a texel inside it.
-vec2 lens_fit(int i, vec2 uv) {
-    float s = pass_inputs[i].w > 0.0 ? pass_inputs[i].w : 1.0;
-    vec2 h = 0.5 / max(pass_inputs[i].xy, vec2(1.0, 1.0));
+vec2 lens_fit_in(vec4 in_i, vec2 uv) {
+    float s = in_i.w > 0.0 ? in_i.w : 1.0;
+    vec2 h = 0.5 / max(in_i.xy, vec2(1.0, 1.0));
     return clamp(uv, h, 1.0 - h) * s;
 }
+// One per slot, each naming only its own input: a pass binds what it reads.
+vec2 lens_fit0(vec2 uv) { return lens_fit_in(lens_input0(), uv); }
+vec2 lens_fit1(vec2 uv) { return lens_fit_in(lens_input1(), uv); }
+vec2 lens_fit2(vec2 uv) { return lens_fit_in(lens_input2(), uv); }
 
-vec3 lens_tap0(vec2 uv) { return textureLod(puikit_s0_lens_t0, lens_fit(0, uv), float(0)).rgb; }
-vec3 lens_tap1(vec2 uv) { return textureLod(puikit_s1_lens_t1, lens_fit(1, uv), float(0)).rgb; }
-vec3 lens_tap2(vec2 uv) { return textureLod(puikit_s2_lens_t2, lens_fit(2, uv), float(0)).rgb; }
+vec3 lens_tap0(vec2 uv) { return textureLod(puikit_s0_lens_t0, lens_fit0(uv), float(0)).rgb; }
+vec3 lens_tap1(vec2 uv) { return textureLod(puikit_s1_lens_t1, lens_fit1(uv), float(0)).rgb; }
+vec3 lens_tap2(vec2 uv) { return textureLod(puikit_s2_lens_t2, lens_fit2(uv), float(0)).rgb; }
 
 // 13-tap downsample (Jimenez 2014). The first level (params.x) also clamps and
 // soft-thresholds, so only what is genuinely bright feeds the bloom.
 vec4 lens_down(vec4 pos) {
-    vec2 tx = 1.0 / pass_inputs[0].xy;
+    vec2 tx = 1.0 / lens_input0().xy;
     vec2 uv = pos.xy / pass_target.xy;
     vec3 r = lens_tap0(uv) * 0.125
         + (lens_tap0(uv + vec2(-2, 2) * tx) + lens_tap0(uv + vec2(2, 2) * tx)
@@ -371,14 +447,14 @@ vec4 lens_down(vec4 pos) {
 
 // 3x3 tent upsample of the coarser level, added onto this level's downsample.
 vec4 lens_up(vec4 pos) {
-    vec2 tx = 1.0 / pass_inputs[0].xy;
+    vec2 tx = 1.0 / lens_input0().xy;
     vec2 uv = pos.xy / pass_target.xy;
     vec3 t = lens_tap0(uv + vec2(-1, -1) * tx) + lens_tap0(uv + vec2(1, -1) * tx)
              + lens_tap0(uv + vec2(-1, 1) * tx) + lens_tap0(uv + vec2(1, 1) * tx)
              + 2.0 * (lens_tap0(uv + vec2(0, -1) * tx) + lens_tap0(uv + vec2(0, 1) * tx)
                     + lens_tap0(uv + vec2(-1, 0) * tx) + lens_tap0(uv + vec2(1, 0) * tx))
              + 4.0 * lens_tap0(uv);
-    return vec4(textureLod(puikit_s1_lens_t1, lens_fit(1, uv), float(0)).rgb + t / 16.0, 1.0);
+    return vec4(textureLod(puikit_s1_lens_t1, lens_fit1(uv), float(0)).rgb + t / 16.0, 1.0);
 }
 
 // One horizontal pass of the anamorphic streak; run with growing steps (params.x).
@@ -431,12 +507,12 @@ vec3 lens_depth_of_field(vec2 uv, vec2 px, float dof, float range) {
         float a = float(i) * 1.5708;
         vec2 o = i == 0 ? vec2(0.0, 0.0) : vec2(cos(a) / asp, sin(a)) * LENS_FOCUS_SPREAD;
         float w = i == 0 ? 2.0 : 1.0;
-        inv += w * textureLod(puikit_s0_lens_t0, lens_fit(0, vec2(0.5, 0.5) + o), float(0)).a;
+        inv += w * textureLod(puikit_s0_lens_t0, lens_fit0(vec2(0.5, 0.5) + o), float(0)).a;
         wsum += w;
     }
     float focus = wsum / max(inv, 1e-4);
     float maxr = dof * resolution.y;
-    vec4 c0 = textureLod(puikit_s0_lens_t0, lens_fit(0, uv), float(0));
+    vec4 c0 = textureLod(puikit_s0_lens_t0, lens_fit0(uv), float(0));
     float r0 = clamp(abs(1.0 - focus * c0.a) * range, 0.0, 1.0) * maxr;
     // The taps are averaged in a squashed, gamma-encoded space -- (x / (1 + x))
     // ^ (1/2.2) -- and the mean expanded again. This gather runs on HDR, and a
@@ -452,7 +528,7 @@ vec3 lens_depth_of_field(vec2 uv, vec2 px, float dof, float range) {
         float fi = float(j);
         float rr = sqrt(fi / 40.0) * r0;
         float a = fi * 2.39996 + rot;
-        vec4 s = textureLod(puikit_s0_lens_t0, lens_fit(0, uv + vec2(cos(a), sin(a)) * rr / resolution), float(0));
+        vec4 s = textureLod(puikit_s0_lens_t0, lens_fit0(uv + vec2(cos(a), sin(a)) * rr / resolution), float(0));
         float rs = clamp(abs(1.0 - focus * s.a) * range, 0.0, 1.0) * maxr;
         float w = clamp(rs - rr + 1.0, 0.0, 1.0);
         acc += lens_dof_encode(s.rgb) * w;
@@ -557,7 +633,7 @@ vec4 lens_composite(vec4 pos) {
     col *= 1.0 - smoothstep(vis * 0.5 - 0.001, vis * 0.5, abs(uv.y - 0.5));
 
     col += (lens_hash12(pos.xy + 17.0 * fract(time)) - 0.5) / 255.0;
-    return vec4(mix(backdrop.rgb, saturate(col) * ld.w, XEFM_LENS_OPACITY(opacity)), 1.0);
+    return lens_out(saturate(col) * ld.w, XEFM_LENS_OPACITY(opacity));
 }
 """
 
@@ -606,7 +682,66 @@ def lens_shader(source: str, looks: "tuple[Look, ...] | Look",
     return {
         "source": "",
         "source_glsl": (HELPERS_GLSL + SLOT_HASH_GLSL + _constants(looks, period, transition)
-                        + source + LENS_GLSL),
+                        + source + LENS_INPUTS_SHADER + LENS_GLSL),
         "targets": tuple(targets),
         "passes": tuple(passes),
     }
+
+
+def lens_graph(source: str, looks: "tuple[Look, ...] | Look",
+               period: float = 40.0, transition: float = 9.0, *,
+               scene_inputs: "Mapping[int, str]" = (), scene_targets: tuple = (),
+               scene_steps: tuple = (), images: tuple = (), label: str = "",
+               params: tuple = (), shared: "Mapping[int, Any] | None" = None,
+               theme: bool = False, opacity: str = "composite"):
+    """The scene filmed through ``looks`` as a render graph
+    (``xefm.background_graph``): what :func:`lens_shader` describes for a
+    ``Shader``, pass for pass. ``source`` defines the scene's
+    ``puikit_bg_fragment`` and declares its inputs at their bindings
+    (``scene_inputs``: binding -> image or target name); ``scene_steps`` and
+    ``scene_targets`` are the passes ahead of it and what they write;
+    ``theme``: the scene reads the theme's colours (``background_graph.build``)."""
+    from puikit.gpu import graph as g
+
+    from .background_graph import HDR, HDR_FALLBACK, Step, build
+
+    looks = (looks,) if isinstance(looks, Look) else tuple(looks)
+    if len(looks) > LENS_MAX_LOOKS:
+        looks = looks[:LENS_MAX_LOOKS]
+    t0, t1, t2 = LENS_BINDINGS
+
+    def hdr(name, scale):
+        return g.Target(name, format=HDR, scale=scale, fallback=HDR_FALLBACK)
+
+    targets = [*scene_targets, hdr(SCENE_TARGET, 1.0)]
+    steps = [*scene_steps, Step(SCENE_ENTRY, SCENE_TARGET,
+                                dict(scene_inputs) if isinstance(scene_inputs, Mapping)
+                                else tuple(scene_inputs))]
+    src = SCENE_TARGET
+    for i in range(LEVELS):
+        name = f"down{i}"
+        targets.append(hdr(name, 0.5 ** (i + 1)))
+        steps.append(Step("lens_down", name, {t0: src}, (1.0 if i == 0 else 0.0,)))
+        src = name
+    low = f"down{LEVELS - 1}"
+    for i in range(LEVELS - 2, -1, -1):
+        name = f"up{i}"
+        targets.append(hdr(name, 0.5 ** (i + 1)))
+        steps.append(Step("lens_up", name, {t0: low, t1: f"down{i}"}))
+        low = name
+    streak = "down1"
+    if any(l.streak > STREAK_EPSILON for l in looks):
+        targets += [hdr("streak0", 0.25), hdr("streak1", 0.25)]
+        src = "down1"
+        for i, step in enumerate(STREAK_STEPS):
+            dst = f"streak{i % 2}"
+            steps.append(Step("lens_streak", dst, {t0: src}, (step,)))
+            src = dst
+        streak = src
+    steps.append(Step("lens_composite", g.SCREEN, {t0: SCENE_TARGET, t1: "up0", t2: streak}))
+    full = (HELPERS_GLSL + SLOT_HASH_GLSL + _looks_graph(period, transition)
+            + source + LENS_INPUTS_GRAPH + LENS_GLSL)
+    table = g.Buffer("lens_looks", looks_buffer(looks), usage="uniform")
+    return build(full, steps, targets=tuple(targets), images=tuple(images), label=label,
+                 params=tuple(params), buffers=(table,), theme=theme, opacity=opacity,
+                 shared={**(shared or {}), LENS_LOOKS_BINDING: table.name})

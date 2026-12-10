@@ -31,7 +31,7 @@ except ImportError:  # pragma: no cover - developer tool, macOS only
 from puikit.background import Shader
 from puikit.backends._metal import MetalBackground
 
-from xefm.background_shaders import SHADER_KINDS
+from xefm.background_shaders import SHADER_KINDS, is_graph
 
 #: Theme colors to render against, so a scene is judged on the palette it ships
 #: with rather than an arbitrary one. (foreground, background) per XeFM theme.
@@ -45,6 +45,22 @@ THEMES = {
 SCENE_THEME = {"starfield": "sci-fi", "rain": "phosphor",
                "constellation": "sci-fi", "grid": "sci-fi",
                "wave": "sci-fi"}
+
+
+def _graph_pixels(graph, width, height, t, opacity, bg):
+    """A render graph's frame (premultiplied) mixed over ``bg`` x ``opacity``,
+    as BGRA - what the backend's composite shows."""
+    from puikit import gpu
+    from puikit.gpu import graph as g
+    dev = gpu.Device()
+    runner = g.GraphRunner(graph, g.ParamState(graph.params, None))
+    px = dev.read_texture(g.render(dev, graph, width, height, time=t, runner=runner))
+    out = bytearray()
+    for i in range(0, len(px), 4):
+        a = px[i + 3] / 255 * opacity
+        rgb = [min(255, round(bg[k] * (1 - a) + px[i + k] * opacity)) for k in range(3)]
+        out += bytes((rgb[2], rgb[1], rgb[0], 255))
+    return out
 
 
 def render(kind, width, height, t, *, speed, opacity, theme, path, fade=1.0):
@@ -62,12 +78,16 @@ def render(kind, width, height, t, *, speed, opacity, theme, path, fade=1.0):
     renderer = MetalBackground()
     if not renderer.available:
         raise SystemExit("Metal unavailable: cannot render scenes here")
-    shader = Shader(speed=speed, opacity=opacity, ink=fg, backdrop=bg,
-                    **SHADER_KINDS[kind])
-    if not renderer.set_shader(shader):
-        raise SystemExit(f"shader {kind!r} failed to compile:\n{renderer.error}")
-    bgra = MetalBackground.texture_pixels(
-        renderer.render_to_texture(width, height, t, fade))
+    fields = SHADER_KINDS[kind]
+    if is_graph(fields):
+        bgra = _graph_pixels(fields["graph"], width, height, t * speed,
+                             opacity * fade, bg)
+    else:
+        shader = Shader(speed=speed, opacity=opacity, ink=fg, backdrop=bg, **fields)
+        if not renderer.set_shader(shader):
+            raise SystemExit(f"shader {kind!r} failed to compile:\n{renderer.error}")
+        bgra = MetalBackground.texture_pixels(
+            renderer.render_to_texture(width, height, t, fade))
 
     lit = sum(1 for i in range(0, len(bgra), 4)
               if max(abs(bgra[i + 2] - bg[0]), abs(bgra[i + 1] - bg[1]),

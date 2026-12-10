@@ -208,6 +208,32 @@ so the water stays and only the two elements go. Parked, the frame is the scene
 with no jellyfish and no surface: `test_idle_fades_the_jellyfish_and_surface_but_keeps_the_water`
 checks that it equals a `jellyfish=0` frame at zero fade.
 
+As a render graph (`pelagic_graph`, route A,
+[BACKGROUND_ANIMATIONS_IMPLEMENTATION.md](BACKGROUND_ANIMATIONS_IMPLEMENTATION.md#every-scene-a-render-graph-route-a))
+the same holds through PuiKit's `RenderGraph(opacity="scene")`: the graph
+reads the fade as the `OPACITY` built-in and PuiKit composites its frame at
+full strength rather than applying the opacity a second time. `jellyfish` and
+`exposure` are graph parameters (`PelagicOptions`, binding 11).
+
+Every platform draws the jellyfish as meshes (`DEFAULTS["pelagic"]` and
+`POCKET_DEFAULTS["pelagic"]`, `pelagic_scene(mesh=True)`), with the tuning in
+`MESH_TUNING`: the shafts at an eighth of the size, the bells marched at half
+size in 16 steps. At 1440x900 on a Retina display none of it shows against the
+volume scene (a mean difference under one level), at 3.7 ms to its 21. Two of
+the Pocket version's shortcuts did show there and were changed:
+
+- **The shafts' jitter.** Dithered per pixel of an eighth-size target, the
+  shafts read as blotches once stretched to the screen. `pelagic_god` now
+  marches them unjittered in `GOD_STEPS` 48 (32 band at that size) - on
+  Pocket too.
+- **The baked noise** (`noise_tex`). Its tile repeats every 64 lattice cells,
+  which lays the shafts out differently from the scene's noise and, in the
+  frames compared, a little darker (2 to 5 levels). The desktop computes the
+  noise; XeFM Pocket keeps the tile, the cut measured on the Fire tablet
+  (`POCKET_DEFAULTS` passes `noise_tex=True`).
+
+The bundle holds both versions.
+
 A side effect: the theme's `opacity` for the scene now scales only the
 jellyfish and the surface, not the whole picture. The Pelagic theme uses 1.
 Under reduced motion PuiKit never fades, so the jellyfish stay, held still.

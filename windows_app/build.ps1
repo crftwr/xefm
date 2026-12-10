@@ -27,6 +27,14 @@
     the venv's exact version, verified against the SHA-256 python.org's
     index-windows.json publishes; an override is not verified).
 
+.PARAMETER ShaderBundle
+    The graph background scenes' precompiled shaders (tools/fetch_shader_bundle.py):
+    a bundle's path, or 'none' for a development build without one. By default,
+    the checkout's own xefm\assets\shaders\bundle.zip when there is one, else
+    XeFM-<version>-shaders-hlsl.zip from the GitHub Release (make
+    release-shader-bundle attaches it on macOS). A missing or stale bundle stops
+    the build.
+
 .PARAMETER Zip
     Also produce build\XeFM-<version>-win-x64.zip (arm64: -win-arm64) for
     distribution.
@@ -53,6 +61,7 @@ param(
     [string]$Arch = 'x64',
     [string]$Version,
     [string]$PythonEmbedUrl,
+    [string]$ShaderBundle = '',
     [switch]$Zip,
     [switch]$Clean,
     [switch]$Install,
@@ -629,6 +638,28 @@ foreach ($line in (& $VenvPy (Join-Path $ProjectRoot 'tools\fetch_libghostty.py'
     if ($line) { $GhosttyNoticeExtras += @('--extra', $line) }
 }
 if ($LASTEXITCODE -ne 0 -or $GhosttyNoticeExtras.Count -eq 0) { Fail "Could not list libghostty-vt's license notices." }
+
+# ---------------------------------------------------------------------------
+# Step 4d: The graph background scenes' precompiled shaders
+# ---------------------------------------------------------------------------
+# Earth (and the scenes after it) are PuiKit render graphs, compiled from GLSL
+# by glslang and spirv-cross - which a Windows machine does not have. So the
+# package carries them precompiled as Direct3D's HLSL: the bundle is made where
+# the tools are and never committed. tools/fetch_shader_bundle.py takes the one
+# -ShaderBundle names, the checkout's own, or the GitHub Release's, and checks
+# it holds every stage of the tree copied above before writing it. Whatever a
+# development checkout had in assets\shaders\ is replaced.
+Info 'Step 4d: Bundling the precompiled shaders...'
+$ShaderDest = Join-Path $AppDir 'xefm\assets\shaders'
+if (Test-Path $ShaderDest) { Remove-Item -Recurse -Force $ShaderDest }
+# Windows PowerShell drops an empty argument to a native program: -ShaderBundle
+# goes only when given.
+$ShaderArgs = @('--version', $Version, '--app', $AppDir,
+    '--dest', (Join-Path $ShaderDest 'bundle.zip'), '--cache', (Join-Path $CacheDir 'shaders'),
+    '--checkout', (Join-Path $ProjectRoot 'xefm\assets\shaders\bundle.zip'))
+if ($ShaderBundle) { $ShaderArgs += @('--bundle', $ShaderBundle) }
+& $VenvPy (Join-Path $ProjectRoot 'tools\fetch_shader_bundle.py') @ShaderArgs
+if ($LASTEXITCODE -ne 0) { Fail "Could not bundle the precompiled shaders (see above); Earth would not draw." }
 
 # ---------------------------------------------------------------------------
 # Step 5: Collect third-party dependencies into Lib\site-packages

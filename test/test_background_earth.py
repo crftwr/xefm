@@ -15,7 +15,7 @@ from dataclasses import replace
 import pytest
 
 from puikit import _platform_image
-from puikit.background import Shader
+from puikit.background import Scene, Shader
 from puikit.backends._metal import HAVE_METAL, MetalBackground
 
 from xefm import app as xefm_app
@@ -82,6 +82,15 @@ class Options(unittest.TestCase):
             looks = earth.earth_looks(bad)
             self.assertTrue(looks and all(isinstance(l, Look) for l in looks), bad)
 
+    def test_the_replaced_looks_names_open_their_replacements(self):
+        # cyanotype and night-vision were dropped (one colour flattened the
+        # Earth); a theme naming one gets the look that replaced it.
+        self.assertEqual(earth.earth_looks("cyanotype"), (_capped(earth.LENSES["duotone"]),))
+        self.assertEqual(earth.earth_looks(" Night-Vision "), (_capped(earth.LENSES["bleach"]),))
+        (tuned,) = earth.earth_looks({"preset": "night-vision", "grain": 0.0})
+        self.assertEqual((tuned.grain, tuned.saturation), (0.0, earth.LENSES["bleach"].saturation))
+        self.assertFalse(set(earth.LENS_ALIASES) & set(earth.LENSES))   # not in "auto"
+
     def test_numbers_are_clamped_and_bad_ones_default(self):
         consts = _consts(earth.earth_shader(clouds=99, exposure="bright")["source_glsl"])
         self.assertEqual(float(consts["CLOUD_H"]), 8.0)
@@ -107,7 +116,7 @@ class Options(unittest.TestCase):
         fields = earth.earth_shader()
         scene = next(p for p in fields["passes"] if p.entry == "puikit_bg_fragment")
         names = dict((int(k), v) for k, v in
-                     re.findall(r"uniform sampler2D puikit_s(\d+)_(\w+);", earth.EARTH_BODY))
+                     re.findall(r"uniform sampler2D puikit_s(\d+)_(\w+);", earth.EARTH_INPUTS_SHADER))
         self.assertEqual(names, dict(enumerate(scene.inputs)))
         targets = {t.name for t in fields["targets"]}
         for p in fields["passes"]:
@@ -146,26 +155,35 @@ class ThemeResolution(unittest.TestCase):
         return xefm_app._resolve_background(animation, None, color=(200, 200, 200),
                                             backdrop=_BACKDROP)
 
-    def test_scene_options_reach_the_shader(self):
+    def test_scene_options_reach_the_graph(self):
         bg = self._resolve({"type": "earth", "shot": "leo", "lens": "crt", "speed": 0.5})
-        self.assertIsInstance(bg, Shader)
-        self.assertEqual(bg.source, "")
-        self.assertIsNone(bg.source_hlsl)
-        built = earth.earth_shader(shot="leo", lens="crt")
-        self.assertEqual(bg.source_glsl, built["source_glsl"])
-        self.assertEqual(_consts(bg.source_glsl)["SHOT"].strip(), str(earth.SHOTS.index("leo")))
+        self.assertIsInstance(bg, Scene)
+        self.assertEqual(bg.label, "earth")
         self.assertEqual(bg.speed, 0.5)
+        self.assertEqual(bg.backdrop, _BACKDROP)
+        defaults = {p.name: p.default for p in bg.graph.params}
+        self.assertEqual(defaults["shot"], earth.SHOT_COLUMNS["leo"])
+        # The lens is the look table's data, not the source's: one source for
+        # every theme, so a shader bundle holds it once.
+        built = earth.earth_graph(shot="leo", lens="crt")
+        self.assertEqual([b.data for b in bg.graph.buffers], [b.data for b in built.buffers])
+        plain = earth.earth_graph()
+        self.assertEqual({p.fragment_source for p in bg.graph.pipelines},
+                         {p.fragment_source for p in plain.pipelines})
+        self.assertNotEqual(bg.graph.buffers[0].data, plain.buffers[0].data)
 
     def test_the_bare_name_uses_the_registry_defaults(self):
         bg = self._resolve("earth")
         built = SHADER_KINDS["earth"]
-        self.assertEqual(bg.source_glsl, built["source_glsl"])
-        self.assertEqual(bg.passes, built["passes"])
+        self.assertIs(bg.graph, built["graph"])
+        self.assertEqual(bg.resolution_scale, earth.RESOLUTION_SCALE)
+        self.assertEqual(bg.idle, "freeze")
 
     def test_options_of_one_scene_do_not_leak_into_another(self):
         # ``lens`` means nothing to the wave; it is ignored, not an error.
         bg = self._resolve({"type": "wave", "lens": "crt"})
-        self.assertEqual(bg.passes, self._resolve("wave").passes)
+        self.assertEqual([p.fragment_source for p in bg.graph.pipelines],
+                         [p.fragment_source for p in self._resolve("wave").graph.pipelines])
         self.assertEqual(SCENE_OPTIONS["earth"][0], earth.OPTIONS)
 
     def test_the_earth_theme_is_built_in(self):
@@ -173,8 +191,8 @@ class ThemeResolution(unittest.TestCase):
         self.assertIn("Earth", names)
         theme = dict(xefm_app.THEMES)["Earth"]
         bg = theme.extras["background"]
-        self.assertIsInstance(bg, Shader)
-        self.assertTrue(bg.passes)
+        self.assertIsInstance(bg, Scene)
+        self.assertTrue(bg.graph.passes)
         self.assertEqual(bg.backdrop, (6, 10, 20))     # mixed over the theme navy
 
 
@@ -296,9 +314,9 @@ class Rendering(unittest.TestCase):
 
     def test_no_pixel_passes_the_ceiling(self):
         # Whatever the shot and the look — the sunlit disc, the glint, the
-        # night-vision gain — file names never sit on more than 35% of white.
+        # duotone's contrast — file names never sit on more than 35% of white.
         for shot in ("day", "glint", "rise"):
-            for lens in ("clean", "night-vision", "flare"):
+            for lens in ("clean", "duotone", "flare"):
                 px = self._frame(earth.earth_shader(shot=shot, lens=lens))
                 brightest = max(max(px[i], px[i + 1], px[i + 2]) for i in range(0, len(px), 4))
                 self.assertLessEqual(brightest, 90, (shot, lens))
@@ -332,3 +350,44 @@ def test_every_lens_draws(name):
     # One test per lens, for the reason the shots have one each.
     px = Rendering()._frame(earth.earth_shader(shot="rise", lens=name))
     assert max(px[i] for i in range(0, len(px), 4)) > 40, name
+
+
+@metal_only
+class GraphParity(unittest.TestCase):
+    """The render graph draws what the Shader draws: the same frame, option
+    for option, at the same time and seed."""
+
+    W, H = 160, 100
+
+    def _graph_frame(self, graph, t, seed):
+        from puikit import gpu
+        from puikit.gpu import graph as g
+        try:
+            dev = gpu.Device()
+        except gpu.GpuError as e:
+            self.skipTest(f"no GPU device: {e}")
+        runner = g.GraphRunner(graph, g.ParamState(graph.params, None))
+        px = dev.read_texture(g.render(dev, graph, self.W, self.H, time=t, seed=seed,
+                                       runner=runner))
+        out = bytearray()
+        for i in range(0, len(px), 4):      # premultiplied, over the backdrop
+            a = px[i + 3] / 255
+            out += bytes(min(255, round(_BACKDROP[k] * (1 - a) + px[i + k])) for k in range(3))
+        return out
+
+    def _shader_frame(self, fields, t, seed):
+        r = MetalBackground()
+        self.assertTrue(r.set_shader(Shader(backdrop=_BACKDROP, **fields)), r.error)
+        bgra = MetalBackground.texture_pixels(r.render_to_texture(self.W, self.H, t, 1.0,
+                                                                  seed=seed))
+        return bytes(b for i in range(0, len(bgra), 4)
+                     for b in (bgra[i + 2], bgra[i + 1], bgra[i]))
+
+    def test_the_graph_matches_the_shader(self):
+        for options, t, seed in (({}, 20.0, 123.0),
+                                 ({"shot": "glint", "lens": "film", "clouds": 1,
+                                   "exposure": 2, "brightness": 0.5}, 100.0, 7.0)):
+            with self.subTest(options=options):
+                a = self._shader_frame(earth.earth_shader(**options), t, seed)
+                b = self._graph_frame(earth.earth_graph(**options), t, seed)
+                self.assertLessEqual(max(abs(x - y) for x, y in zip(a, b)), 2)

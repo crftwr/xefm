@@ -10,9 +10,10 @@ the background pipeline and why.
 
 | Where | What |
 |---|---|
-| `xefm/background_earth.py` | The scene (GLSL), its per-frame passes, shot table, lens presets, `earth_shader()` |
+| `xefm/background_earth.py` | The scene (GLSL), its per-frame passes, shot table, lens presets, `earth_scene()` / `earth_graph()` (drawn) and `earth_shader()` (the reference it is checked against) |
+| `xefm/background_graph.py` | The render graph a scene's fullscreen steps become: the shared pass block, one pipeline per entry, `build()` |
 | `xefm/background_lens.py` | The lens passes and `Look` — see [BACKGROUND_LENS_SYSTEM.md](BACKGROUND_LENS_SYSTEM.md) |
-| `xefm/background_shaders.py` | `SHADER_KINDS["earth"]` and the `SCENE_OPTIONS` registry |
+| `xefm/background_shaders.py` | `SHADER_KINDS["earth"]` (`Scene` fields, `is_graph`) and the `SCENE_OPTIONS` registry |
 | `xefm/app.py` | `_resolve_background` (scene options), the `Earth` theme spec |
 | `xefm/assets/earth/` | `day.jpg`, `clouds.jpg`, `relief.jpg`, `SOURCES.md` |
 | `tools/make_earth_textures.py` | Downloads the NASA sources and builds the three maps |
@@ -242,12 +243,68 @@ only scales `time`) for no visual gain.
 
 **Static options** (shot, cloud height, exposure, the number of looks, the
 slot timing) are baked into the source as constants by `earth_shader()` when
-the theme resolves, the looks among them (a table the lens passes read). A
+the theme resolves, the looks among them (a table the lens passes read). The
+render graph that is drawn now (below) feeds them as data instead. A
 generic params uniform block was the alternative; baking keeps
 PuiKit's uniform contract unchanged, lets the compiler fold a fixed shot, and
 the recompile happens once per theme apply, where a compile happens anyway.
 `SCENE_OPTIONS` maps a scene to its option keys and builder, so a second scene
 with options is a registry entry, not a branch in `_resolve_background`.
+
+## A render graph (route A, Earth first)
+
+Earth is drawn as a PuiKit `Scene(graph=)`: a `RenderGraph`, data every GPU
+backend runs (Metal, Direct3D 11, WebGL2, Android GL ES) from one GLSL source,
+with no per-frame Python. It was the first of XeFM's themes moved off
+`Shader`; every scene has followed in the same shape
+([BACKGROUND_ANIMATIONS_IMPLEMENTATION.md](BACKGROUND_ANIMATIONS_IMPLEMENTATION.md#every-scene-a-render-graph-route-a)).
+`is_graph()` tells a graph entry from a `Shader` one and `_resolve_background`
+builds a `Scene` for a graph. A graph has no `ink` uniform: one that follows the theme's colours
+declares `ink` / `backdrop` parameters, which `_resolve_background` fills
+(`background_graph.theme_params`; Blocks does, Earth draws in its own).
+
+- **Steps.** `background_graph.build()` turns the scene's fullscreen steps into
+  passes: one pipeline per entry and target format, the entry chosen by a
+  define (`XEFM_ENTRY`) over the same source, a fullscreen triangle as the
+  vertex stage. Every pass gets the `XefmPass` block at binding 0 (the old
+  pass uniforms: resolution, time, seeds, the target's size and slice,
+  `pass_params`). The steps are `earth_shader`'s passes, in order: the two
+  bakes (`when="once"`), the camera, the two atmosphere LUTs, the scene, then
+  the lens chain (`background_lens.lens_graph`) ending on the screen.
+- **Inputs at fixed bindings.** The maps and the frame targets sit at
+  bindings 1-8 (`EARTH_INPUTS_GRAPH`), the lens's inputs at 13-15. PuiKit's
+  reflection lists only what an entry point uses, so a pass binds just its
+  own inputs even though every pass shares one source.
+- **Options as data, not source.** A shader bundle (precompiled for Android
+  and for Windows without the shader tools) needs a source that does not vary
+  per theme. So `shot`, `clouds` and `exposure` are the graph's parameters, in
+  the `EarthOptions` block at binding 11, and the looks (`lens`, `brightness`)
+  are a uniform buffer, `LensLooks` at binding 12 (up to `LENS_MAX_LOOKS`
+  looks). Only the lens choice changes the graph's shape (whether a streak
+  pass exists); the source is the same for every theme.
+- **The screen output is premultiplied.** The composite writes `col * a, a`;
+  PuiKit mixes it over the backdrop by `opacity` and the idle fade.
+- **XeFM Pocket's variant** (`XEFM_LENS_MONO_BLOOM`) is a define ahead of the
+  source: `background_experiment.apply` rebuilds the graph with it
+  (`earth_scene(defines=)`), a second fixed source for the bundle.
+
+- **The precompiled bundle.** XeFM Pocket and a packaged Windows app have no
+  shader tools, so the graph's stages ship compiled:
+  `tools/make_shader_bundle.py` (`make shader-bundle`) writes
+  `xefm/assets/shaders/bundle.zip` - every graph scene, its Pocket variant,
+  and the fallback pipelines a GL ES client builds when it cannot render to
+  HDR targets - as PuiKit's bundle format, a zip of translated sources. It
+  is made by the builds that ship it and never committed: `make build` (the
+  wheel, every target), `android_app/build.sh` (ESSL only, `--targets essl`),
+  and for the Windows packages `make release-shader-bundle` (HLSL, attached to
+  the GitHub Release, which `build.ps1` downloads);
+  `background_graph.load_bundle()` reads it before the first graph scene
+  reaches a backend. `test_background_graph.py` checks it holds every stage
+  when it is there.
+
+`test_background_earth.GraphParity` renders the graph and `earth_shader()` on
+Metal, default and non-default options, and holds them within 2/255.
+`earth_shader()` stays, in `LEGACY_KINDS`, as that reference.
 
 ## Port notes (GLSL prototype → MSL → HLSL → GLSL)
 
@@ -356,7 +413,7 @@ for surfaces, a `drop_shadow`, and the scene's brightness ceiling (`Look.level`
 0.35, lowered from 0.5 on 2026-11-21): whatever the shot and the look, no background pixel is brighter than 35 % of
 white, which a test asserts over the brightest shots and looks. That replaced an
 earlier `opacity` 0.85 / `exposure` 0.85 trim, which still let the glint and the
-night-vision gain through.
+gain of the old night-vision look through.
 
 ## The looks
 
@@ -365,9 +422,16 @@ uses `letterbox`, `scope`, `curvature` or a strong `distortion` (a fisheye's
 barrel pulls the corners off the frame, which `lens_in_frame` blacks out).
 The picture is behind the panes and should reach every edge of them; those
 `Look` fields stay in `background_lens` for other scenes. The grey `mono` look
-was replaced: a grey Earth reads as the Moon, so the one-colour look is
-`cyanotype` (Prussian blue, highlights a little warm) — monochrome away from
-grey, not toward it. `vivid` (saturation 1.65) takes the place of `fisheye`.
+was replaced: a grey Earth reads as the Moon. Its replacements, `cyanotype`
+(all Prussian blue) and `night-vision` (all green, gain 2.4), were dropped
+on 2026-12-10: tinting the whole picture one colour flattened the clouds into
+the oceans and read as a flat disc. They became `duotone` (no saturation,
+split toned: navy shadows, cream lights, contrast 1.35), which keeps the
+blue print's idea with the range of a print, and `bleach` (saturation 0.45,
+contrast 1.3, as bleach-bypass film). The old names open them
+(`LENS_ALIASES`), so a theme naming one keeps working; they are not in the
+`"auto"` cycle, which has the same ten looks as before. `vivid`
+(saturation 1.65) takes the place of `fisheye`.
 
 ## Built in, not an extension
 
@@ -381,5 +445,9 @@ it in the core needed neither; the cost is ~3.6 MB of package data.
 - Hand check in the desktop app on macOS and Windows: theme switch latency
   (textures decode off-thread), live resize, idle freeze, each lens.
 - Windows GPU cost on a typical iGPU.
-- Web backend: textures and passes in the WebGL client (the scene and the lens
-  are GLSL already).
+- The render graph checked so far (2026-12-09): Metal (pixel parity with the
+  Shader), WebGL2 in Chrome on ANGLE/Metal (parity), XeFM Pocket in the
+  emulator (from the bundle, 30 fps), Direct3D 11 in the Windows VM (from the
+  bundle, no tools). Real handhelds not yet. The Windows packages take the
+  bundle from the GitHub Release (WINDOWS_APP_BUILD_SYSTEM.md, Step 4d); the
+  first real Windows build from it has not been run.

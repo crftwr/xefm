@@ -50,6 +50,10 @@ class ScaleCalibration {
     var measuring = false; private set
     private var cur = 1.0
     private var frames = 0
+    private var timed = 0          // frames that came back timed (WARM counts these)
+    // The rise's answer timed again before it is shown (_render_scale).
+    private var confirming = false
+    private var confirmLeft = 0
     private val samples = ArrayList<Pair<Double, Double>>()
     private var ease: Triple<Double, Double, Double>? = null
     private var doneAt: Double? = null
@@ -60,7 +64,7 @@ class ScaleCalibration {
 
     val pending get() = key == null
 
-    fun reset() { key = null; measuring = false; ease = null; doneAt = null; settleAt = null }
+    fun reset() { key = null; measuring = false; confirming = false; ease = null; doneAt = null; settleAt = null }
 
     /** This scene's share of the GPU (PuiKit's set_scene_budget); a new one
      *  measures the scene again (no scene's key: the next begin fades in). */
@@ -79,12 +83,12 @@ class ScaleCalibration {
                 // The check: the fraction in use timed again, shown as it is.
                 settleAt = null; ease = null
                 fadeIn = false; settling = true
-                measuring = true; frames = 0; samples.clear()
+                measuring = true; frames = 0; timed = 0; samples.clear()
                 cur = factor
             }
             return
         }
-        settleAt = null; settling = false
+        settleAt = null; settling = false; confirming = false
         if (!adaptive) {
             // Shader.adaptive_scale off: not measured, drawn whole. A new scene
             // still appears over FADE_IN from now, as a measured one does once
@@ -96,7 +100,7 @@ class ScaleCalibration {
         }
         val start = fraction(now)
         key = k; fadeIn = fade
-        measuring = true; frames = 0; samples.clear(); ease = null; doneAt = null
+        measuring = true; frames = 0; timed = 0; samples.clear(); ease = null; doneAt = null
         cur = if (fade) MIN else start
         settleLeft = SETTLE_ROUNDS
     }
@@ -117,24 +121,37 @@ class ScaleCalibration {
         if (!measuring) return false
         frames += 1
         allowed = budget * 1000.0 / max(1.0, rate)
-        if (ms == null || frames <= WARM) {
-            if (samples.isEmpty() && frames >= GIVE_UP) { settleLeft = 0; return decide(cur, now) }
+        if (ms != null) timed += 1
+        if (ms == null || timed <= WARM) {
+            if (samples.isEmpty() && frames >= GIVE_UP) {
+                settleLeft = 0; confirming = false; return decide(cur, now)
+            }
             return false
         }
-        samples += fraction to ms
-        if (settling) {
+        if (settling || confirming) {
+            if (abs(fraction - cur) > 1e-3) return false   // a frame from before
+            samples += fraction to ms
             if (samples.size < RESIZE) return false
             // The median frame, scaled as if all of it were the pixels' part:
             // short of the mark going up when some is fixed, so it errs low.
+            val base = cur
             val med = samples.map { it.second }.sorted()[samples.size / 2]
-            val f = (factor * sqrt(allowed / max(med, 0.1)))
-                .coerceIn(factor - SETTLE_MOVE, factor + SETTLE_MOVE).coerceIn(MIN, 1.0)
-            android.util.Log.d("Background", "settle at %.2f: %s ms, median %.1f -> %.2f"
-                .format(factor, samples.joinToString(",") { "%.1f".format(it.second) }, med, f))
-            model = 0.0 to med / max(factor * factor, 1e-6)
-            if (abs(f - factor) < STEP / 2) settleLeft = 0
+            val f = (base * sqrt(allowed / max(med, 0.1)))
+                .coerceIn(base - SETTLE_MOVE, base + SETTLE_MOVE).coerceIn(MIN, 1.0)
+            android.util.Log.d("Background", "%s at %.2f: %s ms, median %.1f -> %.2f"
+                .format(if (confirming) "confirm" else "settle", base,
+                        samples.joinToString(",") { "%.1f".format(it.second) }, med, f))
+            model = 0.0 to med / max(base * base, 1e-6)
+            val still = abs(f - base) < STEP / 2
+            if (confirming) {
+                confirmLeft -= 1
+                cur = f                       // hidden still: nothing to ease from
+                if (!still && confirmLeft > 0) { samples.clear(); frames = 0; return false }
+                confirming = false
+            } else if (still) settleLeft = 0
             return decide(f, now)
         }
+        samples += fraction to ms
         val (a, b) = fit(samples).also { model = it }
         if (!fadeIn) return if (samples.size >= RESIZE) decide(solve(a, b, allowed), now) else false
         val nxt = min(1.0, cur + STEP)
@@ -143,14 +160,22 @@ class ScaleCalibration {
             val last = samples.takeLast(2).map { it.second }
             if (last.average() > allowed * NOISE) {
                 val done = samples.filter { it.second <= allowed }.map { it.first }
-                return decide(done.maxOrNull() ?: MIN, now)
+                return confirm(done.maxOrNull() ?: MIN)
             }
-            if (cur >= 1.0) return decide(1.0, now)
+            if (cur >= 1.0) return confirm(1.0)
             cur = nxt
             return false
         }
-        if (a + b * nxt * nxt > allowed || cur >= 1.0) return decide(min(nxt, solve(a, b, allowed)), now)
+        if (a + b * nxt * nxt > allowed || cur >= 1.0) return confirm(min(nxt, solve(a, b, allowed)))
         cur = nxt
+        return false
+    }
+
+    /** The rise's answer, timed again (hidden) before the scene is shown: the
+     *  rise timed the GPU just woken, and the checks then raised it in view. */
+    private fun confirm(f: Double): Boolean {
+        confirming = true; confirmLeft = SETTLE_ROUNDS
+        cur = f; samples.clear(); frames = 0
         return false
     }
 
@@ -165,9 +190,9 @@ class ScaleCalibration {
 
     /** A new background stays hidden while it is baked and measured - its
      *  first frames bake the maps, then the rise draws it soft and sharpening -
-     *  and appears over FADE_IN once its fraction is chosen. (macOS shows the
-     *  rise at up to 85%: here it took a third of a second and read as the
-     *  scene popping in half-made.) */
+     *  and appears over FADE_IN once its fraction is chosen, as on every
+     *  backend now (_render_scale: the rise shown at up to 85% read as the
+     *  scene popping in half-made). */
     fun opacity(now: Double): Double {
         if (pending) return 0.0
         if (!fadeIn) return 1.0

@@ -13,7 +13,7 @@ import unittest
 
 import pytest
 
-from puikit.background import SHADER_ENTRY, Shader
+from puikit.background import SHADER_ENTRY, Scene, Shader
 from puikit.backends._metal import HAVE_METAL, MetalBackground
 
 try:
@@ -32,7 +32,14 @@ except (ImportError, AttributeError):
     D3DShaderBackground = None
 
 from xefm import app as xefm_app
-from xefm.background_shaders import SHADER_KINDS
+from xefm.background_graph import theme_params
+from xefm.background_shaders import LEGACY_KINDS, SHADER_KINDS as ALL_KINDS, is_graph
+
+#: Every scene is drawn as a render graph (route A); the Shader each was
+#: written as stays the source of its geometry versions and of the parity
+#: checks, so the Shader tests below hold it (``LEGACY_KINDS``).
+SHADER_KINDS = LEGACY_KINDS
+GRAPH_KINDS = {k: v for k, v in ALL_KINDS.items() if is_graph(v)}
 
 metal_only = pytest.mark.skipif(not HAVE_METAL, reason="Metal unavailable")
 d3d_only = pytest.mark.skipif(not HAVE_D3D_SHADER, reason="D3D shader support unavailable")
@@ -63,7 +70,7 @@ def _shader(kind):
 class Registry(unittest.TestCase):
 
     def test_expected_shaders_are_offered(self):
-        self.assertEqual(set(SHADER_KINDS),
+        self.assertEqual(set(ALL_KINDS),
                          {"wave", "rain", "starfield", "grid", "constellation",
                           "datastream", "hologram", "earth", "blocks", "crystal",
                           "pelagic"})
@@ -73,6 +80,22 @@ class Registry(unittest.TestCase):
         # only show up as a TypeError at theme-apply time.
         for kind, params in SHADER_KINDS.items():
             Shader(**params)
+
+    def test_each_graph_entry_is_valid_scene_kwargs(self):
+        # The same for the render graphs, splatted into Scene(...).
+        self.assertEqual(set(GRAPH_KINDS), set(ALL_KINDS))
+        for kind, params in GRAPH_KINDS.items():
+            Scene(**params)
+
+    def test_each_graph_keeps_its_shader_s_scene_fields(self):
+        # How a scene is drawn (its scale, its idle) is the scene's, whichever
+        # way it is written.
+        for kind, params in GRAPH_KINDS.items():
+            legacy = LEGACY_KINDS[kind]
+            for key in ("resolution_scale", "pixel_density", "idle", "adaptive_scale",
+                        "frame_rate", "depth"):
+                if key in legacy:
+                    self.assertEqual(params.get(key), legacy[key], (kind, key))
 
     def test_sources_define_the_entry_point(self):
         for kind, params in SHADER_KINDS.items():
@@ -117,10 +140,12 @@ class ThemeResolution(unittest.TestCase):
     def _resolve(self, animation):
         return xefm_app._resolve_background(animation, None, color=_INK, backdrop=_BACKDROP)
 
-    def test_a_shader_name_resolves_to_a_shader(self):
+    def test_a_scene_name_resolves_to_a_render_graph(self):
         bg = self._resolve("wave")
-        self.assertIsInstance(bg, Shader)
-        self.assertEqual(bg.ink, _INK)         # theme fg arrives as the ink uniform
+        self.assertIsInstance(bg, Scene)
+        # The theme's colours arrive as the graph's ink and backdrop parameters.
+        self.assertEqual(bg.params, theme_params(bg.graph, _INK, _BACKDROP))
+        self.assertIn("ink", bg.params)
         self.assertEqual(bg.backdrop, _BACKDROP)
 
     def test_a_non_xefm_name_degrades_to_solid(self):
@@ -135,14 +160,14 @@ class ThemeResolution(unittest.TestCase):
 
     def test_params_dict_overrides_carry_through(self):
         bg = self._resolve({"type": "wave", "speed": 1.4, "opacity": 0.9})
-        self.assertIsInstance(bg, Shader)
+        self.assertIsInstance(bg, Scene)
         self.assertEqual((bg.speed, bg.opacity), (1.4, 0.9))
 
     def test_scene_owned_fields_are_not_theme_overridable(self):
         # resolution_scale is a property of the scene (how much sharpness it can
         # give up), not of the theme, so it comes from the registry either way.
         bg = self._resolve({"type": "wave", "speed": 2.0})
-        self.assertEqual(bg.resolution_scale, SHADER_KINDS["wave"]["resolution_scale"])
+        self.assertEqual(bg.resolution_scale, LEGACY_KINDS["wave"]["resolution_scale"])
 
     def test_an_unknown_name_does_not_crash_startup(self):
         # A config typo must cost the scene, not the app.

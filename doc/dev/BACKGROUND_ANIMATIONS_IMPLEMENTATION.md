@@ -32,8 +32,9 @@ The removed code is in git history if you ever need it. Don't reintroduce it.
 | Concern | Location |
 |---------|----------|
 | Every scene | `xefm/background_shaders.py` (XeFM) |
-| Registry | `SHADER_KINDS` in that module |
-| Descriptor | `Shader` in `puikit.background` (PuiKit) |
+| Registry | `SHADER_KINDS` in that module (render graphs); `LEGACY_KINDS` (the `Shader`s they were written as) |
+| Building a graph | `xefm/background_graph.py` |
+| Descriptor | `Scene` in `puikit.background` (PuiKit) |
 | Theme → descriptor resolution | `_resolve_background` in `xefm/app.py` |
 | Push to the backend on theme switch | `XeFMApp._apply_background` in `xefm/app.py` |
 | Translating GLSL to MSL and HLSL | `puikit/_glsl_dialects.py` (PuiKit) |
@@ -120,6 +121,84 @@ stay on Pocket. On an M-series Mac, wall time per frame including the readback:
 | hologram | 2400x600 | 5.5 ms | 4.9 ms |
 | wave | 1280x800 | 5.3 ms | 2.6 ms |
 | wave | 2400x600 | 7.2 ms | 3.2 ms |
+
+Pelagic and Crystal followed, each from its Pocket version brought back to the
+desktop look where that version's shortcuts showed at a desktop window's size.
+Pelagic draws its geometry version everywhere (`DEFAULTS["pelagic"]`,
+[PELAGIC_IMPLEMENTATION.md](PELAGIC_IMPLEMENTATION.md)); Crystal draws its
+`desktop` version, Pocket `meshlite`
+([BLOCKS_CRYSTAL_IMPLEMENTATION.md](BLOCKS_CRYSTAL_IMPLEMENTATION.md#a-render-graph-route-a)).
+Steady state at 1440x900 on a Retina display (2880x1800), wall time a frame with
+the GPU waited for:
+
+| Scene | Per-pixel | Desktop version |
+|---|---|---|
+| Pelagic | 21 ms | 3.7 ms |
+| Crystal | 31 ms | 8-9 ms |
+
+Two things to know when comparing frames or timings of these. Crystal's
+geometry versions refresh their shadow maps an eighth a frame, so one frame
+drawn cold has most of its shadow missing - draw a dozen at 24 frames a second
+first. And on Apple silicon a frame drawn right after a pause (a pipeline
+build, a second's sleep) runs up to a third faster for a few dozen frames,
+which once made a graph look 25% faster than the `Shader` it equals: time
+frames back to back, after a warm-up.
+
+## Every scene a render graph (route A)
+
+Every scene is drawn as a PuiKit `Scene(graph=)`: a `RenderGraph`, data that
+Metal, Direct3D 11, WebGL2 and Android GL ES run from one GLSL source with no
+per-frame Python. `SHADER_KINDS` holds the graphs; the `Shader` each scene was
+written as is kept in `LEGACY_KINDS`, because the geometry versions in
+`xefm/background_mobile.py` are written over a `Shader`'s passes and because the
+tests hold every graph to it. How a picture becomes a graph is in
+[EARTH_THEME_IMPLEMENTATION.md](EARTH_THEME_IMPLEMENTATION.md#a-render-graph-route-a-earth-first);
+what is common to all of them lives in `xefm/background_graph.py`:
+
+- **A line scene** (one `puikit_bg_fragment`) is `picture_graph()`: one pass
+  to the screen. Its `rgb = mix(backdrop.rgb, rgb, a); return vec4(rgb, 1.0);`
+  ending becomes `return xefm_premul(rgb, a);`, since a graph's screen output
+  is premultiplied and PuiKit mixes it over the backdrop.
+- **The theme's colours.** A graph has no `ink` uniform. Every scene that
+  follows the theme declares `ink` and `backdrop` parameters (`vec4`, 0..1
+  sRGB values) in the `XefmTheme` block at binding 10, and
+  `_resolve_background` fills them (`theme_params`). Earth and Pelagic draw in
+  their own colours and declare neither.
+- **A geometry version** (the starfield, the hologram and the wave on every
+  platform, Crystal's `meshlite` and Pelagic's meshes on XeFM Pocket) is the
+  variant's passes made a graph by `graph_from_fields()`: a pass becomes a
+  step, a target a graph target with its own depth target, and a `points` pass
+  becomes six vertices a point (`XEFM_QUAD_POINTS`), since Direct3D 11 has no
+  point size. `background_experiment.apply` builds it from the `Shader` with
+  the theme's options (`LEGACY_OPTIONS`).
+- **One source for two writers.** The bodies shared with the `Shader` branch
+  on `XEFM_GRAPH` where a graph differs: how a pass reads its inputs
+  (`textureSize` instead of `pass_inputs`), the lens glue, the premultiplied
+  output.
+- **Samplers share slots.** Metal and GL ES stop at 16 sampler units, so a
+  `puikit_s<N>_*` sampler takes binding `1 + N` whatever its name; PuiKit's
+  reflection keeps, at a shared binding, only the sampler the entry reads.
+
+`bundled_graphs()` lists every graph a platform draws with no experiment file,
+the desktop's and XeFM Pocket's each once, and `tools/make_shader_bundle.py`
+compiles them for the machines with no shader tools.
+`test/test_background_graph_parity.py` draws each scene and each default
+geometry version both ways on Metal and holds them within 3/255 (1% of the
+pixels may differ more, sparkles on a sample's edge); in practice they match
+within 1. Also checked on 2026-12-09:
+
+- **WebGL2** (headless Chrome, ANGLE on Metal): every bundled graph matches
+  Metal within 2/255. Under SwiftShader (the harness's default, a CPU
+  rasterizer) a few scenes differ in scattered pixels, its float maths not
+  the port's.
+- **Direct3D 11** in the Windows VM, from the bundle: the graphs match the
+  `Shader` there within 1, except the datastream, whose graph matches Metal
+  exactly where the `Shader`'s runtime translation strays by a few hundred
+  pixels, and Crystal, whose fxc ray march strays from Metal about as far
+  either way.
+- **The Android emulator**, from the bundle, XeFM Pocket's defaults: every
+  scene draws; the pictures hold their 30 fps at 4-6 ms of GPU, the line
+  scenes 2-8 ms.
 
 ## The per-pixel inversion
 

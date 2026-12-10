@@ -337,7 +337,10 @@ class PocketView(context: Context, private val windowName: String) : SurfaceView
     private fun sendResize() {
         if (width <= 0 || height <= 0) return
         send(JSONObject().put("type", "resize")
-            .put("w", width / density.toDouble()).put("h", height / density.toDouble()))
+            .put("w", width / density.toDouble()).put("h", height / density.toDouble())
+            // What this app runs beyond the protocol's base: PuiKit's render
+            // graph scenes (RenderGraph), which turn on scene_graph.
+            .put("features", JSONArray().put("rgraph")))
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {

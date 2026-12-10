@@ -32,12 +32,18 @@ _ENTRY = "vec4 puikit_bg_fragment(vec2 pos) {"
 
 _COMMON = """
 #define XEFM_RP (pixel_scale * 0.5)
+#ifdef XEFM_GRAPH
+// A render graph's input is the size of the target read, sampled clamped at
+// its edges (xefm.background_graph).
+vec2 xm_fit(int slot, vec2 pos) { return pos / pass_target.xy; }
+#else
 vec2 xm_fit(int slot, vec2 pos) {
     vec4 info = pass_inputs[slot];
     float s = info.w > 0.0 ? info.w : 1.0;
     vec2 h = 0.5 / max(info.xy, vec2(1.0));
     return clamp(pos / pass_target.xy, h, 1.0 - h) * s;
 }
+#endif
 vec4 xm_clear(vec4 pos) { return vec4(0.0); }
 #ifdef PUIKIT_VERTEX_STAGE
 const vec4 XM_NOWHERE = vec4(0.0, 0.0, 2.0, 1.0);
@@ -258,6 +264,12 @@ uniform sampler2D puikit_s0_wv;
 // slab's pixels sample (pass_params: octave, columns). A dot nearer that line
 // than its radius is drawn, as a point covering where the slab would find it.
 vec4 wv_dot_vs(int vid, int iid) {
+#ifdef XEFM_QUAD_POINTS
+    // Each point as a quad of its size (xefm.background_graph.graph_from_fields).
+    int xm_along; float xm_side;
+    xm_corner(vid, xm_along, xm_side);
+    vid /= 6;
+#endif
     gl_PointSize = 1.0;
     float t = time;
     int o = int(pass_params.x + 0.5), cols = int(pass_params.y + 0.5);
@@ -302,7 +314,12 @@ vec4 wv_dot_vs(int vid, int iid) {
     gl_PointSize = 2.0 * max(hx, hy) + 2.0;
     xv0 = vec4(cell, z, freq);
     xv1 = vec4(s, c, pass_params.w * (1.0 - 0.55 * fi), h);
+#ifdef XEFM_QUAD_POINTS
+    vec2 xm_q = vec2(float(xm_along) * 2.0 - 1.0, xm_side);
+    return vec4(uvc * 2.0 - 1.0 + xm_q * gl_PointSize / res, 0.0, 1.0);
+#else
     return vec4(uvc * 2.0 - 1.0, 0.0, 1.0);
+#endif
 }
 #endif
 
@@ -591,6 +608,11 @@ vec4 xm_rrad_bake(vec4 pos) {
         if (abs(f) < 0.0003) break;
         t -= f * 0.9;
     }
+#ifdef XM_RRAD_DETAIL
+    // Onto the full-detail surface: the volume's texels are coarser than a
+    // fine grid, which then shows the rock's crests and blocks.
+    for (int i = 0; i < 10; i++) t -= rockBase(w * t, 5) * 0.8;
+#endif
     return vec4(max(t, 0.0), 0.0, 0.0, 1.0);
 }
 #ifdef PUIKIT_VERTEX_STAGE
@@ -1091,6 +1113,7 @@ uniform sampler2D puikit_s0_mlA;
 uniform sampler2D puikit_s1_mlB;
 uniform sampler2D puikit_s2_mlQ;
 const float ML_LEVEL = %(level)r;
+const float ML_DOF = %(dof)r;
 #ifdef PUIKIT_VERTEX_STAGE
 vec4 ml_rock_vs(int vid, int iid) {
     vec4 c = xm_rock_vs(vid, iid);
@@ -1318,7 +1341,11 @@ vec4 ml_cry_fs(vec4 pos) {
     vec3 col = mix(mix(own, milkCol, mk), refl, F);
     // What lies behind, where the exit point lands on screen.
     vec2 buv = ml_screen(p + rdi * t, ro, ww, uu, vv);
+#ifdef XEFM_GRAPH
+    float bf = 1.0;   // a render graph's targets are in use whole
+#else
     float bf = pass_inputs[3].w > 0.0 ? pass_inputs[3].w : 1.0;
+#endif
     vec3 behind = texture(puikit_s3_mlbg, clamp(buv, 0.0, 1.0) * bf).rgb / EXPOSURE;
     col += trans * (1.0 - mk) * (1.0 - F) * behind;
     return vec4(max(col * EXPOSURE, 0.0), 1.0 / length(p - ro));
@@ -1365,7 +1392,11 @@ vec4 ml_pick(vec2 uv) {
     // Nearest, not bilinear: the mesh target holds the rock's raw G-buffer
     // beside the crystals' colour, and blending the two at an edge drew a fringe.
     // The part of the targets in use (adaptive scale draws a fraction of them).
+#ifdef XEFM_GRAPH
+    ivec2 sz = textureSize(puikit_s0_mlA, 0);
+#else
     ivec2 sz = ivec2(max(pass_inputs[0].xy, vec2(1.0)));
+#endif
     ivec2 k = clamp(ivec2(uv * vec2(sz)), ivec2(0), sz - 1);
     vec4 a = texelFetch(puikit_s0_mlA, k, 0);
     return a.a > 0.0 ? a : texelFetch(puikit_s1_mlB, k, 0);   // a crystal, else the shaded rock / floor
@@ -1380,8 +1411,13 @@ vec4 ml_down(vec4 pos) {
     return vec4(min(c, vec3(24.0)), 1.0);
 }
 vec3 ml_q(vec2 uv) {
+#ifdef XEFM_GRAPH
+    float f = 1.0;
+    vec2 h = 0.5 / vec2(textureSize(puikit_s2_mlQ, 0));
+#else
     float f = pass_inputs[2].w > 0.0 ? pass_inputs[2].w : 1.0;
     vec2 h = 0.5 / max(pass_inputs[2].xy, vec2(1.0));
+#endif
     return texture(puikit_s2_mlQ, clamp(uv, h, 1.0 - h) * f).rgb;
 }
 vec4 ml_final(vec4 pos) {
@@ -1398,7 +1434,7 @@ vec4 ml_final(vec4 pos) {
         wsum += w;
     }
     float focus = wsum / max(inv, 1e-4);
-    float r = clamp(abs(1.0 - focus * s.a) * 2.6, 0.0, 1.0) * 0.014 * res.y;
+    float r = clamp(abs(1.0 - focus * s.a) * 2.6, 0.0, 1.0) * ML_DOF * res.y;
     vec2 qt = 4.0 / res;
     vec3 blur = (ml_q(uv) * 2.0 + ml_q(uv + vec2(qt.x, 0.0))
                + ml_q(uv - vec2(qt.x, 0.0)) + ml_q(uv + vec2(0.0, qt.y))
@@ -1416,7 +1452,11 @@ vec4 ml_final(vec4 pos) {
     float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
     float nz = lens_hash12(pos.xy + fract(time * 7.13) * vec2(431.0, 217.0)) - 0.5;
     col += nz * 0.06 * 0.22 * (0.35 + 2.6 * l * (1.0 - l));
+#ifdef XEFM_GRAPH
+    return vec4(clamp(col, 0.0, 1.0) * ML_LEVEL, 1.0);   // PuiKit's composite applies the opacity
+#else
     return vec4(mix(backdrop.rgb, clamp(col, 0.0, 1.0) * ML_LEVEL, opacity), 1.0);
+#endif
 }
 """
 
@@ -1425,13 +1465,17 @@ MAT_MAP = 1024
 MESHLOOK_GRID = 160
 
 
-def crystal_meshlook(fields: dict, grid: int = MESHLOOK_GRID) -> dict:
-    """Crystal from meshes and maps with the scene's look approximated (above)."""
-    from .background_crystal import DEFAULT_BRIGHTNESS
+def crystal_meshlook(fields: dict, grid: int = MESHLOOK_GRID, brightness=None,
+                     focus=None) -> dict:
+    """Crystal from meshes and maps with the scene's look approximated (above);
+    ``brightness`` and ``focus``: the theme's, as :func:`crystal_look` takes
+    them (its lens is drawn here, not by the scene's)."""
+    from .background_crystal import crystal_look
+    look = crystal_look(brightness, focus)
     base = crystal_mesh(fields, grid)
     glsl = (base["source_glsl"] + _MESHONLY.split("uniform sampler2D puikit_s0_mo;")[0]
             + _CRYSTAL_SHADOW % dict(fh=FLOOR_HALF)
-            + _MESHLOOK % dict(level=float(DEFAULT_BRIGHTNESS), grid=grid))
+            + _MESHLOOK % dict(level=float(look.level), dof=float(look.dof), grid=grid))
     once = [p for p in base["passes"] if p.once]
     once.append(Pass("xm_srad_bake", "xmsrad", inputs=("rock",), once=True))
     once.append(Pass("ml_mat_a", "mlma", inputs=("rock", "xmrock", "xmn3", "xmsrad"), once=True))
@@ -1511,11 +1555,12 @@ vec3 xm_detail(vec2 u) {
 """
 
 
-def crystal_meshlite(fields: dict, grid: int = MESHLOOK_GRID, detail: bool = True) -> dict:
+def crystal_meshlite(fields: dict, grid: int = MESHLOOK_GRID, detail: bool = True,
+                     brightness=None, focus=None) -> dict:
     """meshlook from meshes and 2D maps alone (above); ``detail``: the grit
     from a tiling 2D detail map (:data:`DETAIL_MAP`)."""
     from dataclasses import replace
-    out = crystal_meshlook(fields, grid)
+    out = crystal_meshlook(fields, grid, brightness, focus)
     glsl = out["source_glsl"]
     subs = list(_LITE_SUBS)
     if detail:
@@ -1577,8 +1622,9 @@ vec4 ml_dec(vec4 e) { return vec4(ml_unsq(e.rgb), e.a > 0.0 ? e.a / max(1.0 - e.
 """
 
 
-def crystal_meshlite8(fields: dict, grid: int = MESHLOOK_GRID) -> dict:
-    out = crystal_meshlite(fields, grid)
+def crystal_meshlite8(fields: dict, grid: int = MESHLOOK_GRID, brightness=None,
+                      focus=None) -> dict:
+    out = crystal_meshlite(fields, grid, brightness=brightness, focus=focus)
     glsl = out["source_glsl"]
     anchor = "vec4 ml_pick(vec2 uv) {"
     glsl = glsl.replace("vec3 ml_shade_rock(", _LITE8_CODEC + "vec3 ml_shade_rock(", 1)
@@ -1595,6 +1641,68 @@ def crystal_meshlite8(fields: dict, grid: int = MESHLOOK_GRID) -> dict:
     return {**out, "source_glsl": glsl, "targets": targets}
 
 
+#: "desktop": meshlook made to look like the scene at a desktop window's size,
+#: where meshlook's approximations show (1440 x 900 on a Retina display):
+#: - the rock grid finer (DESKTOP_GRID) and its heights settled onto the
+#:   full-detail surface (XM_RRAD_DETAIL), so its crests and blocks are in
+#:   the mesh, not only in the normal map;
+#: - each crystal's pixels shaded as the scene shades them - its own glass
+#:   (shadeCrystal: the inclusions marched, not four samples), the chlorite
+#:   coat glassMix lays on it, its shadow (lightTransmit) and occlusion -
+#:   with what lies behind still read from the screen where the ray out of
+#:   the glass lands. The crystals cover little of the frame, so the scene's
+#:   dearest shading costs little here.
+#: 8 ms where the scene takes 31 (Apple silicon).
+DESKTOP_GRID = 320
+
+_DESKTOP_CRYSTAL = r"""vec4 ml_cry_fs(vec4 pos) {
+    vec3 ro, ww, uu, vv;
+    xm_ccam(ro, ww, uu, vv);
+    vec3 p = mv0.xyz;
+    vec3 rd = normalize(p - ro);
+    vec3 n = normalize(mv1.xyz);
+    if (dot(n, rd) > 0.0) discard;   // a back face of the convex crystal: always hidden
+    gl_FragDepth = xm_cdepth(dot(p - ro, ww));
+    Look L = ml_look(pos.xy, ro);
+    vec3 tr = lightTransmit(p + n * 0.02, L.key, L, VOL_ARGS);
+    float ao = calcAO(p, n, VOL_ARGS);
+    vec2 g = glassMix(p, VOL_ARGS);
+    vec3 rockC = vec3(0.0), clearC = vec3(0.0), coatC = vec3(0.0);
+    if (g.x < 0.99) rockC = shadeBasalt(p, n, rd, tr, ao, L);
+    if (g.x > 0.01) {
+        if (g.y < 0.99) {
+            Glass gl = shadeCrystal(p, n, rd, L, VOL_ARGS);
+            clearC = gl.col;
+            if (gl.fetch > 0.5) {
+                // What lies behind, where the ray out of the glass lands on screen.
+                vec2 buv = ml_screen(gl.o + gl.d * 0.05, ro, ww, uu, vv);
+#ifdef XEFM_GRAPH
+                float bf = 1.0;   // a render graph's targets are in use whole
+#else
+                float bf = pass_inputs[3].w > 0.0 ? pass_inputs[3].w : 1.0;
+#endif
+                vec3 behind = texture(puikit_s3_mlbg, clamp(buv, 0.0, 1.0) * bf).rgb / EXPOSURE;
+                clearC += gl.w * behind;
+            }
+        }
+        if (g.y > 0.01) coatC = shadeSurf(p, n, rd, chlorite(p), 0.4, 0.04, tr, ao, L);
+    }
+    vec3 col = mix(rockC, mix(clearC, coatC, g.y), g.x);
+    return vec4(max(col * EXPOSURE, 0.0), 1.0 / length(p - ro));
+}
+"""
+
+
+def crystal_desktop(fields: dict, grid: int = DESKTOP_GRID, brightness=None,
+                    focus=None) -> dict:
+    """meshlook with the scene's own crystals and a finer, settled rock (above)."""
+    out = crystal_meshlook(fields, grid, brightness, focus)
+    glsl = "#define XM_RRAD_DETAIL 1\n" + out["source_glsl"]
+    a = glsl.rindex("vec4 ml_cry_fs(vec4 pos) {")
+    b = glsl.index("#endif\n// The floor and the studio", a)
+    return {**out, "source_glsl": glsl[:a] + _DESKTOP_CRYSTAL + glsl[b:]}
+
+
 #: Variants by scene type and name (background_experiment.json's "variant").
 VARIANTS = {
     "starfield": {"mesh": starfield_mesh},
@@ -1603,5 +1711,6 @@ VARIANTS = {
     "crystal": {"fast": crystal_fast, "faster": crystal_faster, "mesh": crystal_mesh,
                 "geotest": geotest, "shadow": crystal_shadow, "shadow2": crystal_shadow2,
                 "meshonly": crystal_meshonly, "meshlook": crystal_meshlook,
-                "meshlite": crystal_meshlite, "meshlite8": crystal_meshlite8},
+                "meshlite": crystal_meshlite, "meshlite8": crystal_meshlite8,
+                "desktop": crystal_desktop},
 }

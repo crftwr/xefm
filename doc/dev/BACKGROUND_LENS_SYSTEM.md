@@ -97,6 +97,25 @@ in the composite and the first downsample, which costs a few hashes and a dozen
 `look_at()` is the same selection in Python, for tests. The GPU test compares
 a cycle's frames with single-look frames of the look `look_at` names.
 
+### In a render graph
+
+`lens_graph()` is the same chain for a scene drawn as a PuiKit `RenderGraph`
+(every picture: Earth, Blocks, Crystal, Pelagic; see
+[EARTH_THEME_IMPLEMENTATION.md](EARTH_THEME_IMPLEMENTATION.md#a-render-graph-route-a-earth-first)).
+There the table is not in the source: it is the `LensLooks` uniform buffer at
+binding 12 (`LENS_LOOK_COUNT`, then up to `LENS_MAX_LOOKS` looks of
+`LOOK_ROWS` rows, packed by `looks_buffer()`), so one source serves every
+theme and a shader bundle holds it once. The lens inputs are samplers at
+bindings 13-15 (`LENS_INPUTS_GRAPH`) where a `Shader` names them by slot
+(`LENS_INPUTS_SHADER`); `lens_fit0/1/2` and `lens_input0/1/2` read them one
+slot each, so a pass uses only the inputs it reads. The composite's output is
+premultiplied (`lens_out`), mixed over the backdrop by PuiKit.
+The glue that reads the inputs (`LENS_INPUTS_SHADER`) serves both writers:
+under `XEFM_GRAPH` an input's size comes from `textureSize`, `lens_fit` is the
+identity (a graph target is the frame's size) and the output is premultiplied.
+A scene that answers the idle fade itself (Pelagic) passes
+`opacity="scene"`.
+
 ## Depth of field and the brightness ceiling
 
 Both are look fields. Depth of field reads inverse depth from the scene's

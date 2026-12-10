@@ -65,6 +65,7 @@ XeFM/                              <- bundle root = the .exe's directory (5 entr
 ├── app/                          XeFM's own code (mirror of macOS Resources/)
 │   ├── xefm/app.py                    entry script (imported as the `xefm` module)
 │   ├── xefm/_bin/archive.dll     libarchive, for .7z .rar .iso .cab .cpio .rpm
+│   ├── xefm/assets/shaders/bundle.zip   the graph background scenes' shaders, as HLSL
 │   ├── src/                      xefm_* business-logic modules
 │   └── puikit/                   PuiKit toolkit (copied from the sibling repo)
 │       └── _bin/ghostty-vt.dll   libghostty-vt, for XeFM's terminal
@@ -339,6 +340,29 @@ After loading the DLL, the tool also checks that it reports exactly `VERSION`.
 
 Linux needs none of this: XeFM runs in terminal mode there, and the terminal it
 was started in runs the subshell.
+
+### Step 4d: the precompiled shaders
+
+Earth, and the background scenes moved after it, are PuiKit render graphs,
+compiled from GLSL by glslang and SPIRV-Cross. A Windows machine has neither,
+so the package carries the stages precompiled as Direct3D's HLSL
+(`xefm/assets/shaders/bundle.zip`; the format is PuiKit's, see
+[EARTH_THEME_IMPLEMENTATION.md](EARTH_THEME_IMPLEMENTATION.md#a-render-graph-route-a-earth-first)).
+The bundle is never committed. `tools/fetch_shader_bundle.py` takes, in order:
+
+1. `-ShaderBundle <path>` (`make windows-zip SHADER_BUNDLE=<path>`), or
+   `-ShaderBundle none` for a development build without one - the scenes then
+   need the tools at run time and draw the backdrop without them;
+2. the checkout's own bundle, made with `make shader-bundle` where the tools are;
+3. `XeFM-<version>-shaders-hlsl.zip` from the GitHub Release, which
+   `make release-shader-bundle` attaches on macOS at the tag, before the
+   Windows session. Cached under `.cache\shaders\`.
+
+It checks the bundle against the scenes of the tree just copied, with the
+PuiKit being bundled (`background_graph.missing_stages`): another format, or a
+stage missing, stops the build - so a bundle made from other code, or with
+another PuiKit, cannot ship. A stale download is deleted and fetched again on
+the next build. None found also stops it.
 
 ### Usage
 
