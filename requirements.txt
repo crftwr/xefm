@@ -25,7 +25,13 @@
 # PuiKit is XeFM's UI/rendering framework (the TUI/GUI backend layer), published
 # on PyPI as of 1.0. For co-development against a local checkout, ``make venv``
 # additionally installs it editable from ../puikit, which overrides this pin.
-# 1.55.0 is the floor because 1.53.0 and 1.54.0 cannot load the Windows backend:
+# 1.56.0 is the floor for the Markdown viewer (puikit#324): documents render as
+# on GitHub (CommonMark emphasis, lists, code; inline and block HTML, HTML
+# tables, <img> rows such as README.md's download buttons), lists are indented,
+# and resizing a long document no longer stutters. SVG images draw on Windows,
+# in the TUI and on XeFM Pocket where the optional puikit-resvg library is in
+# puikit/_bin/. Soft: the viewer works on 1.55.0, only less faithfully.
+# 1.55.0 was the floor before because 1.53.0 and 1.54.0 cannot load the Windows backend:
 # windows_backend read Shader before importing it, a NameError on import
 # (puikit#320), so the Windows GUI does not start on either. Hard on Windows.
 # It also detaches a closed macOS window from its view, which could crash when
@@ -460,7 +466,7 @@
 # itself from under a covering confirm box -- issue #333), and
 # ``MenuBar.open_menu`` / ``open_menu_mnemonic`` (keyboard menu activation --
 # issue #304).
-puikit>=1.55.0
+puikit>=1.56.0
 pygments
 boto3
 watchdog
