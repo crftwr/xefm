@@ -181,6 +181,14 @@ For each package directory (sorted; dot-directories skipped), `load` does:
    promotion path in G).
 2. Run `check_manifest(machine=False)`. On errors, skip the package and report
    the first error, with a count and a pointer to `xefm ext check`.
+   The errors are cached in `~/.xefm/cache/extension-checks.json` (#1058),
+   and the check is skipped while three things stay the same: the package's
+   files (path, mtime and size, leaving out `__pycache__` and dot-directories),
+   the set of packages beside it (root, manifest and top-level module names,
+   which the coexistence checks read), and this XeFM (version, `API_VERSION`,
+   plus the state of its own files in a source checkout). Only errors are kept,
+   since a load uses nothing else. `xefm ext check`, `xefm ext list` and an
+   install always run the full check.
 3. Apply the backend, platform, `host_packages` and `python_packages` gates.
    The last one is `python_packages.synced_for`: the stamp of
    `~/.xefm/site-packages/X.Y` must record exactly this extension's list,

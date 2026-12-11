@@ -44,9 +44,11 @@ warning. :func:`preview_uses` lists the Preview parts a package relies on.
 from __future__ import annotations
 
 import ast
+import hashlib
 import importlib
 import importlib.util
 import io
+import json
 import os
 import re
 import shutil
@@ -180,6 +182,9 @@ def install_skill(skills_dir: Path) -> Path:
 
 
 INSTALLED_SET = "extensions.toml"
+#: Where :func:`load` keeps the errors of the last check of each package, so a
+#: launch with nothing changed skips the check (#1058). Under ``~/.xefm``.
+CHECK_CACHE = Path("cache") / "extension-checks.json"
 
 #: Where packages may say they run. ``desktop`` is the native GUI, ``tui`` the
 #: terminal (``web`` serves the TUI's widget model, so it counts as ``tui``).
@@ -2324,6 +2329,116 @@ def _layout_refs(spec: dict, root, handle, missing: list) -> dict:
     return spec
 
 
+# --- the check cache (#1058) ----------------------------------------------------
+#
+# ``check_manifest`` walks every package's syntax trees, and :func:`load` ran it
+# on each enabled package at every launch - the largest part of startup. What
+# a load needs from it is only the errors, and those depend on nothing but the
+# package's own files, the packages beside it and this XeFM. So the errors are
+# kept, keyed on exactly that, and the check runs again only when one of them
+# changed. ``xefm ext check``, ``xefm ext list`` and an install never use this.
+
+_CHECK_CACHE_FORMAT = 1
+
+
+def _digest(items) -> str:
+    return hashlib.sha256(repr(items).encode("utf-8", "replace")).hexdigest()
+
+
+def _tree_stats(root: Path) -> list[tuple[str, int, int]]:
+    """``(relative path, mtime_ns, size)`` of every file under ``root``, leaving
+    out ``__pycache__`` and dot-directories (``.git``): what a check reads."""
+    out = []
+    for folder, dirs, files in os.walk(root):
+        dirs[:] = sorted(d for d in dirs if d != "__pycache__" and not d.startswith("."))
+        for name in sorted(files):
+            path = os.path.join(folder, name)
+            try:
+                st = os.stat(path)
+            except OSError:
+                continue
+            out.append((os.path.relpath(path, root), st.st_mtime_ns, st.st_size))
+    return out
+
+
+def _xefm_key() -> str:
+    """This XeFM, as far as a check can tell: its version and API version, and
+    in a source checkout - where the code changes under one version - the
+    state of its own files too."""
+    parts: list = [_XEFM_VERSION, _api_version()]
+    source = Path(__file__).resolve().parent
+    if (source.parent / ".git").exists():
+        parts.append(_tree_stats(source))
+    return _digest(parts)
+
+
+def _set_key(manifests: list[Manifest]) -> str:
+    """The packages side by side, as the coexistence checks see them: each one's
+    place, manifest and top-level module names."""
+    return _digest(sorted((str(m.root), repr(m.data), sorted(python_top_level(m.root)))
+                          for m in manifests))
+
+
+class _CheckCache:
+    """The errors of each package's last check, read once and written back
+    only when something was checked anew."""
+
+    def __init__(self, layout: Layout, manifests: list[Manifest]):
+        self.path = layout.home / CHECK_CACHE
+        self.key = {"format": _CHECK_CACHE_FORMAT, "xefm": _xefm_key(),
+                    "set": _set_key(manifests)}
+        self.entries: dict[str, dict] = {}
+        self.fresh: dict[str, dict] = {}
+        self.dirty = False
+        try:
+            data = json.loads(self.path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return
+        if isinstance(data, dict) and all(data.get(k) == v for k, v in self.key.items()) \
+                and isinstance(data.get("packages"), dict):
+            self.entries = data["packages"]
+
+    def errors(self, manifest: Manifest, others: list[Manifest]) -> list[Problem]:
+        root = str(manifest.root)
+        files = _digest(_tree_stats(manifest.root))
+        entry = self.entries.get(root)
+        if isinstance(entry, dict) and entry.get("files") == files:
+            try:
+                found = [Problem(*item) for item in entry.get("errors", [])]
+            except TypeError:
+                found = None
+            if found is not None:
+                self.fresh[root] = entry
+                return found
+        found = errors(check_manifest(manifest, others=others, machine=False))
+        self.fresh[root] = {"files": files,
+                            "errors": [[p.severity, p.where, p.message] for p in found]}
+        self.dirty = True
+        return found
+
+    def save(self) -> None:
+        """Write what this load saw, dropping packages it did not check. A
+        failure costs only the next launch's time, so it is logged, not raised."""
+        if not self.dirty and set(self.fresh) == set(self.entries):
+            return
+        tmp = None
+        try:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            fd, tmp = tempfile.mkstemp(dir=self.path.parent, prefix=".extension-checks-")
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                json.dump({**self.key, "packages": self.fresh}, f)
+            os.replace(tmp, self.path)
+            tmp = None
+        except OSError as exc:
+            logger.warning(f"Could not save the extension check cache: {exc}")
+        finally:
+            if tmp is not None:
+                try:
+                    os.unlink(tmp)
+                except OSError:
+                    pass
+
+
 def load(config, layout: Layout | None = None, *,
          namespace: Optional[dict] = None) -> LoadReport:
     """Fold every enabled, passing package into ``config``'s tables, under the
@@ -2349,14 +2464,14 @@ def load(config, layout: Layout | None = None, *,
             report.skipped.append((child.name, str(exc.problem)))
 
     backend, platform = _current_backend(), _current_platform()
+    checks = _CheckCache(layout, manifests)
     for manifest in manifests:
         label = manifest.id or manifest.root.name
         entry = installed.get(manifest.id)
         if entry is not None and not entry.enabled:
             report.skipped.append((label, "disabled"))
             continue
-        problems = check_manifest(manifest, others=manifests, machine=False)
-        bad = errors(problems)
+        bad = checks.errors(manifest, manifests)
         if bad:
             report.skipped.append((label, str(bad[0]) + (
                 f" (and {len(bad) - 1} more - run `xefm ext check {manifest.root}`)"
@@ -2389,6 +2504,7 @@ def load(config, layout: Layout | None = None, *,
             logger.error(f"Extension {label} failed to load: {exc}")
             continue
         report.loaded.append(manifest)
+    checks.save()
     _load_settings(manifests, report.loaded, namespace or {}, report.warnings)
     report.warnings.extend(stranded(layout))
     return report

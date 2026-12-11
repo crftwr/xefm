@@ -421,6 +421,70 @@ class Check(_Home):
         self.assertTrue(any("not on PATH" in p.message for p in problems))
 
 
+class LoadCheckCache(_Home):
+    """#1058: a launch with nothing changed takes each package's errors from
+    the last check instead of checking again."""
+
+    def _refuse_checks(self):
+        def refuse(*args, **kwargs):
+            raise AssertionError("checked again")
+        return patch.object(ext, "check_manifest", refuse)
+
+    def test_an_unchanged_package_is_not_checked_again(self):
+        root, _ = self.installed_package()
+        ext.load(_config(), self.layout)
+        self.assertTrue((self.home / ext.CHECK_CACHE).is_file())
+        with self._refuse_checks():
+            report = ext.load(_config(), self.layout)
+        self.assertEqual([m.id for m in report.loaded], [root.name])
+
+    def test_a_cached_error_still_skips_the_package(self):
+        root, _ = self.installed_package(code={"actions.py": "def hello(c): pass"})
+        first = ext.load(_config(), self.layout)
+        with self._refuse_checks():
+            again = ext.load(_config(), self.layout)
+        self.assertEqual(again.loaded, [])
+        self.assertEqual(again.skipped, first.skipped)
+        self.assertIn("no top-level 'greet'", again.skipped[0][1])
+
+    def test_a_changed_file_is_checked_again(self):
+        root, mod = self.installed_package()
+        ext.load(_config(), self.layout)
+        (root / mod / "actions.py").write_text("def hello(ctx):\n    pass\n",
+                                               encoding="utf-8")
+        report = ext.load(_config(), self.layout)
+        self.assertEqual(report.loaded, [])
+        self.assertIn("no top-level 'greet'", report.skipped[0][1])
+
+    def test_a_new_package_beside_it_checks_again(self):
+        """The coexistence checks see the other packages, so a new one that
+        clashes is found even though the first package did not change."""
+        first, mod = self.installed_package(ext_id="aa-first")
+        ext.load(_config(), self.layout)
+        self.installed_package(ext_id="zz-second", module=mod)
+        report = ext.load(_config(), self.layout)
+        reasons = dict(report.skipped)
+        self.assertIn("also provided by 'zz-second'", reasons.get("aa-first", ""),
+                      report.skipped)
+
+    def test_another_xefm_version_checks_again(self):
+        self.installed_package()
+        ext.load(_config(), self.layout)
+        with patch.object(ext, "_XEFM_VERSION", "999.0.0"), self._refuse_checks():
+            with self.assertRaises(AssertionError):
+                ext.load(_config(), self.layout)
+
+    def test_a_broken_cache_file_is_ignored(self):
+        root, _ = self.installed_package()
+        cache = self.home / ext.CHECK_CACHE
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        cache.write_text("{not json", encoding="utf-8")
+        report = ext.load(_config(), self.layout)
+        self.assertEqual([m.id for m in report.loaded], [root.name])
+        with self._refuse_checks():
+            ext.load(_config(), self.layout)
+
+
 class Load(_Home):
     def test_actions_are_folded_into_the_config(self):
         root, mod = self.installed_package()

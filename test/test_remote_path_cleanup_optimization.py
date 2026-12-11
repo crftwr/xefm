@@ -132,3 +132,75 @@ def test_performance_improvement(tmp_path):
     assert len(cleaned_history) == 20, f"Expected 20 entries, got {len(cleaned_history)}"
     
     print("✓ Performance optimization working - remote paths skipped")
+
+
+def test_remote_entries_do_not_load_their_backend(tmp_path):
+    """#1058: an s3:// entry is kept without building its Path, which would
+    import boto3. The scheme's factory must not run."""
+    from xefm import path_schemes
+
+    def refuse(uri):
+        raise AssertionError(f"backend built for {uri}")
+
+    state_manager = XeFMStateManager(db_path=str(tmp_path / "state.db"))
+    history = [[time.time(), "s3://bucket/dir", "a.txt"],
+               [time.time(), "ssh://host/dir", "b.txt"],
+               [time.time(), "archive://s3://bucket/x.zip#sub", "c.txt"]]
+    state_manager.set_state("path_history_left", history, "test_instance")
+
+    entries = path_schemes._schemes
+    with patch.dict(entries["s3"], factory=refuse), \
+         patch.dict(entries["ssh"], factory=refuse), \
+         patch.dict(entries["archive"], factory=refuse):
+        assert state_manager.cleanup_non_existing_directories()
+
+    kept = [e[1] for e in state_manager.get_state("path_history_left", [])]
+    assert kept == [e[1] for e in history]
+
+
+def test_existence_probe():
+    from xefm.state_manager import _existence_probe
+
+    assert _existence_probe("s3://bucket/dir") is None
+    assert _existence_probe("ssh://host/dir") is None
+    assert _existence_probe("archive://s3://bucket/x.zip#a/b") is None
+    assert _existence_probe("archive://archive://ssh://h/o.zip#i.zip#d") is None
+    assert _existence_probe("/home/user/dir") == "/home/user/dir"
+    assert _existence_probe("C:\\Users\\me") == "C:\\Users\\me"
+    assert _existence_probe("archive:///home/user/x.zip#sub") == "/home/user/x.zip"
+    assert _existence_probe("archive://archive:///tmp/o.zip#i.zip#d") == "/tmp/o.zip"
+
+
+def test_an_archive_entry_is_kept_without_opening_the_archive(tmp_path):
+    """#1058: only the archive file's existence is checked. Opening it took
+    0.4 s for a zip on OneDrive. The entry stays even though the folder inside
+    does not exist, since the archive is never read."""
+    import zipfile
+    from xefm import path_schemes
+
+    archive = tmp_path / "kept.zip"
+    with zipfile.ZipFile(archive, "w") as z:
+        z.writestr("present/a.txt", "x")
+    uri = f"archive://{archive.as_posix()}#no-such-folder"
+
+    def refuse(uri):
+        raise AssertionError(f"archive opened for {uri}")
+
+    state_manager = XeFMStateManager(db_path=str(tmp_path / "state.db"))
+    state_manager.set_state("path_history_left", [[time.time(), uri, "a.txt"]],
+                            "test_instance")
+    with patch.dict(path_schemes._schemes["archive"], factory=refuse):
+        assert state_manager.cleanup_non_existing_directories()
+    assert [e[1] for e in state_manager.get_state("path_history_left", [])] == [uri]
+
+
+def test_archive_in_a_missing_local_file_is_removed(tmp_path):
+    """An archive entry whose archive file is local is still checked, so one
+    that was deleted leaves the history as before."""
+    state_manager = XeFMStateManager(db_path=str(tmp_path / "state.db"))
+    gone = (tmp_path / "gone.zip").as_posix()
+    history = [[time.time(), f"archive://{gone}#sub", "a.txt"]]
+    state_manager.set_state("path_history_left", history, "test_instance")
+
+    assert state_manager.cleanup_non_existing_directories()
+    assert state_manager.get_state("path_history_left", []) == []

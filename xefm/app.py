@@ -23,6 +23,9 @@ archive browsing, and remote storage (S3 / SFTP).
     python -m xefm --left ./xefm --right ./test
 """
 
+# First, so the startup clock starts before the imports below (#1058).
+from xefm import startup_timing as _startup
+
 import argparse
 import getpass
 import importlib.util
@@ -18055,6 +18058,7 @@ class XeFMApp:
 
     def run(self) -> None:
         self.panel.render()
+        _startup.mark("first render")
         # The control panel (CONTROL_PANEL): a second window of touch controls,
         # opened against the drawn main window so it can follow its repaints.
         from xefm import control_panel, screen_layout
@@ -18077,6 +18081,8 @@ class XeFMApp:
                 and not self._check_storage_access(at_launch=True):
             self._maybe_show_startup_tip()
         self._layout_refresh_tick(first=True)
+        # The first idle turn of the loop: the window is up and drawn.
+        self.panel.call_later(0, lambda: _startup.report(getLogger("Main")))
         try:
             self.backend.run_event_loop(self.on_event)
         finally:
@@ -18216,6 +18222,7 @@ def _web_access_message(url: str) -> str:
 
 
 def main() -> None:
+    _startup.mark("import")
     # Redirected to a file or a pipe on Windows, stdout takes the ANSI code page
     # (cp932 in Japan), which cannot hold every character a config, a path or an
     # extension may carry: write "?" for those rather than crash (#829). XeFM's
@@ -18234,6 +18241,7 @@ def main() -> None:
     # own, once, before anything looks a program up.
     from xefm.external_programs import ensure_common_paths_in_env
     ensure_common_paths_in_env(os.environ)
+    _startup.mark("env")
     # `xefm ext …` manages extension packages and never opens a window, so it
     # is dispatched before the UI's own arguments are parsed.
     if len(sys.argv) > 1 and sys.argv[1] == "ext":
@@ -18317,8 +18325,10 @@ def main() -> None:
         # UI font if the bundled files are unavailable; size comes from base_font
         # (both share FONT_SIZE).
         backend_kwargs["ui_font"] = Font(family=cfg.UI_FONT_NAME)
+        _startup.mark("config")
     backend = create_backend(backend_name, **backend_kwargs)
     with backend:
+        _startup.mark("backend")
         if backend_name == "web":
             # A deliberate console print, not the unified logger: the notice
             # must reach the terminal the user launched from (over SSH that
@@ -18327,13 +18337,15 @@ def main() -> None:
             # __init__ — doesn't exist yet. The port is only known here, after
             # open() has bound the server.
             print(_web_access_message(backend.url), flush=True)
-        XeFMApp(
+        app = XeFMApp(
             backend,
             args.left if args.left is not None else ".",
             args.right if args.right is not None else ".",
             left_provided=args.left is not None,
             right_provided=args.right is not None,
-        ).run()
+        )
+        _startup.mark("app")
+        app.run()
 
 
 if __name__ == "__main__":
