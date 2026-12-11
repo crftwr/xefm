@@ -25,7 +25,12 @@
 # PuiKit is XeFM's UI/rendering framework (the TUI/GUI backend layer), published
 # on PyPI as of 1.0. For co-development against a local checkout, ``make venv``
 # additionally installs it editable from ../puikit, which overrides this pin.
-# 1.53.0 is the floor for the background scenes as render graphs (puikit#311,
+# 1.54.0 is the floor for gpu.Offscreen (puikit#313): the background tests and
+# tools/render_background_animations.py draw a graph to pixels through it, as
+# the GPU device they used before is internal from 1.54 and goes in 1.56. It
+# also compiles shaders with the puikit-shaderc library where it is present.
+# Soft: the app runs the same on 1.53.0; only those tests and the tool need it.
+# 1.53.0 was the floor before for the background scenes as render graphs (puikit#311,
 # xefm#1185): every theme's animation is a Scene(graph=) that PuiKit runs from
 # one GLSL source on Metal, Direct3D 11, WebGL2 and XeFM Pocket, and a new
 # background appears sharp, faded in once measured. Hard: 1.52.0 has no
@@ -449,7 +454,7 @@
 # itself from under a covering confirm box -- issue #333), and
 # ``MenuBar.open_menu`` / ``open_menu_mnemonic`` (keyboard menu activation --
 # issue #304).
-puikit>=1.53.0
+puikit>=1.54.0
 pygments
 boto3
 watchdog

@@ -47,10 +47,7 @@ def _graph_pixels(graph, width, height, t, opacity, bg):
     """A render graph's frame (premultiplied) mixed over ``bg`` x ``opacity``,
     as BGRA - what the backend's composite shows."""
     from puikit import gpu
-    from puikit.gpu import graph as g
-    dev = gpu.Device()
-    runner = g.GraphRunner(graph, g.ParamState(graph.params, None))
-    px = dev.read_texture(g.render(dev, graph, width, height, time=t, runner=runner))
+    px = gpu.Offscreen(graph).render(width, height, time=t)
     out = bytearray()
     for i in range(0, len(px), 4):
         a = px[i + 3] / 255 * opacity
