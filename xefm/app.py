@@ -9741,7 +9741,7 @@ class XeFMApp:
                     # shell=True command line quotes only ASCII blanks, so
                     # cmd.exe split a name at a full-width space (U+3000) and
                     # opened its first half (#508).
-                    os.startfile(str(batch[0]))
+                    os.startfile(str(batch[0]), cwd=_launch_folder(str(batch[0])))
                 else:
                     self._xdg_open(str(batch[0]))
             except Exception as exc:
@@ -9758,7 +9758,7 @@ class XeFMApp:
         answers (Android hands it to another app) and a terminal backend
         turns into a copy of the path."""
         if shutil.which("xdg-open"):
-            subprocess.run(["xdg-open", path], check=True)
+            subprocess.run(["xdg-open", path], check=True, cwd=_launch_folder(path))
         elif not self.panel.open_url(path):
             raise OSError("xdg-open not found; the path was copied to the clipboard")
 
@@ -18140,6 +18140,38 @@ _BACKENDS = {"tui": "tui", "gui": "gui", "macos": "gui",
 _WINDOWED_BACKENDS = ("gui", "web", "android")
 
 
+def _launch_folder(path: str) -> str | None:
+    """The working directory a file opened with its default application gets:
+    the folder holding it, as Explorer gives it - a script opened from XeFM
+    runs where it lives, and the app does not inherit XeFM's own working
+    directory (#1174). ``None`` where that folder is not a local one."""
+    folder = os.path.dirname(path)
+    return folder if folder and os.path.isdir(folder) else None
+
+
+def _leave_program_folder(cwd: str, program: str, home: str) -> str | None:
+    """Where to move the working directory, or ``None`` to stay.
+
+    Started from Explorer, or from a shortcut whose working directory is the
+    install folder, XeFM runs with its own install folder as its current
+    directory, and every program it starts inherits it: an app opened with the
+    default application or Open with, an external program, a terminal. On
+    Windows a folder that is some process's current directory cannot be
+    removed, so an app opened from XeFM kept the install in use long after
+    XeFM closed, and a reinstall deleted every file in it and then failed on
+    the folder (#1174). So when the working directory is inside the folder
+    holding the program, move to the home folder; one the user chose - a
+    terminal's - is left alone."""
+    def norm(path: str) -> str:
+        return os.path.normcase(os.path.realpath(path))
+    here, folder = norm(cwd), norm(os.path.dirname(program))
+    if here != folder and not here.startswith(folder.rstrip(os.sep) + os.sep):
+        return None
+    if not os.path.isdir(home) or norm(home) == here:
+        return None
+    return home
+
+
 def _curses_backend_notice(backend_name: str, platform: str) -> str | None:
     """What to tell a user who asked for ``--backend curses``, or ``None``.
 
@@ -18279,6 +18311,20 @@ def main() -> None:
         from xefm.deps_cli import main as deps_main
         sys.exit(deps_main(sys.argv[2:]))
     args = create_parser().parse_args()
+    # Before anything starts a program that would inherit the install folder
+    # as its current directory (#1174). Pane paths given on the command line
+    # keep meaning what they meant where XeFM was started.
+    try:
+        moved = _leave_program_folder(os.getcwd(), sys.executable, os.path.expanduser("~"))
+    except OSError:
+        moved = None
+    if moved is not None:
+        if args.left is not None and not path_schemes.is_uri(args.left):
+            args.left = os.path.abspath(args.left)
+        if args.right is not None and not path_schemes.is_uri(args.right):
+            args.right = os.path.abspath(args.right)
+        os.chdir(moved)
+        getLogger("Main").info(f"Working directory: {moved} (started in the program folder)")
 
     backend_name = _BACKENDS.get(args.backend, args.backend)
     curses_notice = _curses_backend_notice(backend_name, sys.platform)

@@ -26,10 +26,12 @@
     bundle directory itself), so it expands into the PARENT of the destination
     to land exactly at the destination.
 
-    Any existing install is REMOVED first rather than expanded over the top of:
+    Any existing install is REPLACED rather than expanded over the top of:
     Expand-Archive -Force overwrites files it has replacements for, but leaves
     behind ones a later build stopped shipping, which is how a stale .pyd
     survives an "upgrade" and produces failures no clean install can reproduce.
+    The old folder is renamed aside first and deleted only once the new one is
+    in place, so a folder still in use is left intact (install_dir.ps1, #1174).
 #>
 [CmdletBinding()]
 param(
@@ -49,24 +51,17 @@ $ErrorActionPreference = "Stop"
 
 function Info    ($m) { Write-Host "[INFO] $m" }
 function Success ($m) { Write-Host "[SUCCESS] $m" -ForegroundColor Green }
+function Warn    ($m) { Write-Host "[WARN] $m" -ForegroundColor Yellow }
 function Fail    ($m) { Write-Host "[ERROR] $m" -ForegroundColor Red; exit 1 }
 
 $ScriptDir = $PSScriptRoot
 if (-not $ScriptDir) { $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path }
 $projectRoot = Split-Path -Parent $ScriptDir
+. (Join-Path $ScriptDir 'install_dir.ps1')
 
 # Resolved before anything else so -Uninstall never needs a zip: deleting an
 # install must work long after the build directory is gone.
 if (-not $InstallDir) { $InstallDir = Join-Path $env:LOCALAPPDATA 'Programs\XeFM' }
-
-function Remove-Install {
-    try {
-        Remove-Item -Recurse -Force $InstallDir
-    } catch {
-        Fail ("Could not remove $InstallDir : $($_.Exception.Message)`n" +
-              "Close XeFM if it is running, or re-run from an elevated shell for a machine-wide install.")
-    }
-}
 
 if ($Uninstall) {
     # An absent install is reported, not an error: re-running an uninstall should
@@ -75,7 +70,9 @@ if ($Uninstall) {
         Info "Not installed: $InstallDir"
         exit 0
     }
-    Remove-Install
+    # Aside first, so a folder in use is refused whole instead of emptied.
+    Remove-InstallAside (Move-InstallAside $InstallDir)
+    Remove-StaleAsides $InstallDir
     Success "Removed $InstallDir"
     exit 0
 }
@@ -104,22 +101,31 @@ if (-not (Test-Path $Zip)) {
 
 $parent = Split-Path $InstallDir -Parent
 
+$aside = $null
 if (Test-Path $InstallDir) {
-    Info "Removing existing $InstallDir"
-    Remove-Install
+    Info "Moving the existing $InstallDir aside"
+    $aside = Move-InstallAside $InstallDir
 }
 
 New-Item -ItemType Directory -Force -Path $parent | Out-Null
 
 Info "Expanding $(Split-Path $Zip -Leaf) into $parent ..."
-Expand-Archive -Path $Zip -DestinationPath $parent -Force
+try {
+    Expand-Archive -Path $Zip -DestinationPath $parent -Force
+} catch {
+    Restore-InstallAside $InstallDir $aside
+    Fail "Could not expand $Zip : $($_.Exception.Message)"
+}
 
 # The zip is the deliverable, so verify what came out of it rather than trusting
 # that Expand-Archive succeeding means the payload is complete.
 $exe = Join-Path $InstallDir 'XeFM.exe'
 if (-not (Test-Path $exe)) {
-    Fail "XeFM.exe not found at $exe after expanding the zip — the archive looks incomplete."
+    Restore-InstallAside $InstallDir $aside
+    Fail "XeFM.exe not found at $exe after expanding the zip - the archive looks incomplete."
 }
 
+Remove-InstallAside $aside
+Remove-StaleAsides $InstallDir
 Success "Installed to $InstallDir"
 Info "Run it:  & '$exe'"

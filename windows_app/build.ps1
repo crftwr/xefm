@@ -90,6 +90,7 @@ function Info    ($m) { Write-Host "[INFO] $m" }
 function Success ($m) { Write-Host "[SUCCESS] $m" -ForegroundColor Green }
 function Warn    ($m) { Write-Host "[WARNING] $m" -ForegroundColor Yellow }
 function Fail    ($m) { Write-Host "[ERROR] $m" -ForegroundColor Red; exit 1 }
+. (Join-Path $ScriptDir 'install_dir.ps1')
 
 if ($Clean) {
     if (Test-Path $BuildDir) { Remove-Item -Recurse -Force $BuildDir; Info "Removed $BuildDir" }
@@ -133,14 +134,22 @@ function Invoke-Install {
 
     # --- Elevated: do the copy -------------------------------------------------
     Info "Installing XeFM to $InstallDir ..."
+    # Aside first, so a folder in use is refused whole instead of emptied (#1174).
+    $aside = $null
     if (Test-Path $InstallDir) {
-        Info "Removing existing $InstallDir"
-        Remove-Item -Recurse -Force $InstallDir
+        Info "Moving the existing $InstallDir aside"
+        $aside = Move-InstallAside $InstallDir
     }
     New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
     robocopy $AppRoot $InstallDir /E /NFL /NDL /NJH /NJS /NP | Out-Null
-    if ($LASTEXITCODE -ge 8) { Fail "robocopy failed copying the bundle (code $LASTEXITCODE)" }
+    if ($LASTEXITCODE -ge 8) {
+        $code = $LASTEXITCODE
+        Restore-InstallAside $InstallDir $aside
+        Fail "robocopy failed copying the bundle (code $code)"
+    }
     $global:LASTEXITCODE = 0
+    Remove-InstallAside $aside
+    Remove-StaleAsides $InstallDir
 
     # Start Menu shortcut (all users) for discoverability; non-fatal if it fails.
     try {
@@ -150,7 +159,10 @@ function Invoke-Install {
         $shell = New-Object -ComObject WScript.Shell
         $sc = $shell.CreateShortcut($lnkPath)
         $sc.TargetPath = $exePath
-        $sc.WorkingDirectory = $InstallDir
+        # Not the install folder: XeFM and every app it opens would inherit it
+        # as their current directory and keep it in use (#1174). The shell
+        # expands the variable at launch, for whichever user starts it.
+        $sc.WorkingDirectory = '%USERPROFILE%'
         $sc.IconLocation = "$exePath,0"
         $sc.Description = 'XeFM - a dual-pane file manager for desktop and terminal'
         $sc.Save()
