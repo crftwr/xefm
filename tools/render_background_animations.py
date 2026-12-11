@@ -2,18 +2,16 @@
 without launching the app.
 
 The test suite checks invariants, not aesthetics, and XeFM's TUI cannot be launched
-non-interactively. Every scene is a fragment shader, and ``MetalBackground`` renders
-to an offscreen texture as readily as to a layer — so this compiles the real shader
-with the real Metal compiler and writes exactly what the fragment function puts on
-screen, with no window involved.
+non-interactively. Every scene is a PuiKit render graph, which renders to an
+offscreen texture as readily as to a window - so this compiles the real shaders
+and writes exactly what the scene puts on screen, with no window involved.
 
     PYTHONPATH=. python tools/render_background_animations.py
     PYTHONPATH=. python tools/render_background_animations.py --time 12 --out /tmp
     PYTHONPATH=. python tools/render_background_animations.py --kind starfield --size 1600x1000
 
-Only Metal (macOS) renders here: a scene's GLSL as PuiKit translates it to MSL.
-The Direct3D translation is compiled by the Windows backend and has to be checked
-there.
+Only Metal (macOS) renders here: the graph's GLSL compiled to MSL. The HLSL is
+compiled by the Windows backend and has to be checked there.
 
 Requires PyObjC (already a dependency of puikit's macOS backend); macOS only.
 """
@@ -28,10 +26,8 @@ try:
 except ImportError:  # pragma: no cover - developer tool, macOS only
     sys.exit("This tool needs PyObjC (macOS only): pip install pyobjc-framework-Quartz")
 
-from puikit.background import Shader
-from puikit.backends._metal import MetalBackground
 
-from xefm.background_shaders import SHADER_KINDS, is_graph
+from xefm.background_shaders import SHADER_KINDS
 
 #: Theme colors to render against, so a scene is judged on the palette it ships
 #: with rather than an arbitrary one. (foreground, background) per XeFM theme.
@@ -74,20 +70,9 @@ def render(kind, width, height, t, *, speed, opacity, theme, path, fade=1.0):
     app is parked (1 = in use, 0 = fully gone). Rendering a mid-fade frame is the
     only way to see that stage without waiting out the real ~55s ramp.
     """
-    fg, bg = THEMES[theme]
-    renderer = MetalBackground()
-    if not renderer.available:
-        raise SystemExit("Metal unavailable: cannot render scenes here")
+    _fg, bg = THEMES[theme]
     fields = SHADER_KINDS[kind]
-    if is_graph(fields):
-        bgra = _graph_pixels(fields["graph"], width, height, t * speed,
-                             opacity * fade, bg)
-    else:
-        shader = Shader(speed=speed, opacity=opacity, ink=fg, backdrop=bg, **fields)
-        if not renderer.set_shader(shader):
-            raise SystemExit(f"shader {kind!r} failed to compile:\n{renderer.error}")
-        bgra = MetalBackground.texture_pixels(
-            renderer.render_to_texture(width, height, t, fade))
+    bgra = _graph_pixels(fields["graph"], width, height, t * speed, opacity * fade, bg)
 
     lit = sum(1 for i in range(0, len(bgra), 4)
               if max(abs(bgra[i + 2] - bg[0]), abs(bgra[i + 1] - bg[1]),

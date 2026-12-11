@@ -2,7 +2,7 @@
 the GPU (animation_budget, foreground_animation_budget)."""
 import pytest
 
-from puikit import Shader
+from puikit import Scene, Shader
 
 from xefm import app as xefm_app
 from xefm.background_shaders import FOREGROUND_KINDS, SHADER_KINDS
@@ -26,6 +26,22 @@ def test_none_is_built_in():
 
 def test_a_shader_is_taken_as_it_is():
     assert _theme(foreground_animation=SCENE).extras["foreground"] is SCENE
+
+
+def test_a_foreground_name_resolves_to_a_graph_scene(monkeypatch):
+    # No scene is built in; one would be a render graph's Scene fields, as the
+    # backgrounds are (a stand-in borrowed from them here).
+    monkeypatch.setitem(FOREGROUND_KINDS, "trial", SHADER_KINDS["wave"])
+    fg = _theme(foreground_animation={"type": "trial", "speed": 2.0, "opacity": 0.5}
+                ).extras["foreground"]
+    assert isinstance(fg, Scene) and fg.graph is SHADER_KINDS["wave"]["graph"]
+    assert (fg.speed, fg.opacity, fg.label) == (2.0, 0.5, "foreground:trial")
+    assert fg.params["ink"][:3] == tuple(c / 255 for c in INK)
+
+
+def test_a_scene_is_taken_as_it_is():
+    scene = Scene(graph=SHADER_KINDS["wave"]["graph"])
+    assert _theme(foreground_animation=scene).extras["foreground"] is scene
 
 
 @pytest.mark.parametrize("value", ["starfield", "jellyfish", "no-such", 42, {"speed": 1},
