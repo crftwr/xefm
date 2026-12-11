@@ -1404,3 +1404,37 @@ class XefmctlExtAndKeys(AppInstall):
         bad = self._ask("keys")
         self.assertEqual(bad["status"], 1)
         self.assertIn("error:", self._text(bad))
+
+
+class RequiredProgramLookup(unittest.TestCase):
+    """A function of a package that requires a program is refused while the
+    program is missing - and finding out must not search PATH on every call:
+    a marker's format runs once per row drawn, and each step of a window
+    resize draws every row again."""
+
+    def setUp(self):
+        ext._programs_seen.clear()
+        self.addCleanup(ext._programs_seen.clear)
+        self.handle = types.SimpleNamespace(id="needs-tool")
+
+    def test_a_program_found_is_not_looked_for_again(self):
+        wrapped = ext._in_extension(self.handle, lambda value, entry: value,
+                                    missing=["tool"])
+        with patch.object(ext.shutil, "which", return_value="/bin/tool") as which:
+            for _ in range(100):
+                self.assertEqual(wrapped("M", None), "M")
+        self.assertEqual(which.call_count, 1)
+
+    def test_a_missing_program_is_looked_for_again_after_a_while(self):
+        wrapped = ext._in_extension(self.handle, lambda value, entry: value,
+                                    missing=["tool"])
+        now = [1000.0]
+        with patch.object(ext.time, "monotonic", side_effect=lambda: now[0]), \
+                patch.object(ext.shutil, "which", return_value=None) as which:
+            for _ in range(50):
+                self.assertIsNone(wrapped("M", None))
+            self.assertEqual(which.call_count, 1)
+            now[0] += ext._PROGRAM_RECHECK
+            which.return_value = "/bin/tool"     # installed meanwhile
+            self.assertEqual(wrapped("M", None), "M")
+        self.assertEqual(which.call_count, 2)

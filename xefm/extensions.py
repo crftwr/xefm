@@ -54,6 +54,7 @@ import re
 import shutil
 import sys
 import tempfile
+import time
 import urllib.error
 import urllib.request
 import zipfile
@@ -2201,6 +2202,29 @@ def package_of(func: Any) -> Optional[Manifest]:
     return handle._manifest if handle is not None else None
 
 
+#: A required program found on PATH stays found; one that was not is looked
+#: for again once this many seconds have passed (it may have been installed).
+_PROGRAM_RECHECK = 5.0
+
+#: ``program -> (found, when it was looked for)``, for :func:`_program_absent`.
+_programs_seen: dict[str, tuple[bool, float]] = {}
+
+
+def _program_absent(program: str) -> bool:
+    """Whether ``program`` is missing from PATH, without searching PATH on
+    every call. A wrapped format runs once per row drawn, and
+    ``shutil.which`` stats every PATH directory: a window full of rows
+    redrawn on each step of a resize spent thousands of stats a second on
+    the answer it already had."""
+    now = time.monotonic()
+    seen = _programs_seen.get(program)
+    if seen is not None and (seen[0] or now - seen[1] < _PROGRAM_RECHECK):
+        return not seen[0]
+    found = shutil.which(program) is not None
+    _programs_seen[program] = (found, now)
+    return not found
+
+
 def _in_extension(handle: ExtensionHandle, func: Callable, *,
                   missing: list[str] = ()) -> Callable:
     """``func``, refused with the install hint while a program it requires is
@@ -2211,7 +2235,7 @@ def _in_extension(handle: ExtensionHandle, func: Callable, *,
 
     @functools.wraps(func)
     def run(ctx, *args):
-        absent = [p for p in missing if shutil.which(p) is None]
+        absent = [p for p in missing if _program_absent(p)]
         if absent:
             logger.warning(f"{handle.id}: needs {', '.join(absent)} on PATH - "
                            "install it to use this")
