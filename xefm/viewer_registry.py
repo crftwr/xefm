@@ -71,6 +71,10 @@ def rich_renderer_for(path: Any) -> RichRenderer | None:
     return _REGISTRY.get(suffix)
 
 
+#: Blank space each side of a rendered Markdown document, in base units.
+_MARKDOWN_PAD_X = 2.0
+
+
 def _build_markdown(source: str, *, style: Style, base_dir: str | None = None) -> Widget:
     """Build a PuiKit ``MarkdownView`` for ``source`` on the viewer's surface.
     Imported here (not at module load) so the registry stays cheap to import and
@@ -81,7 +85,11 @@ def _build_markdown(source: str, *, style: Style, base_dir: str | None = None) -
     # plus rich HTML) in the file viewer; help / message popups build their own
     # MarkdownView without it, so those stay inert. ``base_dir`` makes the
     # document's relative image paths resolve the way GitHub renders them.
-    return MarkdownView(source, style=style, selectable=True, base_dir=base_dir)
+    view = MarkdownView(source, style=style, selectable=True, base_dir=base_dir)
+    # A reading margin on both sides (base units: two columns on a terminal),
+    # inside the view, so its scrollbar stays at the window's edge.
+    view.pad_x = _MARKDOWN_PAD_X
+    return view
 
 
 def _parse_json(source: str) -> Any:
