@@ -32,12 +32,10 @@ TOLERANCE = 3
 OUTLIERS = 0.01
 
 
-def _graph_frame(dev, graph, t, seed):
-    from puikit.gpu import graph as g
-    runner = g.GraphRunner(graph, g.ParamState(graph.params,
-                                               theme_params(graph, INK, BACKDROP)))
-    px = dev.read_texture(g.render(dev, graph, W, H, time=t, seed=seed, runner=runner,
-                                   scale=2.0))
+def _graph_frame(graph, t, seed):
+    from puikit import gpu
+    px = gpu.Offscreen(graph, theme_params(graph, INK, BACKDROP)).render(
+        W, H, time=t, seed=seed, scale=2.0)
     out = bytearray()
     for i in range(0, len(px), 4):      # premultiplied, over the backdrop
         a = px[i + 3] / 255
@@ -65,16 +63,14 @@ class GraphParity(unittest.TestCase):
 
     def setUp(self):
         from puikit import gpu
-        try:
-            self.dev = gpu.Device()
-        except gpu.GpuError as e:
-            self.skipTest(f"no GPU device: {e}")
+        if not gpu.Offscreen.available():
+            self.skipTest("no GPU device")
 
     def _check(self, name, legacy, graph, times=((20.0, 123.0), (61.0, 7.0))):
         for t, seed in times:
             with self.subTest(scene=name, t=t):
                 a = _shader_frame(legacy, t, seed)
-                b = _graph_frame(self.dev, graph, t, seed)
+                b = _graph_frame(graph, t, seed)
                 d = [abs(x - y) for x, y in zip(a, b)]
                 off = sum(1 for i in range(0, len(d), 3) if max(d[i:i + 3]) > TOLERANCE)
                 self.assertLessEqual(off, OUTLIERS * W * H, f"{name}: max {max(d)}")

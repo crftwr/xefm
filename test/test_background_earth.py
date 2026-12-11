@@ -361,14 +361,9 @@ class GraphParity(unittest.TestCase):
 
     def _graph_frame(self, graph, t, seed):
         from puikit import gpu
-        from puikit.gpu import graph as g
-        try:
-            dev = gpu.Device()
-        except gpu.GpuError as e:
-            self.skipTest(f"no GPU device: {e}")
-        runner = g.GraphRunner(graph, g.ParamState(graph.params, None))
-        px = dev.read_texture(g.render(dev, graph, self.W, self.H, time=t, seed=seed,
-                                       runner=runner))
+        if not gpu.Offscreen.available():
+            self.skipTest("no GPU device")
+        px = gpu.Offscreen(graph).render(self.W, self.H, time=t, seed=seed)
         out = bytearray()
         for i in range(0, len(px), 4):      # premultiplied, over the backdrop
             a = px[i + 3] / 255
