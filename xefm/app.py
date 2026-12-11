@@ -1055,7 +1055,9 @@ def _build_theme_list(config) -> list[tuple[str, Theme]]:
     specs: list[list] = [[name, dict(spec)] for name, spec in _THEME_SPECS]
     index = {name: i for i, (name, _s) in enumerate(specs)}
     user = getattr(config, "THEMES", None) or {}
+    changed: set[str] = set()
     for name, override in user.items():
+        changed.add(name)
         override = dict(override)
         base_name = override.pop("base", None) or (name if name in index else "Dark+")
         base_spec = dict(specs[index.get(base_name, index["Dark+"])][1])
@@ -1065,8 +1067,14 @@ def _build_theme_list(config) -> list[tuple[str, Theme]]:
         else:
             index[name] = len(specs)
             specs.append([name, merged])
+    # A built-in the user left alone is the one THEMES already holds: a Theme
+    # is frozen, and deriving all of them again cost ~30 ms a launch (#1058).
+    builtin = dict(THEMES)
     themes: list[tuple[str, Theme]] = []
     for name, spec in specs:
+        if name in builtin and name not in changed:
+            themes.append((name, builtin[name]))
+            continue
         try:
             themes.append((name, _theme(**spec)))
         except Exception as exc:  # a bad user theme must not block startup
@@ -2845,7 +2853,9 @@ class XeFMApp:
         self.status = StatusBar(self)
         # One Menu model drives the OS-native menu bar on macOS (an NSMenu) and an
         # in-window strip in the terminal — the Panel resolves which, so we never branch.
-        self.menu_bar = MenuBar(self._build_menu())
+        # Empty until _rebuild_keymap() below, once config.py's actions are
+        # registered: a menu built here was thrown away unseen (#1058).
+        self.menu_bar = MenuBar(Menu())
         # The window's tab strip (#1019): the file manager and every session,
         # under the menu bar while there is a session - here, and drawn at the
         # same place by each session's screen (SessionFrame).

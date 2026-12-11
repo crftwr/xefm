@@ -46,6 +46,7 @@ is ASCII"), and so does everything an AI agent reads through ``xefmctl``.
 from __future__ import annotations
 
 import ast
+import functools
 import locale
 import os
 import re
@@ -511,9 +512,14 @@ class Translator:
 core = Translator(CORE_LOCALES)
 
 
+@functools.cache
 def read_source(locales: Path) -> dict[str, dict[str, str]]:
     """``locales/en.toml``'s tables, read once at import by what needs the
-    English before any language is set (the action registry)."""
+    English before any language is set (the action registry).
+
+    Parsed once per process: the action registry and the tips each ask at
+    import, and each parse cost ~15 ms (#1058). The callers share the tables
+    and only read them."""
     path = Path(locales) / f"{SOURCE}.toml"
     if not path.is_file():
         return {}
