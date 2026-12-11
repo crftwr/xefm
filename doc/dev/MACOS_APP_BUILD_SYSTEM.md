@@ -172,6 +172,18 @@ All Python components are copied from the venv's base_prefix:
   into the library (simdutf, Highway, Wuffs). Those texts are in
   `tools/licenses/libghostty/` and reach Step 4d through `--print-notices`.
 
+**puikit-resvg** (PuiKit's SVG decoder, PuiKit 1.56.0):
+- Destination: `XeFM.app/Contents/Resources/puikit/_bin/libpuikit-resvg.dylib`,
+  beside libghostty-vt, where `puikit._resvg` looks first. On macOS NSImage
+  still draws SVG; resvg answers its size. The bundle carries it so the three
+  desktop builds decode SVG the same way.
+- `tools/fetch_resvg.py --target macos` takes the universal dylib (macOS 14.0+)
+  from crftwr/puikit-bin-deps' release, pinned by tag and SHA-256, cached under
+  `build/cache/resvg/`, and loads it to check. Thinned and signed with the other
+  Mach-O files; it links only `/usr/lib`. See the Windows build doc's Step 4c2
+  for the pins and the license texts, which reach the notices as one joined
+  file through `--print-notices`.
+
 ### 4. Framework Structure
 
 The build script creates a framework structure named after the embedded Python

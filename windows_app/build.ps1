@@ -652,6 +652,23 @@ foreach ($line in (& $VenvPy (Join-Path $ProjectRoot 'tools\fetch_libghostty.py'
 if ($LASTEXITCODE -ne 0 -or $GhosttyNoticeExtras.Count -eq 0) { Fail "Could not list libghostty-vt's license notices." }
 
 # ---------------------------------------------------------------------------
+# Step 4c2: puikit-resvg, PuiKit's SVG decoder, beside libghostty-vt
+# ---------------------------------------------------------------------------
+# Direct2D's own SVG support draws no <text>, so PuiKit decodes SVG with resvg;
+# without it an SVG is shown as its alt text. tools/fetch_resvg.py takes the DLL
+# from puikit-bin-deps' release, pinned by tag and SHA-256 (it imports only
+# Windows' own DLLs), and joins its crates' license texts for the notices.
+Info 'Step 4c2: Fetching the bundled puikit-resvg...'
+$ResvgCache = Join-Path $CacheDir 'resvg'
+& $VenvPy (Join-Path $ProjectRoot 'tools\fetch_resvg.py') --target "windows-$Arch" `
+    --dest $GhosttyDest --cache $ResvgCache
+if ($LASTEXITCODE -ne 0) { Fail "Could not bundle puikit-resvg (see above); SVG images would not be decoded." }
+if (-not (Test-Path (Join-Path $GhosttyDest 'puikit-resvg.dll'))) { Fail "puikit-resvg.dll missing from $GhosttyDest" }
+$ResvgNotice = (& $VenvPy (Join-Path $ProjectRoot 'tools\fetch_resvg.py') --target "windows-$Arch" `
+    --cache $ResvgCache --print-notices)
+if ($LASTEXITCODE -ne 0 -or -not $ResvgNotice) { Fail "Could not list puikit-resvg's license notices." }
+
+# ---------------------------------------------------------------------------
 # Step 4d: The graph background scenes' precompiled shaders
 # ---------------------------------------------------------------------------
 # Earth (and the scenes after it) are PuiKit render graphs, compiled from GLSL
@@ -761,6 +778,7 @@ if (Test-Path $FontsOfl) {
 # from crftwr/xefm-bin-deps).
 $NoticesExtras += $LibarchiveNoticeExtras
 $NoticesExtras += $GhosttyNoticeExtras
+$NoticesExtras += @('--extra', "$ResvgNotice")
 
 $NoticesArgs = @('--title', 'XeFM', '--scan', $SitePkgsDest) + $NoticesExtras + @('--output', $NoticesOut)
 & $VenvPy $NoticesScript @NoticesArgs
