@@ -219,8 +219,7 @@ class Config:
     #   # --- a scene in front of the panes (GUI backend only) ---
     #   #   Drawn over the listing and the post effect; takes no clicks or keys.
     #   #   ('foreground' is the text colour, so the scene has its own key.)
-    #   #     'foreground_animation': 'jellyfish'
-    #   #     'foreground_animation': {'type': 'jellyfish', 'speed': 1.0, 'opacity': 0.8}
+    #   #   XeFM has no such scene built in at present.
     #   # --- how much of the graphics card a scene may use (GUI backend only) ---
     #   #   A share of its time (0.01..1, 0.25 each when left out); XeFM draws a
     #   #   scene a little softer on a slower card to keep within it.

@@ -1545,58 +1545,7 @@ vec4 puikit_bg_fragment(vec2 pos) {
 # output is premultiplied colour whose alpha is how much it covers - most of the
 # frame alpha 0, the UI showing through. Keeping the filenames legible is the
 # scene's own job (PuiKit enforces no cap): these stay sparse, faint and slow.
-
-# Jellyfish: now and then one drifts across in front of the panes - a soft bell
-# that pulses, four trailing tentacles - in the theme's ink. Each of two drifters
-# crosses once a period, from a side picked per crossing, at a height picked per
-# crossing; some crossings are skipped, so the window is usually clear.
-
-
-FG_JELLYFISH_GLSL = """
-const float JF_PERIOD = 46.0;      // seconds for one crossing
-const float JF_SKIP = 0.35;        // share of crossings with no jellyfish
-const float JF_SIZE = 0.07;        // bell radius, in window heights
-const float JF_GLOW = 0.22;        // bell fill alpha
-const float JF_RIM = 0.35;         // bell rim alpha
-const float JF_TENTACLE = 0.25;    // tentacle alpha
-float jf_hash(float n) { return fract(sin(n) * 43758.5453); }
-vec4 puikit_bg_fragment(vec2 pos) {
-    vec2 p = pos.xy / resolution.y;
-    float aspect = resolution.x / resolution.y;
-    float a = 0.0;
-    for (int i = 0; i < 2; i++) {
-        float fi = float(i);
-        float period = JF_PERIOD + 17.0 * fi;
-        float t = time + fi * 23.0;
-        float cyc = floor(t / period);
-        float ph = (t - cyc * period) / period;
-        float seed = cyc * 7.13 + fi * 3.1;
-        if (jf_hash(seed) < JF_SKIP) continue;
-        float across = jf_hash(seed + 1.0) < 0.5 ? ph : 1.0 - ph;
-        float x = -0.3 + (aspect + 0.6) * across;
-        float y = 0.25 + 0.5 * jf_hash(seed + 2.0) + 0.04 * sin(t * 0.9);
-        float s = JF_SIZE * (1.0 + 0.6 * jf_hash(seed + 3.0));
-        float pulse = 1.0 + 0.12 * sin(t * 2.2);
-        vec2 d = (p - vec2(x, y)) / vec2(s * pulse, s * 0.8);
-        float r = length(d);
-        float top = step(d.y, 0.25);
-        float bell = smoothstep(1.0, 0.75, r) * top;
-        float rim = smoothstep(0.15, 0.0, abs(r - 0.9)) * top;
-        float ty = (p.y - y) / s;
-        float tent = 0.0;
-        if (ty > 0.1 && ty < 3.2) {
-            for (int k = 0; k < 4; k++) {
-                float fk = float(k);
-                float tx = x + s * (fk - 1.5) * 0.35 + s * 0.12 * sin(ty * 3.0 - t * 2.0 + fk);
-                tent += smoothstep(0.012, 0.0, abs(p.x - tx)) * (1.0 - ty / 3.2);
-            }
-        }
-        a = max(a, JF_GLOW * bell + JF_RIM * rim + JF_TENTACLE * tent);
-    }
-    a = clamp(a, 0.0, 1.0) * opacity;
-    return vec4(ink.rgb * a, a);
-}
-"""
+# None is built in at present: the jellyfish that was here was a trial.
 
 
 def _with_points(source: str) -> str:
@@ -1703,13 +1652,10 @@ def is_graph(fields: dict) -> bool:
 #: ``color``: the option keys a theme's ``animation`` dict may carry, and the
 #: function that turns them into the scene's ``Shader`` fields (replacing its
 #: ``SHADER_KINDS`` entry). A scene absent here takes no options.
-#: XeFM's foreground scenes, by the name a theme's ``foreground`` key gives -
-#: apart from SHADER_KINDS, since a backdrop scene paints the whole frame and
-#: would cover the UI. Soft and slow, so half scale and 30 frames a second.
-FOREGROUND_KINDS: dict[str, dict] = {
-    "jellyfish": {**_glsl(FG_JELLYFISH_GLSL),
-                  "resolution_scale": 0.5, "frame_rate": 30.0, "idle": "fade"},
-}
+#: XeFM's foreground scenes, by the name a theme's ``foreground_animation`` key
+#: gives - apart from SHADER_KINDS, since a backdrop scene paints the whole
+#: frame and would cover the UI. Empty for now (see "Foreground scenes").
+FOREGROUND_KINDS: dict[str, dict] = {}
 
 
 SCENE_OPTIONS: dict[str, tuple[tuple[str, ...], Callable[..., dict]]] = {

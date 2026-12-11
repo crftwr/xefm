@@ -380,9 +380,9 @@ def _resolve_foreground(foreground_animation, *, color):
     """A theme's ``foreground_animation`` - a scene drawn *over* the file
     manager (PuiKit's set_foreground; back to front: background, UI, post
     effect, foreground) - as a puikit ``Shader``, or ``None``. The scene type
-    string (``'jellyfish'``; see ``FOREGROUND_KINDS`` in
-    ``xefm.background_shaders``) or a params dict (``{'type': 'jellyfish',
-    'speed': ..., 'opacity': ..., 'color': ...}``). Only foreground scenes: a
+    string (see ``FOREGROUND_KINDS`` in ``xefm.background_shaders``, empty
+    for now) or a params dict (``{'type': ..., 'speed': ..., 'opacity': ...,
+    'color': ...}``). Only foreground scenes: a
     backdrop scene paints the whole frame and would cover the UI. An unknown
     name or a malformed value resolves to ``None``, so a typo costs the scene,
     not startup. ``color`` (the theme foreground) is the scene's ``ink``."""
