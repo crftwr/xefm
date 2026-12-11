@@ -49,9 +49,12 @@ make uninstall-windows-zip
 
 Builds the zip if it is missing, then expands it — so it installs the exact
 artifact users download rather than copying `build\XeFM\`, which is what makes an
-incomplete archive show up here. Any existing install is removed first, so a file
-a later build stopped shipping cannot survive the upgrade. `install_zip.ps1` does
-the work and can be run directly.
+incomplete archive show up here. Any existing install is replaced, not expanded
+over, so a file a later build stopped shipping cannot survive the upgrade. It is
+renamed aside first and deleted once the new one is in place: while any program
+still uses the folder - XeFM, or an app opened from it that has the folder as its
+current directory - the rename fails and the install is left as it was (#1174).
+`install_zip.ps1` does the work and can be run directly.
 
 ## Distributing it
 
