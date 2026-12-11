@@ -88,8 +88,8 @@ from xefm.backend_detector import in_terminal
 from xefm import updates
 from xefm.keymaps import gamepad as _gamepad_keys
 from xefm import gamepad_setup
-# Every background scene XeFM offers is a fragment shader; a theme's ``animation`` key
-# names one of these and ``_resolve_background`` turns it into a puikit ``Shader``.
+# Every background scene XeFM offers is a render graph; a theme's ``animation`` key
+# names one of these and ``_resolve_background`` turns it into a puikit ``Scene``.
 from xefm.background_shaders import FOREGROUND_KINDS, SCENE_OPTIONS, SHADER_KINDS, is_graph
 from xefm.config import (BUILTIN_HANDLERS, KeyBindings, apply_wide_chars, config_manager,
                          deprecated_names_notice,
@@ -287,7 +287,7 @@ _WALLPAPER_PARAMS = ("fit", "opacity")
 
 
 def _resolve_background(animation, wallpaper, *, color, backdrop):
-    """Turn a theme's background choice into a puikit descriptor — a ``Shader``
+    """Turn a theme's background choice into a puikit descriptor — a ``Scene``
     (animation), a ``Wallpaper`` (image), or ``None`` (solid) — mirroring
     ``_resolve_post_effect``. A theme names at most one, both separate from the base
     ``background`` *color*:
@@ -309,7 +309,8 @@ def _resolve_background(animation, wallpaper, *, color, backdrop):
     else for it to go: a scene *is* a shader, and puikit no longer has a second
     background kind to fall through to.)
 
-    Either may also be a pre-built ``Shader`` / ``Wallpaper``, used as-is. A
+    Either may also be a pre-built ``Scene`` / ``Wallpaper`` (or a ``Shader``,
+    which PuiKit deprecates), used as-is. A
     malformed value resolves to ``None`` for the same reason."""
     try:
         if wallpaper:
@@ -343,24 +344,20 @@ def _resolve_background(animation, wallpaper, *, color, backdrop):
             fields = _experiment(atype, fields, rebuild, options=options)
             params.setdefault("color", color)
             params.setdefault("backdrop", backdrop)
-            if is_graph(fields):
-                # Compiled ahead where the shader tools are absent (Pocket, a
-                # packaged Windows app): tools/make_shader_bundle.py.
-                from xefm.background_graph import load_bundle, theme_params
-                load_bundle()
-                # The theme's colours reach a graph as parameters, where it
-                # declares them (Blocks' leak light and fog).
-                scene = {**fields, "label": atype}
-                scene["params"] = {**(fields.get("params") or {}), **theme_params(
-                    fields["graph"], params["color"], params["backdrop"])} or None
-                return Scene(speed=params["speed"], opacity=params["opacity"],
-                             backdrop=params["backdrop"], **scene)
-            # ``color`` is the theme foreground, which a shader receives as its
-            # ``ink`` uniform — same intent, the name the GPU contract uses.
-            # ``label`` names the scene in PuiKit's GPU failure report (#892).
-            return Shader(speed=params["speed"], opacity=params["opacity"],
-                          ink=params["color"], backdrop=params["backdrop"],
-                          **{**fields, "label": atype})
+            if not is_graph(fields):
+                return None                  # every scene is a render graph
+            # Compiled ahead where the shader tools are absent (Pocket, a
+            # packaged Windows app): tools/make_shader_bundle.py.
+            from xefm.background_graph import load_bundle, theme_params
+            load_bundle()
+            # The theme's colours reach a graph as parameters, where it
+            # declares them (Blocks' leak light and fog). ``label`` names the
+            # scene in PuiKit's GPU failure report (#892).
+            scene = {**fields, "label": atype}
+            scene["params"] = {**(fields.get("params") or {}), **theme_params(
+                fields["graph"], params["color"], params["backdrop"])} or None
+            return Scene(speed=params["speed"], opacity=params["opacity"],
+                         backdrop=params["backdrop"], **scene)
     except (TypeError, KeyError):
         return None
     return None
@@ -379,17 +376,19 @@ _POCKET_SCENE_BUDGET = 0.6
 def _resolve_foreground(foreground_animation, *, color):
     """A theme's ``foreground_animation`` - a scene drawn *over* the file
     manager (PuiKit's set_foreground; back to front: background, UI, post
-    effect, foreground) - as a puikit ``Shader``, or ``None``. The scene type
-    string (``'jellyfish'``; see ``FOREGROUND_KINDS`` in
-    ``xefm.background_shaders``) or a params dict (``{'type': 'jellyfish',
-    'speed': ..., 'opacity': ..., 'color': ...}``). Only foreground scenes: a
+    effect, foreground) - as a puikit ``Scene``, or ``None``. The scene type
+    string (see ``FOREGROUND_KINDS`` in ``xefm.background_shaders``, empty
+    for now) or a params dict (``{'type': ..., 'speed': ..., 'opacity': ...,
+    'color': ...}``). Only foreground scenes: a
     backdrop scene paints the whole frame and would cover the UI. An unknown
     name or a malformed value resolves to ``None``, so a typo costs the scene,
-    not startup. ``color`` (the theme foreground) is the scene's ``ink``."""
+    not startup. ``color`` (the theme foreground) reaches the graph as its
+    ink parameter, where it declares one. A pre-built ``Scene`` (or a
+    ``Shader``, which PuiKit deprecates) is used as-is."""
     try:
         if not foreground_animation:
             return None
-        if isinstance(foreground_animation, Shader):
+        if isinstance(foreground_animation, (Scene, Shader)):
             return foreground_animation
         params = {"speed": 1.0, "opacity": 1.0}
         if isinstance(foreground_animation, dict):
@@ -400,8 +399,15 @@ def _resolve_foreground(foreground_animation, *, color):
         if ftype not in FOREGROUND_KINDS:
             return None
         params.setdefault("color", color)
-        return Shader(speed=params["speed"], opacity=params["opacity"], ink=params["color"],
-                      **{**FOREGROUND_KINDS[ftype], "label": f"foreground:{ftype}"})
+        fields = FOREGROUND_KINDS[ftype]
+        if not is_graph(fields):
+            return None                      # every scene is a render graph
+        from xefm.background_graph import load_bundle, theme_params
+        load_bundle()
+        scene = {**fields, "label": f"foreground:{ftype}"}
+        scene["params"] = {**(fields.get("params") or {}), **theme_params(
+            fields["graph"], params["color"], (0, 0, 0))} or None
+        return Scene(speed=params["speed"], opacity=params["opacity"], **scene)
     except (TypeError, KeyError):
         return None
 

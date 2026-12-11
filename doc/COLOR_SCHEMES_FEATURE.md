@@ -511,23 +511,10 @@ both `wallpaper` and `animation` uses the wallpaper.
 
 ### In front of the panes
 
-A theme can also draw a scene *in front of* the file panes, with the
-`foreground_animation` key: something that drifts across now and then, over the
-listing and over the screen effect. (`foreground` is the theme's text colour, so
-the scene has a key of its own.)
-
-```python
-THEMES = {
-    'Deep Sea': {
-        'base': 'Pelagic',
-        'foreground_animation': 'jellyfish',
-    },
-}
-```
-
-| Name | What it looks like |
-|------|--------------------|
-| `jellyfish` | Now and then a faint jellyfish drifts across, its bell pulsing and four tentacles trailing behind; most of the time the window is clear. |
+A theme can also name a scene to draw *in front of* the file panes, with the
+`foreground_animation` key: over the listing and over the screen effect.
+(`foreground` is the theme's text colour, so the scene has a key of its own.)
+XeFM has no such scene built in at present, so the key draws nothing for now.
 
 Like `animation`, it takes a dict to adjust it: `type`, `speed`, `opacity` (how
 strongly the scene is drawn) and `color` (the theme's foreground colour when left
