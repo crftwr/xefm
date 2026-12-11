@@ -15,7 +15,28 @@ import socket
 from xefm.path import Path
 from contextlib import contextmanager
 from typing import Any, Dict, Optional, List
+from xefm import path_schemes
 from xefm.log_manager import getLogger
+
+
+def _existence_probe(path_str) -> Optional[str]:
+    """The local path whose existence decides whether a saved history entry
+    is kept, or ``None`` for an entry on remote storage, which is kept
+    unchecked. Read from the string alone (#1058):
+
+    - Building a ``Path`` only to ask ``is_remote()`` imports the backend, and
+      for an ``s3://`` entry that is boto3 - about 0.3 s at startup. Every URI
+      backend but ``archive://`` is remote.
+    - An ``archive://`` entry stands or falls with its archive file, so its
+      container is peeled off until a plain path or another scheme is left.
+      Asking the archive itself whether the folder inside exists opened it -
+      0.4 s for a zip on OneDrive, a download for one that is online-only.
+      A folder gone from inside an archive that is still there keeps its
+      entry; that costs nothing.
+    """
+    while path_schemes.scheme_of(path_str) == 'archive':
+        path_str = path_str[len('archive://'):].split('#', 1)[0]
+    return None if path_schemes.is_uri(path_str) else path_str
 
 
 class StateManager:
@@ -847,8 +868,6 @@ class XeFMStateManager(StateManager):
             bool: True if cleanup was successful
         """
         try:
-            from xefm.path import Path
-            
             success = True
             cleaned_count = 0
             skipped_remote_count = 0
@@ -868,12 +887,12 @@ class XeFMStateManager(StateManager):
                         # Convert to list format and filter
                         filtered_entries = []
                         for path, filename in history.items():
-                            path_obj = Path(path)
                             # Skip existence check for remote paths to improve performance
-                            if path_obj.is_remote():
+                            probe = _existence_probe(path)
+                            if probe is None:
                                 filtered_entries.append([time.time(), path, filename])
                                 skipped_remote_count += 1
-                            elif path_obj.exists():
+                            elif Path(probe).exists():
                                 filtered_entries.append([time.time(), path, filename])
                             else:
                                 cleaned_count += 1
@@ -884,12 +903,12 @@ class XeFMStateManager(StateManager):
                         filtered_history = []
                         for entry in history:
                             if len(entry) >= 3:
-                                path_obj = Path(entry[1])
                                 # Skip existence check for remote paths to improve performance
-                                if path_obj.is_remote():
+                                probe = _existence_probe(entry[1])
+                                if probe is None:
                                     filtered_history.append(entry)
                                     skipped_remote_count += 1
-                                elif path_obj.exists():
+                                elif Path(probe).exists():
                                     filtered_history.append(entry)
                                 else:
                                     cleaned_count += 1
