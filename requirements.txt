@@ -25,7 +25,12 @@
 # PuiKit is XeFM's UI/rendering framework (the TUI/GUI backend layer), published
 # on PyPI as of 1.0. For co-development against a local checkout, ``make venv``
 # additionally installs it editable from ../puikit, which overrides this pin.
-# 1.56.0 is the floor for the Markdown viewer (puikit#324): documents render as
+# 1.56.1 is the floor because SVG images stay sharp (puikit#325): a decoded SVG
+# was capped at its CSS size, so on a Retina display, above 100% Windows
+# scaling or under a zoom it was stretched and blurred; and macOS draws SVG with
+# the bundled puikit-resvg too, so README.md's buttons look the same in every
+# build. Soft: SVGs still draw on 1.56.0, only blurred at high DPI.
+# 1.56.0 was the floor before for the Markdown viewer (puikit#324): documents render as
 # on GitHub (CommonMark emphasis, lists, code; inline and block HTML, HTML
 # tables, <img> rows such as README.md's download buttons), lists are indented,
 # and resizing a long document no longer stutters. SVG images draw on Windows,
@@ -466,7 +471,7 @@
 # itself from under a covering confirm box -- issue #333), and
 # ``MenuBar.open_menu`` / ``open_menu_mnemonic`` (keyboard menu activation --
 # issue #304).
-puikit>=1.56.0
+puikit>=1.56.1
 pygments
 boto3
 watchdog
