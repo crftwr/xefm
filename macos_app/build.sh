@@ -433,6 +433,19 @@ if ! "${VENV_PYTHON}" "${PROJECT_ROOT}/tools/fetch_libghostty.py" --target macos
 fi
 log_info "  Bundled libghostty-vt in ${GHOSTTY_DEST}"
 
+# puikit-resvg, PuiKit's SVG decoder, beside it in puikit/_bin/ (the Windows
+# bundle needs it to draw an SVG's text at all; here NSImage draws SVG and
+# resvg answers the size). tools/fetch_resvg.py takes it from puikit-bin-deps'
+# release, pinned by tag and SHA-256, and loads it to check. Thinned and signed
+# with the other Mach-O files.
+RESVG_CACHE="${BUILD_DIR}/cache/resvg"
+if ! "${VENV_PYTHON}" "${PROJECT_ROOT}/tools/fetch_resvg.py" --target macos \
+        --dest "${GHOSTTY_DEST}" --cache "${RESVG_CACHE}"; then
+    log_error "Could not bundle puikit-resvg (see above); SVG images would not be decoded."
+    exit 1
+fi
+log_info "  Bundled puikit-resvg in ${GHOSTTY_DEST}"
+
 log_info "Pre-compiling PuiKit Python files..."
 compile_bytecode "${VENV_PYTHON}" "${PUIKIT_DEST}"
 
@@ -1111,6 +1124,13 @@ fi
 while IFS= read -r notice; do
     [ -n "${notice}" ] && NOTICES_EXTRAS+=(--extra "${notice}")
 done < <("${VENV_PYTHON}" "${PROJECT_ROOT}/tools/fetch_libghostty.py" --print-notices)
+
+# puikit-resvg: resvg and the Rust crates linked into it, their license texts
+# joined from the release asset when Step 3 fetched it.
+RESVG_NOTICE=$("${VENV_PYTHON}" "${PROJECT_ROOT}/tools/fetch_resvg.py" --target macos \
+    --cache "${RESVG_CACHE}" --print-notices) || {
+    log_error "Could not list puikit-resvg's license notices"; exit 1; }
+NOTICES_EXTRAS+=(--extra "${RESVG_NOTICE}")
 
 if "${VENV_PYTHON}" "${NOTICES_SCRIPT}" \
         --title "XeFM" \

@@ -341,6 +341,29 @@ After loading the DLL, the tool also checks that it reports exactly `VERSION`.
 Linux needs none of this: XeFM runs in terminal mode there, and the terminal it
 was started in runs the subshell.
 
+### Step 4c2: the bundled puikit-resvg
+
+PuiKit decodes SVG images with resvg (`puikit/_resvg.py`, PuiKit 1.56.0):
+Direct2D's own SVG support draws no `<text>`, so a README's buttons and badges
+would come out as blank shapes, and without the library an SVG shows as its alt
+text. `puikit._resvg` looks in the same `_bin\` first, so the bundle puts
+`puikit-resvg.dll` beside `ghostty-vt.dll`.
+
+`tools/fetch_resvg.py` takes it from crftwr/puikit-bin-deps' GitHub Release,
+pinned by tag and SHA-256 per architecture in `PINS` (the same pins as PuiKit's
+`scripts/fetch_resvg.py`, which the wheel does not carry; a test checks they
+match when `../puikit` is checked out), cached under `.cache\resvg\`. When the
+host can load the DLL it does, and looks up the calls PuiKit makes. The DLL
+links its C runtime statically and imports only Windows' own DLLs. The tool
+stops the build when the bundled PuiKit has no `_resvg.py` (older than 1.56.0).
+
+Each asset carries the license text of resvg and of every Rust crate linked into
+it (all permissive; the asset's `licenses/INDEX.txt` names each one's SPDX
+license). The tool joins them into one file in the cache, and
+`--print-notices` hands it to Step 5b as one `--extra` entry. Bumping means a
+new `TAG` and `PINS`, copied from PuiKit's script once its new release is out,
+and a look at the crates the new asset lists.
+
 ### Step 4d: the precompiled shaders
 
 Earth, and the background scenes moved after it, are PuiKit render graphs,
