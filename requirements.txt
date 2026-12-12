@@ -25,7 +25,12 @@
 # PuiKit is XeFM's UI/rendering framework (the TUI/GUI backend layer), published
 # on PyPI as of 1.0. For co-development against a local checkout, ``make venv``
 # additionally installs it editable from ../puikit, which overrides this pin.
-# 1.56.1 is the floor because SVG images stay sharp (puikit#325): a decoded SVG
+# 1.56.2 is the floor because a live window resize no longer freezes on macOS
+# (puikit#326): with a long file list each resize step took about as long as the
+# next drag event, the app stayed a step behind, and macOS showed nothing of a
+# shrinking window for 130-270 ms at a time. Soft: resizing works on 1.56.1,
+# only with those freezes.
+# 1.56.1 was the floor before because SVG images stay sharp (puikit#325): a decoded SVG
 # was capped at its CSS size, so on a Retina display, above 100% Windows
 # scaling or under a zoom it was stretched and blurred; and macOS draws SVG with
 # the bundled puikit-resvg too, so README.md's buttons look the same in every
@@ -471,7 +476,7 @@
 # itself from under a covering confirm box -- issue #333), and
 # ``MenuBar.open_menu`` / ``open_menu_mnemonic`` (keyboard menu activation --
 # issue #304).
-puikit>=1.56.1
+puikit>=1.56.2
 pygments
 boto3
 watchdog
