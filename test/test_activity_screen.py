@@ -119,6 +119,27 @@ def test_showing_the_activity_screen_swaps_the_panes_for_the_log(app, placement)
     assert app.pane_splitter in widgets and app.log not in widgets
 
 
+def test_the_activity_screen_is_filled_with_the_page_surface(app, placement):
+    """The tasks and the log sit on the theme's page colour, as the panes do:
+    a split's own hints reach no slot, so unfilled they were black, and a
+    light theme's dark ink on them unreadable (Segment LCD on Pocket)."""
+    app._show_screen(placement())
+    page = app.panel.theme.surface_bg("content")
+    fills = []
+    real = app.backend.fill_rect
+
+    def record(x, y, w, h, style, *args, **kwargs):
+        fills.append(style.bg)
+        return real(x, y, w, h, style, *args, **kwargs)
+
+    app.backend.fill_rect = record
+    try:
+        app.panel.render()
+    finally:
+        app.backend.fill_rect = real
+    assert fills.count(page) >= 2      # the task rows and the log
+
+
 def test_keys_on_the_activity_screen_never_reach_the_panes(app, placement, monkeypatch):
     activity = placement()
     app._show_screen(activity)

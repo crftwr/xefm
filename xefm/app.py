@@ -2318,6 +2318,11 @@ def _focus_down(node, target) -> bool:
     return False
 
 
+#: The main window's content slot: the page surface, dropped where a
+#: wallpaper shows through (``_apply_main_layout``).
+_CONTENT_HINTS = {"surface": "content", "reveal_mode": "transparent"}
+
+
 class _EdgeLogView(LogView):
     """The log, which on the Activity screen fills the window side to side:
     on a touch device it keeps the screen edge's room (xefm.screen_edge) as
@@ -16656,8 +16661,12 @@ class XeFMApp:
         screens = self.__dict__.get("_screens")
         if screens is not None and screens.activity is not None:
             if screens.current is screens.activity:
-                content = VSplit(Item(self.activity_tasks, size="content"),
-                                 Item(self.log, weight=1), divider="subtle")
+                # A split's own hints reach no slot - only its items' do - so
+                # each item names the content surface itself; without it the
+                # screen has no fill at all, black under a light theme's ink.
+                content = VSplit(Item(self.activity_tasks, size="content", hints=_CONTENT_HINTS),
+                                 Item(self.log, weight=1, hints=_CONTENT_HINTS),
+                                 divider="subtle")
             else:
                 content = self.pane_splitter
         else:
@@ -16685,8 +16694,7 @@ class XeFMApp:
                         # file / log panes show it at full strength at any ``opacity``,
                         # even 1 — while the chrome bars (header / footer / status)
                         # keep their opacity-dissolved fill (``opacity`` tunes those).
-                        Item(content, weight=1,
-                             hints={"surface": "content", "reveal_mode": "transparent"}),
+                        Item(content, weight=1, hints=_CONTENT_HINTS),
                         # "content" (not size=1): the status bar measures itself a
                         # touch taller to pad its hints up from the window's bottom.
                         # On two screens it is at the bottom of the control panel's.
