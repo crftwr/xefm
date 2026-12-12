@@ -24,6 +24,7 @@ import fnmatch
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path as PathlibPath
+from xefm import container_uri
 from xefm.log_manager import getLogger
 from xefm.path import Path, PathImpl
 from xefm.str_format import format_size
@@ -2044,7 +2045,8 @@ class ArchivePathImpl(PathImpl):
     as if they were a virtual filesystem. Archive paths use the format:
     archive:///absolute/path/to/archive.zip#internal/path
     
-    The '#' separator distinguishes the archive file path from the internal path.
+    The '#' separator distinguishes the archive file path from the internal
+    path; a '#' in either is written ``%23`` (``xefm.container_uri``).
     """
 
     SCHEME = 'archive'
@@ -2085,13 +2087,9 @@ class ArchivePathImpl(PathImpl):
         # Remove the 'archive://' prefix
         path_part = self._uri[10:]  # len('archive://') = 10
         
-        # Split on '#' to separate archive path from internal path
-        if '#' in path_part:
-            archive_path_str, internal_path = path_part.split('#', 1)
-        else:
-            # No internal path specified, use root
-            archive_path_str = path_part
-            internal_path = ''
+        # The one '#' separates the archive's path from the path inside; a
+        # '#' in either is written %23 (#1197). No '#' means the archive's root.
+        archive_path_str, internal_path, _sep = container_uri.split(path_part)
         
         # Create Path object for the archive file
         self._archive_path = Path(archive_path_str)
@@ -2217,7 +2215,7 @@ class ArchivePathImpl(PathImpl):
             parent_internal = ''
         
         # Create new archive path for parent
-        parent_uri = f"archive://{self._archive_path.absolute()}#{parent_internal}"
+        parent_uri = container_uri.join("archive", self._archive_path.absolute(), parent_internal)
         return Path(parent_uri)
     
     @property
@@ -2271,7 +2269,7 @@ class ArchivePathImpl(PathImpl):
         """Return an absolute version of this path."""
         # Archive paths are always absolute
         abs_archive = self._archive_path.absolute()
-        abs_uri = f"archive://{abs_archive}#{self._internal_path}"
+        abs_uri = container_uri.join("archive", abs_archive, self._internal_path)
         return Path(abs_uri)
     
     def resolve(self, strict: bool = False) -> 'Path':
@@ -2283,7 +2281,7 @@ class ArchivePathImpl(PathImpl):
         """Return a new path with expanded ~ and ~user constructs."""
         # Expand user in archive path
         expanded_archive = self._archive_path.expanduser()
-        expanded_uri = f"archive://{expanded_archive}#{self._internal_path}"
+        expanded_uri = container_uri.join("archive", expanded_archive, self._internal_path)
         return Path(expanded_uri)
     
     def joinpath(self, *args) -> 'Path':
@@ -2300,7 +2298,7 @@ class ArchivePathImpl(PathImpl):
                 joined_parts.append(arg_str)
         
         new_internal = '/'.join(joined_parts)
-        new_uri = f"archive://{self._archive_path.absolute()}#{new_internal}"
+        new_uri = container_uri.join("archive", self._archive_path.absolute(), new_internal)
         return Path(new_uri)
     
     def with_name(self, name: str) -> 'Path':
@@ -2312,7 +2310,7 @@ class ArchivePathImpl(PathImpl):
         parts = self._internal_path.rstrip('/').split('/')
         parts[-1] = name
         new_internal = '/'.join(parts)
-        new_uri = f"archive://{self._archive_path.absolute()}#{new_internal}"
+        new_uri = container_uri.join("archive", self._archive_path.absolute(), new_internal)
         return Path(new_uri)
     
     def with_stem(self, stem: str) -> 'Path':
@@ -2427,7 +2425,7 @@ class ArchivePathImpl(PathImpl):
                 entries = handler.list_entries(self._internal_path)
             
             for entry in entries:
-                entry_uri = f"archive://{self._archive_path.absolute()}#{entry.internal_path}"
+                entry_uri = container_uri.join("archive", self._archive_path.absolute(), entry.internal_path)
                 # Create Path with cached metadata
                 path = Path(entry_uri)
                 path._impl._metadata['entry'] = entry

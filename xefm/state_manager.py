@@ -15,7 +15,7 @@ import socket
 from xefm.path import Path
 from contextlib import contextmanager
 from typing import Any, Dict, Optional, List
-from xefm import path_schemes
+from xefm import container_uri, path_schemes
 from xefm.log_manager import getLogger
 
 
@@ -35,7 +35,7 @@ def _existence_probe(path_str) -> Optional[str]:
       entry; that costs nothing.
     """
     while path_schemes.scheme_of(path_str) == 'archive':
-        path_str = path_str[len('archive://'):].split('#', 1)[0]
+        path_str = container_uri.split(path_str[len('archive://'):])[0]
     return None if path_schemes.is_uri(path_str) else path_str
 
 

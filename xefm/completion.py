@@ -34,7 +34,7 @@ import queue
 import threading
 from typing import Any, List, Protocol, runtime_checkable
 
-from xefm import path_schemes
+from xefm import container_uri, path_schemes
 from xefm.dir_scan import scan_dir
 from xefm.log_manager import getLogger
 from xefm.path import Path, listdir_attrs
@@ -185,10 +185,13 @@ class FilepathCompleter:
         if directory is None:
             return []
         hide_dotfiles = not self.show_hidden and not prefix.startswith(".")
+        # Inside an archive or a .xft tree a '#' in a name is typed %23: the
+        # URI's one '#' is its separator (#1197).
+        quoted = path_schemes.scheme_of(directory) in container_uri.SCHEMES
         candidates: List[str] = []
         try:
             for entry, attrs in listdir_attrs(Path(directory)):
-                name = entry.name
+                name = container_uri.quote(entry.name) if quoted else entry.name
                 if not name.startswith(prefix):  # case-sensitive
                     continue
                 if hide_dotfiles and name.startswith("."):

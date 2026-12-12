@@ -93,6 +93,13 @@ path display shows an `archive://` URL with a `#` separating the archive path
 from your location inside it, for example
 `archive:///home/user/documents/backup.zip#projects/`.
 
+That URL holds one `#`, the one that ends the archive's path. A `#` in a name -
+a folder above the archive, the archive's own name, or a name inside it - is
+written `%23` there, and you type it as `%23` too when you enter such a path in
+`jump_to_path`: `archive:///home/user/C%23/notes%231.zip#%23drafts/`. Tab
+completion offers names in that form. The pane header shows the names as they
+are.
+
 ### Navigating
 
 An archive browses like any directory: the cursor, paging and `open_item` all
