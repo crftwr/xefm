@@ -357,7 +357,8 @@ class StartupListsAsynchronously(unittest.TestCase):
         self.assertEqual(right["files"], ["a", "b"])
         # The saved cursor is matched by filename, so it can only be placed once
         # the files are in — it rides the listing rather than running inline.
-        self.assertEqual(restored, [left, right])
+        # The two workers finish in either order.
+        self.assertEqual(sorted(map(id, restored)), sorted(map(id, [left, right])))
 
 
 class _RealAppBase(unittest.TestCase):
