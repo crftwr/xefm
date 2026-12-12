@@ -1684,6 +1684,7 @@
 "op.errors.retry" = "Закройте программы, которые их открыли, и нажмите **{button}**."
 "log.jump.drive" = "Диск: {path}"
 "log.jump.connected" = "Подключено: {label} — {path}"
+"log.jump.dir_gone" = "Папки больше нет: {path} — переход в {target}"
 "log.jump.left_before_disconnect" = "Выход из {path} перед отключением"
 "log.jump.history" = "История: {path}"
 "log.no_viewer.press" = "Нет встроенного просмотрщика для {name} — нажмите {keys}, чтобы открыть во внешней программе"

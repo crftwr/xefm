@@ -1684,6 +1684,7 @@
 "op.errors.retry" = "Bunları açık tutan programları kapatın, sonra **{button}**."
 "log.jump.drive" = "Sürücü: {path}"
 "log.jump.connected" = "Bağlandı: {label} — {path}"
+"log.jump.dir_gone" = "Klasör artık yok: {path} — {target} konumuna geçildi"
 "log.jump.left_before_disconnect" = "Bağlantı kesilmeden önce {path} konumundan çıkıldı"
 "log.jump.history" = "Geçmiş: {path}"
 "log.no_viewer.press" = "{name} için yerleşik görüntüleyici yok — harici bir programda açmak için {keys} tuşuna basın"

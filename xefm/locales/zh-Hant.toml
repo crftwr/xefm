@@ -1684,6 +1684,7 @@
 "op.errors.retry" = "關閉開啟它們的程式，然後按 **{button}**。"
 "log.jump.drive" = "磁碟機：{path}"
 "log.jump.connected" = "已連線：{label} — {path}"
+"log.jump.dir_gone" = "資料夾已不存在：{path} — 已轉到 {target}"
 "log.jump.left_before_disconnect" = "中斷前已離開 {path}"
 "log.jump.history" = "歷史：{path}"
 "log.no_viewer.press" = "沒有可顯示 {name} 的內建檢視器 — 按 {keys} 用外部程式開啟"

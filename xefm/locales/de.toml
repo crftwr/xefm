@@ -1684,6 +1684,7 @@
 "op.errors.retry" = "Schließen Sie die Programme, die sie geöffnet haben, und dann **{button}**."
 "log.jump.drive" = "Laufwerk: {path}"
 "log.jump.connected" = "Verbunden: {label} — {path}"
+"log.jump.dir_gone" = "Ordner existiert nicht mehr: {path} — gewechselt zu {target}"
 "log.jump.left_before_disconnect" = "{path} vor dem Trennen verlassen"
 "log.jump.history" = "Verlauf: {path}"
 "log.no_viewer.press" = "Kein eingebauter Betrachter für {name} — drücken Sie {keys}, um es in einem externen Programm zu öffnen"

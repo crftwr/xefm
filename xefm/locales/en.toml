@@ -1721,6 +1721,7 @@
 "log.jump.connected" = "Connected: {label} — {path}"
 "log.jump.drive" = "Drive: {path}"
 "log.jump.history" = "History: {path}"
+"log.jump.dir_gone" = "Folder no longer exists: {path} — moved to {target}"
 "log.jump.left_before_disconnect" = "Left {path} before disconnecting"
 "log.no_viewer.bind" = "No built-in viewer for {name} — bind 'open_with_os' to open it in an external program"
 "log.no_viewer.press" = "No built-in viewer for {name} — press {keys} to open it in an external program"

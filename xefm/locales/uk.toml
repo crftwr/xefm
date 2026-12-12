@@ -1684,6 +1684,7 @@
 "op.errors.retry" = "Закрийте програми, що їх відкрили, і натисніть **{button}**."
 "log.jump.drive" = "Диск: {path}"
 "log.jump.connected" = "Під’єднано: {label} — {path}"
+"log.jump.dir_gone" = "Теки більше немає: {path} — перехід до {target}"
 "log.jump.left_before_disconnect" = "Вихід із {path} перед від’єднанням"
 "log.jump.history" = "Історія: {path}"
 "log.no_viewer.press" = "Немає вбудованого переглядача для {name} — натисніть {keys}, щоб відкрити в зовнішній програмі"

@@ -1684,6 +1684,7 @@
 "op.errors.retry" = "Đóng các chương trình đang mở chúng, rồi **{button}**."
 "log.jump.drive" = "Ổ đĩa: {path}"
 "log.jump.connected" = "Đã kết nối: {label} — {path}"
+"log.jump.dir_gone" = "Thư mục không còn tồn tại: {path} — đã chuyển đến {target}"
 "log.jump.left_before_disconnect" = "Đã rời {path} trước khi ngắt kết nối"
 "log.jump.history" = "Lịch sử: {path}"
 "log.no_viewer.press" = "Không có trình xem tích hợp cho {name} — nhấn {keys} để mở bằng chương trình ngoài"

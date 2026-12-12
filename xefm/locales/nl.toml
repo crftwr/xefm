@@ -1684,6 +1684,7 @@
 "op.errors.retry" = "Sluit de programma’s die ze geopend hebben en kies dan **{button}**."
 "log.jump.drive" = "Station: {path}"
 "log.jump.connected" = "Verbonden: {label} — {path}"
+"log.jump.dir_gone" = "Map bestaat niet meer: {path} — verplaatst naar {target}"
 "log.jump.left_before_disconnect" = "{path} verlaten voor het loskoppelen"
 "log.jump.history" = "Geschiedenis: {path}"
 "log.no_viewer.press" = "Geen ingebouwde viewer voor {name} — druk op {keys} om het in een extern programma te openen"

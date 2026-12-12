@@ -151,6 +151,7 @@ from xefm.pane_manager import PaneManager
 from xefm import command_list
 from xefm import path_list
 from xefm import path_schemes
+from xefm import vanished_dir
 from xefm.path import Path
 from xefm import search_match
 from xefm import sort_keys
@@ -3005,6 +3006,11 @@ class XeFMApp:
         self._ui_thread_ident = threading.get_ident()
         if not self._event_driven:
             self.panel.request_animation_ticks(self._reload_tick)
+        # A pane's directory can go away without a word from the watcher - a
+        # USB drive or an SD card pulled out, a volume ejected elsewhere - so
+        # the panes' directories are checked now and then (_probe_pane_dirs).
+        self._dir_probe_busy = False
+        self._schedule_dir_probe()
 
         # Route stdout/stderr into the log pane (as the terminal build does), so
         # output that would otherwise vanish behind the GUI surfaces here: worker
@@ -3940,18 +3946,33 @@ class XeFMApp:
         sort_mode = pane["sort_mode"]
         sort_reverse = pane["sort_reverse"]
         overlay = self._sort_overlay(pane)
+        climb = self._may_climb_out(pane)
 
         def worker() -> None:
+            listed = path
             result = self.flm.compute_listing(
                 path, filter_pattern=filter_pattern,
                 sort_mode=sort_mode, sort_reverse=sort_reverse,
                 overlay=overlay,
             )
+            if climb and not result.get("ok") and result.get("missing"):
+                # The directory the pane was showing is gone: list where it
+                # goes instead (see _may_climb_out).
+                target = vanished_dir.nearest_existing_dir(path)
+                target = Path(target) if target is not None else Path.home()
+                moved = self.flm.compute_listing(
+                    target, filter_pattern=filter_pattern,
+                    sort_mode=sort_mode, sort_reverse=sort_reverse,
+                    overlay=overlay,
+                )
+                if moved.get("ok"):
+                    moved["relocated"] = (path, target)
+                    result, listed = moved, target
             if result.get("ok"):
                 # An extra's 'when' may touch the filesystem (is this a Git
                 # working tree?), so it is asked here rather than on the UI
                 # thread.
-                result["extras_auto"] = layouts.extras_for(path)
+                result["extras_auto"] = layouts.extras_for(listed)
             # drop_if_unchanged tracks keep_visible here: a re-list nobody
             # asked for is the case worth dropping. The re-sort path posts False.
             self._result_queue.put((pane_name, gen, result, on_ready,
@@ -3967,6 +3988,78 @@ class XeFMApp:
         # worker's _wake_pump still delivers the result.
         if self._event_driven and not keep_visible:
             self.panel.request_animation_ticks(self._loading_tick)
+
+    def _may_climb_out(self, pane: dict) -> bool:
+        """Whether a listing of ``pane`` that finds its directory gone moves the
+        pane up to the nearest directory that still exists, instead of showing
+        "Folder not found" in place.
+
+        Only for the directory the pane is already showing - a monitor reload,
+        a refresh, the probe of :meth:`_probe_pane_dirs` - which is where a
+        pulled-out drive or a folder deleted by another program is found. A
+        navigation to a path that is not there is a different case and keeps
+        its own answer: a jump goes back to where it came from
+        (:meth:`_jump_pane_to`). Local paths only; a URI's parent is not on
+        this filesystem, and an archive member has the archive to answer."""
+        path = pane.get("path")
+        if path is None or pane.get("virtual"):
+            return False
+        if not self._is_local(path) or xft.is_xft_path(path):
+            return False
+        return str(path) == str(pane.get("_hook_path"))
+
+    #: Seconds between two checks that the panes' directories still exist.
+    _DIR_PROBE_SECONDS = 5.0
+
+    def _schedule_dir_probe(self) -> None:
+        call_later = getattr(self.panel, "call_later", None)
+        if call_later is not None:
+            call_later(self._DIR_PROBE_SECONDS, self._probe_pane_dirs)
+
+    def _probe_pane_dirs(self) -> None:
+        """UI thread, every few seconds: check on a worker that each pane's
+        directory still exists, and re-list a pane whose directory went away,
+        which moves it out (:meth:`_may_climb_out`).
+
+        The filesystem watcher cannot be relied on for this. A volume that is
+        unmounted under it may say nothing at all (macOS FSEvents keeps a
+        stream on a path that no longer exists), and a pane with no watcher
+        (monitoring off, or exhausted) would never hear of it. One ``stat``
+        per pane is the whole cost; it runs off the UI thread because the
+        directory may be on a mount that hangs, and one probe at a time, so a
+        hung one never piles up threads behind it."""
+        self._schedule_dir_probe()
+        if self._dir_probe_busy or self._quitting:
+            return
+        candidates = []
+        for name in ("left", "right"):
+            pane = self.pane(name)
+            # A pane that shows an error or is mid-listing is left alone: the
+            # listing in flight answers for it, and an error already says why.
+            if (pane.get("listing_ok", True) and not pane.get("_load_pending")
+                    and self._may_climb_out(pane)):
+                candidates.append((name, str(pane["path"])))
+        if not candidates:
+            return
+        self._dir_probe_busy = True
+
+        def worker() -> None:
+            gone = []
+            try:
+                for name, path in candidates:
+                    try:
+                        os.stat(path)
+                    except OSError as e:
+                        if vanished_dir.is_gone_error(e):
+                            gone.append(name)
+                for name in gone:
+                    self.reload_queue.put(name)
+            finally:
+                self._dir_probe_busy = False
+            if gone:
+                self._wake_pump()
+
+        threading.Thread(target=worker, name="xefm-dir-probe", daemon=True).start()
 
     def _note_pane_moving(self, pane: dict) -> None:
         """A pane is about to list ``pane['path']``: seed ``_hook_path`` and
@@ -4092,9 +4185,23 @@ class XeFMApp:
                 pane["_listing_entries"] = result.get("entries")
                 continue
 
+            relocated = result.get("relocated")
+            if relocated is not None:
+                # The directory was gone; the pane moves to where the worker
+                # listed instead. The cursor the caller would restore belonged
+                # to the old directory, so it starts at the top.
+                gone, target = relocated
+                pane["path"] = target
+                pane["focused_index"] = 0
+                pane["scroll_offset"] = 0
+                pane["selected_files"] = set()
+                on_ready = None
+                self.log_warning(_tr.message("log.jump.dir_gone", path=gone, target=target))
             self.flm.apply_listing(pane, result)
             pane["loading"] = False
             pane["_loading_shown"] = False
+            if relocated is not None:
+                self._record_history_path(str(pane["path"]))
             if gen == pane.get("_dir_change_gen"):
                 pane.pop("_dir_change_gen", None)
                 if result.get("ok"):

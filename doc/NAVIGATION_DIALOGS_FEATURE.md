@@ -270,6 +270,12 @@ If a pane is inside the volume, XeFM moves it out first. If something else on
 the machine is using the volume, the operating system refuses and XeFM says so
 rather than forcing it.
 
+A volume can also go away without XeFM: a USB drive or an SD card pulled out,
+a volume ejected from Finder or Explorer, a folder deleted by another program.
+Within a few seconds a pane that was inside it moves up to the nearest folder
+that still exists — or to your home folder when the whole drive is gone — and
+the log says where it went. **Go → Back** still leads to the folder that went away.
+
 ## Choosing between them
 
 - **Favorites** — instant, for a handful of directories you use constantly

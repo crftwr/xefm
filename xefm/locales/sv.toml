@@ -1684,6 +1684,7 @@
 "op.errors.retry" = "Stäng programmen som har dem öppna och välj sedan **{button}**."
 "log.jump.drive" = "Enhet: {path}"
 "log.jump.connected" = "Ansluten: {label} — {path}"
+"log.jump.dir_gone" = "Mappen finns inte längre: {path} — flyttade till {target}"
 "log.jump.left_before_disconnect" = "Lämnade {path} före frånkopplingen"
 "log.jump.history" = "Historik: {path}"
 "log.no_viewer.press" = "Ingen inbyggd visare för {name} — tryck på {keys} för att öppna den i ett externt program"

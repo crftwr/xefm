@@ -1684,6 +1684,7 @@
 "op.errors.retry" = "关闭打开它们的程序，然后点 **{button}**。"
 "log.jump.drive" = "驱动器：{path}"
 "log.jump.connected" = "已连接：{label} — {path}"
+"log.jump.dir_gone" = "文件夹已不存在：{path} — 已转到 {target}"
 "log.jump.left_before_disconnect" = "断开前已离开 {path}"
 "log.jump.history" = "历史：{path}"
 "log.no_viewer.press" = "没有可显示 {name} 的内置查看器 — 按 {keys} 用外部程序打开"
