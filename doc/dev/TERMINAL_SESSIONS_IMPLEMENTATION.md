@@ -138,6 +138,13 @@ shells. It makes the shell emit OSC 133 A/B/C/D and OSC 7:
   `PS0` (empty with history off, then C goes alone). libghostty hands it to
   `on_prompt` with `OUTPUT_START`; `_session_prompt` keeps it in
   `session.command` until `COMMAND_END` (#954).
+- Android's sh (mksh, Pocket): no marks (mksh has no pre-command hook, so
+  no C), only a short prompt. `/system/etc/mkshrc` overwrites `PS1` with
+  `$HOSTNAME:$PWD $` (the `[XeFM]` prefix from `prefix_prompt_markers` never
+  shows), so `ENV` names XeFM's rc, which sources that file and then sets a
+  `${|...}` `PS1`: `[status|]basename $`, `sdcard` for
+  `/storage/emulated/<n>`. Only when `sys.platform == "android"` and the
+  caller's env has no `ENV`.
 - Left alone: `-c` commands, `--norc` / `--rcfile` / `--posix`, any other
   shell.
 
