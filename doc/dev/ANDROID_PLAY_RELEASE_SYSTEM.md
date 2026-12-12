@@ -173,6 +173,24 @@ own wording when signing up):
   purchases: declare **not a trader** when Play asks (every developer is asked
   by 2027-02-01), and the address stays private.
 
+In-app purchases may come later (the user, 2026-12-12). Then XeFM becomes a
+trader's app, and a personal account shows its **full address and phone
+number** on the store (in "App support", for every country, from
+2027-03-01). Whether a business address can stand in for the home address
+on a personal account is not stated by Google (read 2026-12-12). Two ways
+out at that point, decided then, not now:
+
+1. Stay personal and publish the address (after checking whether a
+   business address is accepted).
+2. Move the app to an organization account (a company with a D-U-N-S
+   number) through Play's app transfer: the package name, signing key,
+   users and reviews go with the app; orders made before stay with the old
+   account. An organization account needs no closed test of its own.
+
+Until purchases exist, nothing here changes: the app is free and not a
+trader's. In Japan, selling to consumers also brings the 特定商取引法
+seller disclosure, to be looked at with option 1.
+
 Signing up: $25 once, identity verification (an ID document), a phone
 number and the developer email verified, and the account must show it holds
 a real Android device (Play Console's app on a phone signed in to the
