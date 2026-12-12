@@ -127,8 +127,6 @@ make release-whl         # HEAD must sit exactly on the tag; sdist + wheel
                          # → PyPI, both also attached to the Release
 make release-macos-dmg   # macOS: build, sign and notarize the DMG, attach it
 make release-android-apk # macOS: signed XeFM Pocket APK (preview), attach it
-make release-shader-bundle # macOS: the Windows packages' precompiled shaders
-                         # (XeFM-X.Y.Z-shaders-hlsl.zip) - before the Windows session
 make release-status      # read-only: GitHub assets + PyPI published?
 ```
 
@@ -164,11 +162,6 @@ if the user develops against them.
   checkout, so they act on the release the checkout is on; pass `VERSION=` to
   target an older release (and for `release-whl`, check out its tag first —
   HEAD must sit on it).
-- `release-shader-bundle` needs glslang and spirv-cross (Homebrew) and HEAD
-  on the tag; make it with the released PuiKit in the venv (the swap above),
-  since the Windows build checks the bundle against the PuiKit it ships and
-  stops on a mismatch. A Windows machine has no shader tools: without this
-  asset the Windows builds stop at Step 4d.
 - `release-android-apk` needs android_app/'s toolchain (android_app/README.md)
   and `android_app/keystore.properties`; it bundles PuiKit from PyPI itself,
   so the editable-PuiKit swap above is not needed for it. It prints the
@@ -255,9 +248,8 @@ finished and get a yes before uploading.
    has become.
 3. `make release-windows-zip` — builds both bundles and their portable zips
    (x64 and arm64), and attaches both to the GitHub Release. Each build
-   downloads `XeFM-X.Y.Z-shaders-hlsl.zip` from the Release (Step 4d); if it
-   is missing or stale, it stops - run `make release-shader-bundle` on macOS
-   at the tag, then rebuild. If the collector
+   compiles its precompiled shaders itself (Step 4d, puikit-shaderc fetched
+   from crftwr/puikit-bin-deps, so it needs the network). If the collector
    refuses the venv (a local install, a version below `requirements.txt`),
    bring it to the released versions as above and rebuild with
    `make windows-zip ARCH=x64` and `ARCH=arm64`.
@@ -267,7 +259,7 @@ finished and get a yes before uploading.
    asynchronously — poll with `msstore submission status <product id>` and
    report it as in progress rather than waiting for it.
 5. `make release-status` — the release is finished when everything shows:
-   DMG, the shader bundle, both Windows zips, sdist + wheel, PyPI published — with the Store submission
+   DMG, both Windows zips, sdist + wheel, PyPI published — with the Store submission
    handed off to certification.
 
 ## 7. The Homebrew formula (a day later, and before the next release)

@@ -31,9 +31,9 @@
     The graph background scenes' precompiled shaders (tools/fetch_shader_bundle.py):
     a bundle's path, or 'none' for a development build without one. By default,
     the checkout's own xefm\assets\shaders\bundle.zip when there is one, else
-    XeFM-<version>-shaders-hlsl.zip from the GitHub Release (make
-    release-shader-bundle attaches it on macOS). A missing or stale bundle stops
-    the build.
+    one compiled here with puikit-shaderc, fetched for the compile and not
+    shipped (tools/fetch_shaderc.py). A stale bundle, or one that cannot be
+    made, stops the build.
 
 .PARAMETER Zip
     Also produce build\XeFM-<version>-win-x64.zip (arm64: -win-arm64) for
@@ -673,17 +673,19 @@ if ($LASTEXITCODE -ne 0 -or -not $ResvgNotice) { Fail "Could not list puikit-res
 # ---------------------------------------------------------------------------
 # Earth (and the scenes after it) are PuiKit render graphs, compiled from GLSL
 # by glslang and spirv-cross - which a Windows machine does not have. So the
-# package carries them precompiled as Direct3D's HLSL: the bundle is made where
-# the tools are and never committed. tools/fetch_shader_bundle.py takes the one
-# -ShaderBundle names, the checkout's own, or the GitHub Release's, and checks
-# it holds every stage of the tree copied above before writing it. Whatever a
-# development checkout had in assets\shaders\ is replaced.
+# package carries them precompiled as Direct3D's HLSL, never committed.
+# tools/fetch_shader_bundle.py takes the one -ShaderBundle names, the
+# checkout's own, or compiles one here with puikit-shaderc (the two tools as
+# one DLL, fetched into .cache\shaders\shaderc\ and put on PATH for the
+# compile alone), and checks it holds every stage of the tree copied above
+# before writing it. Whatever a development checkout had in assets\shaders\
+# is replaced.
 Info 'Step 4d: Bundling the precompiled shaders...'
 $ShaderDest = Join-Path $AppDir 'xefm\assets\shaders'
 if (Test-Path $ShaderDest) { Remove-Item -Recurse -Force $ShaderDest }
 # Windows PowerShell drops an empty argument to a native program: -ShaderBundle
 # goes only when given.
-$ShaderArgs = @('--version', $Version, '--app', $AppDir,
+$ShaderArgs = @('--app', $AppDir,
     '--dest', (Join-Path $ShaderDest 'bundle.zip'), '--cache', (Join-Path $CacheDir 'shaders'),
     '--checkout', (Join-Path $ProjectRoot 'xefm\assets\shaders\bundle.zip'))
 if ($ShaderBundle) { $ShaderArgs += @('--bundle', $ShaderBundle) }

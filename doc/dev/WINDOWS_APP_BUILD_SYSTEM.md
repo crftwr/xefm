@@ -377,15 +377,22 @@ The bundle is never committed. `tools/fetch_shader_bundle.py` takes, in order:
    `-ShaderBundle none` for a development build without one - the scenes then
    need the tools at run time and draw the backdrop without them;
 2. the checkout's own bundle, made with `make shader-bundle` where the tools are;
-3. `XeFM-<version>-shaders-hlsl.zip` from the GitHub Release, which
-   `make release-shader-bundle` attaches on macOS at the tag, before the
-   Windows session. Cached under `.cache\shaders\`.
+3. one compiled in the build, from this tree (`tools/make_shader_bundle.py
+   --targets hlsl`). The compile takes puikit-shaderc, glslang and SPIRV-Cross
+   as one DLL from crftwr/puikit-bin-deps: `tools/fetch_shaderc.py` fetches it
+   into `.cache\shaders\shaderc\`, pinned by tag and SHA-256 (the same pins
+   as PuiKit's `scripts/fetch_shaderc.py`), for this Python's architecture,
+   and the compile finds it on `PATH`. It is not shipped: the package compiles
+   nothing. Its target is the build machine's, not the package's, and the HLSL
+   it writes is the same either way, so an arm64 package built from an x64
+   venv takes the x64 DLL. Until 1.20.0 the release made this bundle on macOS
+   and attached it to the GitHub Release (`make release-shader-bundle`);
+   puikit-shaderc's Windows builds made that step unnecessary.
 
 It checks the bundle against the scenes of the tree just copied, with the
 PuiKit being bundled (`background_graph.missing_stages`): another format, or a
 stage missing, stops the build - so a bundle made from other code, or with
-another PuiKit, cannot ship. A stale download is deleted and fetched again on
-the next build. None found also stops it. The bundle that passes is written
+another PuiKit, cannot ship. A compile that fails also stops it. The bundle that passes is written
 with HLSL alone (`shaderc.write_bundle(..., targets=("hlsl",))`), so a
 checkout's bundle made for every target does not carry Metal's and GL ES's
 sources into the package.
