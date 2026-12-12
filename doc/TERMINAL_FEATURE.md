@@ -176,6 +176,14 @@ lines of shell integration when it starts them, so it can tell when the shell
 waits at its prompt and when a command ends. Your own startup files still run
 as usual.
 
+On Android ([XeFM Pocket](XEFM_POCKET_FEATURE.md)), the shell's prompt is kept
+short to leave room on a phone screen: the current folder's name instead of
+its whole path (`Download $`), `sdcard` at the top of the shared storage, and
+the exit status in front after a command fails (`1|Download $`). There is no
+`[XeFM]` marker. To use a prompt of your own, set `ENV` to your own startup
+file in `SUBSHELL` (for example
+`SUBSHELL = ["/system/bin/env", "ENV=/path/to/mkshrc", "/system/bin/sh"]`).
+
 ### News from a hidden session
 
 While a session is hidden, the status bar shows what needs your attention: a

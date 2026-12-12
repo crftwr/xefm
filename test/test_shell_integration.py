@@ -48,6 +48,40 @@ def test_left_alone(argv):
     assert SI.apply(list(argv), env) == argv and env == {}
 
 
+def test_android_sh_gets_a_short_prompt_through_env(monkeypatch):
+    monkeypatch.setattr(SI.sys, "platform", "android")
+    env = {}
+    assert SI.apply(["/system/bin/sh"], env) == ["/system/bin/sh"]
+    with open(env["ENV"], encoding="utf-8") as f:
+        rc = f.read()
+    assert ". /system/etc/mkshrc" in rc and "PS1=" in rc
+    # The user's own ENV, and a command rather than a shell, are left alone.
+    env = {"ENV": "/mine"}
+    SI.apply(["sh"], env)
+    assert env == {"ENV": "/mine"}
+    env = {}
+    SI.apply(["sh", "-c", "ls"], env)
+    assert env == {}
+
+
+def test_sh_elsewhere_is_left_alone(monkeypatch):
+    monkeypatch.setattr(SI.sys, "platform", "linux")
+    env = {}
+    assert SI.apply(["/bin/sh"], env) == ["/bin/sh"] and env == {}
+
+
+@pytest.mark.skipif(not shutil.which("mksh"), reason="needs mksh")
+def test_the_short_prompt_in_a_real_mksh(tmp_path):
+    import subprocess
+    rc = tmp_path / "rc"
+    rc.write_text(SI._MKSH_RC.replace("/system/etc/mkshrc", str(tmp_path / "none")))
+    work = tmp_path / "Download"
+    work.mkdir()
+    out = subprocess.run(["mksh", "-i"], input="false\nexit\n", cwd=work,
+                         env={"PATH": os.environ["PATH"], "ENV": str(rc)},
+                         capture_output=True, text=True, timeout=10).stderr
+    assert "Download $ 1|Download $ " in out
+
 # --- a real zsh, read through libghostty --------------------------------------------
 
 def _libghostty():

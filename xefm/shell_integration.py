@@ -22,6 +22,15 @@ terminals with shell integration do, without touching the user's dotfiles:
   "at the prompt" reading that stays true while a command runs would be
   worse than none.
 
+- **Android's sh** (mksh, XeFM Pocket): no marks - mksh has no hook before a
+  command runs, so the end of one cannot be marked either - but a shorter
+  prompt. Android's ``/system/etc/mkshrc`` sets one with the whole path
+  (``:/storage/emulated/0/Download $``), which on a phone screen leaves little
+  of the line to type in; ``ENV`` names XeFM's file instead, which reads
+  Android's and then puts the folder's name alone in the prompt (``sdcard``
+  for the top of the shared storage, ``/storage/emulated/0``). An ``ENV``
+  of the user's own is left alone.
+
 Any other shell runs as it is. fish 4 emits OSC 133 by itself.
 
 The scripts are written once per process into a private temp directory.
@@ -31,6 +40,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import sys
 import tempfile
 import weakref
 
@@ -131,6 +141,27 @@ fi
 '''
 
 
+_MKSH_RC = r'''# Written by XeFM: Android's own startup file, then a prompt that fits a
+# phone screen - the folder's name rather than its whole path, and "sdcard"
+# for the shared storage's top, whose own name is the user's number.
+[ -r /system/etc/mkshrc ] && . /system/etc/mkshrc
+if (( USER_ID )); then _xefm_sigil='$'; else _xefm_sigil='#'; fi
+PS1='${|
+	local e=$?
+	(( e )) && REPLY+="$e|"
+	local d=${PWD:-?}
+	case $d in
+	/storage/emulated/+([0-9])) d=sdcard ;;
+	/) ;;
+	*) d=${d##*/} ;;
+	esac
+	REPLY+=$d
+	return $e
+} '"$_xefm_sigil "
+unset _xefm_sigil
+'''
+
+
 class _Scripts:
     """The integration files, written on first use."""
 
@@ -145,6 +176,9 @@ class _Scripts:
         self.bashrc = os.path.join(self.dir, "bashrc")
         with open(self.bashrc, "w", encoding="utf-8") as f:
             f.write(_BASH_RC)
+        self.mkshrc = os.path.join(self.dir, "mkshrc")
+        with open(self.mkshrc, "w", encoding="utf-8") as f:
+            f.write(_MKSH_RC)
 
 
 _scripts: _Scripts | None = None
@@ -194,6 +228,9 @@ def apply(argv: list[str], env: dict) -> list[str]:
             else:
                 env.pop("XEFM_BASH_LOGIN", None)
             return [argv[0], "--rcfile", scripts.bashrc, *rest]
+        if name in ("sh", "mksh") and sys.platform == "android" and "ENV" not in env:
+            env["ENV"] = _get_scripts().mkshrc
+            return argv
     except OSError as exc:
         logger.warning(f"Shell integration unavailable: {exc}")
     return argv
