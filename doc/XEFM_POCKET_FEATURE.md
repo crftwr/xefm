@@ -77,6 +77,15 @@ file clipboard and a running job still show there as they do on the desktop.
 A dialog's keys along its bottom edge are buttons the same way, with the
 keyboard button there while the dialog is open.
 
+After its own buttons, the row over the file list, the Activity screen's and a
+terminal's keep up to four more for what you use there from the menus or the
+command palette although the row does not hold it - a sort, **Show Hidden
+Files**, an external program, an extension's action. The next time, it is one
+tap away. A new one takes the place of the one used longest ago, and the others
+stay where they are, so a button you know is where you left it. XeFM keeps them
+between runs; there is nothing to set up in `config.py`. A viewer's row and a
+dialog's keep to what works there.
+
 ## The gamepad
 
 The buttons work the same under every keymap preset. Confirm and cancel do

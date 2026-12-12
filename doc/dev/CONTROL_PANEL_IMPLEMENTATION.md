@@ -285,6 +285,39 @@ a key is bound (`_buttons`, as the Activity screen's `_ACTIVITY_HINTS`).
 Help and quit are in the menu bar and rarely wanted once known; open and
 switch are a double tap and a tap on the other pane.
 
+### Recent slots (#1155)
+
+Behind the fixed buttons, the file list's, the Activity screen's and a
+terminal's bar have `touch_recent.SLOTS` (4) slots of their own:
+`xefm/touch_recent.py`'s `RecentSlots`, one list per bar name (`filer`,
+`activity`, `terminal`), kept in the state database under
+`touch_bar_recent`. It is app state on purpose, not a `config.py` table: the
+bar's design is still moving, and a table would have made it a contract.
+
+- **What goes in.** An action reached through a menu or the command palette
+  on a touch device (`XeFMApp._reached`): `_menu` reports what it runs, every
+  item of the menu bar and the context menus reports the action its
+  `Shortcut` names (`_tracked_menu`, which also keeps the item's label as the
+  button's name), and the palette reports with the bar it was opened over,
+  read when it opens (`_touch_bar_name`: none while a viewer is up). Not what
+  the bar holds already (`_touch_bar_fixed`), not the palette or the menu
+  themselves (`touch_recent.NEVER`), and only what can run from that bar
+  (`_touch_bar_runs`: on Activity what its palette offers, on a terminal what
+  the view's `palette_actions` has). A key press never counts: the slots are
+  for what a finger went looking for.
+- **Places stay.** A new action takes a free slot, else the slot of the
+  least recently used one, in place; nothing else moves. Reaching an action
+  again, or tapping its slot (`RecentSlots.used`), only makes it the most
+  recently used.
+- **Drawn.** `StatusBar.recent_buttons(bar)` after the fixed ones: the label
+  is a bar's own short label for the action where one has it, else the menu
+  item's (`touch_recent.menu_label`), else the name read as words
+  (`fallback_label`); the icon `ACTION_ICONS`' or `replay`. A slot whose
+  action no longer runs there (an extension removed) is let go as it is
+  drawn. A change of the slots calls `StatusBar.invalidate()`.
+- **Not on** a viewer's bar, the isearch's or a dialog's: those name the keys
+  of what is on screen, and change with its state.
+
 The search bars over a footer (the file manager's `ISearchBar`, a viewer's
 `ViewerISearch`) are placed by a `reflow` reading the footer's rect as just
 drawn - PuiKit places layers after the base and lower layers - so they follow
