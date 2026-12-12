@@ -64,27 +64,22 @@ editing keys) runs down its sides instead, so it takes less of the height. See
 
 On a touch screen the status bar at the bottom - the file manager's, a
 terminal's, a viewer's - is a row of buttons, taller than on the desktop:
-what the keys there do, each with an icon and its name (**copy**, **search**,
-**close**). A tap does what the key does. Over the file list the row keeps to
-what a finger reaches for often - parent, select (selection mode, under
-[Touch](#touch)), copy, move, rename, delete,
-new folder, find, then the ways to get somewhere - favorites, history, back,
-forward and drives - and **commands** (the command palette, there on every
-screen); help and the rest are in the menus, opening is a double tap and
-switching panes a tap on the other one. Swipe the row sideways to reach the
-buttons the screen is too narrow to show at once. An error or a warning, the
+what the keys there do, each an icon with its name in small type under it
+(**copy**, **search**, **close**). A tap does what the key does. Over the file list the row keeps to
+what a finger reaches for often - parent, back and forward, select
+(selection mode, under [Touch](#touch)), copy, move, rename, delete and new
+folder; then find, favorites, history and drives, which take turns; and
+**cmds** (the command palette, there on every screen). Help and the rest are
+in the menus, opening is a double tap and switching panes a tap on the other
+one. The buttons a screen is too narrow for are behind **...** at the right
+end, which lists them by their whole names (**Go to Favorite...**). The four
+that take turns stand in the order you last used them, so the ones that go
+behind **...** first are those used longest ago; choosing one from **...**,
+a menu or the command palette brings it to the front. XeFM keeps the order
+between runs. **cmds** is the last to go. An error or a warning, the
 file clipboard and a running job still show there as they do on the desktop.
 A dialog's keys along its bottom edge are buttons the same way, with the
 keyboard button there while the dialog is open.
-
-After its own buttons, the row over the file list, the Activity screen's and a
-terminal's keep up to four more for what you use there from the menus or the
-command palette although the row does not hold it - a sort, **Show Hidden
-Files**, an external program, an extension's action. The next time, it is one
-tap away. A new one takes the place of the one used longest ago, and the others
-stay where they are, so a button you know is where you left it. XeFM keeps them
-between runs; there is nothing to set up in `config.py`. A viewer's row and a
-dialog's keep to what works there.
 
 ## The gamepad
 
@@ -120,7 +115,7 @@ To mark files by touch, tap **select** on the status bar (or use
 marks or unmarks it instead of moving the cursor - a folder too, which then
 does not open - and the line under the pane starts with **Selecting**. The
 status bar holds the selection's buttons: **done**, **range**, **all**,
-**none**, then **copy**, **move**, **delete** and **commands**. To mark a run
+**none**, then **copy**, **move**, **delete** and **cmds**. To mark a run
 of files, mark the first, tap **range**, then tap the last: everything
 between them is marked. Press and hold still opens the context menu, which
 acts on the marked files. The mode ends with **done** or Back, when you leave

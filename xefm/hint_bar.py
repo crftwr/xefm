@@ -93,6 +93,15 @@ class Hint:
     #: A colour for the words of a part that names no key (an error on the
     #: status line), or None for the line's own.
     color: tuple | None = None
+    #: On a touch bar too narrow for all its buttons, which go behind the
+    #: "more" button first: the lowest rank, the rightmost of it first. The
+    #: rest keep their order.
+    rank: int = 0
+    #: Its name in the "more" list, where there is room for a whole one
+    #: (a menu item's: "Go to Favorite..."); "" for :attr:`label`.
+    long: str = ""
+    #: Called when it is chosen from the "more" list, before it runs.
+    on_more: Callable[[], Any] | None = None
 
     @property
     def key_text(self) -> str:
@@ -468,11 +477,46 @@ def hint_target(hits: Iterable[HintHit], event) -> Any:
 
 
 def run_target(target, press: Callable[[Event], Any]) -> None:
-    """Run what a click on a target means: call it, or ``press`` its key."""
-    if isinstance(target, Event):
+    """Run what a click on a target means: call it, or ``press`` its key, or
+    list a touch bar's buttons that had no room (:class:`MoreTarget`)."""
+    if isinstance(target, MoreTarget):
+        _show_more(target, press)
+    elif isinstance(target, Event):
         press(target)
     elif callable(target):
         target()
+
+
+def _show_more(more: "MoreTarget", press: Callable[[Event], Any]) -> None:
+    """The buttons behind a touch bar's **more** cell, as a menu over it:
+    choosing one does what its button would."""
+    from puikit.menu import Menu, MenuItem
+    panel = more.panel
+    if panel is None or not more.entries:
+        return
+
+    def run(target, chosen) -> None:
+        if chosen is not None:
+            chosen()
+        run_target(target, press)
+        if hasattr(panel, "render"):
+            panel.render()
+
+    menu = Menu(*[MenuItem(name, on_select=lambda t=target, c=chosen: run(t, c))
+                  for name, _icon, target, chosen in more.entries])
+    # Above the bar, its right edge at the cell's: as tall as it is, so it
+    # neither covers the bar nor is pushed onto it.
+    x, y = more.x, more.y
+    try:
+        from puikit.widgets.menu import popup_geometry
+        caps = panel.backend.capabilities
+        w, h, _row = popup_geometry(menu, panel.backend.measure_text,
+                                    caps.supports("vector_shapes"),
+                                    tap=getattr(panel, "tap_height", 0.0))
+        x, y = max(0.0, x - w), max(0.0, y - h)
+    except (AttributeError, TypeError):
+        pass
+    panel.popup_menu(menu, x, y)
 
 
 def click_hint(widget, hits, event) -> bool:
@@ -572,19 +616,72 @@ _FADE_STEPS = 16
 _MARGIN_W = 1.4
 #: A finger moved this far (base units) is a swipe, not a tap.
 _SWIPE_SLOP = 0.6
+#: A cell's words, against the bar's text size, under its icon.
+_CELL_LABEL_SCALE = 0.66
+#: A cell's room left and right of its icon or words, and between two cells.
+_CELL_PAD = 0.25
+_CELL_GAP = 0.1
+#: A cell is at least this many icons wide (a finger's width), and no wider
+#: than the most: longer words are cut.
+_CELL_MIN_ICONS = 1.3
+_CELL_MAX_ICONS = 3.0
+#: The last cell's icon, holding the buttons the bar has no room for.
+MORE_ICON = "more_horiz"
+
+
+@dataclass
+class _Item:
+    """One piece of a strip: a button (``target`` set) or text (a note)."""
+    kind: str             # "button" or "note"
+    text: str
+    icon: str             # an icon's name; a note's colour rides here
+    target: Any
+    width: float          # its words' width, in the line's style
+    rank: int = 0
+    #: What a menu entry for it says, when it goes behind "more".
+    name: str = ""
+    #: The buttons of one part split into a button per key (an arrow pair,
+    #: prev/next) share a group number and its words; the note that carries
+    #: those words beside them is ``of_group``. As cells, the words go once
+    #: under the group's buttons instead.
+    group: int = -1
+    of_group: bool = False
+    caption: str = ""
+    on_more: Any = None
+
+
+@dataclass(frozen=True)
+class MoreTarget:
+    """What a tap on a touch bar's **more** cell means: the buttons the bar
+    had no room for, as ``(name, icon, target, on_more)``, to list in a menu on
+    ``panel`` whose bottom-right is at ``(x, y)`` (window base units: the
+    cell's right end and the bar's top). :func:`run_target` shows it."""
+    entries: tuple
+    panel: Any
+    x: float
+    y: float
 
 
 class HintStrip:
-    """A hint line as a row of buttons, scrolled sideways by a swipe: each
-    part with keys is a button - its icon and its words, its key too while a
-    physical keyboard is attached - pressing what a click on the hint would.
-    A pair (``q/Esc``) is one button, pressing its first key; an arrow
-    cluster a button per arrow. A part without keys stays text.
+    """A hint line as a row of buttons: each part with keys is a button - its
+    icon and its words, its key too while a physical keyboard is attached -
+    pressing what a click on the hint would. A pair (``q/Esc``) is one
+    button, pressing its first key; an arrow cluster a button per arrow. A
+    part without keys stays text.
+
+    Where the icons can be drawn, each button is a cell, its icon over its
+    words in a smaller size, all of one width so they stand evenly (#1155);
+    a pair split into a button per key (↑ ↓, prev / next) has its words once,
+    under both. The buttons a
+    bar has no room for go behind a last cell, **more**
+    (:data:`MORE_ICON`), which lists them in a menu - the
+    lowest :attr:`Hint.rank` first. Where they cannot, the buttons are an
+    icon and words side by side, and a row longer than the bar scrolls
+    sideways by a swipe, keeping a margin at each end where a chevron says
+    there is more that way, the buttons fading out toward it.
 
     The buttons are drawn bare, as a menu bar's titles are; the one under the
-    finger shows pressed. A row longer than the bar keeps a margin at each
-    end, where a chevron says there is more that way, and the buttons fade
-    out toward it."""
+    finger shows pressed."""
 
     def __init__(self) -> None:
         self.offset = 0.0
@@ -648,29 +745,36 @@ class HintStrip:
         if not panel.request_animation_ticks(tick):
             self._fling_v = 0.0
 
-    def _items(self, ctx, hints, show_keys: bool, style: Style):
-        """``(kind, text, icon, target, width)`` per piece, in order."""
+    def _items(self, ctx, hints, show_keys: bool, style: Style) -> list[_Item]:
+        """The pieces, in order."""
         items = []
+        group = 0
         for hint in hints:
             if isinstance(hint, str) or not hint.text:
                 continue
             if not hint.keys:
                 # A note's colour, where it has one, rides in the icon's place.
-                items.append(("note", hint.label, hint.color or "", None,
-                              ctx.measure_text(hint.label, style)))
+                items.append(_Item("note", hint.label, hint.color or "", None,
+                                   ctx.measure_text(hint.label, style), hint.rank))
                 continue
             if len(hint.keys) > 1 and (not hint.joiner or _arrow_pair(hint)
                                        or any(k.icon for k in hint.keys)):
+                group += 1
                 for k in hint.keys:
                     if _target(k) is None:   # a key this module cannot press
                         continue
                     # Its icon alone where one is drawn; else its name.
                     icon = k.icon or key_icon(k.press or k.text)
                     text = "" if icon and ctx.images and not show_keys else k.text
-                    items.append(("button", text, icon, _target(k),
-                                  ctx.measure_text(text, style) + 2 * _BUTTON_PAD))
+                    items.append(_Item("button", text, icon, _target(k),
+                                       ctx.measure_text(text, style) + 2 * _BUTTON_PAD,
+                                       hint.rank,
+                                       " ".join(t for t in (k.text, hint.label) if t),
+                                       group=group, caption=hint.label))
                 if hint.label:
-                    items.append(("note", hint.label, "", None, ctx.measure_text(hint.label, style)))
+                    items.append(_Item("note", hint.label, "", None,
+                                       ctx.measure_text(hint.label, style), hint.rank,
+                                       group=group, of_group=True))
                 continue
             text = hint.label or hint.key_text
             if show_keys and hint.label and hint.key_text:
@@ -679,11 +783,14 @@ class HintStrip:
             pressed = next((k for k in hint.keys if _target(k) is not None), None)
             target = _target(pressed) if pressed is not None else None
             if target is None:
-                items.append(("note", text, "", None, ctx.measure_text(text, style)))
+                items.append(_Item("note", text, "", None, ctx.measure_text(text, style),
+                                   hint.rank))
                 continue
             icon = hint.icon or key_icon(pressed.text)
-            items.append(("button", text, icon, target,
-                          ctx.measure_text(text, style) + 2 * _BUTTON_PAD))
+            items.append(_Item("button", text, icon, target,
+                               ctx.measure_text(text, style) + 2 * _BUTTON_PAD,
+                               hint.rank, hint.long or hint.label or hint.key_text,
+                               on_more=hint.on_more))
         return items
 
     def draw(self, ctx, x: float, y: float, w: float, h: float, hints, *,
@@ -720,14 +827,19 @@ class HintStrip:
         note_style = Style(fg=ctx.ink(theme.muted_text, on=on) if on is not None
                            else theme.muted_text)
         items = self._items(ctx, hints, show_keys, label_style)
-        icon_h = min(1.3, max(1.0, h - 2 * _BUTTON_INSET) - 0.4)
         base_w, base_h = ctx.base_pixel_size
-        icon_w = icon_h * (base_h / base_w if base_w else 1.0)
-        widths = [item[4] + (icon_w + (0.4 if item[1] else 0.0)
-                             if item[0] == "button" and item[2] else 0.0)
+        aspect = base_h / base_w if base_w else 1.0
+        if (ctx.images and any(i.kind == "button" and i.icon for i in items)
+                and tinted_icon(MORE_ICON, tuple(ink)[:3]) is not None):
+            self._paint_cells(ctx, items, ink, label_style, note_style, aspect, seen)
+            return
+        icon_h = min(1.3, max(1.0, h - 2 * _BUTTON_INSET) - 0.4)
+        icon_w = icon_h * aspect
+        widths = [item.width + (icon_w + (0.4 if item.text else 0.0)
+                                if item.kind == "button" and item.icon else 0.0)
                   for item in items]
         self._content_w = sum(widths) + _BUTTON_GAP * max(0, len(items) - 1)
-        margin = _MARGIN_W * (base_h / base_w if base_w else 1.0) if self._content_w > w else 0.0
+        margin = _MARGIN_W * aspect if self._content_w > w else 0.0
         margin = min(margin, w / 4)
         self._inner = (margin, max(0.0, w - 2 * margin))
         self.offset = max(0.0, min(self.offset, self.max_offset))
@@ -752,8 +864,152 @@ class HintStrip:
         self._hits = []
         ctx.draw_child(self._buttons, margin, 0.0, self._inner[1], h)
 
+    def _paint_cells(self, ctx, items: list[_Item], ink, label_style: Style,
+                     note_style: Style, aspect: float, seen) -> None:
+        """The buttons as cells of one width, each its icon over its words in
+        a smaller size (a pair's words once under both); those the bar has no
+        room for behind a last **more** cell."""
+        from puikit.font import Font
+        from xefm.touch_icons import tinted_icon
+        w, h = ctx.size_units
+        bh = max(1.0, h - 2 * _BUTTON_INSET)
+        small = Style(fg=ink, font=Font(size=ctx.font_size(Style()) * _CELL_LABEL_SCALE))
+        small_h = ctx.line_height(small)
+        icon_h = max(0.6, min(1.3, bh - small_h - 0.1))
+        icon_w = icon_h * aspect
+        # A pair's words go once under its buttons: the note beside them goes.
+        items = [i for i in items if not i.of_group]
+        groups: dict[int, int] = {}
+        for i in items:
+            if i.group >= 0:
+                groups[i.group] = groups.get(i.group, 0) + 1
+        # One width for every cell, so they stand evenly: the widest words
+        # (a pair's shared between its cells), within bounds.
+        least, most = icon_w * _CELL_MIN_ICONS, icon_w * _CELL_MAX_ICONS
+        need = [icon_w]
+        for i in items:
+            if i.kind != "button" or not i.icon:
+                continue
+            if i.group >= 0:
+                n = groups[i.group]
+                need.append((ctx.measure_text(i.caption, small) - _CELL_GAP * (n - 1)) / n
+                            if i.caption else 0.0)
+            elif i.text:
+                need.append(ctx.measure_text(i.text, small))
+        cell_w = max(least, min(most, max(need) + 2 * _CELL_PAD))
+
+        def width(item: _Item) -> float:
+            if item.kind == "note":
+                return item.width
+            if item.icon:
+                return cell_w
+            # A button with no icon: its words, at the line's size.
+            return max(cell_w, item.width)
+
+        shown, hidden = list(items), []
+        total = lambda row: sum(width(i) for i in row) + _CELL_GAP * max(0, len(row) - 1)  # noqa: E731
+        if total(shown) > w:
+            # Room for the "more" cell, then take out the lowest rank first,
+            # its rightmost first, until the rest fit.
+            room = w - cell_w - _CELL_GAP
+            order = sorted(range(len(items)), key=lambda n: (items[n].rank, -n))
+            out: set[int] = set()
+            for n in order:
+                if total([i for k, i in enumerate(items) if k not in out]) <= room:
+                    break
+                out.add(n)
+                if items[n].group >= 0:
+                    # A pair goes behind "more" whole.
+                    out.update(k for k, i in enumerate(items) if i.group == items[n].group)
+            shown = [i for k, i in enumerate(items) if k not in out]
+            hidden = [i for k, i in enumerate(items) if k in out and i.kind == "button"]
+        self.offset = 0.0
+        self._inner = (0.0, w)
+        self._content_w = min(w, total(shown) + (cell_w + _CELL_GAP if hidden else 0.0))
+        self.chevrons = (False, False)
+        cells = [(i, width(i)) for i in shown]
+        if hidden:
+            rect = getattr(ctx, "screen_rect", None)
+            ox, oy = (rect[0], rect[1]) if rect is not None else (0.0, 0.0)
+            more_x = w - cell_w
+            entries = tuple((i.name or i.text, i.icon, i.target, i.on_more) for i in hidden)
+            cells.append((_Item("button", "", MORE_ICON,
+                                MoreTarget(entries, getattr(ctx, "panel", None),
+                                           ox + more_x + cell_w, oy), 0.0), cell_w))
+        # With "more" at the right end the row is full: what room is left
+        # goes evenly between the cells, so no gap stands out before it.
+        gap = _CELL_GAP
+        if hidden and len(cells) > 1:
+            used = sum(cw for _i, cw in cells) + _CELL_GAP * (len(cells) - 1)
+            gap += max(0.0, w - used) / (len(cells) - 1)
+        self._buttons.args = ("cells", cells, label_style, note_style, small, small_h,
+                              icon_w, icon_h, seen, w, groups, gap)
+        self._hits = []
+        ctx.draw_child(self._buttons, 0.0, 0.0, w, h)
+
+    def _paint_cell_row(self, ctx, args) -> None:
+        from xefm.touch_icons import tinted_icon
+        (_kind, cells, label_style, note_style, small, small_h, icon_w, icon_h, seen,
+         full_w, groups, gap) = args
+        theme = ctx.theme
+        _w, h = ctx.size_units
+        bh = max(1.0, h - 2 * _BUTTON_INSET)
+        at = 0.0
+        group_start: dict[int, float] = {}
+        for n, (item, iw) in enumerate(cells):
+            if n == len(cells) - 1 and item.icon == MORE_ICON and isinstance(item.target, MoreTarget):
+                at = full_w - iw   # "more" holds the right end
+            if item.kind == "note":
+                style = note_style
+                if item.icon:   # its own colour (an error), kept readable
+                    style = Style(fg=ctx.ink(item.icon, on=seen) if seen is not None else item.icon)
+                ctx.draw_text(at, (h - 1.0) / 2.0, item.text, style, ink=False)
+                at += iw + gap
+                continue
+            if self._pressed == len(self._hits) and seen is not None:
+                from xefm.tab_strip import hover_backing
+                ctx.round_rect(at, _BUTTON_INSET, iw, bh, Style(bg=hover_backing(theme, seen)),
+                               radius=10.0, hints={"fill": True})
+            icon = (tinted_icon(item.icon, tuple(label_style.fg)[:3])
+                    if item.icon and ctx.images else None)
+            if icon is not None:
+                grouped = item.group >= 0
+                text = item.caption if grouped else item.text
+                has_words = bool(text)
+                block = icon_h + (small_h if has_words else 0.0)
+                top = (h - block) / 2.0
+                ctx.draw_image(at + (iw - icon_w) / 2.0, top, icon,
+                               hints={"w": icon_w, "h": icon_h, "fit": "contain", "alt": ""})
+                if grouped:
+                    # The pair's words once, centred under all its cells -
+                    # drawn with its last one.
+                    group_start.setdefault(item.group, at)
+                    last = n + 1 >= len(cells) or cells[n + 1][0].group != item.group
+                    if has_words and last:
+                        x0 = group_start[item.group]
+                        span = at + iw - x0
+                        words = elide(text, span - 2 * _CELL_PAD,
+                                      measure=lambda t: ctx.measure_text(t, small))
+                        tw = ctx.measure_text(words, small)
+                        ctx.draw_text(x0 + (span - tw) / 2.0, top + icon_h, words, small,
+                                      ink=False)
+                elif has_words:
+                    room = iw - 2 * _CELL_PAD
+                    words = elide(text, room, measure=lambda t: ctx.measure_text(t, small))
+                    tw = ctx.measure_text(words, small)
+                    ctx.draw_text(at + (iw - tw) / 2.0, top + icon_h, words, small, ink=False)
+            else:
+                tw = ctx.measure_text(item.text, label_style)
+                ctx.draw_text(at + (iw - tw) / 2.0, (h - 1.0) / 2.0, item.text, label_style,
+                              ink=False)
+            self._hits.append(HintHit(at, at + iw, 0.0, h, item.target))
+            at += iw + gap
+
     def _paint_buttons(self, ctx, args, _base) -> None:
         from xefm.touch_icons import tinted_icon
+        if args and args[0] == "cells":
+            self._paint_cell_row(ctx, args)
+            return
         items, widths, label_style, note_style, icon_w, icon_h, seen = args
         theme = ctx.theme
         w, h = ctx.size_units
@@ -761,7 +1017,8 @@ class HintStrip:
         bh = max(1.0, h - 2 * _BUTTON_INSET)
         at = -self.offset
         ty = (h - 1.0) / 2.0
-        for (kind, text, icon_name, target, _tw), iw in zip(items, widths):
+        for item, iw in zip(items, widths):
+            kind, text, icon_name, target = item.kind, item.text, item.icon, item.target
             if at + iw > 0 and at < w:
                 if kind == "note":
                     style = note_style

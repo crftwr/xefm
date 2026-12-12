@@ -188,10 +188,10 @@ def test_a_touch_strip_gives_each_arrow_of_a_pair_its_own_button():
     strip = HintStrip()
     items = strip._items(Touch(vector=True), [key("↑/↓", "select"), key("q/Esc", "close")],
                          False, MUTED)
-    kinds = [(kind, icon) for kind, _text, icon, _target, _w in items]
+    kinds = [(i.kind, i.icon) for i in items]
     assert kinds == [("button", "arrow_upward"), ("button", "arrow_downward"),
                      ("note", ""), ("button", "")]
-    up, down = items[0][3], items[1][3]
+    up, down = items[0].target, items[1].target
     assert (up.key, down.key) == ("up", "down")
-    assert items[2][1] == "select"
-    assert items[3][1] == "close"
+    assert items[2].text == "select"
+    assert items[3].text == "close"

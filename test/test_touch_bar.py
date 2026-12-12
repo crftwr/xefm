@@ -20,19 +20,150 @@ def narrow(tmp_path):
     hint_bar.set_touch(None)
 
 
+@pytest.fixture
+def tiny(tmp_path):
+    """A touch device too narrow for the file list's buttons as cells."""
+    app = _touch_app(tmp_path, width=24)
+    app.panel.render()
+    yield app
+    app._settle_listings()
+    app.backend.close()
+    hint_bar.set_touch(None)
+
+
+@pytest.fixture
+def scrolling(tmp_path, monkeypatch):
+    """A narrow touch device that cannot draw the buttons' icons: its row
+    of buttons scrolls sideways instead of keeping cells (no Pillow)."""
+    from xefm import touch_icons
+    monkeypatch.setattr(touch_icons, "tinted_icon", lambda name, color: None)
+    app = _touch_app(tmp_path, width=50)
+    app.panel.render()
+    yield app
+    app._settle_listings()
+    app.backend.close()
+    hint_bar.set_touch(None)
+
+
 def _gesture(app, *steps):
     for kind, x in steps:
         app.status.pointer(Event(kind, x=x, y=1.0, button="left"))
 
 
-def test_the_status_bar_is_taller_with_buttons(narrow):
-    app = narrow
+def test_the_status_bar_is_taller_with_buttons(tiny):
+    app = tiny
     assert hint_bar.touch() is not None
     # Its height, and the screen edge's room under it (xefm.screen_edge).
     from xefm import screen_edge
     assert app._chrome_bands()[2] == pytest.approx(hint_bar.touch().height + screen_edge.INSET)
     strip = app.status.__dict__["_hint_strip"]
-    assert strip._hits and strip._content_w > 40     # more than the bar holds
+    # More buttons than the bar holds: the last cell holds the rest.
+    assert strip._hits and isinstance(strip._hits[-1].target, hint_bar.MoreTarget)
+    assert strip._content_w <= strip._rect[2]
+
+
+def test_the_cells_are_one_width(tiny):
+    # Evenly spaced: every cell, "more" too, is as wide as the next.
+    strip = tiny.status.__dict__["_hint_strip"]
+    widths = {round(hit.x1 - hit.x0, 6) for hit in strip._hits}
+    assert len(widths) == 1
+
+
+def test_with_more_shown_the_gaps_are_even(tiny):
+    strip = tiny.status.__dict__["_hint_strip"]
+    hits = strip._hits
+    gaps = {round(b.x0 - a.x1, 6) for a, b in zip(hits, hits[1:])}
+    assert len(gaps) == 1
+    assert hits[-1].x1 == pytest.approx(strip._rect[2])
+
+
+def test_a_pairs_words_go_once_under_both_its_buttons(narrow):
+    # "↑/↓ select" in a dialog: two arrow buttons, "select" under them -
+    # not a word of its own beside them, with no icon.
+    from xefm.hint_bar import HintStrip, key
+    strip = HintStrip()
+
+    class Ctx:
+        images = True
+
+        def measure_text(self, text, style=None):
+            return len(text)
+
+    items = strip._items(Ctx(), [key("↑/↓", "select")], False, None)
+    buttons = [i for i in items if i.kind == "button"]
+    assert [b.icon for b in buttons] == ["arrow_upward", "arrow_downward"]
+    assert {b.caption for b in buttons} == {"select"} and buttons[0].group == buttons[1].group
+    assert [i.of_group for i in items if i.kind == "note"] == [True]
+
+
+def test_more_lists_the_buttons_with_no_room_by_their_whole_names(tiny, monkeypatch):
+    app = tiny
+    strip = app.status.__dict__["_hint_strip"]
+    more = strip._hits[-1].target
+    names = [str(name) for name, _icon, _target, _chosen in more.entries]
+    # The ones that take turns go first, the one used longest ago first;
+    # the fixed buttons and the command palette stay in sight.
+    assert "Drives…" in names and "History…" in names
+    shown = [str(p.label) for p in app.status._parts()]
+    assert "cmds" in shown and "Command Palette…" not in names
+    assert "Parent Directory" not in names and "Back" not in names
+    # Tapped, it lists them above the bar; choosing one runs its button
+    # and brings it to the front of the ones that take turns.
+    popped = []
+    monkeypatch.setattr(app.panel, "popup_menu", lambda menu, x, y: popped.append((menu, x, y)))
+    ran = []
+    monkeypatch.setattr(app, "_run_action", lambda ctx, action: ran.append(action))
+    x = strip._rect[0] + (strip._hits[-1].x0 + strip._hits[-1].x1) / 2
+    _gesture(app, (EventType.MOUSE_DOWN, x), (EventType.MOUSE_UP, x),
+             (EventType.MOUSE_CLICK, x))
+    menu, _x, y = popped[-1]
+    assert [str(item.label) for item in menu.items] == names
+    assert y < app.panel.backend.size[1] - strip._rect[3]   # above the bar
+    menu.items[names.index("Drives…")].activate()
+    assert ran == ["drives"]
+    assert app.touch_pool()[0] == "drives"
+    labels = [str(p.label) for p in app.status._parts()]
+    assert labels.index("drives") == labels.index("mkdir") + 1
+
+
+def test_the_order_of_the_ones_that_take_turns_is_kept(tmp_path):
+    from xefm.state_manager import XeFMStateManager
+    from test_control_panel import _touch_app
+    app = _touch_app(tmp_path)
+    try:
+        app.touch_pool_used("history")
+        assert app.touch_pool() == ["history", "isearch", "favorites", "drives"]
+        db = app.state_manager
+        again = type(app).touch_pool(type("A", (), {"_touch_pool": None, "state_manager": db})())
+        assert again == ["history", "isearch", "favorites", "drives"]
+    finally:
+        app._settle_listings()
+        app.backend.close()
+        hint_bar.set_touch(None)
+
+
+def test_the_menu_brings_one_that_takes_turns_to_the_front(narrow, monkeypatch):
+    app = narrow
+    monkeypatch.setattr(app, "show_drives", lambda: None)
+
+    def find(menu):
+        for item in menu.items:
+            sub = getattr(item, "submenu", None)
+            if sub is not None:
+                found = find(sub)
+                if found:
+                    return found
+            elif getattr(item, "action", None) == "drives":
+                return item
+
+    app.menu_bar.set_menu(app._build_menu())
+    find(app.menu_bar.menu).activate()
+    assert app.touch_pool()[0] == "drives"
+
+
+def test_the_commands_button_holds_the_right_end(narrow):
+    labels = [str(p.label) for p in narrow.status._parts()]
+    assert labels[-1] == "cmds"
 
 
 def test_a_tap_on_a_button_runs_its_action(narrow, monkeypatch):
@@ -56,11 +187,11 @@ def test_the_file_lists_buttons_are_the_ones_used_often(narrow):
     assert "help" not in actions and "quit" not in actions
     assert "rename" in actions and "command_palette" in actions
     labels = [h.label for h in app.status._parts()]
-    assert "rename" in labels and "commands" in labels and "help" not in labels
+    assert "rename" in labels and "cmds" in labels and "help" not in labels
 
 
-def test_a_swipe_scrolls_the_buttons_and_runs_nothing(narrow, monkeypatch):
-    app = narrow
+def test_a_swipe_scrolls_the_buttons_and_runs_nothing(scrolling, monkeypatch):
+    app = scrolling
     ran = []
     monkeypatch.setattr(app, "_run_action", lambda ctx, action: ran.append(action))
     strip = app.status.__dict__["_hint_strip"]
@@ -77,8 +208,8 @@ def test_a_swipe_scrolls_the_buttons_and_runs_nothing(narrow, monkeypatch):
     assert strip.offset == 0.0
 
 
-def test_a_swipe_stops_at_the_last_button(narrow):
-    app = narrow
+def test_a_swipe_stops_at_the_last_button(scrolling):
+    app = scrolling
     strip = app.status.__dict__["_hint_strip"]
     _gesture(app, (EventType.MOUSE_DOWN, 40.0), (EventType.MOUSE_DRAG, -400.0),
              (EventType.MOUSE_UP, -400.0), (EventType.MOUSE_CLICK, -400.0))
@@ -111,8 +242,8 @@ def test_a_viewers_status_bar_is_a_touch_bar(narrow):
     assert drawn and drawn[-1][3] == hint_bar.touch().height
 
 
-def test_a_swipe_let_go_fast_keeps_going_and_slows(narrow, monkeypatch):
-    app = narrow
+def test_a_swipe_let_go_fast_keeps_going_and_slows(scrolling, monkeypatch):
+    app = scrolling
     strip = app.status.__dict__["_hint_strip"]
     ticks = []
     monkeypatch.setattr(app.panel, "request_animation_ticks", lambda fn: ticks.append(fn) or True)
@@ -136,8 +267,8 @@ def test_a_swipe_let_go_fast_keeps_going_and_slows(narrow, monkeypatch):
     assert ticks[0]() is False
 
 
-def test_an_end_with_more_past_it_shows_a_chevron(narrow):
-    app = narrow
+def test_an_end_with_more_past_it_shows_a_chevron(scrolling):
+    app = scrolling
     strip = app.status.__dict__["_hint_strip"]
     assert strip.chevrons == (False, True)
     strip._scroll_to(strip.max_offset)
@@ -283,14 +414,16 @@ def test_the_right_stick_scrolls_the_active_pane(narrow, monkeypatch):
 
 
 def test_the_file_list_has_buttons_to_get_somewhere(narrow):
-    """Favorites, history, back, forward and drives: a finger has no key for
-    them (#1155). Each has an icon of its own, shipped with XeFM."""
+    """Back and forward right after parent; favorites, history, drives and
+    find take turns before the command palette (#1155). Each has an icon of
+    its own, shipped with XeFM."""
     import os
     from xefm import touch_icons
     actions = [a for a, _label in narrow.status._TOUCH_HINTS]
-    wanted = ["favorites", "history", "go_back", "go_forward", "drives"]
-    assert [a for a in actions if a in wanted] == wanted
+    assert actions[:3] == ["go_parent", "go_back", "go_forward"]
     assert actions[-1] == "command_palette"
-    for action in wanted:
+    pool = [a for a, _label in narrow.status._TOUCH_POOL]
+    assert sorted(pool) == ["drives", "favorites", "history", "isearch"]
+    for action in ["go_back", "go_forward", *pool]:
         name = touch_icons.ACTION_ICONS[action]
         assert os.path.exists(os.path.join(touch_icons._ICON_DIR, f"{name}.png"))

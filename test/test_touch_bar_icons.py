@@ -37,7 +37,7 @@ class _Ctx:
 def _buttons(hints) -> list[tuple[str, str, object]]:
     """``(label, icon, target)`` per button the touch strip would draw."""
     items = hint_bar.HintStrip()._items(_Ctx(), hints, False, None)
-    return [(text, icon, target) for kind, text, icon, target, _w in items if kind == "button"]
+    return [(i.text, i.icon, i.target) for i in items if i.kind == "button"]
 
 
 def _check(hints) -> list[str]:

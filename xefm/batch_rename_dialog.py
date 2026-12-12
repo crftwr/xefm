@@ -33,7 +33,7 @@ from puikit.widgets.list import ListView
 
 from xefm import name_key
 from xefm.archive import release_archives_under
-from xefm.dialog_geometry import (panel_size, animate_open, draw_hint_row, draw_title_bar,
+from xefm.dialog_geometry import (panel_size, dialog_height, animate_open, draw_hint_row, draw_title_bar,
                                   hint_content_bottom)
 from xefm.hint_bar import click_hint, key, per_language
 from xefm.i18n import core as _tr
@@ -397,7 +397,7 @@ def show_batch_rename(
     w = max(56.0, min(sw * 0.8, 110.0))
     # rows + chrome: title band, the two fields, the macro legend, the status
     # line, their gaps, and the hint band at the foot.
-    h = max(16.0, min(sh * 0.85, float(len(files) + 12)))
+    h = dialog_height(sh, 0.85, 16.0, content=float(len(files) + 12))
     dialog._panel = panel
     panel.push_layer(dialog, z=z, hints={"shadow": True, "w": w, "h": h})
     animate_open(panel, dialog)

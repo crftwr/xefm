@@ -80,6 +80,28 @@ def fit_pitch(pitch: float, least: float, rows: int, overflow: float) -> float:
     return max(least, pitch - overflow / rows)
 
 
+#: The height, in text-grid rows, a dialog is given at least where the window
+#: has room for it, whatever share of the window it takes (#1155: on a
+#: handheld's short screen, 60% of it left History four rows).
+DIALOG_MIN_ROWS = 20.0
+#: The room a dialog keeps above and below it when it grows to that height.
+DIALOG_MARGIN = 1.0
+
+
+def dialog_height(sh: float, share: float, least: float,
+                  content: float | None = None) -> float:
+    """A dialog's height in a window ``sh`` base units high: ``content`` (as
+    tall as it needs; None for a list, which fills what it is given), at
+    least ``least``, and at most a ``share`` of the window - or
+    :data:`DIALOG_MIN_ROWS` where that share is less, as much of it as fits
+    with :data:`DIALOG_MARGIN` above and below. A desktop window keeps its
+    share; a short one (a phone, a handheld, a small window) gets the rows
+    a list needs."""
+    most = max(sh * share, min(DIALOG_MIN_ROWS, sh - 2 * DIALOG_MARGIN))
+    h = most if content is None else min(most, content)
+    return min(sh, max(least, h))
+
+
 def panel_size(panel: Any) -> tuple[float, float]:
     """The extent of ``panel``'s own window, in base units.
 

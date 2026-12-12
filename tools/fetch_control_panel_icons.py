@@ -40,6 +40,9 @@ ICONS = (
     # The agent chat's: send, new line, stop, commands, files, mode, again.
     "send", "subdirectory_arrow_left", "stop", "terminal", "attach_file", "cached",
     "replay",
+    # A touch bar's last cell, holding the buttons that did not fit
+    # (xefm/hint_bar.py MORE_ICON).
+    "more_horiz",
     # By the key a button presses (xefm/hint_bar.py _KEY_ICONS).
     "keyboard_return", "keyboard_tab", "space_bar", "backspace", "arrow_downward",
     "arrow_back", "arrow_forward",

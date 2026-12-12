@@ -57,7 +57,7 @@ from xefm import search_match
 from xefm.actions import FILTER_LIST
 from xefm.config import (format_key_for_display, get_keys_for_action,
                          is_action_for_event)
-from xefm.dialog_geometry import (panel_size, animate_open, draw_hint_row, draw_title_bar,
+from xefm.dialog_geometry import (panel_size, dialog_height, animate_open, draw_hint_row, draw_title_bar,
                                   hint_content_bottom, hint_style,
                                   pane_anchored_box)
 from xefm.hint_bar import click_hint, key, note
@@ -429,7 +429,7 @@ def show_history_input(
         on_remove=on_remove, accept_label=accept_label)
     sw, sh = panel_size(panel)
     w = max(36.0, min(sw * 0.6, 72.0))
-    h = max(8.0, sh * 0.6)
+    h = dialog_height(sh, 0.6, 8.0)
     hints: dict[str, Any] = {"shadow": True, "w": w, "h": h}
     if region is not None:
         w, x = pane_anchored_box(w, sw, region)
