@@ -115,6 +115,7 @@ from xefm.hint_bar import touch as hint_touch
 from xefm.hint_bar import Hint, Key as HintKey, split
 from xefm.dialog_geometry import panel_size, tap_height, tap_pitch
 from xefm.touch_icons import ACTION_ICONS
+from xefm.touch_recent import fallback_label, menu_label
 from xefm.hint_bar import key as hint_key
 from xefm.history_input_dialog import show_history_input
 from xefm.completion import FilepathCompleter
@@ -1869,6 +1870,19 @@ class StatusBar(Widget):
         ("command_palette", _ids.label("hint.activity.commands")),
     )
 
+    #: A terminal session's buttons on a touch device, ``(action, label,
+    #: icon)``: run in the ``terminal`` context (keys named only where the
+    #: program lets XeFM have them: XeFMApp._session_status_parts).
+    _TERMINAL_HINTS = (
+        ("terminal.switch_screen", _ids.label("hint.terminal.files"), "folder"),
+        ("terminal.close", _ids.label("hint.terminal.close"), "close"),
+        ("terminal.new", _ids.label("hint.terminal.new"), "add"),
+        ("command_palette", _ids.label("hint.terminal.commands"), "apps"),
+    )
+
+    #: A recent slot's icon where its action has none of its own.
+    _RECENT_ICON = "replay"
+
     #: Shown in place of the hints while the footer isearch is open, so the bottom
     #: bar explains the isearch keys rather than the (now-inaccessible) global
     #: ones. ``(action, action, label)`` — a pair renders as ``k1/k2 label``, a
@@ -1930,15 +1944,67 @@ class StatusBar(Widget):
 
     def _activity_hints(self) -> list:
         """The Activity screen's buttons (a touch device only): each names its
-        key where one is bound, and runs its action when tapped."""
-        return self._buttons(self._ACTIVITY_HINTS)
+        key where one is bound, and runs its action when tapped; then its
+        recent slots."""
+        return self._buttons(self._ACTIVITY_HINTS) + self.recent_buttons("activity")
 
     def _touch_hints(self) -> list:
-        """The file list's buttons on a touch device (:attr:`_TOUCH_HINTS`),
-        cached as :meth:`_hints` is."""
+        """The file list's buttons on a touch device (:attr:`_TOUCH_HINTS`)
+        and its recent slots (:mod:`xefm.touch_recent`), cached as
+        :meth:`_hints` is."""
         if self._touch_cache is None:
-            self._touch_cache = self._buttons(self._TOUCH_HINTS)
+            self._touch_cache = (self._buttons(self._TOUCH_HINTS)
+                                 + self.recent_buttons("filer"))
         return self._touch_cache
+
+    def recent_buttons(self, bar: str, run=None, takes=None, view=None) -> list:
+        """``bar``'s recent slots as buttons, after its fixed ones: each
+        names its key where one is bound and runs its action when tapped -
+        through ``run`` (given the action's name) when given, else as a file
+        list action; ``takes`` filters the keys named, as a terminal's own
+        buttons are (only a key the program lets XeFM have). A slot whose
+        action can no longer run there (an extension gone, a skill deleted)
+        is let go. ``view`` is the terminal whose bar it is."""
+        app = self.app
+        recent = getattr(app, "touch_recent", None)
+        if recent is None:
+            return []
+        context = _ctx.TERMINAL if bar == "terminal" else _ctx.FILER
+        parts = []
+        for action in recent.slots(bar):
+            if not app._touch_bar_runs(bar, action, view):
+                recent.forget(bar, action)
+                continue
+            keys, _ = app.keys.get_keys_for_action(action, context)
+            if takes is not None:
+                keys = [k for k in keys if takes(k, action)]
+            shown = app.keys.format_key_for_display(keys[0]) if keys else ""
+            parts.append(Hint((HintKey(shown, run=self._recent_runner(bar, action, run)),),
+                              self._recent_label(action),
+                              icon=ACTION_ICONS.get(action, self._RECENT_ICON)))
+        return parts
+
+    def _recent_runner(self, bar: str, action: str, run):
+        """What a tap on ``action``'s recent slot runs: the action, after
+        marking it the most recently used."""
+        def tapped():
+            self.app.touch_recent.used(bar, action)
+            if run is not None:
+                return run(action)
+            return self.app._run_action(_ctx.FILER, action)
+        return tapped
+
+    def _recent_label(self, action: str) -> str:
+        """A recent slot's name: the bars' own short label for the action
+        where one of them has it, else the menu item's, else the action's
+        name read as words."""
+        for table in (self._TOUCH_HINTS, self._HINTS, self._ACTIVITY_HINTS,
+                      self._TERMINAL_HINTS):
+            for row in table:
+                if row[0] == action:
+                    return _tr.label(row[1])
+        label = self.app._reached_labels.get(action)
+        return label if label else fallback_label(action)
 
     def _selection_hints(self) -> list:
         """The buttons of a pane in selection mode (:attr:`_SELECTION_HINTS`),
@@ -2731,6 +2797,13 @@ class XeFMApp:
         # positions, recent dirs). Injectable so tests can supply a temp-db
         # manager instead of touching ~/.xefm/state.db.
         self.state_manager = state_manager if state_manager is not None else get_state_manager()
+        # The touch bars' recent slots (#1155): what was reached through a
+        # menu or the palette, kept between runs.
+        from xefm.touch_recent import RecentSlots
+        self.touch_recent = RecentSlots(self.state_manager)
+        #: Action -> the label of the menu item that runs it, for a recent
+        #: slot's button (filled as the menus are built).
+        self._reached_labels: dict[str, str] = {}
         # The keymap preset (Tools > Advanced > Keymap, or KEY_PRESET in config.py) is
         # written into KEY_BINDINGS itself, so every surface reads one table.
         self._apply_keymap_preset()
@@ -6539,7 +6612,8 @@ class XeFMApp:
         )
         menu_when.apply_bar(bar, self._menu_presets())
         self._menu_bar_icons(bar)
-        return bar
+        # Each item reports what it ran to the touch bar's recent slots.
+        return self._tracked_menu(bar)
 
     def _menu_bar_icons(self, bar: Menu) -> None:
         """With a control panel (a touch device: the bar at the top of the
@@ -6570,8 +6644,100 @@ class XeFMApp:
 
     def _menu(self, action: str) -> None:
         """Run a keymap action from a menu/context-menu selection and redraw."""
+        self._reached(action)
         if self.dispatch(action):
             self.panel.render()
+
+    # --- the touch bars' recent slots (#1155) ---------------------------------
+
+    def _touch_bar_name(self) -> str | None:
+        """Which touch bar is on screen now, by the name its recent slots go
+        under: ``terminal`` on a terminal session's screen, ``activity`` on
+        the Activity screen, ``filer`` over the file list - or None, where a
+        viewer is up (its bar names the viewer's own keys and has no slots)
+        or a session draws its own bar (a drawn agent)."""
+        screens = getattr(self, "_screens", None)
+        session = screens.current.session if screens is not None else None
+        for layer in getattr(self.panel, "shown_layers", lambda: [])():
+            context = getattr(layer, "palette_context", None)
+            if context is not None and context not in (_ctx.FILER, _ctx.TERMINAL):
+                return None
+        if session is not None:
+            view = session.view
+            if getattr(view, "palette_context", None) != _ctx.TERMINAL:
+                return None
+            return "terminal"
+        if self._activity_on():
+            return "activity"
+        return "filer"
+
+    def _touch_bar_fixed(self, bar: str) -> set[str]:
+        """The actions ``bar`` already holds as fixed buttons."""
+        tables = {"filer": StatusBar._TOUCH_HINTS, "activity": StatusBar._ACTIVITY_HINTS,
+                  "terminal": StatusBar._TERMINAL_HINTS}
+        return {row[0] for row in tables.get(bar, ())}
+
+    def _touch_bar_runs(self, bar: str, action: str, view=None) -> bool:
+        """Whether ``action`` can run from ``bar``'s button: one of the file
+        list's (a built-in, a config's or an extension's, a skill), on the
+        Activity screen only those it runs, on a terminal's what its palette
+        offers (``view``'s, else the terminal on screen's)."""
+        if bar == "activity":
+            return action in self._activity_surface.palette_actions()
+        if bar == "terminal":
+            if view is None:
+                session = self._screens.current.session
+                view = session.view if session is not None else None
+            names = getattr(view, "palette_actions", None)
+            return names is not None and action in names()
+        if action in self._filer_handlers():
+            return True
+        user = _action_registry.resolve(_ctx.FILER, action)
+        return user is not None and user.func is not None
+
+    def _reached(self, action: str, bar: str | None = None) -> None:
+        """``action`` was run from a menu or the command palette: on a touch
+        device, it goes into the recent slots of the bar on screen (``bar``,
+        read now when not given) unless that bar holds it already."""
+        if hint_touch() is None:
+            return
+        bar = bar if bar is not None else self._touch_bar_name()
+        if bar is None or not self._touch_bar_runs(bar, action):
+            return
+        if self.touch_recent.reached(bar, action, self._touch_bar_fixed(bar)):
+            self.status.invalidate()
+
+    def _tracked_menu(self, menu: Menu) -> Menu:
+        """``menu`` with each item that runs a file-list action reporting it
+        (:meth:`_reached`) - the action its shortcut names
+        (:class:`xefm.menu_when.Shortcut`) - and the items' labels kept as the
+        names of the actions' buttons. (An item that goes through
+        :meth:`_menu` reports twice; the second only makes it the most
+        recently used again.)"""
+        def walk(m: Menu) -> None:
+            for item in m.items:
+                if not isinstance(item, MenuItem):
+                    continue
+                if item.submenu is not None:
+                    walk(item.submenu)
+                    continue
+                if item.on_select is None:
+                    continue
+                name = getattr(item, "action", None)
+                if name is None:
+                    continue
+                self._reached_labels[name] = menu_label(item.label)
+                item.on_select = self._reporting(name, item.on_select)
+
+        walk(menu)
+        return menu
+
+    def _reporting(self, action: str, run):
+        """``run``, reporting ``action`` as reached first."""
+        def reporting():
+            self._reached(action)
+            return run()
+        return reporting
 
     def _user_menu_items(self, menu: str) -> list:
         """The config's and the extensions' ``MENU_ITEMS`` for ``menu``
@@ -8224,11 +8390,8 @@ class XeFMApp:
                              lambda: view.on_close_request(view), icon="close")]
         out = []
         touch = hint_touch() is not None
-        for action, label, icon in (
-                ("terminal.switch_screen", _tr.label("hint.terminal.files"), "folder"),
-                ("terminal.close", _tr.label("hint.terminal.close"), "close"),
-                ("terminal.new", _tr.label("hint.terminal.new"), "add"),
-                ("command_palette", _tr.label("hint.terminal.commands"), "apps")):
+        for action, label, icon in StatusBar._TERMINAL_HINTS:
+            label = _tr.label(label)
             keys, _ = self.keys.get_keys_for_action(action, _ctx.TERMINAL)
             takes = getattr(view, "takes_key", None)
             if takes is not None:
@@ -8249,6 +8412,16 @@ class XeFMApp:
                                     icon=icon))
             else:
                 out.append(Hint((HintKey("", run=run),), label, icon=icon))
+        if touch:
+            # Then its recent slots (#1155): what was reached from its
+            # palette - the terminal's own actions and the app-wide ones.
+            def run_recent(action):
+                if not view.run_action(action):
+                    self._run_app_action(action)
+                self.panel.render()
+            out += self.status.recent_buttons("terminal", run=run_recent,
+                                              takes=getattr(view, "takes_key", None),
+                                              view=view)
         return out
 
     def _tab_event(self, event, x: float, y: float) -> bool:
@@ -16862,7 +17035,12 @@ class XeFMApp:
                 found = [k for k in found if takes(k, action.name)]
             return ", ".join(self.keys.format_key_for_display(k) for k in found)
 
+        # Which touch bar a run from here puts in its recent slots, read now:
+        # by the time a row is chosen the palette is the screen's top layer.
+        bar = self._touch_bar_name()
+
         def accept(action) -> None:
+            self._reached(action.name, bar=bar)
             if action.name in own:
                 surface.run_action(action.name)
                 self.panel.render()
@@ -17890,9 +18068,9 @@ class XeFMApp:
         pane = self.active_pane()
         if 0 <= index < len(pane["files"]):
             pane["focused_index"] = index
-            menu = self._item_context_menu(pane)
+            menu = self._tracked_menu(self._item_context_menu(pane))
         else:
-            menu = self._dir_context_menu(pane)
+            menu = self._tracked_menu(self._dir_context_menu(pane))
         # Render *before* the menu opens: a native menu holds the UI thread
         # until it closes, so a render after it showed the cursor on the
         # clicked row only once the menu was gone — while it was open nothing
@@ -17913,7 +18091,7 @@ class XeFMApp:
             self.context_menu_dir()
             return
         x, y = self._active_view().menu_anchor(pane["focused_index"])
-        self.panel.popup_menu(self._item_context_menu(pane), x, y)
+        self.panel.popup_menu(self._tracked_menu(self._item_context_menu(pane)), x, y)
         self.panel.render()
 
     def context_menu_dir(self) -> None:
@@ -17921,7 +18099,7 @@ class XeFMApp:
         key), hanging from the pane's path bar — what a right-click below the
         last row opens."""
         x, y = self._headers[self.pm.active_pane].menu_anchor()
-        self.panel.popup_menu(self._dir_context_menu(self.active_pane()), x, y)
+        self.panel.popup_menu(self._tracked_menu(self._dir_context_menu(self.active_pane())), x, y)
         self.panel.render()
 
     def _item_context_menu(self, pane: dict) -> Menu:
@@ -17931,31 +18109,31 @@ class XeFMApp:
         selected = entry is not None and str(entry) in pane["selected_files"]
         return Menu(
             MenuItem(_tr.menu("context.item.open"), on_select=lambda: self._menu("open_item")),
-            MenuItem(_tr.menu("context.item.view_file"), on_select=self.view_file, enabled=entry is not None),
-            MenuItem(_tr.menu("context.item.open_with"), on_select=self.open_with, enabled=entry is not None),
-            *([MenuItem(_tr.menu("context.item.share"), on_select=self.share_files,
+            MenuItem(_tr.menu("context.item.view_file"), on_select=self.view_file, action="view_file", enabled=entry is not None),
+            MenuItem(_tr.menu("context.item.open_with"), on_select=self.open_with, action="open_with", enabled=entry is not None),
+            *([MenuItem(_tr.menu("context.item.share"), on_select=self.share_files, action="share_files",
                         enabled=entry is not None)] if self._can_share() else []),
             MenuItem(_tr.menu("context.item.deselect") if selected else _tr.menu("context.item.select"),
                      on_select=self._toggle_select_in_place),
             SEPARATOR,
-            MenuItem(_tr.menu("context.item.rename"), on_select=self.rename, enabled=entry is not None),
-            MenuItem(_tr.menu("context.item.duplicate"), on_select=self.duplicate_files, enabled=entry is not None),
+            MenuItem(_tr.menu("context.item.rename"), on_select=self.rename, action="rename", enabled=entry is not None),
+            MenuItem(_tr.menu("context.item.duplicate"), on_select=self.duplicate_files, action="duplicate_files", enabled=entry is not None),
             SEPARATOR,
-            MenuItem(_tr.menu("context.item.copy_to_other_pane"), on_select=self.copy_files, enabled=entry is not None),
-            MenuItem(_tr.menu("context.item.move_to_other_pane"), on_select=self.move_files, enabled=entry is not None),
-            MenuItem(_tr.menu("context.item.copy_to"), on_select=self.copy_files_to, enabled=entry is not None),
-            MenuItem(_tr.menu("context.item.move_to"), on_select=self.move_files_to, enabled=entry is not None),
+            MenuItem(_tr.menu("context.item.copy_to_other_pane"), on_select=self.copy_files, action="copy_files", enabled=entry is not None),
+            MenuItem(_tr.menu("context.item.move_to_other_pane"), on_select=self.move_files, action="move_files", enabled=entry is not None),
+            MenuItem(_tr.menu("context.item.copy_to"), on_select=self.copy_files_to, action="copy_files_to", enabled=entry is not None),
+            MenuItem(_tr.menu("context.item.move_to"), on_select=self.move_files_to, action="move_files_to", enabled=entry is not None),
             MenuItem(_tr.menu("context.item.move_to_recycle_bin") if sys.platform == "win32"
-                     else _tr.menu("context.item.move_to_trash"), on_select=self.delete_files,
+                     else _tr.menu("context.item.move_to_trash"), on_select=self.delete_files, action="delete_files",
                      enabled=entry is not None),
-            MenuItem(_tr.menu("context.item.delete_permanently"), on_select=self.delete_permanently,
+            MenuItem(_tr.menu("context.item.delete_permanently"), on_select=self.delete_permanently, action="delete_permanently",
                      enabled=entry is not None),
-            MenuItem(_tr.menu("context.item.programs_using_it"), on_select=self.show_file_users,
+            MenuItem(_tr.menu("context.item.programs_using_it"), on_select=self.show_file_users, action="show_file_users",
                      enabled=entry is not None),
             SEPARATOR,
-            MenuItem(_tr.menu("context.item.copy_names"), on_select=self.copy_names_to_clipboard,
+            MenuItem(_tr.menu("context.item.copy_names"), on_select=self.copy_names_to_clipboard, action="copy_names",
                      enabled=entry is not None),
-            MenuItem(_tr.menu("context.item.copy_full_paths"), on_select=self.copy_paths_to_clipboard,
+            MenuItem(_tr.menu("context.item.copy_full_paths"), on_select=self.copy_paths_to_clipboard, action="copy_paths",
                      enabled=entry is not None),
             MenuItem(_tr.menu("context.item.open_as_list"), on_select=lambda: self._menu("open_list_from_file"),
                      enabled=entry is not None),
@@ -17975,9 +18153,9 @@ class XeFMApp:
         has_dir = not pane.get("virtual")
         local = has_dir and self._is_local(pane["path"])
         return Menu(
-            MenuItem(_tr.menu("context.dir.new_directory"), on_select=self.create_directory, enabled=has_dir),
-            MenuItem(_tr.menu("context.dir.new_file"), on_select=self.create_file, enabled=has_dir),
-            MenuItem(_tr.menu("context.dir.new_from_template"), on_select=self.create_from_template,
+            MenuItem(_tr.menu("context.dir.new_directory"), on_select=self.create_directory, action="create_directory", enabled=has_dir),
+            MenuItem(_tr.menu("context.dir.new_file"), on_select=self.create_file, action="create_file", enabled=has_dir),
+            MenuItem(_tr.menu("context.dir.new_from_template"), on_select=self.create_from_template, action="create_from_template",
                      enabled=has_dir),
             SEPARATOR,
             MenuItem(_tr.menu("context.dir.add_to_favorites"),
@@ -17995,7 +18173,7 @@ class XeFMApp:
                      on_select=lambda: self.show_file_users([pane["path"]]),
                      enabled=local and not self._is_archive(pane["path"])),
             SEPARATOR,
-            MenuItem(_tr.menu("context.dir.sort"), on_select=self.show_sort_menu),
+            MenuItem(_tr.menu("context.dir.sort"), on_select=self.show_sort_menu, action="sort"),
             MenuItem(_tr.menu("context.dir.show_hidden_files"), on_select=lambda: self._menu("toggle_hidden"),
                      checked=lambda: self.flm.show_hidden),
         )
