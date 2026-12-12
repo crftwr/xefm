@@ -260,7 +260,8 @@ class HistoryInputDialog(FocusContainer, Widget):
         if self.on_remove is not None:
             keys, _ = get_keys_for_action(_REMOVE_ACTION, FILTER_LIST)
             if keys:
-                remove = key(format_key_for_display(keys[0]), _tr.label("hint.history_input_dialog.remove"))
+                remove = key(format_key_for_display(keys[0]), _tr.label("hint.history_input_dialog.remove"),
+                             icon="delete")
         if self.browsing:
             parts = [key("↑/↓", _tr.label("hint.history_input_dialog.history")), key("Enter", _tr.label("hint.history_input_dialog.choose")), note(_tr.label("hint.history_input_dialog.type_to_edit"))]
             if remove:

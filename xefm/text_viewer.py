@@ -41,7 +41,7 @@ from xefm.config import (config_manager, find_action_for_event, format_key_for_d
                          get_config, get_keys_for_action)
 from xefm.dialog_geometry import panel_size, animate_viewer_open, close_viewer
 from xefm import screen_edge
-from xefm.hint_bar import (click_hint, draw_hints, draw_touch_bar, key, status_elsewhere,
+from xefm.hint_bar import (click_hint, draw_hints, draw_touch_bar, key, pair, status_elsewhere,
                            touch_bar_height)
 from xefm.isearch_bar import ViewerISearch, match_scroll_top
 from xefm import lexer_registry
@@ -150,6 +150,19 @@ def footer_pair(first: str, second: str, context: str, keys=None) -> str:
     if first_k in _ARROWS and second_k in _ARROWS:
         return first_k + second_k
     return f"{first_k}/{second_k}"
+
+
+def footer_pair_hint(first: str, second: str, context: str, label: str,
+                     icons: tuple[str, str], keys=None) -> list:
+    """A footer's part for two actions that read as a pair, as
+    :func:`footer_pair` names them, with each key's button icon on a touch
+    device (:func:`~xefm.hint_bar.pair`: a button each, not one pressing the
+    first); none when neither action is bound."""
+    first_k = footer_key(first, context, keys=keys)
+    second_k = footer_key(second, context, keys=keys)
+    if not first_k and not second_k:
+        return []
+    return [pair(first_k, second_k, label, icons)]
 
 
 def span_x(line: str, col0: int, col: int) -> float:
@@ -1858,17 +1871,17 @@ class TextViewer(Widget):
     def _scroll_hint_segment(self) -> list:
         """The footer's vertical-scroll part, named from the live bindings;
         none when neither scroll key is bound."""
-        keys = footer_pair("text_viewer.scroll_up", "text_viewer.scroll_down",
-                           _CONTEXT)
-        return [key(keys, _tr.label("hint.text_viewer.scroll"))] if keys else []
+        return footer_pair_hint("text_viewer.scroll_up", "text_viewer.scroll_down", _CONTEXT,
+                                _tr.label("hint.text_viewer.scroll"),
+                                ("arrow_upward", "arrow_downward"))
 
     def _pan_hint_segment(self) -> list:
         """The footer's horizontal-scroll part, likewise. Shown in raw mode only
         (the wrapped body has nothing off-screen to the side, but the keys stay
         live for the moment wrap is toggled off)."""
-        keys = footer_pair("text_viewer.scroll_left", "text_viewer.scroll_right",
-                           _CONTEXT)
-        return [key(keys, _tr.label("hint.text_viewer.pan"))] if keys else []
+        return footer_pair_hint("text_viewer.scroll_left", "text_viewer.scroll_right", _CONTEXT,
+                                _tr.label("hint.text_viewer.pan"),
+                                ("arrow_back", "arrow_forward"))
 
     def _edit_file(self) -> None:
         """Hand the viewed file to the app's editor machinery (the

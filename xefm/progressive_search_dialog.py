@@ -768,13 +768,15 @@ class ProgressiveSearchDialog(FocusContainer, Widget):
         if other != self.mode:
             items.append((key("Tab", other_name), 0))
         if self._history is not None:
-            items.append((key("Alt-↓", _tr.label("hint.progressive_search_dialog.recent")), 1))
+            items.append((key("Alt-↓", _tr.label("hint.progressive_search_dialog.recent"),
+                              icon="history"), 1))
         options_k = self._options_key_label() if self.options is not None else ""
         if options_k:
             # Read back from the keymap so a rebind is what the line says, and
             # dropped entirely where a config unbound it — the same rule the
             # pickers apply to their remove key.
-            items.append((key(options_k, _tr.label("hint.progressive_search_dialog.options")), 0))
+            items.append((key(options_k, _tr.label("hint.progressive_search_dialog.options"),
+                              icon="tune"), 0))
         items.append((key("Esc", _tr.label("hint.progressive_search_dialog.cancel")), 1))
 
         line = [part for part, _drop in items]

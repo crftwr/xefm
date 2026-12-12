@@ -245,8 +245,16 @@ with a panel attached.
 `HintStrip`: each part with keys a button - its icon (`Hint.icon`, from
 `touch_icons.ACTION_ICONS` for the file manager's hints, given by the viewers
 for theirs) and its words - pressing what a click on the hint would. A pair
-(`q/Esc`) is one button pressing its first key, an arrow cluster a button per
-arrow, a part without keys stays text. The strip is drawn through a child
+of one key's names (`q/Esc`) is one button pressing the first of them it can
+press (Vim's `Shift-Z Shift-Z/Esc` presses Esc); a pair of keys that do
+different things (`hint_bar.pair`, `text_viewer.footer_pair_hint`: `+/-
+zoom`, `n/Shift-N jump`) and an arrow cluster are a button per key, each
+with its own icon (`Key.icon`); a part without keys stays text. A key with a
+modifier, a letter or a function key has no icon by the key
+(`hint_bar.key_icon`), so every hint naming one gives its button an icon by
+what it does (a picker's remove key `delete`, or `eject` in Drives);
+`test/test_touch_bar_icons.py` holds every dialog and viewer to that under
+each keymap preset, and the agent chat's status bar in each of its states. The strip is drawn through a child
 (`_StripView`) so `draw_child` clips it, and keeps its `offset`: a horizontal
 touch drag (PocketView sends it as a left press, moves and a release) past
 `_SWIPE_SLOP` scrolls it and swallows the click after it.

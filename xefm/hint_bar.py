@@ -121,17 +121,39 @@ def key(display: str, label: str = "", run: Callable[[], Any] | None = None,
         return Hint((Key(display, run=run),), label, icon=icon)
     if "/" in display[1:-1]:
         pieces = display.split("/")
-        if all(p and _is_key(p) for p in pieces):
-            return Hint(tuple(Key(p) for p in pieces), label, "/", icon)
+        # A piece that is no key this module can press (Vim's "Shift-Z
+        # Shift-Z" beside Esc) is shown, and the pair answers to the others.
+        if all(pieces) and any(_is_key(p) for p in pieces):
+            return Hint(tuple(Key(p) if _is_key(p) else Key(p, run=_nothing)
+                              for p in pieces), label, "/", icon)
     _mods, rest = _split_mods(display)
     if len(rest) > 1 and all(c in _ARROWS for c in rest):
         prefix = display[:len(display) - len(rest)]
-        keys = tuple(Key(prefix + c if i == 0 else c, press=prefix + c)
+        # Each arrow's button shows its arrow, a modifier or not: the words
+        # say what the cluster does (``Shift-↑↓←→ pan``).
+        keys = tuple(Key(prefix + c if i == 0 else c, press=prefix + c,
+                         icon=_KEY_ICONS[_NAMED[c]])
                      for i, c in enumerate(rest))
         return Hint(keys, label, "", icon)
     # Not a key this module can read (a sequence such as "g g", a phrase):
     # shown as a key, run only where the caller said what it runs.
     return Hint((Key(display, run=run or _nothing),), label, icon=icon)
+
+
+def pair(first: str, second: str, label: str = "", icons: tuple[str, str] = ("", "")) -> Hint:
+    """The part naming two keys that do different things (``n/Shift-N
+    next/prev``, ``+/- zoom``) - each display-formatted, either "" where its
+    action is unbound - with each key's button icon on a touch device
+    (``icons``). Shown as a pair (two plain arrows as a cluster, ``↑↓``); on
+    a touch device a button for each key, where :func:`key`'s pair is one
+    button pressing its first. One side alone is a part of one key; neither,
+    a part of words only."""
+    sides = [(k, i) for k, i in zip((first, second), icons) if k]
+    if len(sides) < 2:
+        return key(sides[0][0], label, icon=sides[0][1]) if sides else note(label)
+    arrows = all(len(k) == 1 and k in _ARROWS for k, _i in sides)
+    return Hint(tuple(Key(k, icon=i) if _is_key(k) else Key(k, run=_nothing, icon=i)
+                      for k, i in sides), label, "" if arrows else "/")
 
 
 def split(*keys: Key, label: str = "") -> Hint:
@@ -637,8 +659,11 @@ class HintStrip:
                 items.append(("note", hint.label, hint.color or "", None,
                               ctx.measure_text(hint.label, style)))
                 continue
-            if len(hint.keys) > 1 and (not hint.joiner or _arrow_pair(hint)):
+            if len(hint.keys) > 1 and (not hint.joiner or _arrow_pair(hint)
+                                       or any(k.icon for k in hint.keys)):
                 for k in hint.keys:
+                    if _target(k) is None:   # a key this module cannot press
+                        continue
                     # Its icon alone where one is drawn; else its name.
                     icon = k.icon or key_icon(k.press or k.text)
                     text = "" if icon and ctx.images and not show_keys else k.text
@@ -650,11 +675,13 @@ class HintStrip:
             text = hint.label or hint.key_text
             if show_keys and hint.label and hint.key_text:
                 text = f"{hint.key_text}  {hint.label}"
-            target = _target(hint.keys[0])
+            # A pair of one key's names (``q/Esc``) presses the first it can.
+            pressed = next((k for k in hint.keys if _target(k) is not None), None)
+            target = _target(pressed) if pressed is not None else None
             if target is None:
                 items.append(("note", text, "", None, ctx.measure_text(text, style)))
                 continue
-            icon = hint.icon or key_icon(hint.keys[0].text)
+            icon = hint.icon or key_icon(pressed.text)
             items.append(("button", text, icon, target,
                           ctx.measure_text(text, style) + 2 * _BUTTON_PAD))
         return items

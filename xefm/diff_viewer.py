@@ -50,7 +50,7 @@ from xefm.hint_bar import click_hint, key, note
 from xefm.text_viewer import (MONO, _ScrollBody, _content_bg, _header_bg, _highlight,
                              _is_light, _match_bg, _read_lines, _search_help_rows,
                              _syntax_palette, draw_hscrollbar, draw_status_bar, footer_height, footer_rect,
-                             footer_key, footer_pair, search_hint, span_x, viewer_layer_hints, viewer_pad, VIEWER_Z)
+                             footer_key, footer_pair_hint, search_hint, span_x, viewer_layer_hints, viewer_pad, VIEWER_Z)
 from puikit.text import display_width
 
 def _label(action: str, fallback: str = "", context: str = _CONTEXT) -> str:
@@ -646,25 +646,25 @@ class DiffViewer(Widget):
         # text inset, matching the main window (and the other two viewers). Its rect
         # is captured so the ISearchBar can pin over it during a search.
         self._footer_rect = footer_rect(ctx, fy)
+        self._hint_hits = draw_status_bar(ctx, fy, self._footer(), pad_x=pad_x, bottom_pad=pad_y, owner=self)
+
+    def _footer(self) -> list:
+        """The status bar's parts. Block jumps and the horizontal pan are named
+        from the live keymap like the rest of the bar, so a rebind reads the
+        same here as in the help dialog (issue #382); an unbound pair drops its
+        whole segment."""
         edit_k = footer_key("edit_files", _CONTEXT, "E")
         quit_k = footer_key("quit", _CONTEXT, "q")
-        # Block jumps and the horizontal pan are named from the live keymap like
-        # the rest of the bar, so a rebind reads the same here as in the help
-        # dialog (issue #382); an unbound pair drops its whole segment.
-        jump_k = footer_pair("file_diff.next_block", "file_diff.prev_block",
-                             _CONTEXT)
-        pan_k = footer_pair("file_diff.scroll_left", "file_diff.scroll_right",
-                            _CONTEXT)
         hint = [note(_tr.label("hint.diff_viewer.rows", count=len(self.rows))),
                 note(_tr.label("hint.diff_viewer.changes", count=len(self.blocks)))]
-        if jump_k:
-            hint.append(key(jump_k, _tr.label("hint.diff_viewer.jump")))
+        hint += footer_pair_hint("file_diff.next_block", "file_diff.prev_block", _CONTEXT,
+                                 _tr.label("hint.diff_viewer.jump"), ("expand_more", "expand_less"))
         hint += search_hint(_CONTEXT)
-        hint.append(key(edit_k, _tr.label("hint.diff_viewer.edit")))
-        if pan_k:
-            hint.append(key(pan_k, _tr.label("hint.diff_viewer.pan")))
-        hint.append(key(f"{quit_k}/Esc", _tr.label("hint.diff_viewer.close")))
-        self._hint_hits = draw_status_bar(ctx, fy, hint, pad_x=pad_x, bottom_pad=pad_y, owner=self)
+        hint.append(key(edit_k, _tr.label("hint.diff_viewer.edit"), icon="edit"))
+        hint += footer_pair_hint("file_diff.scroll_left", "file_diff.scroll_right", _CONTEXT,
+                                 _tr.label("hint.diff_viewer.pan"), ("arrow_back", "arrow_forward"))
+        hint.append(key(f"{quit_k}/Esc", _tr.label("hint.diff_viewer.close"), icon="close"))
+        return hint
 
     # --- events --------------------------------------------------------------
 

@@ -100,6 +100,7 @@ class ChoiceDialog(Widget):
                  refresh: Callable[[], list[tuple[Any, str]]] | None = None,
                  on_remove: Callable[[Any], bool] | None = None,
                  remove_label: str | None = None,
+                 remove_icon: str = "delete",
                  close_only: bool = False):
         self.title = title
         #: Esc only closes the list - nothing was pending to cancel - so the
@@ -110,6 +111,9 @@ class ChoiceDialog(Widget):
         #: Called with a row's value on the remove key; True drops the row.
         self.on_remove = on_remove
         self.remove_label = remove_label or _tr.label("hint.choice_dialog.default_remove_label")
+        #: The remove key's button icon on a touch device (a modified key has
+        #: none of its own).
+        self.remove_icon = remove_icon
         self._rows = list(rows)
         #: Returns the rows as they are now, for a live list; None for a
         #: fixed one.
@@ -174,7 +178,8 @@ class ChoiceDialog(Widget):
         keys, _ = get_keys_for_action(_REMOVE_ACTION, FILTER_LIST)
         if not keys:
             return hint
-        return hint[:-1] + (key(format_key_for_display(keys[0]), self.remove_label),
+        return hint[:-1] + (key(format_key_for_display(keys[0]), self.remove_label,
+                                icon=self.remove_icon),
                             hint[-1])
 
     # --- lifecycle -----------------------------------------------------------
@@ -431,6 +436,7 @@ def show_choice_dialog(panel: Any, title: str, rows: list[tuple[Any, str]], *,
                        refresh: Callable[[], list[tuple[Any, str]]] | None = None,
                        on_remove: Callable[[Any], bool] | None = None,
                        remove_label: str | None = None,
+                       remove_icon: str = "delete",
                        close_only: bool = False
                        ) -> ChoiceDialog:
     """Push a modal :class:`ChoiceDialog` over ``panel`` and return it.
@@ -438,11 +444,13 @@ def show_choice_dialog(panel: Any, title: str, rows: list[tuple[Any, str]], *,
     the row with that value (first row otherwise). The chosen row's value is
     reported through ``on_result`` — ``None`` on cancel. ``refresh`` makes the
     rows live: it returns them as they are now. ``on_remove`` binds the
-    remove key to it, labelled ``remove_label`` in the hint. ``close_only``
+    remove key to it, labelled ``remove_label`` in the hint (``remove_icon``
+    on a touch device's button). ``close_only``
     names Esc "close" rather than "cancel", for a list that only shows what
     is there (the tasks list), where "cancel" would read as acting on a row."""
     dialog = ChoiceDialog(title, rows, current=current, on_result=on_result,
                           refresh=refresh, on_remove=on_remove,
-                          remove_label=remove_label, close_only=close_only)
+                          remove_label=remove_label, remove_icon=remove_icon,
+                          close_only=close_only)
     dialog.show(panel, z=z)
     return dialog
