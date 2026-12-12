@@ -154,7 +154,10 @@ Decided 2026-12-12: XeFM goes on Play from a new **personal** developer
 account, not an organization one (no D-U-N-S number, no company). The 2014
 account `craftware` was closed for inactivity in 2021 and cannot be restored,
 so this is a new account, created after 2023-11-13 and under the closed-test
-rule of §8.
+rule of §8. It is made from a new Google account, not the one that held the
+2014 account. That account was closed for inactivity, not for a policy
+violation, so the new one is not a "related account" of a terminated
+developer; the identity verification will still name the same person.
 
 What a personal account shows on the store (Play Console Help, "Creating a
 developer account for personal use"; read 2026-12-12, check the console's
@@ -281,5 +284,6 @@ key can be registered later and reset if lost; the app signing key cannot).
 
 ## Open questions
 
-- The developer email for the listing (a new address, or an alias).
+- The developer email for the listing: the new account's own address, or
+  a separate one kept for contact (it is shown on the store).
 - Who the closed-test testers are, and how many have a dual-screen handheld.
