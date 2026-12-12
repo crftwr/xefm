@@ -32,7 +32,7 @@ from puikit.widgets.base import Widget
 from puikit.widgets.list import ListView
 from puikit.widgets.markdown_view import MarkdownView
 
-from xefm.dialog_geometry import (panel_size, HINT_ROWS, animate_open, draw_hint_row, draw_title_bar,
+from xefm.dialog_geometry import (panel_size, dialog_height, HINT_ROWS, animate_open, draw_hint_row, draw_title_bar,
                                   hint_content_bottom, title_content_top)
 from xefm.hint_bar import click_hint, key
 from xefm.i18n import core as _tr
@@ -377,7 +377,7 @@ def _push(panel: Any, dialog: _ScrollModal, *, rows: int, z: int,
     if height is None:
         # rows + chrome: top border, title, rule, body, rule, hint, bottom border.
         height = float(rows + 6)
-    h = max(10.0, min(sh * 0.8, height))
+    h = dialog_height(sh, 0.8, 10.0, content=height)
     hints: dict[str, Any] = {"shadow": True, "w": w, "h": h}
     if over is not None:
         h = max(8.0, min(h, over.rect.h - 2.0))

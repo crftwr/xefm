@@ -255,8 +255,39 @@ modifier, a letter or a function key has no icon by the key
 what it does (a picker's remove key `delete`, or `eject` in Drives);
 `test/test_touch_bar_icons.py` holds every dialog and viewer to that under
 each keymap preset, and the agent chat's status bar in each of its states. The strip is drawn through a child
-(`_StripView`) so `draw_child` clips it, and keeps its `offset`: a horizontal
-touch drag (PocketView sends it as a left press, moves and a release) past
+(`_StripView`) so `draw_child` clips it.
+
+Where the icons can be drawn (`ctx.images` and the `more_horiz` PNG tints),
+`HintStrip._paint_cells` lays the buttons out as cells (#1155): the icon
+over the words at `_CELL_LABEL_SCALE` of the bar's text size, every cell of
+one width so they stand evenly - the widest words, between
+`_CELL_MIN_ICONS` and `_CELL_MAX_ICONS` icon widths (longer words are
+elided), so a label that widens every cell is worth shortening (the touch
+bars' own `hint.touch.*`: **favs**, **cmds**). A part split into a button per
+key (`_Item.group`: an arrow pair, prev / next) has its words drawn once,
+centred under all its cells, instead of as a note beside them
+(`of_group`); it goes behind **more** whole. When the cells do not fit, the last cell
+is **more** (`MORE_ICON`, held at the right end) and the buttons that go
+behind it are taken lowest `Hint.rank` first, the rightmost of a rank
+first; the rest keep their order. A tap on it returns a `MoreTarget`, which
+`run_target` turns into a popup menu (`_show_more`) placed above the bar,
+right-aligned to the cell, sized with PuiKit's `popup_geometry`; choosing an
+entry runs that button's target through the same `press`. `StatusBar`
+gives the ranks (`_TOUCH_RANKS`: the command palette 3, the file operations
+2) and the file list's buttons that take turns: `_TOUCH_POOL` (find,
+favorites, history, drives) goes between the fixed ones and **cmds** in
+`XeFMApp.touch_pool()` order - last used first, kept in the state database
+under `touch_bar_pool` - ranked `-n` by its place, so its tail goes behind
+**more** first. `XeFMApp.touch_pool_used` brings one to the front, on a
+touch device only: from **more** (`Hint.on_more`), from `_menu`, and from a
+menu item calling its handler itself (`_report_pool_items` wraps the items
+whose `Shortcut` names a pool action). A tap on its own button does not move
+it, so the buttons in sight stay put. **more** lists a button by `Hint.long`,
+its menu item's name (`StatusBar._TOUCH_LONG`).
+
+Without the icons (no Pillow), the buttons stay an icon and words side by
+side and the strip scrolls instead, keeping its `offset`: a horizontal touch
+drag (PocketView sends it as a left press, moves and a release) past
 `_SWIPE_SLOP` scrolls it and swallows the click after it.
 
 Three kinds of owner: `StatusBar` (drawing the clipboard and the tasks as
@@ -284,39 +315,6 @@ rename, delete, new folder, find, the command palette), shown whether or not
 a key is bound (`_buttons`, as the Activity screen's `_ACTIVITY_HINTS`).
 Help and quit are in the menu bar and rarely wanted once known; open and
 switch are a double tap and a tap on the other pane.
-
-### Recent slots (#1155)
-
-Behind the fixed buttons, the file list's, the Activity screen's and a
-terminal's bar have `touch_recent.SLOTS` (4) slots of their own:
-`xefm/touch_recent.py`'s `RecentSlots`, one list per bar name (`filer`,
-`activity`, `terminal`), kept in the state database under
-`touch_bar_recent`. It is app state on purpose, not a `config.py` table: the
-bar's design is still moving, and a table would have made it a contract.
-
-- **What goes in.** An action reached through a menu or the command palette
-  on a touch device (`XeFMApp._reached`): `_menu` reports what it runs, every
-  item of the menu bar and the context menus reports the action its
-  `Shortcut` names (`_tracked_menu`, which also keeps the item's label as the
-  button's name), and the palette reports with the bar it was opened over,
-  read when it opens (`_touch_bar_name`: none while a viewer is up). Not what
-  the bar holds already (`_touch_bar_fixed`), not the palette or the menu
-  themselves (`touch_recent.NEVER`), and only what can run from that bar
-  (`_touch_bar_runs`: on Activity what its palette offers, on a terminal what
-  the view's `palette_actions` has). A key press never counts: the slots are
-  for what a finger went looking for.
-- **Places stay.** A new action takes a free slot, else the slot of the
-  least recently used one, in place; nothing else moves. Reaching an action
-  again, or tapping its slot (`RecentSlots.used`), only makes it the most
-  recently used.
-- **Drawn.** `StatusBar.recent_buttons(bar)` after the fixed ones: the label
-  is a bar's own short label for the action where one has it, else the menu
-  item's (`touch_recent.menu_label`), else the name read as words
-  (`fallback_label`); the icon `ACTION_ICONS`' or `replay`. A slot whose
-  action no longer runs there (an extension removed) is let go as it is
-  drawn. A change of the slots calls `StatusBar.invalidate()`.
-- **Not on** a viewer's bar, the isearch's or a dialog's: those name the keys
-  of what is on screen, and change with its state.
 
 The search bars over a footer (the file manager's `ISearchBar`, a viewer's
 `ViewerISearch`) are placed by a `reflow` reading the footer's rect as just

@@ -84,7 +84,7 @@ from xefm.config import (format_key_for_display, get_keys_for_action,
                          is_action_for_event)
 from xefm.dialog_geometry import (panel_size, animate_open, draw_hint_row, draw_title_bar,
                                   hint_content_bottom, hint_style,
-                                  pane_anchored_box)
+                                  dialog_height, pane_anchored_box)
 from xefm.hint_bar import click_hint, key
 from xefm.i18n import core as _tr
 
@@ -777,10 +777,11 @@ def _filter_list_size(sw: float, sh: float) -> "tuple[float, float]":
     """A picker's size in a window of ``sw`` x ``sh`` base units. Its height
     follows the window, not the item count: a short list still opens at a
     comfortable, consistent size (empty rows show below) rather than a stubby
-    box that snaps to however many items it happens to hold."""
+    box that snaps to however many items it happens to hold - and no fewer
+    rows than a list needs in a short window
+    (:func:`~xefm.dialog_geometry.dialog_height`)."""
     w = min(sw, max(36.0, min(sw * 0.6, 72.0)))
-    h = min(sh, max(8.0, sh * 0.6))
-    return w, h
+    return w, dialog_height(sh, 0.6, 8.0)
 
 
 def show_filter_list(
