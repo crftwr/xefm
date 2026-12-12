@@ -37,6 +37,7 @@ import re
 import shutil
 import sys
 import threading
+import time
 from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
@@ -291,37 +292,48 @@ def _error(path: Any, exc: BaseException, message: Optional[str] = None) -> OpEr
 #: How many failed paths one operation looks up the holders of, at most —
 #: the number the error dialog lists.
 _HOLDER_LOOKUPS = 12
-#: Seconds one holder lookup may take after a failed operation.
-_HOLDER_TIMEOUT = 10.0
+#: Seconds the holder lookups after a failed operation may take in all
+#: (#1209). Most finish in a moment; past this the error dialog comes up at
+#: once and offers to look again without a limit (``holders_unfinished``).
+_HOLDER_TIMEOUT = 2.0
 
 
 def name_holders(result: dict, cancelled: Optional[Callable[[], bool]] = None,
                  on_start: Optional[Callable[[], None]] = None) -> None:
     """Look up who holds each failed path an in-use error was reported for
     (#916), and record it in ``result``: ``holders`` maps a failed path to the
-    :class:`~xefm.file_users.FileUser` s found holding it, and ``retry`` lists
+    :class:`~xefm.file_users.FileUser` s found holding it, ``retry`` lists
     the top-level targets worth retrying once those programs are closed — each
-    one whose failure was an in-use error or found a holder. Runs on the
-    worker thread: a lookup can take a moment. ``on_start`` is called once
-    before the first lookup, so the dialog can say what it is waiting on."""
+    one whose failure was an in-use error or found a holder — and
+    ``holders_unfinished`` the failed paths not looked at in full before
+    :data:`_HOLDER_TIMEOUT` or a cancel. Runs on the worker thread.
+    ``on_start`` is called once before the first lookup, so the dialog can
+    say what it is waiting on."""
     wanted = [e for e in result.get("errors") or ()
               if getattr(e, "lookup", False)][:_HOLDER_LOOKUPS]
     if not wanted:
         return
     if on_start is not None:
         on_start()
+    deadline = time.monotonic() + _HOLDER_TIMEOUT
     holders: dict = {}
-    for name, _msg in wanted:
-        if cancelled is not None and cancelled():
+    unfinished: list = []
+    for index, (name, _msg) in enumerate(wanted):
+        left = deadline - time.monotonic()
+        if left <= 0 or (cancelled is not None and cancelled()):
+            unfinished += [n for n, _m in wanted[index:]]
             break
         try:
-            users = file_users.find_users([name], timeout=_HOLDER_TIMEOUT,
-                                          cancelled=cancelled)
+            users, complete = file_users.find_users_within(
+                [name], timeout=left, cancelled=cancelled)
         except file_users.LookupUnavailable as exc:
             logger.warning(f"Cannot look up what holds {name}: {exc}")
             break
         if users:
             holders[name] = users
+        if not complete:
+            unfinished.append(name)
+    result["holders_unfinished"] = unfinished
     result["holders"] = holders
     result["retry"] = [
         target for target, _dest, _status, errs in result.get("targets") or ()
@@ -1503,12 +1515,13 @@ def format_op_summary(verb: str, result: dict) -> str:
 
 
 def format_op_errors(verb: str, result: dict, limit: int = 12, *,
-                     retry: bool = False) -> Optional[str]:
+                     retry: bool = False, find: bool = False) -> Optional[str]:
     """Markdown body naming the items that failed (and why) for a message box, or
     ``None`` when nothing failed — so a failure in a large batch is shown, not
     buried among the per-file log lines. A failed path a lookup found held
     open (#916) names who holds it; ``retry`` adds the line that goes with a
-    **Retry** button."""
+    **Retry** button, ``find`` the one that goes with **Find Programs**, for a
+    lookup that ran out of time (#1209)."""
     errors = result.get("errors") or []
     if not errors:
         return None
@@ -1523,6 +1536,9 @@ def format_op_errors(verb: str, result: dict, limit: int = 12, *,
                                               users=md_escape(file_users.describe(users))))
     if len(errors) > len(shown):
         lines.append("- " + _tr.label("op.errors.and_more", count=len(errors) - len(shown)))
+    if find:
+        lines += ["", _tr.message("op.errors.lookup_unfinished",
+                                  button=_tr.button("dlg.report_op_failures.button.find_users"))]
     if retry:
         lines += ["", _tr.message("op.errors.retry", button=_tr.button("dlg.report_op_failures.button.retry"))]
     return "\n".join(lines)

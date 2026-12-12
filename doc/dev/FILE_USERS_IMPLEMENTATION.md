@@ -71,12 +71,16 @@ some.
 `name_holders(result, cancelled, on_start)` runs at the end of `FileOperationService._run`
 on the worker thread, before the completion is called. It looks up at most
 `_HOLDER_LOOKUPS` (12, what the dialog lists) failed paths flagged `lookup`,
-each with a 10 s timeout (on Windows too, #1209), and stores:
+through `find_users_within`, which also says whether it looked at everything.
+The lookups share one budget, `_HOLDER_TIMEOUT` (2 s, #1209): each gets what is
+left of it, and once it is spent the rest are not started. It stores:
 
 - `result["holders"]` — `{failed path: [FileUser, ...]}`, only the found ones;
 - `result["retry"]` — the top-level targets with an `in_use` error or a found
   holder. An in-use error with no holder found (another user's process) is
   still retried: closing something may still help.
+- `result["holders_unfinished"]` — the failed paths whose lookup the budget or
+  a cancel cut short, or never started.
 
 By then `finish_operation()` has cleared the progress, so the dialog would show
 the task's busy label, "Preparing..."; `on_start` swaps it for
@@ -92,6 +96,11 @@ when `result["retry"]` is callable, shows **Retry** / **OK** with Retry as the
 default. The `ctx.copy` / `ctx.move` / `ctx.trash` / `ctx.delete` paths pass
 `retry=False`: their `on_done` contract is "called once", and a retry would
 call it a second time.
+
+When `holders_unfinished` is not empty the box also says so
+(`op.errors.lookup_unfinished`) and offers **Find Programs** before **OK**;
+it calls `show_file_users` on those paths - the on-demand lookup, a task with
+no time limit (`timeout=None`) that a cancel still stops between batches.
 
 `operation sync` (`_run_sync`) records its errors through `_error` too but does
 not look up holders: the directory diff reports its own failures.

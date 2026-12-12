@@ -24,6 +24,12 @@ Close that program and press **Retry**: XeFM runs the same operation again on
 the items that were in use, without asking for confirmation a second time.
 **OK** leaves them as they are.
 
+XeFM spends at most two seconds looking before the message comes up, so a
+large folder does not hold you up. When that was not enough - or you cancelled
+the operation while it looked - the message says so and offers **Find
+Programs**, which runs the same lookup as **File → Programs Using It…** with no
+time limit, in the background.
+
 A failed rename names the program in the log instead.
 
 On Windows, moving or deleting a folder fails with *access denied* when any
