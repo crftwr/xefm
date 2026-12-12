@@ -365,3 +365,93 @@ def test_windows_move_of_a_folder_with_an_open_file_names_this_process(tmp_path)
     assert res["errors"], res
     holders = res.get("holders") or {}
     assert any(u.is_self for users in holders.values() for u in users), res
+
+
+# --- Windows lookup in batches (#1209) ---------------------------------------
+
+class _Clock:
+    """A fake ``time.monotonic`` that a fake Restart Manager call advances."""
+
+    def __init__(self):
+        self.now = 0.0
+
+    def __call__(self):
+        return self.now
+
+
+def _fake_rm(monkeypatch, cost_of, holder=None):
+    clock = _Clock()
+    monkeypatch.setattr(file_users.time, "monotonic", clock)
+    calls = []
+
+    def rm_get_list(batch):
+        calls.append(list(batch))
+        clock.now += sum(cost_of(f) for f in batch)
+        return [(7, "App")] if holder in batch else []
+    monkeypatch.setattr(file_users, "_rm_get_list", rm_get_list)
+    return clock, calls
+
+
+def test_windows_lookup_keeps_to_its_timeout(monkeypatch):
+    cheap = [f"c{i}" for i in range(2000)]
+    slow = [f"r{i}" for i in range(250)]
+    clock, calls = _fake_rm(monkeypatch, lambda f: 0.1 if f[0] == "r" else 0.00005,
+                            holder="c1999")
+    infos = file_users._rm_lookup((cheap, slow), 10.0, None)
+    assert infos == [(7, "App")]
+    assert clock.now < 10.0 + file_users._RM_BATCH_SECONDS * 2
+    # The read-only group starts small again rather than at the cheap
+    # group's batch size, and its batches stay about half a second long.
+    first_slow = next(b for b in calls if b[0][0] == "r")
+    assert len(first_slow) == file_users._RM_BATCH_MIN
+    assert all(len(b) <= 10 for b in calls if b[0][0] == "r")
+    assert len([b for b in calls if b[0][0] == "c"]) < 12
+
+
+def test_windows_lookup_stops_on_cancel(monkeypatch):
+    files = [f"r{i}" for i in range(250)]
+    clock, calls = _fake_rm(monkeypatch, lambda f: 0.1)
+    infos = file_users._rm_lookup((files, []), 100.0, lambda: clock.now >= 1.0)
+    assert infos == [] and clock.now < 2.0
+
+
+def test_windows_expansion_puts_read_only_files_last(tmp_path, monkeypatch):
+    (tmp_path / "d").mkdir()
+    for name in ("a", "b", "c"):
+        (tmp_path / "d" / name).write_text("x")
+    monkeypatch.setattr(file_users, "_is_read_only", lambda e: e.name == "a")
+    files, read_only = file_users._expand_windows_split([str(tmp_path / "d")], None)
+    assert sorted(os.path.basename(f) for f in files) == ["b", "c"]
+    assert [os.path.basename(f) for f in read_only] == ["a"]
+    assert os.path.basename(file_users._expand_windows([str(tmp_path / "d")], None)[-1]) == "a"
+
+
+def test_windows_find_users_passes_the_timeout(monkeypatch):
+    seen = []
+    monkeypatch.setattr(file_users.sys, "platform", "win32")
+    monkeypatch.setattr(file_users, "_windows_users",
+                        lambda paths, timeout, cancelled: seen.append(timeout) or [])
+    file_users.find_users(["/x"], timeout=10.0)
+    assert seen == [10.0]
+
+
+def test_name_holders_says_when_it_starts_looking(monkeypatch):
+    monkeypatch.setattr(file_users, "find_users", lambda *a, **k: [])
+    started = []
+    result = {"errors": [OpError("/a", "busy", in_use=True, lookup=True)], "targets": []}
+    name_holders(result, on_start=lambda: started.append(True))
+    assert started == [True]
+    name_holders({"errors": [OpError("/a", "No space")], "targets": []},
+                 on_start=lambda: started.append(False))
+    assert started == [True]
+
+
+def test_the_dialog_names_the_holder_lookup():
+    from xefm.file_operations import FileOperationService
+    from xefm.i18n import core as _tr
+    from xefm.task import Task
+    task = Task("Move")
+    task.counted = 1
+    FileOperationService._show_holder_lookup(task)
+    assert task.counted == 0
+    assert task.busy_label == _tr.label("file_users.looking_for_holders")

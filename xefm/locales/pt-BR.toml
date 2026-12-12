@@ -987,6 +987,7 @@
 "file_pane.loading" = "Carregando…"
 "file_pane.no_storage_access" = "Sem acesso ao armazenamento compartilhado - toque para permitir"
 "file_users.looking" = "Procurando…"
+"file_users.looking_for_holders" = "Procurando os programas que o usam…"
 "file_users.task" = "Procurando os programas que usam {what}"
 "filter_dialog.heading" = "Filtros e histórico"
 "history_dialog.heading" = "Histórico"

@@ -1101,6 +1101,7 @@
 "agent_perm.no_plan_text" = "(no plan text)"
 "ask_agent.prompt" = "Prompt:"
 "file_users.looking" = "Looking…"
+"file_users.looking_for_holders" = "Looking for the programs using it…"
 "file_users.task" = "Finding the programs using {what}"
 "keymap_preset.afx" = "AFX style"
 "keymap_preset.native" = "OS native"

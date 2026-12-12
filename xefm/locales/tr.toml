@@ -987,6 +987,7 @@
 "file_pane.loading" = "Yükleniyor…"
 "file_pane.no_storage_access" = "Paylaşılan depolamaya erişim yok - izin vermek için dokunun"
 "file_users.looking" = "Aranıyor…"
+"file_users.looking_for_holders" = "Onu kullanan programlar aranıyor…"
 "file_users.task" = "{what} kullanan programlar aranıyor"
 "filter_dialog.heading" = "Filtreler ve geçmiş"
 "history_dialog.heading" = "Geçmiş"

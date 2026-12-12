@@ -987,6 +987,7 @@
 "file_pane.loading" = "Läser in…"
 "file_pane.no_storage_access" = "Ingen åtkomst till delad lagring - tryck för att tillåta"
 "file_users.looking" = "Letar…"
+"file_users.looking_for_holders" = "Letar efter program som använder det…"
 "file_users.task" = "Letar efter program som använder {what}"
 "filter_dialog.heading" = "Filter och historik"
 "history_dialog.heading" = "Historik"

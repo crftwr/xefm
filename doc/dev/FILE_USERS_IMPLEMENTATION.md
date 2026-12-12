@@ -29,6 +29,15 @@ offers no way to look at all.
   top-level window (`EnumWindows`), falling back to Restart Manager's
   `strAppName`. Restart Manager does not see a process whose current
   directory is the folder; that is a documented limit, not worked around.
+  Restart Manager takes about 0.1 s for each read-only file and next to
+  nothing for the others (#1209), and Git's object files are read-only, so a
+  repository took 25 s or more in one call nothing could interrupt.
+  `_expand_windows_split` therefore returns the read-only files apart, and
+  `_rm_lookup` registers each group a batch at a time - one session per
+  batch, sized from the last batch's time per file to take about 0.5 s, and
+  starting small again for the read-only group - checking the timeout and
+  `cancelled` between batches. A lookup stopped either way returns what it
+  found so far.
 - **macOS / Linux — `lsof -w +c 0 -F pc`.** One run per path: `+f --` for a
   mount point, `+D` for a directory, `--` for a file. Exit status 1 means
   "nothing found". `parse_lsof` reads the `p` / `c` fields. A run that
@@ -59,15 +68,19 @@ some.
 
 ## After a failed operation
 
-`name_holders(result, cancelled)` runs at the end of `FileOperationService._run`
+`name_holders(result, cancelled, on_start)` runs at the end of `FileOperationService._run`
 on the worker thread, before the completion is called. It looks up at most
 `_HOLDER_LOOKUPS` (12, what the dialog lists) failed paths flagged `lookup`,
-each with a 10 s timeout, and stores:
+each with a 10 s timeout (on Windows too, #1209), and stores:
 
 - `result["holders"]` — `{failed path: [FileUser, ...]}`, only the found ones;
 - `result["retry"]` — the top-level targets with an `in_use` error or a found
   holder. An in-use error with no holder found (another user's process) is
   still retried: closing something may still help.
+
+By then `finish_operation()` has cleared the progress, so the dialog would show
+the task's busy label, "Preparing..."; `on_start` swaps it for
+`file_users.looking_for_holders` before the first lookup.
 
 `_submit` replaces a non-empty `retry` list with a callable that submits the
 same kind, destination and completion again for those targets — through

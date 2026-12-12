@@ -295,17 +295,21 @@ _HOLDER_LOOKUPS = 12
 _HOLDER_TIMEOUT = 10.0
 
 
-def name_holders(result: dict, cancelled: Optional[Callable[[], bool]] = None) -> None:
+def name_holders(result: dict, cancelled: Optional[Callable[[], bool]] = None,
+                 on_start: Optional[Callable[[], None]] = None) -> None:
     """Look up who holds each failed path an in-use error was reported for
     (#916), and record it in ``result``: ``holders`` maps a failed path to the
     :class:`~xefm.file_users.FileUser` s found holding it, and ``retry`` lists
     the top-level targets worth retrying once those programs are closed — each
     one whose failure was an in-use error or found a holder. Runs on the
-    worker thread: a lookup can take a moment."""
+    worker thread: a lookup can take a moment. ``on_start`` is called once
+    before the first lookup, so the dialog can say what it is waiting on."""
     wanted = [e for e in result.get("errors") or ()
               if getattr(e, "lookup", False)][:_HOLDER_LOOKUPS]
     if not wanted:
         return
+    if on_start is not None:
+        on_start()
     holders: dict = {}
     for name, _msg in wanted:
         if cancelled is not None and cancelled():
@@ -756,8 +760,16 @@ class FileOperationService:
             for d in mutated:
                 self.monitor.release_path(d)
             prog.finish_operation()
-        name_holders(result, task.cancelled)
+        name_holders(result, task.cancelled,
+                     on_start=lambda: self._show_holder_lookup(task))
         return result
+
+    @staticmethod
+    def _show_holder_lookup(task) -> None:
+        """The operation is over and its progress cleared, so the dialog would
+        say "Preparing..." while the lookup runs (#1209): say what it waits on."""
+        task.counted = 0
+        task.busy_label = _tr.label("file_users.looking_for_holders")
 
     @staticmethod
     def _release_archives(kind: str, plan: list, result: dict, log) -> list:

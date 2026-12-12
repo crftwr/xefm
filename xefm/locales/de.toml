@@ -987,6 +987,7 @@
 "file_pane.loading" = "Wird geladen…"
 "file_pane.no_storage_access" = "Kein Zugriff auf den freigegebenen Speicher - zum Erlauben tippen"
 "file_users.looking" = "Wird gesucht…"
+"file_users.looking_for_holders" = "Programme werden gesucht, die es verwenden…"
 "file_users.task" = "Programme suchen, die {what} verwenden"
 "filter_dialog.heading" = "Filter und Verlauf"
 "history_dialog.heading" = "Verlauf"

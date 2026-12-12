@@ -987,6 +987,7 @@
 "file_pane.loading" = "Laden…"
 "file_pane.no_storage_access" = "Geen toegang tot gedeelde opslag - tik om toe te staan"
 "file_users.looking" = "Zoeken…"
+"file_users.looking_for_holders" = "Programma’s zoeken die het gebruiken…"
 "file_users.task" = "Programma’s zoeken die {what} gebruiken"
 "filter_dialog.heading" = "Filters en geschiedenis"
 "history_dialog.heading" = "Geschiedenis"

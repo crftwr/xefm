@@ -987,6 +987,7 @@
 "file_pane.loading" = "正在加载…"
 "file_pane.no_storage_access" = "无法访问共享存储空间 - 点按以允许"
 "file_users.looking" = "正在查找…"
+"file_users.looking_for_holders" = "正在查找正在使用它的程序…"
 "file_users.task" = "查找正在使用 {what} 的程序"
 "filter_dialog.heading" = "筛选与历史"
 "history_dialog.heading" = "历史"

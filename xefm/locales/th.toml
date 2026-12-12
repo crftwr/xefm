@@ -987,6 +987,7 @@
 "file_pane.loading" = "กำลังโหลด…"
 "file_pane.no_storage_access" = "เข้าถึงพื้นที่เก็บข้อมูลที่ใช้ร่วมกันไม่ได้ - แตะเพื่ออนุญาต"
 "file_users.looking" = "กำลังค้นหา…"
+"file_users.looking_for_holders" = "กำลังค้นหาโปรแกรมที่ใช้งานอยู่…"
 "file_users.task" = "ค้นหาโปรแกรมที่ใช้ {what}"
 "filter_dialog.heading" = "ตัวกรองและประวัติ"
 "history_dialog.heading" = "ประวัติ"

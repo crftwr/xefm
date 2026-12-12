@@ -987,6 +987,7 @@
 "file_pane.loading" = "Загрузка…"
 "file_pane.no_storage_access" = "Нет доступа к общему хранилищу - нажмите, чтобы разрешить"
 "file_users.looking" = "Поиск…"
+"file_users.looking_for_holders" = "Поиск программ, которые его используют…"
 "file_users.task" = "Поиск программ, использующих {what}"
 "filter_dialog.heading" = "Фильтры и история"
 "history_dialog.heading" = "История"

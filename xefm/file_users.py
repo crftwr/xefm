@@ -30,6 +30,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 from dataclasses import dataclass
 from typing import Callable, Iterable, Optional
 
@@ -44,6 +45,13 @@ logger = getLogger("FileUsers")
 MAX_DIR_FILES = 4096
 #: Seconds one ``lsof`` run may take before it is given up on.
 LSOF_TIMEOUT = 30.0
+#: Seconds one Restart Manager call is aimed at. Files are registered a batch
+#: at a time and the batch is sized to take about this long, so a timeout or a
+#: cancel is seen between batches (#1209).
+_RM_BATCH_SECONDS = 0.5
+_RM_BATCH_MIN = 8
+_RM_BATCH_MAX = 1024
+_FILE_ATTRIBUTE_READONLY = 0x1
 
 # Windows errors that mean "another process has it open".
 _ERROR_ACCESS_DENIED = 5
@@ -155,7 +163,7 @@ def find_users(paths: Iterable, *, timeout: float = LSOF_TIMEOUT,
     if not local:
         return []
     if sys.platform == "win32":
-        users = _windows_users(local, cancelled)
+        users = _windows_users(local, timeout, cancelled)
     else:
         users = _posix_users(local, timeout, cancelled)
     me = os.getpid()
@@ -301,16 +309,31 @@ def _expand_windows(paths: list[str],
                     cancelled: Optional[Callable[[], bool]]) -> list[str]:
     """The files Restart Manager is asked about: each file as it is, each
     directory as the files inside it (not through links), up to
-    :data:`MAX_DIR_FILES` in all."""
+    :data:`MAX_DIR_FILES` in all, read-only ones last."""
+    files, read_only = _expand_windows_split(paths, cancelled)
+    return files + read_only
+
+
+def _expand_windows_split(paths: list[str], cancelled: Optional[Callable[[], bool]]
+                          ) -> tuple[list[str], list[str]]:
+    """:func:`_expand_windows` as ``(files, read-only files)``. Restart
+    Manager takes about 0.1 s for each read-only file and next to nothing for
+    the others (#1209) - and Git's object files are read-only - so the
+    read-only ones are looked at last, in batches sized for them."""
     files: list[str] = []
+    read_only: list[str] = []
+
+    def full() -> bool:
+        return len(files) + len(read_only) >= MAX_DIR_FILES
+
     for path in paths:
         if not os.path.isdir(path):
             files.append(path)
             continue
         stack = [path]
-        while stack and len(files) < MAX_DIR_FILES:
+        while stack and not full():
             if cancelled is not None and cancelled():
-                return files
+                return files, read_only
             try:
                 with os.scandir(stack.pop()) as it:
                     for entry in it:
@@ -319,24 +342,34 @@ def _expand_windows(paths: list[str],
                                 # is_junction: Python 3.12+
                                 if not getattr(entry, "is_junction", bool)():
                                     stack.append(entry.path)
+                            elif _is_read_only(entry):
+                                read_only.append(entry.path)
                             else:
                                 files.append(entry.path)
                         except OSError:
                             continue
-                        if len(files) >= MAX_DIR_FILES:
+                        if full():
                             break
             except OSError:
                 continue
-    return files
+    return files, read_only
 
 
-def _windows_users(paths: list[str],
+def _is_read_only(entry) -> bool:
+    """Whether a directory entry is a read-only file (Windows' attribute,
+    which ``scandir`` has already read; never true elsewhere)."""
+    attrs = getattr(entry.stat(follow_symlinks=False), "st_file_attributes", 0)
+    return bool(attrs & _FILE_ATTRIBUTE_READONLY)
+
+
+def _windows_users(paths: list[str], timeout: float,
                    cancelled: Optional[Callable[[], bool]]) -> list[FileUser]:
-    files = _expand_windows(paths, cancelled)
-    if not files:
+    deadline = time.monotonic() + timeout
+    groups = _expand_windows_split(paths, cancelled)
+    if not any(groups):
         return []
     try:
-        infos = _rm_get_list(files)
+        infos = _rm_lookup(groups, deadline, cancelled)
     except OSError as e:
         logger.error(f"Restart Manager lookup failed: {e}")
         raise LookupUnavailable(e.errno or errno.EIO, str(e)) from e
@@ -347,6 +380,38 @@ def _windows_users(paths: list[str],
         users.append(FileUser(pid, exe or app_name or str(pid),
                               "" if title == exe else title))
     return users
+
+
+def _rm_lookup(groups, deadline: float,
+               cancelled: Optional[Callable[[], bool]]) -> list[tuple[int, str]]:
+    """:func:`_rm_get_list` over each list of files in ``groups`` a batch at
+    a time, stopping at ``deadline`` or a cancel with what was found so far
+    (#1209). One call cannot be interrupted, so each batch is sized from the
+    last one's time per file to take about :data:`_RM_BATCH_SECONDS`, starting
+    small again for each group: a group's files cost about the same, a
+    different group's may not."""
+    infos: list[tuple[int, str]] = []
+    total = sum(len(g) for g in groups)
+    done = 0
+    for files in groups:
+        size, i = _RM_BATCH_MIN, 0
+        while i < len(files):
+            if cancelled is not None and cancelled():
+                logger.info(f"Holder lookup cancelled after {done} of {total} files")
+                return infos
+            if time.monotonic() >= deadline:
+                logger.warning(f"Holder lookup stopped at its timeout after {done} "
+                               f"of {total} files")
+                return infos
+            batch = files[i:i + size]
+            started = time.monotonic()
+            infos.extend(_rm_get_list(batch))
+            i += len(batch)
+            done += len(batch)
+            per_file = (time.monotonic() - started) / len(batch)
+            fit = int(_RM_BATCH_SECONDS / per_file) if per_file > 0 else _RM_BATCH_MAX
+            size = max(_RM_BATCH_MIN, min(_RM_BATCH_MAX, size * 2, fit))
+    return infos
 
 
 def _rm_get_list(files: list[str]) -> list[tuple[int, str]]:

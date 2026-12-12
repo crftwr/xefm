@@ -987,6 +987,7 @@
 "file_pane.loading" = "Memuat…"
 "file_pane.no_storage_access" = "Tidak ada akses ke penyimpanan bersama - ketuk untuk mengizinkan"
 "file_users.looking" = "Mencari…"
+"file_users.looking_for_holders" = "Mencari program yang memakainya…"
 "file_users.task" = "Mencari program yang memakai {what}"
 "filter_dialog.heading" = "Filter dan riwayat"
 "history_dialog.heading" = "Riwayat"

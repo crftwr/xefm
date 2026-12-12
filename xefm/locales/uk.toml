@@ -987,6 +987,7 @@
 "file_pane.loading" = "Завантаження…"
 "file_pane.no_storage_access" = "Немає доступу до спільного сховища - торкніться, щоб дозволити"
 "file_users.looking" = "Пошук…"
+"file_users.looking_for_holders" = "Пошук програм, що його використовують…"
 "file_users.task" = "Пошук програм, що використовують {what}"
 "filter_dialog.heading" = "Фільтри та історія"
 "history_dialog.heading" = "Історія"

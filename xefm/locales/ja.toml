@@ -1007,6 +1007,7 @@
 "file_pane.loading" = "読み込み中…"
 "file_pane.no_storage_access" = "共有ストレージにアクセスできません - タップして許可"
 "file_users.looking" = "調べています…"
+"file_users.looking_for_holders" = "使用中のプログラムを調べています…"
 "file_users.task" = "{what} を使用中のプログラムを検索"
 "filter_dialog.heading" = "フィルターと履歴"
 "history_dialog.heading" = "履歴"

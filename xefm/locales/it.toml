@@ -987,6 +987,7 @@
 "file_pane.loading" = "Caricamento…"
 "file_pane.no_storage_access" = "Nessun accesso alla memoria condivisa - tocca per consentirlo"
 "file_users.looking" = "Ricerca…"
+"file_users.looking_for_holders" = "Ricerca dei programmi che lo usano…"
 "file_users.task" = "Ricerca dei programmi che usano {what}"
 "filter_dialog.heading" = "Filtri e cronologia"
 "history_dialog.heading" = "Cronologia"

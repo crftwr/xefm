@@ -987,6 +987,7 @@
 "file_pane.loading" = "Wczytywanie…"
 "file_pane.no_storage_access" = "Brak dostępu do pamięci współdzielonej - dotknij, aby zezwolić"
 "file_users.looking" = "Wyszukiwanie…"
+"file_users.looking_for_holders" = "Szukanie programów, które go używają…"
 "file_users.task" = "Szukanie programów używających {what}"
 "filter_dialog.heading" = "Filtry i historia"
 "history_dialog.heading" = "Historia"
