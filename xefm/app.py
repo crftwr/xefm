@@ -14759,22 +14759,34 @@ class XeFMApp:
         again = result.get("retry") if retry else None
         if not callable(again):
             again = None
-        body = format_op_errors(verb, result, retry=again is not None)
+        # A lookup that ran out of its 2 s (or was cancelled) can be run again
+        # without the limit, as File > Programs Using It does (#1209).
+        unfinished = [Path(name) for name in result.get("holders_unfinished") or ()]
+        body = format_op_errors(verb, result, retry=again is not None,
+                                find=bool(unfinished))
         if body is None:
             return
-        if again is None:
+        buttons = []
+        if again is not None:
+            buttons.append(_tr.button("dlg.report_op_failures.button.retry"))
+        if unfinished:
+            buttons.append(_tr.button("dlg.report_op_failures.button.find_users"))
+        buttons.append(_tr.button("dlg.report_op_failures.button.ok"))
+        if len(buttons) == 1:
             show_message_box(self.panel, body, title=self._op_errors_title(verb),
-                             icon="warning", buttons=(_tr.button("dlg.report_op_failures.button.ok"),), markdown=True, z=z)
+                             icon="warning", buttons=tuple(buttons), markdown=True, z=z)
             return
 
         def answered(label: str) -> None:
             if _i18n.is_button(label, "dlg.report_op_failures.button.retry"):
                 again()
+            elif _i18n.is_button(label, "dlg.report_op_failures.button.find_users"):
+                self.show_file_users(unfinished)
             self.panel.render()
 
         show_message_box(self.panel, body, title=self._op_errors_title(verb),
-                         icon="warning", buttons=(_tr.button("dlg.report_op_failures.button.retry"), _tr.button("dlg.report_op_failures.button.ok")), default=0,
-                         cancel=1, on_result=answered, markdown=True, z=z)
+                         icon="warning", buttons=tuple(buttons), default=0,
+                         cancel=len(buttons) - 1, on_result=answered, markdown=True, z=z)
 
     def _transfer(self, kind: str) -> bool:
         """Resolve the copy/move targets and destination from the panes, apply the

@@ -81,9 +81,9 @@ def test_describe_caps_the_list():
 def test_find_users_dedups_sorts_and_marks_itself(monkeypatch, tmp_path):
     me = os.getpid()
     monkeypatch.setattr(file_users.sys, "platform", "darwin")
-    monkeypatch.setattr(file_users, "_posix_users", lambda paths, t, c: [
+    monkeypatch.setattr(file_users, "_posix_users", lambda paths, t, c: ([
         FileUser(me, "python"), FileUser(30, "zed"), FileUser(20, "Alpha"),
-        FileUser(30, "zed")])
+        FileUser(30, "zed")], True))
     users = file_users.find_users([tmp_path / "f"])
     assert [(u.pid, u.is_self) for u in users] == [(20, False), (30, False), (me, True)]
 
@@ -116,8 +116,8 @@ def test_lsof_run_and_nothing_found(monkeypatch, tmp_path):
 
     monkeypatch.setattr(file_users.subprocess, "run", fake_run)
     users = file_users._posix_users([str(tmp_path / "held"), str(tmp_path / "free")],
-                                    5.0, None)
-    assert users == [FileUser(42, "vim")]
+                                    None, None)
+    assert users == ([FileUser(42, "vim")], True)
     assert seen[0][:6] == ["/usr/sbin/lsof", "-w", "+c", "0", "-F", "pc"]
 
 
@@ -128,7 +128,7 @@ def test_lsof_timeout_is_skipped(monkeypatch, tmp_path):
         raise subprocess.TimeoutExpired(cmd, kw.get("timeout"))
 
     monkeypatch.setattr(file_users.subprocess, "run", slow)
-    assert file_users._posix_users([str(tmp_path)], 0.1, None) == []
+    assert file_users._posix_users([str(tmp_path)], None, None) == ([], False)
 
 
 def test_no_lsof_on_macos_is_unavailable(monkeypatch):
@@ -231,8 +231,8 @@ def test_a_remote_error_is_never_looked_up():
 
 def test_name_holders_records_holders_and_retry(monkeypatch):
     held, free, other = "/x/held", "/x/free", "/x/other"
-    monkeypatch.setattr(file_users, "find_users", lambda paths, **kw:
-                        [FileUser(5, "Word")] if paths == [held] else [])
+    monkeypatch.setattr(file_users, "find_users_within", lambda paths, **kw:
+                        ([FileUser(5, "Word")] if paths == [held] else [], True))
     result = {
         "errors": [OpError(held, "busy", in_use=True, lookup=True),
                    OpError(free, "busy", in_use=True, lookup=True),
@@ -250,7 +250,7 @@ def test_name_holders_records_holders_and_retry(monkeypatch):
 
 
 def test_name_holders_does_nothing_without_in_use_errors(monkeypatch):
-    monkeypatch.setattr(file_users, "find_users",
+    monkeypatch.setattr(file_users, "find_users_within",
                         lambda *a, **k: pytest.fail("looked up"))
     result = {"errors": [OpError("/a", "No space")], "targets": []}
     name_holders(result)
@@ -260,7 +260,7 @@ def test_name_holders_does_nothing_without_in_use_errors(monkeypatch):
 def test_name_holders_stops_when_lookup_is_unavailable(monkeypatch):
     def unavailable(*a, **k):
         raise file_users.LookupUnavailable(errno.ENOENT, "no lsof")
-    monkeypatch.setattr(file_users, "find_users", unavailable)
+    monkeypatch.setattr(file_users, "find_users_within", unavailable)
     result = {"errors": [OpError("/a", "busy", in_use=True, lookup=True)],
               "targets": [("t", None, "failed", [OpError("/a", "busy", in_use=True, lookup=True)])]}
     name_holders(result)
@@ -301,8 +301,8 @@ def test_delete_held_open_names_the_holder_and_retries(tmp_path, monkeypatch):
         return real_unlink(self, *a, **kw)
 
     monkeypatch.setattr(type(target), "unlink", unlink)
-    monkeypatch.setattr(file_users, "find_users",
-                        lambda paths, **kw: [FileUser(9, "Word")])
+    monkeypatch.setattr(file_users, "find_users_within",
+                        lambda paths, **kw: ([FileUser(9, "Word")], True))
     results = []
     svc.delete(None, [target], on_complete=results.append, background=False)
     first = results[-1]
@@ -365,3 +365,156 @@ def test_windows_move_of_a_folder_with_an_open_file_names_this_process(tmp_path)
     assert res["errors"], res
     holders = res.get("holders") or {}
     assert any(u.is_self for users in holders.values() for u in users), res
+
+
+# --- Windows lookup in batches (#1209) ---------------------------------------
+
+class _Clock:
+    """A fake ``time.monotonic`` that a fake Restart Manager call advances."""
+
+    def __init__(self):
+        self.now = 0.0
+
+    def __call__(self):
+        return self.now
+
+
+def _fake_rm(monkeypatch, cost_of, holder=None):
+    clock = _Clock()
+    monkeypatch.setattr(file_users.time, "monotonic", clock)
+    calls = []
+
+    def rm_get_list(batch):
+        calls.append(list(batch))
+        clock.now += sum(cost_of(f) for f in batch)
+        return [(7, "App")] if holder in batch else []
+    monkeypatch.setattr(file_users, "_rm_get_list", rm_get_list)
+    return clock, calls
+
+
+def test_windows_lookup_keeps_to_its_timeout(monkeypatch):
+    cheap = [f"c{i}" for i in range(2000)]
+    slow = [f"r{i}" for i in range(250)]
+    clock, calls = _fake_rm(monkeypatch, lambda f: 0.1 if f[0] == "r" else 0.00005,
+                            holder="c1999")
+    infos, complete = file_users._rm_lookup((cheap, slow), 10.0, None)
+    assert infos == [(7, "App")] and not complete
+    assert clock.now < 10.0 + file_users._RM_BATCH_SECONDS * 2
+    # The read-only group starts small again rather than at the cheap
+    # group's batch size, and its batches stay about half a second long.
+    first_slow = next(b for b in calls if b[0][0] == "r")
+    assert len(first_slow) == file_users._RM_BATCH_MIN
+    assert all(len(b) <= 10 for b in calls if b[0][0] == "r")
+    assert len([b for b in calls if b[0][0] == "c"]) < 12
+
+
+def test_windows_lookup_stops_on_cancel(monkeypatch):
+    files = [f"r{i}" for i in range(250)]
+    clock, calls = _fake_rm(monkeypatch, lambda f: 0.1)
+    infos, complete = file_users._rm_lookup((files, []), 100.0, lambda: clock.now >= 1.0)
+    assert infos == [] and not complete and clock.now < 2.0
+
+
+def test_windows_lookup_without_a_deadline_looks_at_everything(monkeypatch):
+    files = [f"r{i}" for i in range(250)]
+    clock, calls = _fake_rm(monkeypatch, lambda f: 0.1, holder="r249")
+    infos, complete = file_users._rm_lookup((files, []), None, None)
+    assert infos == [(7, "App")] and complete
+
+
+def test_windows_expansion_puts_read_only_files_last(tmp_path, monkeypatch):
+    (tmp_path / "d").mkdir()
+    for name in ("a", "b", "c"):
+        (tmp_path / "d" / name).write_text("x")
+    monkeypatch.setattr(file_users, "_is_read_only", lambda e: e.name == "a")
+    files, read_only = file_users._expand_windows_split([str(tmp_path / "d")], None)
+    assert sorted(os.path.basename(f) for f in files) == ["b", "c"]
+    assert [os.path.basename(f) for f in read_only] == ["a"]
+    assert os.path.basename(file_users._expand_windows([str(tmp_path / "d")], None)[-1]) == "a"
+
+
+def test_windows_find_users_passes_the_deadline(monkeypatch):
+    seen = []
+    monkeypatch.setattr(file_users.sys, "platform", "win32")
+    monkeypatch.setattr(file_users.time, "monotonic", lambda: 100.0)
+    monkeypatch.setattr(file_users, "_windows_users",
+                        lambda paths, deadline, cancelled: seen.append(deadline) or ([], False))
+    assert file_users.find_users_within(["/x"], timeout=2.0) == ([], False)
+    assert file_users.find_users(["/x"]) == []
+    assert seen == [102.0, None]
+
+
+def test_name_holders_says_when_it_starts_looking(monkeypatch):
+    monkeypatch.setattr(file_users, "find_users_within", lambda *a, **k: ([], True))
+    started = []
+    result = {"errors": [OpError("/a", "busy", in_use=True, lookup=True)], "targets": []}
+    name_holders(result, on_start=lambda: started.append(True))
+    assert started == [True]
+    name_holders({"errors": [OpError("/a", "No space")], "targets": []},
+                 on_start=lambda: started.append(False))
+    assert started == [True]
+
+
+def test_the_dialog_names_the_holder_lookup():
+    from xefm.file_operations import FileOperationService
+    from xefm.i18n import core as _tr
+    from xefm.task import Task
+    task = Task("Move")
+    task.counted = 1
+    FileOperationService._show_holder_lookup(task)
+    assert task.counted == 0
+    assert task.busy_label == _tr.label("file_users.looking_for_holders")
+
+
+def test_name_holders_shares_two_seconds_and_names_what_it_did_not_finish(monkeypatch):
+    from xefm import file_operations
+    clock = _Clock()
+    monkeypatch.setattr(file_operations.time, "monotonic", clock)
+    timeouts = []
+
+    def lookup(paths, timeout, cancelled):
+        timeouts.append(timeout)
+        clock.now += timeout          # each runs out of what is left
+        return [], False
+    monkeypatch.setattr(file_users, "find_users_within", lookup)
+    names = ["/a", "/b", "/c"]
+    result = {"errors": [OpError(n, "busy", in_use=True, lookup=True) for n in names],
+              "targets": []}
+    name_holders(result)
+    assert timeouts == [file_operations._HOLDER_TIMEOUT] == [2.0]
+    assert result["holders_unfinished"] == names
+
+
+def test_name_holders_finished_leaves_nothing_unfinished(monkeypatch):
+    monkeypatch.setattr(file_users, "find_users_within",
+                        lambda paths, **k: ([FileUser(5, "Word")], True))
+    result = {"errors": [OpError("/a", "busy", in_use=True, lookup=True)], "targets": []}
+    name_holders(result)
+    assert result["holders_unfinished"] == [] and result["holders"] == {"/a": [FileUser(5, "Word")]}
+
+
+def test_the_error_dialog_offers_to_look_again(monkeypatch):
+    from types import SimpleNamespace
+    from xefm import app as xefm_app
+    from xefm.i18n import core as _tr
+    boxes, looked = [], []
+
+    def show_message_box(panel, body, **kw):
+        boxes.append((body, kw))
+    monkeypatch.setattr(xefm_app, "show_message_box", show_message_box)
+    fake = SimpleNamespace(panel=SimpleNamespace(render=lambda: None),
+                           _op_errors_title=lambda verb: verb,
+                           log_info=lambda msg: None,
+                           show_file_users=lambda paths: looked.append([str(p) for p in paths]))
+    find = _tr.button("dlg.report_op_failures.button.find_users")
+    result = {"errors": [OpError("/a", "busy", in_use=True, lookup=True)],
+              "holders": {}, "retry": None, "holders_unfinished": ["/a"]}
+    xefm_app.XeFMApp._report_op_failures(fake, "Move", result)
+    body, kw = boxes[-1]
+    assert kw["buttons"] == (find, _tr.button("dlg.report_op_failures.button.ok"))
+    assert find in body
+    kw["on_result"](find)
+    assert looked == [[str(xefm_app.Path("/a"))]]
+    result["holders_unfinished"] = []
+    xefm_app.XeFMApp._report_op_failures(fake, "Move", result)
+    assert len(boxes[-1][1]["buttons"]) == 1 and find not in boxes[-1][0]

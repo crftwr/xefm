@@ -30,6 +30,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 from dataclasses import dataclass
 from typing import Callable, Iterable, Optional
 
@@ -44,6 +45,13 @@ logger = getLogger("FileUsers")
 MAX_DIR_FILES = 4096
 #: Seconds one ``lsof`` run may take before it is given up on.
 LSOF_TIMEOUT = 30.0
+#: Seconds one Restart Manager call is aimed at. Files are registered a batch
+#: at a time and the batch is sized to take about this long, so a timeout or a
+#: cancel is seen between batches (#1209).
+_RM_BATCH_SECONDS = 0.5
+_RM_BATCH_MIN = 8
+_RM_BATCH_MAX = 1024
+_FILE_ATTRIBUTE_READONLY = 0x1
 
 # Windows errors that mean "another process has it open".
 _ERROR_ACCESS_DENIED = 5
@@ -145,25 +153,44 @@ def is_local(path) -> bool:
 # The lookup
 # --------------------------------------------------------------------------- #
 
-def find_users(paths: Iterable, *, timeout: float = LSOF_TIMEOUT,
+def find_users(paths: Iterable, *, timeout: Optional[float] = None,
                cancelled: Optional[Callable[[], bool]] = None) -> list[FileUser]:
     """The processes holding any of ``paths`` (or, for a directory, anything
     inside it), one entry per process, XeFM itself last. Non-local paths are
     skipped. Raises :class:`LookupUnavailable` when this OS offers no way to
-    look; any other failure is logged and yields what was found so far."""
+    look; any other failure is logged and yields what was found so far.
+
+    ``timeout`` is the seconds the whole lookup may take; ``None`` is no limit
+    but a cancel (one ``lsof`` run still stops at :data:`LSOF_TIMEOUT`)."""
+    return find_users_within(paths, timeout=timeout, cancelled=cancelled)[0]
+
+
+def find_users_within(paths: Iterable, *, timeout: Optional[float] = None,
+                      cancelled: Optional[Callable[[], bool]] = None
+                      ) -> tuple[list[FileUser], bool]:
+    """:func:`find_users`, and whether it looked at everything - false when
+    the timeout or a cancel stopped it first (#1209), so a caller can offer
+    to look again without the limit."""
     local = [os.path.abspath(str(p)) for p in paths if is_local(p)]
     if not local:
-        return []
+        return [], True
+    deadline = None if timeout is None else time.monotonic() + timeout
     if sys.platform == "win32":
-        users = _windows_users(local, cancelled)
+        users, complete = _windows_users(local, deadline, cancelled)
     else:
-        users = _posix_users(local, timeout, cancelled)
+        users, complete = _posix_users(local, deadline, cancelled)
     me = os.getpid()
     unique: dict[int, FileUser] = {}
     for u in users:
         if u.pid not in unique:
             unique[u.pid] = FileUser(u.pid, u.name, u.title, u.pid == me)
-    return sorted(unique.values(), key=lambda u: (u.is_self, u.name.lower(), u.pid))
+    found = sorted(unique.values(), key=lambda u: (u.is_self, u.name.lower(), u.pid))
+    return found, complete
+
+
+def _remaining(deadline: Optional[float]) -> Optional[float]:
+    """Seconds left before ``deadline`` (never below zero), ``None`` for none."""
+    return None if deadline is None else max(0.0, deadline - time.monotonic())
 
 
 def describe(users: list[FileUser], limit: int = 8) -> str:
@@ -220,19 +247,25 @@ def parse_lsof(output: str) -> list[FileUser]:
     return users
 
 
-def _posix_users(paths: list[str], timeout: float,
-                 cancelled: Optional[Callable[[], bool]]) -> list[FileUser]:
+def _posix_users(paths: list[str], deadline: Optional[float],
+                 cancelled: Optional[Callable[[], bool]]) -> tuple[list[FileUser], bool]:
     lsof = _lsof_path()
     if lsof is None:
         # The Linux kernel's /proc, with each process's open files under
         # fd/ - Linux and Android alike (a BSD procfs has no fd/).
         if os.path.isdir("/proc/self/fd"):
-            return proc_users(paths, cancelled=cancelled)
+            users = proc_users(paths, cancelled=cancelled)
+            return users, not (cancelled is not None and cancelled())
         raise LookupUnavailable(errno.ENOENT, "lsof was not found")
     users: list[FileUser] = []
+    complete = True
     for path in paths:
         if cancelled is not None and cancelled():
-            break
+            return users, False
+        left = _remaining(deadline)
+        if left is not None and left <= 0:
+            return users, False
+        timeout = LSOF_TIMEOUT if left is None else min(left, LSOF_TIMEOUT)
         # -w: no warnings about other filesystems; +c 0: the whole command
         # name, not its first nine characters.
         cmd = [lsof, "-w", "+c", "0", "-F", "pc", *_lsof_args(path)]
@@ -242,13 +275,14 @@ def _posix_users(paths: list[str], timeout: float,
                                  stdin=subprocess.DEVNULL)
         except subprocess.TimeoutExpired:
             logger.warning(f"lsof took longer than {timeout:g}s for {path}")
+            complete = False
             continue
         except OSError as e:
             logger.error(f"Cannot run lsof: {e}")
             raise LookupUnavailable(e.errno or errno.EIO, str(e)) from e
         # lsof exits 1 when it found nothing, which is an answer, not a failure.
         users += parse_lsof(run.stdout)
-    return users
+    return users, complete
 
 
 def _under(target: str, path: str, is_dir: bool) -> bool:
@@ -301,16 +335,34 @@ def _expand_windows(paths: list[str],
                     cancelled: Optional[Callable[[], bool]]) -> list[str]:
     """The files Restart Manager is asked about: each file as it is, each
     directory as the files inside it (not through links), up to
-    :data:`MAX_DIR_FILES` in all."""
+    :data:`MAX_DIR_FILES` in all, read-only ones last."""
+    files, read_only = _expand_windows_split(paths, cancelled)
+    return files + read_only
+
+
+def _expand_windows_split(paths: list[str], cancelled: Optional[Callable[[], bool]],
+                          deadline: Optional[float] = None
+                          ) -> tuple[list[str], list[str]]:
+    """:func:`_expand_windows` as ``(files, read-only files)``. Restart
+    Manager takes about 0.1 s for each read-only file and next to nothing for
+    the others (#1209) - and Git's object files are read-only - so the
+    read-only ones are looked at last, in batches sized for them."""
     files: list[str] = []
+    read_only: list[str] = []
+
+    def full() -> bool:
+        return len(files) + len(read_only) >= MAX_DIR_FILES
+
     for path in paths:
         if not os.path.isdir(path):
             files.append(path)
             continue
         stack = [path]
-        while stack and len(files) < MAX_DIR_FILES:
+        while stack and not full():
             if cancelled is not None and cancelled():
-                return files
+                return files, read_only
+            if deadline is not None and time.monotonic() >= deadline:
+                return files, read_only  # _rm_lookup then stops at once
             try:
                 with os.scandir(stack.pop()) as it:
                     for entry in it:
@@ -319,24 +371,35 @@ def _expand_windows(paths: list[str],
                                 # is_junction: Python 3.12+
                                 if not getattr(entry, "is_junction", bool)():
                                     stack.append(entry.path)
+                            elif _is_read_only(entry):
+                                read_only.append(entry.path)
                             else:
                                 files.append(entry.path)
                         except OSError:
                             continue
-                        if len(files) >= MAX_DIR_FILES:
+                        if full():
                             break
             except OSError:
                 continue
-    return files
+    return files, read_only
 
 
-def _windows_users(paths: list[str],
-                   cancelled: Optional[Callable[[], bool]]) -> list[FileUser]:
-    files = _expand_windows(paths, cancelled)
-    if not files:
-        return []
+def _is_read_only(entry) -> bool:
+    """Whether a directory entry is a read-only file (Windows' attribute,
+    which ``scandir`` has already read; never true elsewhere)."""
+    attrs = getattr(entry.stat(follow_symlinks=False), "st_file_attributes", 0)
+    return bool(attrs & _FILE_ATTRIBUTE_READONLY)
+
+
+def _windows_users(paths: list[str], deadline: Optional[float],
+                   cancelled: Optional[Callable[[], bool]]) -> tuple[list[FileUser], bool]:
+    groups = _expand_windows_split(paths, cancelled, deadline)
+    if cancelled is not None and cancelled():
+        return [], False
+    if not any(groups):
+        return [], deadline is None or time.monotonic() < deadline
     try:
-        infos = _rm_get_list(files)
+        infos, complete = _rm_lookup(groups, deadline, cancelled)
     except OSError as e:
         logger.error(f"Restart Manager lookup failed: {e}")
         raise LookupUnavailable(e.errno or errno.EIO, str(e)) from e
@@ -346,7 +409,40 @@ def _windows_users(paths: list[str],
         title = _window_title(pid) or app_name
         users.append(FileUser(pid, exe or app_name or str(pid),
                               "" if title == exe else title))
-    return users
+    return users, complete
+
+
+def _rm_lookup(groups, deadline: Optional[float],
+               cancelled: Optional[Callable[[], bool]]
+               ) -> tuple[list[tuple[int, str]], bool]:
+    """:func:`_rm_get_list` over each list of files in ``groups`` a batch at
+    a time, stopping at ``deadline`` (``None``: none) or a cancel with what
+    was found so far (#1209) - and whether it got through them all. One call cannot be interrupted, so each batch is sized from the
+    last one's time per file to take about :data:`_RM_BATCH_SECONDS`, starting
+    small again for each group: a group's files cost about the same, a
+    different group's may not."""
+    infos: list[tuple[int, str]] = []
+    total = sum(len(g) for g in groups)
+    done = 0
+    for files in groups:
+        size, i = _RM_BATCH_MIN, 0
+        while i < len(files):
+            if cancelled is not None and cancelled():
+                logger.info(f"Holder lookup cancelled after {done} of {total} files")
+                return infos, False
+            if deadline is not None and time.monotonic() >= deadline:
+                logger.info(f"Holder lookup stopped at its timeout after {done} "
+                            f"of {total} files")
+                return infos, False
+            batch = files[i:i + size]
+            started = time.monotonic()
+            infos.extend(_rm_get_list(batch))
+            i += len(batch)
+            done += len(batch)
+            per_file = (time.monotonic() - started) / len(batch)
+            fit = int(_RM_BATCH_SECONDS / per_file) if per_file > 0 else _RM_BATCH_MAX
+            size = max(_RM_BATCH_MIN, min(_RM_BATCH_MAX, size * 2, fit))
+    return infos, True
 
 
 def _rm_get_list(files: list[str]) -> list[tuple[int, str]]:
