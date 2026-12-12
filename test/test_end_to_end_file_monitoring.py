@@ -351,18 +351,21 @@ class TestDirectoryNavigation(unittest.TestCase):
         start_time = time.time()
         self.manager.update_monitored_directory('left', self.new_left_path)
         self.manager.wait_for_idle()  # the re-point runs on the monitor worker
-        
+        # Timed up to here: the settle sleep below is not the transition.
+        elapsed = time.time() - start_time
+
         # Wait for observer to start
         time.sleep(0.1)
-        
+
         # Check that new observer is running
         new_observer = self.manager.monitoring_state['left']['observer']
         self.assertIsNotNone(new_observer)
         self.assertTrue(new_observer.is_alive())
-        
-        # Transition should be fast (< 100ms is target, but we allow more for test stability)
-        elapsed = time.time() - start_time
-        self.assertLess(elapsed, 0.5)  # Allow 500ms for test stability
+
+        # < 100 ms is the target on a quiet machine. The bound only catches a
+        # transition that blocks: a release-test guest running the whole suite
+        # in parallel took 0.52 s here (qa-win, 1.20.0).
+        self.assertLess(elapsed, 1.5)
 
 
 class TestConfigurationControl(unittest.TestCase):
