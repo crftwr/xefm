@@ -42,6 +42,17 @@ archive:///home/user/data.zip#folder/file.txt   (a file inside)
 The `#` separates the archive file path from the internal path. `Path()` detects
 the `archive://` scheme and constructs an `ArchivePathImpl` (`xefm/path.py`).
 
+The URI holds exactly one `#`, the separator (#1197). A `#` in the archive's
+path or in a name inside it is written `%23`, and a `%` is written `%25` only
+where `23` or `25` follows it, so a URI with no `#` in a name reads as it did
+before and any other `%` (`100%.zip`) stays as it is. `container_uri.join`
+builds every `archive://` and `xft://` URI and `container_uri.split` takes one
+apart, decoding both sides; the backends hold decoded names, the URI string -
+what history, sessions, the clipboard and `jump_to_path` see - stays encoded,
+and only the pane header shows the names decoded. An older saved URI whose
+archive path held `#` never opened; one holding a literal `%23` or `%25` now
+decodes to `#` or `%`.
+
 ### ArchiveEntry
 
 A `@dataclass` giving a uniform view of an entry across formats: `name`,

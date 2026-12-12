@@ -36,10 +36,10 @@ import unicodedata
 from dataclasses import dataclass, field
 from typing import Optional
 
-from xefm import attributes, layouts
+from xefm import attributes, container_uri, layouts
 from xefm.log_manager import getLogger
 from xefm.path import Path
-from xefm.path_base import ReadOnlyPathImpl, UriStatResult
+from xefm.path_base import ReadOnlyPathImpl, UriStatResult, _normalize_key
 
 logger = getLogger("Xft")
 
@@ -326,13 +326,13 @@ def is_xft_path(path) -> bool:
 
 def uri_for(file) -> str:
     """The URI of the top of ``file``'s tree."""
-    return f"{SCHEME}://{file}#"
+    return container_uri.join(SCHEME, file)
 
 
 def split(path) -> tuple[str, str]:
     """``(file, key)`` of an ``xft://`` path."""
     rest = str(path)[len(SCHEME) + 3:]
-    file, _sep, key = rest.partition("#")
+    file, key, _sep = container_uri.split(rest)
     return file, key
 
 
@@ -357,11 +357,21 @@ class XftPathImpl(ReadOnlyPathImpl):
         prefix = f"{SCHEME}://"
         if not uri.startswith(prefix):
             raise ValueError(f"not a {prefix} URI: {uri!r}")
-        self._file, _sep, key = uri[len(prefix):].partition("#")
+        self._file, key, _sep = container_uri.split(uri[len(prefix):])
         return key
 
     def root_prefix(self) -> str:
-        return f"{SCHEME}://{self._file}#"
+        return container_uri.join(SCHEME, self._file)
+
+    # The key is held decoded - names as the tree has them, ``g#1`` - and
+    # quoted only in the URI, which holds one ``#`` (#1197).
+
+    def at(self, key: str) -> Path:
+        return Path._from_impl(type(self)(
+            container_uri.join(SCHEME, self._file, _normalize_key(key))))
+
+    def __str__(self) -> str:
+        return container_uri.join(SCHEME, self._file, self._key)
 
     # -- where the tree sits ---------------------------------------------- #
 

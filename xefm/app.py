@@ -151,7 +151,7 @@ from xefm.log_manager import (LOG_ERROR_SOURCE, LOG_SOURCE, LOG_WARNING_SOURCE, 
 from xefm.pane_manager import PaneManager
 from xefm import command_list
 from xefm import path_list
-from xefm import path_schemes
+from xefm import container_uri, path_schemes
 from xefm import vanished_dir
 from xefm.path import Path
 from xefm import search_match
@@ -1267,7 +1267,7 @@ def _archive_header_label(path_str: str) -> str:
     so a browsed archive reads as a location rather than a raw URI. Assumes
     ``path_str`` starts with ``archive://`` (the caller checks)."""
     path_part = path_str[len("archive://"):]
-    archive_path, sep, internal = path_part.partition("#")
+    archive_path, internal, sep = container_uri.split(path_part)
     archive_name = _StdPath(archive_path).name
     if not sep:  # malformed (no '#'); fall back to the raw string
         return path_str
@@ -5871,7 +5871,7 @@ class XeFMApp:
                 # archive from within an archive.
                 self._remember_cursor(pane)  # remember the archive file's cursor
                 self._exit_virtual(pane)
-                pane["path"] = Path(f"archive://{entry.absolute()}#")
+                pane["path"] = Path(container_uri.join("archive", entry.absolute()))
                 self._refresh(pane, on_ready=self._restore_remembered_cursor)
                 self.log_info(_tr.message("log.open.entered_archive", name=entry.name))
             else:
@@ -5942,7 +5942,7 @@ class XeFMApp:
         if handler == "navigate" and not self._is_archive(entry):
             self._remember_cursor(pane)
             self._exit_virtual(pane)
-            pane["path"] = Path(f"archive://{entry.absolute()}#")
+            pane["path"] = Path(container_uri.join("archive", entry.absolute()))
             self._refresh(pane, on_ready=self._restore_remembered_cursor)
             self.log_info(_tr.message("log.enter_file.entered_archive", name=entry.name))
             return
@@ -12768,8 +12768,10 @@ class XeFMApp:
                 moved = None
             if moved:
                 rest = key.split("/", 1)[1] if "/" in key else ""
-                new = Path(xft.uri_for(file_path) + moved + (f"/{rest}" if rest else ""))
-                pane["path"] = new if new.exists() else Path(xft.uri_for(file_path) + moved)
+                new = Path(container_uri.join(xft.SCHEME, file_path,
+                                              moved + (f"/{rest}" if rest else "")))
+                pane["path"] = new if new.exists() else Path(
+                    container_uri.join(xft.SCHEME, file_path, moved))
                 self._refresh(pane)
             else:
                 pane["path"] = Path(xft.uri_for(file_path))
