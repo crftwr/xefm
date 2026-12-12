@@ -1,0 +1,27 @@
+XeFM is a keyboard-first, dual-pane file manager - the same XeFM that runs on Windows, macOS and Linux - made for Android dual-screen gamepad handhelds and usable on any phone, tablet or foldable.
+
+TWO PANES, TWO SCREENS
+- Two file lists side by side: copy, move, rename, delete and compare between them.
+- On a dual-screen handheld the panes take one screen and a control panel - menus, keyboard and buttons - takes the other. On a foldable held half open, the halves split the same way.
+- On one screen the layout is that of any app, with a keyboard that comes up when you type.
+
+TOUCH, GAMEPAD OR KEYBOARD
+- Tap, scroll and long-press on either screen; a selection mode marks files by touch.
+- The D-pad and face buttons drive the file list, with L1 and R1 as modifiers.
+- Attach a physical keyboard and the familiar XeFM keymaps work as on the desktop.
+
+MORE THAN A FILE LIST
+- A built-in terminal with a shell, OpenSSH and the micro text editor.
+- SFTP panes (ssh://host/path) that share one connection with the terminal.
+- Archives opened in place, including .zip, .7z, .rar and .iso.
+- Folder comparison, favorites, history and a command palette.
+- Long copies keep going in the background, with a notification when they finish.
+- Themes with animated backgrounds, and your own config.py for settings and actions.
+
+PRIVATE BY DESIGN
+No ads, no analytics, no account. XeFM connects only to the SSH and SFTP servers you name, and downloads no code.
+
+PERMISSIONS
+XeFM asks for All files access so it can browse and work on your shared storage, SD cards and USB drives by their paths, as a file manager does. Without it, XeFM still works in its own folder.
+
+XeFM is open source under the MIT License: https://github.com/crftwr/xefm
