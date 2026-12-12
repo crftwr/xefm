@@ -25,7 +25,13 @@
 # PuiKit is XeFM's UI/rendering framework (the TUI/GUI backend layer), published
 # on PyPI as of 1.0. For co-development against a local checkout, ``make venv``
 # additionally installs it editable from ../puikit, which overrides this pin.
-# 1.56.3 is the floor because a viewer no longer flickers as it opens or closes
+# 1.57.0 is the floor because an HTML table's width="50%" now sizes its column
+# in the Markdown viewer (puikit#329): the README's GUI/TUI demo table laid its
+# columns out by content, so the demo video's long link took most of the width
+# and the TUI GIF beside it was drawn at a fraction of its size. Also images in
+# the Markdown viewer show at their logical size on Windows, as on macOS
+# (puikit#327). Soft: the viewer works on 1.56.3, only with that layout.
+# 1.56.3 was the floor before because a viewer no longer flickers as it opens or closes
 # (puikit#323): the frame that ends a fade could be put off while input waited,
 # so the layer that had just faded out - the closed viewer, or the screen it
 # covered - came back at full strength for a frame, on about every other open
@@ -481,7 +487,7 @@
 # itself from under a covering confirm box -- issue #333), and
 # ``MenuBar.open_menu`` / ``open_menu_mnemonic`` (keyboard menu activation --
 # issue #304).
-puikit>=1.56.3
+puikit>=1.57.0
 pygments
 boto3
 watchdog
