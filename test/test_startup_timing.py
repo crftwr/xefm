@@ -39,7 +39,7 @@ def _logger():
     logger = logging.getLogger("test_startup_timing")
     handler = _Lines()
     logger.handlers[:] = [handler]
-    logger.setLevel(logging.INFO)
+    logger.setLevel(logging.DEBUG)
     logger.propagate = False
     return logger, handler
 

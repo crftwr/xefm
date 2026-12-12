@@ -3,7 +3,7 @@
 ``xefm.app`` imports this first, so the clock starts before its own imports;
 ``main()`` and ``XeFMApp.run()`` mark the end of each phase, and the first
 idle turn of the event loop - the window is up and drawn - writes them all on
-one ``Startup`` line in the log:
+one ``Startup`` line in the log, at debug level (not shown by default):
 
     Startup: import 0.30s, env 0.05s, config 0.07s, backend 0.41s, app 0.08s,
     first render 0.02s, ready 0.11s, total 1.04s
@@ -57,7 +57,7 @@ def report(logger) -> None:
         return
     mark("ready")
     _reported = True
-    logger.info(summary())
+    logger.debug(summary())
     if _profiler is not None:
         _profiler.disable()
         try:
