@@ -1684,6 +1684,7 @@
 "op.errors.retry" = "Zamknij programy, które je otworzyły, a potem **{button}**."
 "log.jump.drive" = "Dysk: {path}"
 "log.jump.connected" = "Połączono: {label} — {path}"
+"log.jump.dir_gone" = "Folder już nie istnieje: {path} — przeniesiono do {target}"
 "log.jump.left_before_disconnect" = "Opuszczono {path} przed rozłączeniem"
 "log.jump.history" = "Historia: {path}"
 "log.no_viewer.press" = "Brak wbudowanej przeglądarki dla {name} — naciśnij {keys}, aby otworzyć w programie zewnętrznym"

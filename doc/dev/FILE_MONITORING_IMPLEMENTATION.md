@@ -742,6 +742,33 @@ nothing else would ever notice. The real work is rate-limited to
 `HEALTH_CHECK_INTERVAL_S` (5s), which is what makes it free to ask for from the
 UI thread's hot path.
 
+### A pane's directory that goes away
+
+A live watcher is not the same as a live directory. A volume unmounted under
+a pane (a USB drive or SD card pulled out, an eject from Finder or Explorer)
+may produce no event at all — FSEvents keeps a stream on a path that no longer
+exists — and a pane whose watcher is off or exhausted hears nothing either. So
+the panes are checked apart from the watcher:
+
+- `XeFMApp._probe_pane_dirs` runs every `_DIR_PROBE_SECONDS` (5 s) through
+  `panel.call_later`, so event-driven backends get it at idle too. It `stat`s
+  each pane's directory on one worker thread (one probe at a time, so a hung
+  mount never piles threads up) and puts a pane whose directory is gone on
+  `reload_queue`, as an event would.
+- The re-list that follows, like every re-list of the directory the pane is
+  already showing (`_may_climb_out`: local, not virtual, the path equal to the
+  committed `_hook_path`), finds `compute_listing`'s `missing` flag and lists
+  `vanished_dir.nearest_existing_dir(path)` instead — home when nothing above
+  is left (a Windows drive letter). `_process_result_queue` installs it as a
+  move: new `path`, cursor at the top, marks dropped, a log line, History, and
+  `directory_changed` through the usual `_dir_change_gen`.
+
+What counts as gone is `vanished_dir.is_gone_error`: ENOENT, ENODEV, ENXIO, and
+on Windows `ERROR_NOT_READY` (a card reader with no card) and its relatives. EIO
+does not: a failing disk that is still there gives it, and a pane must not walk
+out of a folder the user is working in. A *navigation* to a missing path does
+not climb; `_jump_pane_to` sends it back to where it came from.
+
 
 ## Platform-Specific Monitoring
 

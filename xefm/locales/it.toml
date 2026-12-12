@@ -1684,6 +1684,7 @@
 "op.errors.retry" = "Chiudi i programmi che li hanno aperti, poi **{button}**."
 "log.jump.drive" = "Unità: {path}"
 "log.jump.connected" = "Connesso: {label} — {path}"
+"log.jump.dir_gone" = "La cartella non esiste più: {path} — spostato in {target}"
 "log.jump.left_before_disconnect" = "Uscito da {path} prima di disconnettere"
 "log.jump.history" = "Cronologia: {path}"
 "log.no_viewer.press" = "Nessun visualizzatore integrato per {name} — premi {keys} per aprirlo in un programma esterno"

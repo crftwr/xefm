@@ -1684,6 +1684,7 @@
 "op.errors.retry" = "Feche os programas que os têm abertos e então **{button}**."
 "log.jump.drive" = "Unidade: {path}"
 "log.jump.connected" = "Conectado: {label} — {path}"
+"log.jump.dir_gone" = "A pasta não existe mais: {path} — movido para {target}"
 "log.jump.left_before_disconnect" = "Saiu de {path} antes de desconectar"
 "log.jump.history" = "Histórico: {path}"
 "log.no_viewer.press" = "Nenhum visualizador embutido para {name} — pressione {keys} para abri-lo em um programa externo"

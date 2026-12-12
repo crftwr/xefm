@@ -1684,6 +1684,7 @@
 "op.errors.retry" = "Cierra los programas que los tienen abiertos y pulsa **{button}**."
 "log.jump.drive" = "Unidad: {path}"
 "log.jump.connected" = "Conectado: {label} — {path}"
+"log.jump.dir_gone" = "La carpeta ya no existe: {path} — se pasó a {target}"
 "log.jump.left_before_disconnect" = "Se salió de {path} antes de desconectar"
 "log.jump.history" = "Historial: {path}"
 "log.no_viewer.press" = "No hay visor integrado para {name}: pulsa {keys} para abrirlo en un programa externo"

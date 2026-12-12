@@ -1684,6 +1684,7 @@
 "op.errors.retry" = "Tutup program yang membukanya, lalu **{button}**."
 "log.jump.drive" = "Drive: {path}"
 "log.jump.connected" = "Tersambung: {label} — {path}"
+"log.jump.dir_gone" = "Folder sudah tidak ada: {path} — pindah ke {target}"
 "log.jump.left_before_disconnect" = "Keluar dari {path} sebelum memutuskan"
 "log.jump.history" = "Riwayat: {path}"
 "log.no_viewer.press" = "Tidak ada penampil bawaan untuk {name} — tekan {keys} untuk membukanya di program eksternal"

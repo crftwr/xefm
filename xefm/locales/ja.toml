@@ -1704,6 +1704,7 @@
 "op.errors.retry" = "これらを開いているプログラムを閉じてから、**{button}** を押してください。"
 "log.jump.drive" = "ドライブ: {path}"
 "log.jump.connected" = "接続: {label} — {path}"
+"log.jump.dir_gone" = "フォルダーがなくなったため移動: {path} → {target}"
 "log.jump.left_before_disconnect" = "切断前に移動: {path}"
 "log.jump.history" = "履歴: {path}"
 "log.no_viewer.press" = "内蔵ビューアー非対応: {name} — {keys} で外部プログラムで開く"

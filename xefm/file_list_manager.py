@@ -11,6 +11,7 @@ from xefm import path_list
 from xefm import search_match
 from xefm import sort_keys
 from xefm.dir_scan import is_hidden
+from xefm.vanished_dir import is_gone_error
 from xefm.path import Path, attrs_via_path, listdir_attrs
 from datetime import datetime
 from xefm.str_format import format_size
@@ -174,7 +175,8 @@ class FileListManager:
                     "not_a_directory": True, "error": "Not a folder"}
         except FileNotFoundError:
             self.logger.error(f"Directory not found: {path}")
-            reason = "Folder not found"
+            return {"ok": False, "files": [], "file_info": {},
+                    "missing": True, "error": "Folder not found"}
         except OSError as e:
             # Here the errno text is the whole story ("Operation timed out",
             # "Host is down"), so it stays — but on its own, without the
@@ -182,6 +184,9 @@ class FileListManager:
             self.logger.error(f"Cannot read directory {path}: {e.strerror or e}")
             if e.strerror:
                 reason = f"Cannot read this folder: {e.strerror}"
+            if is_gone_error(e):
+                return {"ok": False, "files": [], "file_info": {},
+                        "missing": True, "error": reason}
         except Exception as e:
             self.logger.error(f"Unexpected error reading directory {path}: {e}")
         return {"ok": False, "files": [], "file_info": {}, "error": reason}

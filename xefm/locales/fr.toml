@@ -1684,6 +1684,7 @@
 "op.errors.retry" = "Fermez les programmes qui les ont ouverts, puis **{button}**."
 "log.jump.drive" = "Lecteur : {path}"
 "log.jump.connected" = "Connecté : {label} — {path}"
+"log.jump.dir_gone" = "Le dossier n’existe plus : {path} — déplacé vers {target}"
 "log.jump.left_before_disconnect" = "{path} quitté avant la déconnexion"
 "log.jump.history" = "Historique : {path}"
 "log.no_viewer.press" = "Aucune visionneuse intégrée pour {name} — appuyez sur {keys} pour l’ouvrir dans un programme externe"

@@ -1684,6 +1684,7 @@
 "op.errors.retry" = "ปิดโปรแกรมที่เปิดไฟล์เหล่านี้อยู่ แล้วกด **{button}**"
 "log.jump.drive" = "ไดรฟ์: {path}"
 "log.jump.connected" = "เชื่อมต่อแล้ว: {label} — {path}"
+"log.jump.dir_gone" = "ไม่มีโฟลเดอร์นี้แล้ว: {path} — ย้ายไปที่ {target}"
 "log.jump.left_before_disconnect" = "ออกจาก {path} ก่อนตัดการเชื่อมต่อ"
 "log.jump.history" = "ประวัติ: {path}"
 "log.no_viewer.press" = "ไม่มีตัวดูในตัวสำหรับ {name} — กด {keys} เพื่อเปิดด้วยโปรแกรมภายนอก"

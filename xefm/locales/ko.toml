@@ -1684,6 +1684,7 @@
 "op.errors.retry" = "이 파일을 연 프로그램을 닫은 뒤 **{button}**을(를) 누르세요."
 "log.jump.drive" = "드라이브: {path}"
 "log.jump.connected" = "연결했습니다: {label} — {path}"
+"log.jump.dir_gone" = "폴더가 더 이상 없습니다: {path} — {target}(으)로 이동"
 "log.jump.left_before_disconnect" = "연결 해제 전에 {path}에서 나왔습니다"
 "log.jump.history" = "기록: {path}"
 "log.no_viewer.press" = "{name}을(를) 표시할 내장 뷰어가 없습니다 — {keys}를 눌러 외부 프로그램으로 여세요"
