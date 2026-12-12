@@ -296,9 +296,8 @@ declares `ink` / `backdrop` parameters, which `_resolve_background` fills
   HDR targets - as PuiKit's bundle format, a zip of translated sources. It
   is made by the builds that ship it and never committed: `make build` (the
   wheel, every target), `android_app/build.sh` (ESSL only, `--targets essl`),
-  `macos_app/build.sh` (MSL only, `--targets msl`), and for the Windows
-  packages `make release-shader-bundle` (HLSL, attached to the GitHub Release,
-  which `build.ps1` downloads). A package carries only the target its one
+  `macos_app/build.sh` (MSL only, `--targets msl`), and `windows_app/build.ps1`
+  (HLSL only, compiled with puikit-shaderc fetched for the build). A package carries only the target its one
   backend draws with (each app is started with `--backend gui`): the macOS
   build makes its own and ignores the checkout's, and `fetch_shader_bundle.py`
   rewrites whichever bundle it takes to HLSL alone;

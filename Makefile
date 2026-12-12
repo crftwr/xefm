@@ -1,6 +1,6 @@
 # XeFM Makefile
 
-.PHONY: api-snapshot api-compat release-review check-docs check-locales fix-docs skill-zip skill-references release-skill qa help banner run run-gui run-web run-linux run-linux-musl run-linux-shell linux-musl-image test test-quick test-linux test-linux-musl test-vm run-vm shell-vm release-test clean clean-python install uninstall dev-install lint format demo build publish-testpypi tag release-github release-whl release-macos-dmg release-android-apk release-shader-bundle release-windows-zip release-status icons icons-check shader-bundle android-app android-apk android-install android-demo-files clean-android macos-app clean-macos macos-refresh-icon macos-dmg install-macos-dmg uninstall-macos-dmg windows-toolchain windows-app clean-windows clean-windows-cache windows-zip install-windows-zip uninstall-windows-zip windows-msix windows-msixbundle install-windows-msix uninstall-windows-msix install-config keymap-reset venv clean-venv check-venv install-puikit
+.PHONY: api-snapshot api-compat release-review check-docs check-locales fix-docs skill-zip skill-references release-skill qa help banner run run-gui run-web run-linux run-linux-musl run-linux-shell linux-musl-image test test-quick test-linux test-linux-musl test-vm run-vm shell-vm release-test clean clean-python install uninstall dev-install lint format demo build publish-testpypi tag release-github release-whl release-macos-dmg release-android-apk release-windows-zip release-status icons icons-check shader-bundle android-app android-apk android-install android-demo-files clean-android macos-app clean-macos macos-refresh-icon macos-dmg install-macos-dmg uninstall-macos-dmg windows-toolchain windows-app clean-windows clean-windows-cache windows-zip install-windows-zip uninstall-windows-zip windows-msix windows-msixbundle install-windows-msix uninstall-windows-msix install-config keymap-reset venv clean-venv check-venv install-puikit
 
 # Python interpreter selection
 # All Python is run through the project virtual environment (.venv). There is no
@@ -118,7 +118,6 @@ help:
 	@echo "  release-whl        - Upload sdist + wheel to PyPI, and to the Release"
 	@echo "  release-macos-dmg  - (on macOS)   attach XeFM-<ver>-macos.dmg to the Release"
 	@echo "  release-android-apk - (on macOS)  attach XeFM-<ver>-android.apk to the Release"
-	@echo "  release-shader-bundle - (on macOS) attach the Windows packages' shaders (HLSL)"
 	@echo "  release-windows-zip- (on Windows) attach the -win-x64 and -win-arm64 zips to the Release"
 	@echo "  release-windows-msix - (on Windows) submit the x64+arm64 .msixbundle to the Microsoft Store"
 	@echo "  release-status     - Show which artifacts have landed so far"
@@ -671,7 +670,6 @@ tag: check-venv
 	@echo "  make release-whl             # here:       sdist + wheel -> PyPI"
 	@echo "  make release-macos-dmg       # on macOS:   XeFM-$(VERSION)-macos.dmg"
 	@echo "  make release-android-apk     # on macOS:   XeFM-$(VERSION)-android.apk (preview)"
-	@echo "  make release-shader-bundle   # on macOS:   XeFM-$(VERSION)-shaders-hlsl.zip (before Windows)"
 	@echo "  make release-windows-zip     # on Windows: XeFM-$(VERSION)-win-x64.zip, -win-arm64.zip"
 	@echo "  make release-windows-msix    # on Windows: submit the MSIX bundle to the Microsoft Store"
 
@@ -910,27 +908,6 @@ release-android-apk:
 	gh release upload v$(XEFM_VERSION) "$(ANDROID_APK)" --clobber
 	@echo "Uploaded $(notdir $(ANDROID_APK)) to release v$(XEFM_VERSION) ✓"
 
-# --- release-shader-bundle: the Windows packages' precompiled shaders --------
-# The graph background scenes (Earth) as Direct3D's HLSL, attached to the
-# GitHub Release: a Windows build machine has no shader tools, so
-# windows_app/build.ps1 downloads this instead of compiling (the bundle is
-# never committed). Made on macOS with the PuiKit the venv imports - the one
-# the Windows venv installs from requirements.txt - from the tagged tree, so
-# it is a step of the macOS session, before the Windows one.
-SHADER_BUNDLE_HLSL := build/XeFM-$(XEFM_VERSION)-shaders-hlsl.zip
-
-release-shader-bundle: check-venv
-	@$(call check_release_exists)
-	@test "$$(git rev-parse HEAD)" = "$$(git rev-parse -q --verify "v$(XEFM_VERSION)^{commit}")" || { \
-		echo "ERROR: HEAD is not at tag v$(XEFM_VERSION); the bundle would not match the tag."; \
-		echo "       Check the tag out first: git checkout v$(XEFM_VERSION)"; \
-		exit 1; \
-	}
-	@PYTHONPATH=. $(PYTHON) tools/make_shader_bundle.py --targets hlsl --out "$(SHADER_BUNDLE_HLSL)"
-	@echo "Uploading $(SHADER_BUNDLE_HLSL) to GitHub Release v$(XEFM_VERSION)..."
-	gh release upload v$(XEFM_VERSION) "$(SHADER_BUNDLE_HLSL)" --clobber
-	@echo "Uploaded $(notdir $(SHADER_BUNDLE_HLSL)) to release v$(XEFM_VERSION) ✓"
-
 # Everything macos_app/build/ holds, which is more than `macos-app` wrote: the
 # .app and its compiled executable, plus the DMG from macos-dmg and any mount
 # point install-macos-dmg left. Hence clean-macos, not clean-macos-app.
@@ -1114,8 +1091,8 @@ unexport PSModulePath
 # "Intel64 Family 6 ..." or "AMD64 Family 25 ...").
 ARCH ?= $(if $(findstring ARM,$(PROCESSOR_IDENTIFIER)),arm64,x64)
 # The precompiled shaders build.ps1 puts in (its -ShaderBundle): a bundle's
-# path, or none for a development build. Unset, the checkout's own bundle or
-# the GitHub Release's (make release-shader-bundle) - and none found stops it.
+# path, or none for a development build. Unset, the checkout's own bundle, or
+# one compiled in the build with puikit-shaderc (tools/fetch_shaderc.py).
 SHADER_BUNDLE ?=
 WINDOWS_APP_BUNDLE_x64 := windows_app/build/XeFM/XeFM.exe
 WINDOWS_APP_BUNDLE_arm64 := windows_app/build/arm64/XeFM/XeFM.exe
