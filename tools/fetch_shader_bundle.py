@@ -14,7 +14,8 @@ shader tools, so the bundle comes from where it was made:
 Whichever it is, it is checked against the scenes of the tree being packaged
 (``--app``: the copied xefm and puikit) before it is written to ``--dest``:
 a bundle that lacks a stage, or is of another format, stops the build rather
-than ship a scene that never draws.
+than ship a scene that never draws. What is written keeps HLSL alone, even
+from a bundle made for every target: the package draws only with Direct3D.
 
     python tools/fetch_shader_bundle.py --version 1.19.0 --app <AppDir> \\
         --dest <AppDir>/xefm/assets/shaders/bundle.zip --cache <cache>
@@ -96,7 +97,13 @@ def main() -> int:
         return 1
     os.makedirs(os.path.dirname(os.path.abspath(args.dest)), exist_ok=True)
     shutil.copyfile(source, args.dest)
-    print(f"[INFO] Shader bundle ({origin}): {os.path.getsize(args.dest) // 1024} KB, "
+    # A given or checkout bundle may hold every target (make shader-bundle):
+    # rewritten in place to HLSL alone, the only one Direct3D asks for. Nothing
+    # is compiled in this process, so merge reads back only the file's stages.
+    from puikit import shaderc
+    stages = shaderc.write_bundle(args.dest, merge=True, targets=TARGETS)
+    print(f"[INFO] Shader bundle ({origin}): {stages} stages, "
+          f"{os.path.getsize(args.dest) // 1024} KB, {', '.join(TARGETS)} only, "
           "every stage present")
     return 0
 

@@ -385,7 +385,10 @@ It checks the bundle against the scenes of the tree just copied, with the
 PuiKit being bundled (`background_graph.missing_stages`): another format, or a
 stage missing, stops the build - so a bundle made from other code, or with
 another PuiKit, cannot ship. A stale download is deleted and fetched again on
-the next build. None found also stops it.
+the next build. None found also stops it. The bundle that passes is written
+with HLSL alone (`shaderc.write_bundle(..., targets=("hlsl",))`), so a
+checkout's bundle made for every target does not carry Metal's and GL ES's
+sources into the package.
 
 ### Usage
 
