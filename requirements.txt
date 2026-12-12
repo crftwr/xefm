@@ -25,7 +25,12 @@
 # PuiKit is XeFM's UI/rendering framework (the TUI/GUI backend layer), published
 # on PyPI as of 1.0. For co-development against a local checkout, ``make venv``
 # additionally installs it editable from ../puikit, which overrides this pin.
-# 1.56.2 is the floor because a live window resize no longer freezes on macOS
+# 1.56.3 is the floor because a viewer no longer flickers as it opens or closes
+# (puikit#323): the frame that ends a fade could be put off while input waited,
+# so the layer that had just faded out - the closed viewer, or the screen it
+# covered - came back at full strength for a frame, on about every other open
+# or close. Soft: viewers work on 1.56.2, only with that flicker.
+# 1.56.2 was the floor before because a live window resize no longer freezes on macOS
 # (puikit#326): with a long file list each resize step took about as long as the
 # next drag event, the app stayed a step behind, and macOS showed nothing of a
 # shrinking window for 130-270 ms at a time. Soft: resizing works on 1.56.1,
@@ -476,7 +481,7 @@
 # itself from under a covering confirm box -- issue #333), and
 # ``MenuBar.open_menu`` / ``open_menu_mnemonic`` (keyboard menu activation --
 # issue #304).
-puikit>=1.56.2
+puikit>=1.56.3
 pygments
 boto3
 watchdog
