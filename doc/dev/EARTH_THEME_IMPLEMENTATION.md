@@ -288,16 +288,20 @@ declares `ink` / `backdrop` parameters, which `_resolve_background` fills
   source: `background_experiment.apply` rebuilds the graph with it
   (`earth_scene(defines=)`), a second fixed source for the bundle.
 
-- **The precompiled bundle.** XeFM Pocket and a packaged Windows app have no
-  shader tools, so the graph's stages ship compiled:
+- **The precompiled bundle.** XeFM Pocket and the packaged macOS and Windows
+  apps have no shader tools, so the graph's stages ship compiled:
   `tools/make_shader_bundle.py` (`make shader-bundle`) writes
   `xefm/assets/shaders/bundle.zip` - every graph scene, its Pocket variant,
   and the fallback pipelines a GL ES client builds when it cannot render to
   HDR targets - as PuiKit's bundle format, a zip of translated sources. It
   is made by the builds that ship it and never committed: `make build` (the
   wheel, every target), `android_app/build.sh` (ESSL only, `--targets essl`),
-  and for the Windows packages `make release-shader-bundle` (HLSL, attached to
-  the GitHub Release, which `build.ps1` downloads);
+  `macos_app/build.sh` (MSL only, `--targets msl`), and for the Windows
+  packages `make release-shader-bundle` (HLSL, attached to the GitHub Release,
+  which `build.ps1` downloads). A package carries only the target its one
+  backend draws with (each app is started with `--backend gui`): the macOS
+  build makes its own and ignores the checkout's, and `fetch_shader_bundle.py`
+  rewrites whichever bundle it takes to HLSL alone;
   `background_graph.load_bundle()` reads it before the first graph scene
   reaches a backend. `test_background_graph.py` checks it holds every stage
   when it is there.

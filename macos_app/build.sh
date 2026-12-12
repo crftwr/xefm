@@ -341,6 +341,20 @@ cp -R "${PROJECT_ROOT}/xefm" "${XEFM_PKG_DEST}"
 # compiled fresh below.
 find "${XEFM_PKG_DEST}" -type d -name "__pycache__" -exec rm -rf {} + 2>/dev/null || true
 
+# The graph background scenes' precompiled shaders (Earth), as Metal's MSL
+# alone: the bundle draws only with Metal, and its puikit/_bin/ (below) holds
+# no shader compiler. Made here from this tree with the PuiKit that ships, like
+# android_app/build.sh's ESSL one, never taken from the checkout: that one may
+# be missing, stale, or written for every target (make build).
+rm -rf "${XEFM_PKG_DEST}/assets/shaders"
+log_info "Precompiling the background scenes' shaders (MSL)..."
+if ! PYTHONPATH="${PROJECT_ROOT}" "${VENV_PYTHON}" "${PROJECT_ROOT}/tools/make_shader_bundle.py" \
+        --targets msl --out "${XEFM_PKG_DEST}/assets/shaders/bundle.zip"; then
+    log_error "Could not precompile the shaders (see above); Earth would not draw."
+    log_error "Fetch the compiler with 'make shaderc' in ../puikit, or: brew install glslang spirv-cross"
+    exit 1
+fi
+
 log_info "Pre-compiling XeFM Python files..."
 compile_bytecode "${VENV_PYTHON}" "${XEFM_PKG_DEST}"
 

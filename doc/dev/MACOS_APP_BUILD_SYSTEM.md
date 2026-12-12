@@ -140,6 +140,19 @@ All Python components are copied from the venv's base_prefix:
 - Source: `${PROJECT_ROOT}/src/`
 - Destination: `XeFM.app/Contents/Resources/xefm/`
 
+**Precompiled shaders** (the graph background scenes, Earth first):
+- Destination: `XeFM.app/Contents/Resources/xefm/assets/shaders/bundle.zip`,
+  which `background_graph.load_bundle()` reads at startup.
+- The copied package's `assets/shaders/` is dropped, and
+  `tools/make_shader_bundle.py --targets msl` writes the bundle again from this
+  tree with the venv's PuiKit, the one copied below. The checkout's own bundle
+  is never shipped: it may be missing, stale, or written for every target
+  (`make build`).
+- MSL alone: the app starts with `--backend gui` and draws only with Metal, and
+  its `puikit/_bin/` holds no shader compiler, so a stage missing from the
+  bundle would not draw. The build stops when the shaders cannot be compiled
+  (see Build Requirements).
+
 **PuiKit Framework:**
 - Source: the installed PuiKit package, located via `import puikit` in the venv (its checkout is typically `../puikit`; honours any `PUIKIT_DIR` override used at install)
 - Destination: `XeFM.app/Contents/Resources/puikit/`
@@ -324,6 +337,9 @@ This ensures external programs (like preview scripts) use the bundled Python whe
    source .venv/bin/activate
    pip install -r requirements.txt
    ```
+5. **A shader compiler**, for the precompiled shaders: `puikit-shaderc` in the
+   PuiKit checkout (`make shaderc` in `../puikit`; its `make venv` fetches it),
+   or `brew install glslang spirv-cross`.
 
 ## Makefile Integration
 

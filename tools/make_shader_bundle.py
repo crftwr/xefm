@@ -7,13 +7,13 @@ runs them. The app loads it at startup (xefm.background_graph.load_bundle).
     ... --targets essl --out <stage>/xefm/assets/shaders/bundle.zip   # one platform
 
 A package that runs on one platform keeps only its target (an Android APK:
-essl; a Windows package: hlsl); the wheel keeps them all.
+essl; the macOS app: msl; a Windows package: hlsl); the wheel keeps them all.
 
 Every variant a platform draws goes in: each graph scene as SHADER_KINDS has
 it, and as background_experiment's POCKET_DEFAULTS rebuild it (Earth's
 XEFM_LENS_MONO_BLOOM). A theme's options are data in the graph, never source,
 so one bundle serves every theme. Made by the builds that ship it (make build,
-android_app/build.sh), never committed; test_background_graph.py fails while
+android_app/build.sh, macos_app/build.sh), never committed; test_background_graph.py fails while
 a bundle present lacks a stage the scenes ask for.
 """
 
