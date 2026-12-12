@@ -25,7 +25,11 @@
 # PuiKit is XeFM's UI/rendering framework (the TUI/GUI backend layer), published
 # on PyPI as of 1.0. For co-development against a local checkout, ``make venv``
 # additionally installs it editable from ../puikit, which overrides this pin.
-# 1.57.0 is the floor because an HTML table's width="50%" now sizes its column
+# 1.58.0 is the floor because it brings the OS share sheet (puikit#330,
+# Panel.share_files and the os_share capability): File > Share... hands the
+# marked files to the platform's share sheet on macOS, Windows and Android.
+# Soft: on 1.57.0 the backend has no os_share, so the command is just hidden.
+# 1.57.0 was the floor before because an HTML table's width="50%" now sizes its column
 # in the Markdown viewer (puikit#329): the README's GUI/TUI demo table laid its
 # columns out by content, so the demo video's long link took most of the width
 # and the TUI GIF beside it was drawn at a fraction of its size. Also images in
@@ -487,7 +491,7 @@
 # itself from under a covering confirm box -- issue #333), and
 # ``MenuBar.open_menu`` / ``open_menu_mnemonic`` (keyboard menu activation --
 # issue #304).
-puikit>=1.57.0
+puikit>=1.58.0
 pygments
 boto3
 watchdog
