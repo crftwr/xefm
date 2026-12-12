@@ -65,6 +65,10 @@ class GraphParity(unittest.TestCase):
         from puikit import gpu
         if not gpu.Offscreen.available():
             self.skipTest("no GPU device")
+        from puikit import shaderc
+        if not shaderc.available():
+            # A guest with no glslang / spirv-cross and no bundle made.
+            self.skipTest("no shader compiler and no shader bundle")
 
     def _check(self, name, legacy, graph, times=((20.0, 123.0), (61.0, 7.0))):
         for t, seed in times:

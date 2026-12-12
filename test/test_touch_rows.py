@@ -209,4 +209,4 @@ def test_a_touch_headers_path_names_are_spaced_chips_but_the_current_one():
     assert by_text["c"] == pytest.approx(sorted(chips)[1][1] + 1.0 + 2 * gap)
     assert _spaced_measure(ctx, ctx.measure_text)(text) == pytest.approx(by_text["c"] + 1.0)
     hit = {str(t): (x0, x1) for x0, x1, t, _c in header._crumbs}
-    assert hit["/a"] == pytest.approx(sorted(chips)[0])     # a tap lands on what is seen
+    assert hit[str(Path("/a"))] == pytest.approx(sorted(chips)[0])     # a tap lands on what is seen
