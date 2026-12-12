@@ -363,6 +363,10 @@ class GraphParity(unittest.TestCase):
         from puikit import gpu
         if not gpu.Offscreen.available():
             self.skipTest("no GPU device")
+        from puikit import shaderc
+        if not shaderc.available():
+            # A guest with no glslang / spirv-cross and no bundle made.
+            self.skipTest("no shader compiler and no shader bundle")
         px = gpu.Offscreen(graph).render(self.W, self.H, time=t, seed=seed)
         out = bytearray()
         for i in range(0, len(px), 4):      # premultiplied, over the backdrop

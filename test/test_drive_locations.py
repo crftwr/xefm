@@ -108,7 +108,10 @@ def test_android_default_is_the_shared_storage(with_drive_locations, tmp_path, m
     storage = tmp_path / "emulated" / "0"
     for name in ("Download", "DCIM", "Music"):
         (storage / name).mkdir(parents=True)
-    os.symlink(storage, tmp_path / "sdcard")
+    try:
+        os.symlink(storage, tmp_path / "sdcard")
+    except OSError:
+        pytest.skip("symlinks need a privilege this Windows account lacks")
     monkeypatch.setattr(sys, "platform", "android")
     monkeypatch.setenv("EXTERNAL_STORAGE", str(tmp_path / "sdcard"))
     with_drive_locations(None)

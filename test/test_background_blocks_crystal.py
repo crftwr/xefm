@@ -190,6 +190,10 @@ class BlocksGraphParity(unittest.TestCase):
         from xefm.background_graph import theme_params
         if not gpu.Offscreen.available():
             self.skipTest("no GPU device")
+        from puikit import shaderc
+        if not shaderc.available():
+            # A guest with no glslang / spirv-cross and no bundle made.
+            self.skipTest("no shader compiler and no shader bundle")
         px = gpu.Offscreen(graph, theme_params(graph, self.INK, self.BACKDROP)).render(
             self.W, self.H, time=t, seed=seed)
         out = bytearray()
