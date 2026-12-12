@@ -56,7 +56,7 @@ from xefm.config import find_action_for_event
 from xefm.actions import AGENT_CHAT
 from xefm.terminal import (key_event, no_program_receives, qualified_binding,
                            screen_action_handlers, strip_event)
-from xefm.hint_bar import click_hint, key, note
+from xefm.hint_bar import click_hint, key, note, pair
 from xefm.i18n import core as _tr
 from xefm.log_manager import getLogger
 
@@ -238,21 +238,29 @@ class ChatView(FocusContainer, Widget):
         def send() -> None:
             self._submit(self.input.text)
 
+        # Each with its button's icon on a touch device: most of these keys
+        # (a modifier, a letter) have none of their own.
         if state == C.STARTING:
             # Run as the keys are: pressed (a key with no run of its own).
-            return [key("Enter", _tr.label("hint.agent_chat_view.send")), key(newline, _tr.label("hint.agent_chat_view.new_line"))]
+            return [key("Enter", _tr.label("hint.agent_chat_view.send"), icon="send"),
+                    key(newline, _tr.label("hint.agent_chat_view.new_line"), icon="subdirectory_arrow_left")]
         if state == C.WORKING:
-            return [key("Esc", _tr.label("hint.agent_chat_view.stop"), self.interrupt), key("Enter", _tr.label("hint.agent_chat_view.send_next"), send),
-                    key("PgUp/PgDn", _tr.label("hint.agent_chat_view.scroll"))]
+            return [key("Esc", _tr.label("hint.agent_chat_view.stop"), self.interrupt, icon="stop"),
+                    key("Enter", _tr.label("hint.agent_chat_view.send_next"), send, icon="send"),
+                    pair("PgUp", "PgDn", _tr.label("hint.agent_chat_view.scroll"), ("expand_less", "expand_more"))]
         if state == C.ASKING:
-            return [note(_tr.label("hint.agent_chat_view.answer_the_question")), key("Esc", _tr.label("hint.agent_chat_view.stop"), self.interrupt)]
+            return [note(_tr.label("hint.agent_chat_view.answer_the_question")),
+                    key("Esc", _tr.label("hint.agent_chat_view.stop"), self.interrupt, icon="stop")]
         if state == C.EXITED:
-            return [key("Enter", _tr.label("hint.agent_chat_view.start_again"), send),
-                    key("/exit", _tr.label("hint.agent_chat_view.close"), lambda: self.on_close_request(self))]
-        return [key("Enter", _tr.label("hint.agent_chat_view.send"), send), key(newline, _tr.label("hint.agent_chat_view.new_line"), typed("\n")),
-                key("/", _tr.label("hint.agent_chat_view.commands"), typed("/")), key("@", _tr.label("hint.agent_chat_view.files"), typed("@")),
-                key("Shift+Tab", _tr.label("hint.agent_chat_view.mode"), self.cycle_mode),
-                key("↑", _tr.label("hint.agent_chat_view.earlier_message"), lambda: self._recall(-1))]
+            return [key("Enter", _tr.label("hint.agent_chat_view.start_again"), send, icon="replay"),
+                    key("/exit", _tr.label("hint.agent_chat_view.close"), lambda: self.on_close_request(self),
+                        icon="close")]
+        return [key("Enter", _tr.label("hint.agent_chat_view.send"), send, icon="send"),
+                key(newline, _tr.label("hint.agent_chat_view.new_line"), typed("\n"), icon="subdirectory_arrow_left"),
+                key("/", _tr.label("hint.agent_chat_view.commands"), typed("/"), icon="terminal"),
+                key("@", _tr.label("hint.agent_chat_view.files"), typed("@"), icon="attach_file"),
+                key("Shift+Tab", _tr.label("hint.agent_chat_view.mode"), self.cycle_mode, icon="cached"),
+                key("↑", _tr.label("hint.agent_chat_view.earlier_message"), lambda: self._recall(-1), icon="history")]
 
     # --- the process ------------------------------------------------------------
 

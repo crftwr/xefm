@@ -185,6 +185,7 @@ class FilterListDialog(FocusContainer, Widget):
         elide_where: str = "end",
         on_remove: Callable[[Any], bool] | None = None,
         remove_label: str | None = None,
+        remove_icon: str = "delete",
         load_more: Callable[[threading.Event], Iterator[Any]] | None = None,
         to_right: Callable[[Any], str] | None = None,
         to_detail: Callable[[Any], str] | None = None,
@@ -215,6 +216,9 @@ class FilterListDialog(FocusContainer, Widget):
         #: a list of remembered rows, and wrong for the Drives picker, where the
         #: same key disconnects a share or ejects a disk.
         self.remove_label = remove_label or _tr.label("hint.filter_list_dialog.default_remove_label")
+        #: The remove key's button icon on a touch device (a modified key has
+        #: none of its own).
+        self.remove_icon = remove_icon
         #: Optional rename hook: called with the highlighted value when the
         #: ``rename_list_item`` key is pressed; True when it takes the row
         #: (it closes the dialog first, to ask for the name). ``None`` leaves
@@ -410,15 +414,18 @@ class FilterListDialog(FocusContainer, Widget):
             if self.to_help is not None:
                 keys, _ = get_keys_for_action(_DESCRIBE_ACTION, FILTER_LIST)
                 if keys:
-                    parts.append(key(format_key_for_display(keys[0]), _tr.label("hint.filter_list_dialog.help")))
+                    parts.append(key(format_key_for_display(keys[0]), _tr.label("hint.filter_list_dialog.help"),
+                                     icon="help_outline"))
             if self.on_remove is not None:
                 keys, _ = get_keys_for_action(_REMOVE_ACTION, FILTER_LIST)
                 if keys:
-                    parts.append(key(format_key_for_display(keys[0]), self.remove_label))
+                    parts.append(key(format_key_for_display(keys[0]), self.remove_label,
+                                     icon=self.remove_icon))
             if self.on_rename is not None:
                 keys, _ = get_keys_for_action(_RENAME_ACTION, FILTER_LIST)
                 if keys:
-                    parts.append(key(format_key_for_display(keys[0]), _tr.label("hint.filter_list_dialog.rename")))
+                    parts.append(key(format_key_for_display(keys[0]), _tr.label("hint.filter_list_dialog.rename"),
+                                     icon="edit"))
             parts.append(key("Esc", _tr.label("hint.filter_list_dialog.cancel")))
             self._hint_cache = parts
         return self._hint_cache
@@ -787,6 +794,7 @@ def show_filter_list(
     on_accept_text: Callable[[str], None] | None = None,
     on_remove: Callable[[Any], bool] | None = None,
     remove_label: str | None = None,
+    remove_icon: str = "delete",
     region: tuple[float, float] | None = None,
     ellipsis: str = "…",
     elide_where: str = "end",
@@ -827,7 +835,8 @@ def show_filter_list(
     nothing to forget, and without this hook shows no remove key.
     ``remove_label`` names the key in the hint line: in the Drives picker it
     disconnects a share or ejects a disk, which "remove" describes badly enough
-    to be worth a word of its own.
+    to be worth a word of its own. ``remove_icon`` is that key's button icon
+    on a touch device (Drives: ``eject``).
 
     ``load_more`` optionally streams extra rows in after the dialog opens: it is
     called once on a daemon worker thread with a ``threading.Event`` that is set
@@ -857,7 +866,7 @@ def show_filter_list(
     dialog = FilterListDialog(
         items, title=title, to_label=to_label, on_accept=on_accept, on_cancel=on_cancel,
         on_accept_text=on_accept_text, on_remove=on_remove,
-        remove_label=remove_label, on_rename=on_rename,
+        remove_label=remove_label, remove_icon=remove_icon, on_rename=on_rename,
         ellipsis=ellipsis, elide_where=elide_where, load_more=load_more,
         to_right=to_right, to_marks=to_marks, to_detail=to_detail, to_help=to_help,
         placeholder=placeholder, field_label=field_label,

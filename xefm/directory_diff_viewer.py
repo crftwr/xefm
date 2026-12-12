@@ -52,7 +52,7 @@ from xefm.external_programs import command_argv, resolve_command
 from xefm.path import Path
 from xefm.str_format import abbreviate_path, format_size, format_timestamp
 from xefm.text_viewer import (MONO, _ScrollBody, _header_bg, draw_status_bar, footer_height,
-                             footer_key, footer_pair, looks_binary,
+                             footer_key, footer_pair_hint, looks_binary,
                              viewer_layer_hints, viewer_pad, VIEWER_Z)
 from xefm.binary_compare import ByteComparison, compare_bytes, show_byte_comparison
 from xefm.dialog_geometry import panel_size, animate_viewer_open, close_viewer
@@ -1270,10 +1270,6 @@ class DirectoryDiffView(Widget):
         the bar elides and the help dialog is where every binding is listed."""
         return footer_key(action, _CONTEXT, fallback, keys=self._keys)
 
-    def _footer_pair(self, first: str, second: str) -> str:
-        """One compact footer label for two actions that read as a pair."""
-        return footer_pair(first, second, _CONTEXT, keys=self._keys)
-
     def _show_help(self) -> None:
         if self._panel is None:
             return
@@ -1485,21 +1481,23 @@ class DirectoryDiffView(Widget):
         # same in the footer as it does in the help dialog (issue #382); an
         # action left unbound drops its hint rather than naming a dead key.
         hints = (
-            (self._footer_pair("dir_diff.next_change", "dir_diff.prev_change"),
-             _tr.label("hint.directory_diff_viewer.jump")),
-            (self._footer_pair("dir_diff.collapse", "dir_diff.expand"),
-             _tr.label("hint.directory_diff_viewer.expand")),
-            (self._footer_pair("dir_diff.split_left", "dir_diff.split_right"),
-             _tr.label("hint.directory_diff_viewer.resize")),
-            (self._footer_key("dir_diff.switch_side", "Tab"), _tr.label("hint.directory_diff_viewer.side")),
-            (self._footer_key("dir_diff.activate", "Enter"), _tr.label("hint.directory_diff_viewer.diff")),
-            (self._footer_key("edit_files", "E"), _tr.label("hint.directory_diff_viewer.merge")),
-            (self._footer_key("dir_diff.sync", "s"), _tr.label("hint.directory_diff_viewer.sync")),
-            (self._footer_key("quit", "q"), _tr.label("hint.directory_diff_viewer.close")),
+            (self._footer_key("dir_diff.switch_side", "Tab"), _tr.label("hint.directory_diff_viewer.side"), ""),
+            (self._footer_key("dir_diff.activate", "Enter"), _tr.label("hint.directory_diff_viewer.diff"), ""),
+            (self._footer_key("edit_files", "E"), _tr.label("hint.directory_diff_viewer.merge"), "merge_type"),
+            (self._footer_key("dir_diff.sync", "s"), _tr.label("hint.directory_diff_viewer.sync"), "sync"),
+            (self._footer_key("quit", "q"), _tr.label("hint.directory_diff_viewer.close"), "close"),
         )
         parts = [note(_tr.label("hint.directory_diff_viewer.nodes", count=len(self.visible))),
                  note(_tr.label("hint.directory_diff_viewer.differences", count=diffs))]
-        parts += [key(keys, word) for keys, word in hints if keys]
+        for first, second, label, icons in (
+                ("dir_diff.next_change", "dir_diff.prev_change",
+                 _tr.label("hint.directory_diff_viewer.jump"), ("expand_more", "expand_less")),
+                ("dir_diff.collapse", "dir_diff.expand",
+                 _tr.label("hint.directory_diff_viewer.expand"), ("unfold_less", "unfold_more")),
+                ("dir_diff.split_left", "dir_diff.split_right",
+                 _tr.label("hint.directory_diff_viewer.resize"), ("west", "east"))):
+            parts += footer_pair_hint(first, second, _CONTEXT, label, icons, keys=self._keys)
+        parts += [key(keys, word, icon=icon) for keys, word, icon in hints if keys]
         return parts
 
     def _details_line(self) -> str:
@@ -1988,12 +1986,13 @@ class DirectoryDiffView(Widget):
                  note(_tr.label("hint.directory_diff_viewer.plan_skip", count=ops.skipped + ops.mismatched))]
         hints = (
             (self._footer_key("dir_diff.cycle_sync_action", "Space"),
-             _tr.label("hint.directory_diff_viewer.change")),
-            (self._footer_key("dir_diff.toggle_identical", "d"), _tr.label("hint.directory_diff_viewer.all_diff")),
-            (self._footer_key("dir_diff.sync", "s"), _tr.label("hint.directory_diff_viewer.run")),
-            ("Esc", _tr.label("hint.directory_diff_viewer.leave_plan")),
+             _tr.label("hint.directory_diff_viewer.change"), ""),
+            (self._footer_key("dir_diff.toggle_identical", "d"), _tr.label("hint.directory_diff_viewer.all_diff"),
+             "visibility"),
+            (self._footer_key("dir_diff.sync", "s"), _tr.label("hint.directory_diff_viewer.run"), "sync"),
+            ("Esc", _tr.label("hint.directory_diff_viewer.leave_plan"), ""),
         )
-        parts += [key(keys, word) for keys, word in hints if keys]
+        parts += [key(keys, word, icon=icon) for keys, word, icon in hints if keys]
         return parts
 
     def _plan_summary(self, ops: dir_sync.Operations) -> str:

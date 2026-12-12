@@ -8694,7 +8694,7 @@ class XeFMApp:
 
         dialog = show_filter_list(self.panel, items, title=_tr.title("dlg.screens.title"),
                                   to_label=label, to_right=right, on_accept=accept,
-                                  on_remove=remove, remove_label=_tr.label("hint.screens.close"), on_rename=rename,
+                                  on_remove=remove, remove_label=_tr.label("hint.screens.close"), remove_icon="close", on_rename=rename,
                                   z=70)
         # The screen used last that is not on now: where you most likely go.
         shown = [*fixed, *rows]
@@ -11917,6 +11917,7 @@ class XeFMApp:
             on_accept=self._go_to_drive,
             on_remove=self._drive_remove,
             remove_label=_tr.label("hint.show_drives.disconnect"),
+            remove_icon="eject",
             region=self._active_pane_region(),
             elide_where="middle",  # keep the path tail visible (issue #211)
             load_more=self._s3_drives_iter if self._s3_scan_available() else None)

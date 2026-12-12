@@ -30,6 +30,16 @@ ICONS = (
     "wrap_text", "translate", "article", "star", "history", "sd_storage",
     "chevron_left", "chevron_right", "list", "expand_less", "expand_more", "apps",
     "folder", "add", "select_all", "done", "checklist", "unfold_more", "deselect",
+    # The dialogs' keys that have no icon of their own (a picker's remove,
+    # help and rename keys, the search dialog's recent and options).
+    "eject", "tune",
+    # The viewers' keys likewise: zoom, fit, prev/next image, the diffs'
+    # fold, resize, merge and sync.
+    "zoom_in", "zoom_out", "fit_screen", "skip_previous", "skip_next",
+    "unfold_less", "west", "east", "merge_type", "sync",
+    # The agent chat's: send, new line, stop, commands, files, mode, again.
+    "send", "subdirectory_arrow_left", "stop", "terminal", "attach_file", "cached",
+    "replay",
     # By the key a button presses (xefm/hint_bar.py _KEY_ICONS).
     "keyboard_return", "keyboard_tab", "space_bar", "backspace", "arrow_downward",
     "arrow_back", "arrow_forward",

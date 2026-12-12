@@ -61,9 +61,9 @@ from xefm import i18n as _i18n
 from xefm.i18n import core as _tr
 from xefm.log_manager import getLogger
 from xefm.text_dialog import keys_markdown, show_markdown
-from xefm.hint_bar import click_hint, key
+from xefm.hint_bar import click_hint, key, pair
 from xefm.text_viewer import (_content_bg, _header_bg, draw_status_bar, footer_height,
-                             footer_key, footer_pair, viewer_layer_hints, viewer_pad, VIEWER_Z)
+                             footer_key, footer_pair_hint, viewer_layer_hints, viewer_pad, VIEWER_Z)
 
 logger = getLogger("ImageViewer")
 
@@ -783,19 +783,18 @@ class ImageViewer(Widget):
             # reads the same here as in the help dialog (issue #382). The pair
             # takes each action's first key: zoom is bound twice by default
             # (``+``/``=``, ``-``/``_``) and the bar has no room for all four.
-            zoom_k = footer_pair("image_viewer.zoom_in", "image_viewer.zoom_out",
-                                 _CONTEXT)
-            if zoom_k:
-                parts.append(key(zoom_k, _tr.label("hint.image_viewer.zoom")))
+            parts += footer_pair_hint("image_viewer.zoom_in", "image_viewer.zoom_out", _CONTEXT,
+                                      _tr.label("hint.image_viewer.zoom"), ("zoom_in", "zoom_out"))
             if self.zoom > MIN_ZOOM:
                 parts.append(key(_pan_keys_label(), _tr.label("hint.image_viewer.pan")))
-                parts.append(key(footer_key("image_viewer.zoom_reset", _CONTEXT, "0"), _tr.label("hint.image_viewer.fit")))
+                parts.append(key(footer_key("image_viewer.zoom_reset", _CONTEXT, "0"), _tr.label("hint.image_viewer.fit"),
+                                 icon="fit_screen"))
         if len(self.paths) > 1:
-            parts.append(key(f"{footer_key('image_viewer.prev', _CONTEXT, 'p')}"
-                             f"/{footer_key('image_viewer.next', _CONTEXT, 'n')}",
-                             _tr.label("hint.image_viewer.prev_next")))
-        parts.append(key(help_k, _tr.label("hint.image_viewer.help")))
-        parts.append(key(f"{quit_k}/Esc", _tr.label("hint.image_viewer.close")))
+            parts.append(pair(footer_key("image_viewer.prev", _CONTEXT, "p"),
+                              footer_key("image_viewer.next", _CONTEXT, "n"),
+                              _tr.label("hint.image_viewer.prev_next"), ("skip_previous", "skip_next")))
+        parts.append(key(help_k, _tr.label("hint.image_viewer.help"), icon="help_outline"))
+        parts.append(key(f"{quit_k}/Esc", _tr.label("hint.image_viewer.close"), icon="close"))
         return parts
 
     # --- events ---------------------------------------------------------------
