@@ -1437,16 +1437,18 @@ def _spaced_layout(ctx, text: str, measure, x: float = 0.0) -> list:
     x0, x1, text_x)]`` per name and separator. A name that will wear a chip
     - any but the last (the directory you are in) and an ellipsis - takes
     :data:`CRUMB_CHIP_PAD_PX` of room either side; a separator takes
-    :data:`CRUMB_SEP_GAP_PX`. ``(x0, x1)`` is the chip of a name."""
+    :data:`CRUMB_SEP_GAP_PX`. A run of separators - the ``//`` of
+    ``sftp://`` or ``archive://`` - is one separator, its slashes kept
+    together. ``(x0, x1)`` is the chip of a name."""
     chip_pad, sep_gap = _crumb_spacing(ctx)
-    tokens = list(re.finditer(r"[^/\\]+|[/\\]", text))
-    names = [m for m in tokens if m.group() not in ("/", "\\")]
+    tokens = list(re.finditer(r"[^/\\]+|[/\\]+", text))
+    names = [m for m in tokens if m.group()[0] not in ("/", "\\")]
     last = names[-1].start() if names else -1
     out = []
     for m in tokens:
         token = m.group()
         w = measure(token)
-        if token in ("/", "\\"):
+        if token[0] in ("/", "\\"):
             room = sep_gap
         elif m.start() == last or "\u2026" in token:
             room = 0.0

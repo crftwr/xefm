@@ -210,3 +210,18 @@ def test_a_touch_headers_path_names_are_spaced_chips_but_the_current_one():
     assert _spaced_measure(ctx, ctx.measure_text)(text) == pytest.approx(by_text["c"] + 1.0)
     hit = {str(t): (x0, x1) for x0, x1, t, _c in header._crumbs}
     assert hit[str(Path("/a"))] == pytest.approx(sorted(chips)[0])     # a tap lands on what is seen
+
+
+def test_a_touch_headers_scheme_slashes_stay_together():
+    """The ``//`` of ``sftp://`` or ``archive://`` is one separator on a touch
+    screen: one gap either side of the pair, none between the slashes."""
+    from xefm.app import _crumb_spacing, _spaced_layout
+    ctx = SimpleNamespace(base_size=(10, 20))
+    text = "sftp://host/d"
+    layout = _spaced_layout(ctx, text, lambda t: float(len(t)))
+    pieces = [text[a:b] for a, b, *_ in layout]
+    assert pieces == ["sftp:", "//", "host", "/", "d"]
+    pad, gap = _crumb_spacing(ctx)
+    a, b, x0, x1, text_x = layout[1]
+    assert x1 - x0 == pytest.approx(2.0 + 2 * gap)
+    assert text_x == pytest.approx(x0 + gap)
