@@ -33,6 +33,19 @@ which `MainActivity` registers only when the app is debuggable; each
 to whichever window holds it. Clear it before a screenshot that has to match
 pixels: it covers the bottom centre and the edge.
 
+A debug build is its own app, `dev.xefm.pocket.debug`, labelled "XeFM
+(debug)"; a release build is `dev.xefm.pocket`. A debug build is signed with
+the machine's debug key and a release with the release key, and Android keeps
+one signature per package name across every user on a device: when the two
+shared a name, a debug build left on the device made the Release APK fail with
+`INSTALL_FAILED_UPDATE_INCOMPATIBLE`, unseen when it sat in another user than
+the one installing (a Fire tablet's profile). Apart, the two install side by
+side, each with its own `~/.xefm`; the scripts above that address the app
+(`run_app.sh`, `test_banner.sh`, `run_test_sshd.sh`, `push_demo_files.sh`)
+default to the debug one, so `run-as` takes `dev.xefm.pocket.debug` too. The
+Kotlin `namespace` stays `dev.xefm.pocket`, so the classes keep their names
+(`dev.xefm.pocket.MainActivity`) and the test banner its broadcast action.
+
 The app targets API 36 (Android 16), which Google Play requires of new apps
 and updates since 2026-08-31; `POCKET_API` picks another level for the
 toolchain and the AVD. Moving from 35 changed nothing the app does: it already

@@ -12,7 +12,7 @@ source "$HERE/env.sh"
 
 MODE="${1:-xefm}"
 WAIT="${2:-8}"
-PKG=dev.xefm.pocket
+PKG=dev.xefm.pocket.debug
 APK="$HERE/build/outputs/apk/debug/XeFMPocket-debug.apk"
 [ -f "$APK" ] || { echo "no APK: run android_app/build.sh first" >&2; exit 1; }
 

@@ -54,7 +54,7 @@ if [ -z "$DEST" ]; then
 fi
 
 model=$(adb shell getprop ro.product.model 2>/dev/null | tr -d '\r')
-PKG="${POCKET_PACKAGE:-dev.xefm.pocket}"
+PKG="${POCKET_PACKAGE:-dev.xefm.pocket.debug}"
 
 if [ -z "${1:-}" ] && ! adb shell "mkdir -p '$DEST'" 2>/dev/null; then
     user="${POCKET_USER:-$(adb shell am get-current-user | tr -d '\r')}"
