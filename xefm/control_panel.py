@@ -32,6 +32,7 @@ to it would.
 from __future__ import annotations
 
 import time
+from dataclasses import replace
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 from puikit import EventType, Panel, Style, TextAttribute, WindowStyle
@@ -859,7 +860,7 @@ class _ControlPanelView(Widget):
                     bg = _pressed_face(theme, bg)
                 ctx.round_rect(x, y, bw, row_h, Style(bg=bg), radius=BUTTON_RADIUS,
                                hints={"fill": True})
-                self._draw_face(ctx, x, y, bw, row_h, label, style, icon, bare=bare)
+                self._draw_face(ctx, x, y, bw, row_h, label, style, icon, bare=bare, face=bg)
                 self._hits.append((x, y, bw, row_h, (kind, value)))
 
     def _icon(self, kind: str, value: Any, color: tuple) -> Any:
@@ -886,14 +887,19 @@ class _ControlPanelView(Widget):
         return ctx.measure_text(label, style) <= bw - width - 0.9
 
     def _draw_face(self, ctx, x: float, y: float, bw: float, bh: float, label: str,
-                   style: Style, icon: Any, bare: bool = False) -> None:
+                   style: Style, icon: Any, bare: bool = False,
+                   face: tuple | None = None) -> None:
         """A button's icon and label: the icon over the label on a tall button,
         beside it on a short one - or alone there, ``bare`` (its row's labels
-        do not all fit) - the label alone without an icon."""
+        do not all fit) - the label alone without an icon. ``face`` is the
+        button's fill, the label's background: it sits on the face, not on
+        the panel's surface, and is inked against it."""
+        if face is not None:
+            style = replace(style, bg=face)
         if icon is None:
             label = _elide_end(ctx, label, bw - 0.4, style)
             tw = ctx.measure_text(label, style)
-            ctx.draw_text(x + max(0.0, (bw - tw) / 2), y + (bh - 1) / 2, label, style)
+            ctx.draw_text(x + max(0.0, (bw - tw) / 2), y + (bh - 1) / 2, label, style, over_fill=face is not None)
             return
         aspect = self._icon_aspect()
         if bh >= 2.6:
@@ -903,7 +909,7 @@ class _ControlPanelView(Widget):
                            hints={"w": size * aspect, "h": size, "fit": "contain", "alt": ""})
             label = _elide_end(ctx, label, bw - 0.4, style)
             tw = ctx.measure_text(label, style)
-            ctx.draw_text(x + max(0.0, (bw - tw) / 2), top + size + 0.1, label, style)
+            ctx.draw_text(x + max(0.0, (bw - tw) / 2), top + size + 0.1, label, style, over_fill=face is not None)
             return
         size = min(bh * 0.6, 1.3)
         width = size * aspect
@@ -917,7 +923,7 @@ class _ControlPanelView(Widget):
         left = x + max(0.2, (bw - width - 0.5 - tw) / 2)
         ctx.draw_image(left, y + (bh - size) / 2, icon,
                        hints={"w": width, "h": size, "fit": "contain", "alt": ""})
-        ctx.draw_text(left + width + 0.5, y + (bh - 1) / 2, label, style)
+        ctx.draw_text(left + width + 0.5, y + (bh - 1) / 2, label, style, over_fill=face is not None)
 
     def _draw_keyboard(self, ctx, w: float, top: float, bottom: float,
                        rows: tuple = _KEYBOARD_ROWS, sides: tuple = (),
@@ -979,11 +985,13 @@ class _ControlPanelView(Widget):
                                hints={"w": iw, "h": ih, "fit": "contain", "alt": label})
                 self._hits.append((x, y, kw, kh, ("keyboard", (kind, value))))
                 return
-            style = Style(fg=fg, font=font)
+            # On the cap's face, which it was inked against: said as its
+            # background, so nothing judges it against the panel's surface.
+            style = Style(fg=fg, bg=bg, font=font)
             label = _elide_end(ctx, label, kw - 0.2, style)
             tw = ctx.measure_text(label, style)
             ty = y + (kh - line_h) / 2 - _CAP_RAISE.get(label, 0.0) * line_h
-            ctx.draw_text(x + max(0.0, (kw - tw) / 2), ty, label, style)
+            ctx.draw_text(x + max(0.0, (kw - tw) / 2), ty, label, style, over_fill=True)
             self._hits.append((x, y, kw, kh, ("keyboard", (kind, value))))
 
         side_units = _SIDE_UNITS if sides else 0.0
@@ -1184,7 +1192,8 @@ class KeyboardButton(Widget):
         # On the bar it sits on (a status bar), whose colour it inks against.
         shown = not (self.owner.compact or self.owner.hidden)
         bg = self.base or getattr(ctx, "background", None) or theme.surface_bg("status") or theme.popup_bg
-        if self._pressed or shown:
+        chip = bool(self._pressed or shown)
+        if chip:
             bg = theme.selection_bg if self._pressed else theme.button_secondary_bg
             ctx.round_rect(0.3, 0.1, w - 0.6, h - 0.2, Style(bg=bg), radius=CHIP_RADIUS,
                            hints={"fill": True})
@@ -1202,9 +1211,11 @@ class KeyboardButton(Widget):
                            hints={"w": width, "h": size, "fit": "contain",
                                   "alt": _tr.button("control_panel.keyboard")})
             return
-        style = Style(fg=fg)
+        # On the colour it was inked against, said as its background.
+        style = Style(fg=fg, bg=bg)
         label = _elide_end(ctx, _tr.button("control_panel.keyboard"), w - 0.4, style)
-        ctx.draw_text(max(0.0, (w - ctx.measure_text(label, style)) / 2), (h - 1) / 2, label, style)
+        ctx.draw_text(max(0.0, (w - ctx.measure_text(label, style)) / 2), (h - 1) / 2, label, style,
+                      over_fill=chip)
 
     def handle_event(self, event) -> bool:
         """Pressed while the finger is on it; toggles on the release."""
