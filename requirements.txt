@@ -491,7 +491,7 @@
 # itself from under a covering confirm box -- issue #333), and
 # ``MenuBar.open_menu`` / ``open_menu_mnemonic`` (keyboard menu activation --
 # issue #304).
-puikit>=1.58.0
+puikit>=1.59.0
 pygments
 boto3
 watchdog
