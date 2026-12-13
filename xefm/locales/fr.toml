@@ -919,6 +919,7 @@
 "hint.tips_dialog.toggle" = "basculer"
 "hint.touch.commands" = "cmds"
 "hint.touch.favorites" = "favs"
+"hint.touch.other_pane_folder" = "Dossier de l'autre volet"
 "agent_chat.cmd.clear" = "Commencer une nouvelle conversation"
 "agent_chat.cmd.exit" = "Terminer la session"
 "agent_chat.cmd.model" = "Changer de modèle"

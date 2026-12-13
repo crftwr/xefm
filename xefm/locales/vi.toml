@@ -919,6 +919,7 @@
 "hint.tips_dialog.toggle" = "bật/tắt"
 "hint.touch.commands" = "lệnh"
 "hint.touch.favorites" = "yêu thích"
+"hint.touch.other_pane_folder" = "Thư mục của ngăn kia"
 "agent_chat.cmd.clear" = "Bắt đầu cuộc trò chuyện mới"
 "agent_chat.cmd.exit" = "Kết thúc phiên"
 "agent_chat.cmd.model" = "Đổi mô hình"

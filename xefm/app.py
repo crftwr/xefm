@@ -1419,51 +1419,56 @@ def _breadcrumbs(text: str, path, pad_x: float, measure, spans: list | None = No
 #: that the hovered (pressed) one still stands out.
 CRUMB_CHIP_STRENGTH = 0.5
 #: On a touch screen, the room inside a path name's chip, either side of the
-#: name, and the room either side of a separator, in pixels (#1155).
+#: name, in pixels (#1155). Nothing else in the path takes room of its own:
+#: a separator sits between two chips as it is, and a name with no chip (the
+#: directory you are in, a ``sftp:`` scheme, an ellipsis) as it is.
 CRUMB_CHIP_PAD_PX = 6.0
-CRUMB_SEP_GAP_PX = 4.0
 
 
-def _crumb_spacing(ctx) -> tuple[float, float]:
-    """(chip pad, separator gap) in base units."""
+def _crumb_spacing(ctx) -> float:
+    """The room inside a chip, either side of its name, in base units."""
     bw = (getattr(ctx, "base_size", None) or (0, 0))[0]
     if not bw:
-        return 0.5, 0.3
-    return CRUMB_CHIP_PAD_PX / bw, CRUMB_SEP_GAP_PX / bw
+        return 0.5
+    return CRUMB_CHIP_PAD_PX / bw
 
 
-def _spaced_layout(ctx, text: str, measure, x: float = 0.0) -> list:
-    """The path ``text`` as a touch screen lays it out: ``[(start, end,
-    x0, x1, text_x)]`` per name and separator. A name that will wear a chip
-    - any but the last (the directory you are in) and an ellipsis - takes
-    :data:`CRUMB_CHIP_PAD_PX` of room either side; a separator takes
-    :data:`CRUMB_SEP_GAP_PX`. A run of separators - the ``//`` of
-    ``sftp://`` or ``archive://`` - is one separator, its slashes kept
-    together. ``(x0, x1)`` is the chip of a name."""
-    chip_pad, sep_gap = _crumb_spacing(ctx)
-    tokens = list(re.finditer(r"[^/\\]+|[/\\]+", text))
-    names = [m for m in tokens if m.group()[0] not in ("/", "\\")]
-    last = names[-1].start() if names else -1
+def _chip_starts(text: str, path) -> set:
+    """Where in the header ``text`` showing ``path`` each name that wears a
+    chip starts: every crumb (:func:`_breadcrumbs`) but the directory you
+    are in and the root's lone separator, which touches the first name and
+    would merge into its chip."""
+    spans: list = []
+    crumbs = _breadcrumbs(text, path, 0.0, lambda t: 0.0, spans)
+    here = str(path)
+    return {a for (_x0, _x1, target, _c), (a, b) in zip(crumbs, spans)
+            if str(target) != here and text[a:b] not in ("/", "\\")}
+
+
+def _spaced_layout(ctx, text: str, measure, path, x: float = 0.0) -> list:
+    """The path ``text`` showing ``path`` as a touch screen lays it out:
+    ``[(start, end, x0, x1, text_x)]`` per name and separator. A name that
+    wears a chip (:func:`_chip_starts`) takes :data:`CRUMB_CHIP_PAD_PX` of
+    room either side, inside its chip; nothing else takes any. A run of
+    separators - the ``//`` of ``sftp://`` or ``archive://`` - is one piece.
+    ``(x0, x1)`` is the chip of a name."""
+    chip_pad = _crumb_spacing(ctx)
+    chips = _chip_starts(text, path)
     out = []
-    for m in tokens:
-        token = m.group()
-        w = measure(token)
-        if token[0] in ("/", "\\"):
-            room = sep_gap
-        elif m.start() == last or "\u2026" in token:
-            room = 0.0
-        else:
-            room = chip_pad
+    for m in re.finditer(r"[^/\\]+|[/\\]+", text):
+        w = measure(m.group())
+        room = chip_pad if m.start() in chips else 0.0
         out.append((m.start(), m.end(), x, x + w + 2 * room, x + room))
         x += w + 2 * room
     return out
 
 
-def _spaced_measure(ctx, measure):
-    """``measure`` for a whole path as :func:`_spaced_layout` lays it out
-    (what abbreviating it to the bar's width needs)."""
+def _spaced_measure(ctx, measure, path):
+    """``measure`` for a whole path showing ``path`` as
+    :func:`_spaced_layout` lays it out (what abbreviating it to the bar's
+    width needs)."""
     def spaced(text, *args):
-        layout = _spaced_layout(ctx, text, lambda t: measure(t, *args))
+        layout = _spaced_layout(ctx, text, lambda t: measure(t, *args), path)
         return layout[-1][3] if layout else 0.0
     return spaced
 
@@ -1510,9 +1515,10 @@ class PaneHeader(Widget):
         self._pad_x = pad_x
         virtual = pane.get("virtual")
         # On a touch screen the path is laid out wider (the names as chips,
-        # room around each separator), so it is abbreviated to fit that.
+        # with room inside them), so it is abbreviated to fit that.
         spaced = (not virtual) and ctx.vector_shapes and self._touch()
-        fit = _spaced_measure(ctx, ctx.measure_text) if spaced else ctx.measure_text
+        fit = (_spaced_measure(ctx, ctx.measure_text, pane["path"]) if spaced
+               else ctx.measure_text)
         if virtual:
             # Not a directory: a search-results feed or an imported list. Say so
             # (and which pane an operation will hit) first, then the root its
@@ -1551,12 +1557,12 @@ class PaneHeader(Widget):
         bold = lambda t: ctx.measure_text(t, path_style)  # noqa: E731
         if spaced:
             # A finger has no hover to find the names by: each one above the
-            # current directory is a chip, with room inside it and around the
-            # separators, so the places to tap read apart (#1155). Measured
+            # current directory is a chip, with room inside it, so the places
+            # to tap read apart (#1155). Measured
             # the same spaced way, a crumb's span is its chip.
             crumbs = _breadcrumbs(text, pane["path"], pad_x, bold, spans)
             layout = {a: (x0, x1) for a, _b, x0, x1, _tx
-                      in _spaced_layout(ctx, text, bold, pad_x)}
+                      in _spaced_layout(ctx, text, bold, pane["path"], pad_x)}
             self._crumbs = [(*layout[a], target, child)
                             for (_x0, _x1, target, child), (a, _b) in zip(crumbs, spans)]
             self._draw_spaced_path(ctx, text, spans, pane["path"], pad_x,
@@ -1576,13 +1582,12 @@ class PaneHeader(Widget):
         return bool(caps is not None and caps.supports("touch"))
 
     def _draw_spaced_path(self, ctx, text, spans, path, x, y, style) -> None:
-        """The path laid out for a finger: each name with
-        :data:`CRUMB_CHIP_PAD_PX` of room either side, each separator with
-        :data:`CRUMB_SEP_GAP_PX` (:func:`_spaced_layout`), and behind every
-        name that is a place to go - all but the current directory - a chip
-        of the hover's backing, faint (:data:`CRUMB_CHIP_STRENGTH`), full
-        while the finger is on it. The current directory has no chip and no
-        room of its own.
+        """The path laid out for a finger (:func:`_spaced_layout`): behind
+        every name that is a place to go - all but the current directory - a
+        chip of the hover's backing, faint (:data:`CRUMB_CHIP_STRENGTH`), full
+        while the finger is on it, with :data:`CRUMB_CHIP_PAD_PX` of room
+        inside it either side of the name. The separators and the names
+        with no chip take no room of their own.
         ``self._crumbs`` was placed by the same layout, so each crumb's
         ``(x0, x1)`` is its chip."""
         from xefm.file_pane import DEFAULT_BG, _mix
@@ -1592,13 +1597,9 @@ class PaneHeader(Widget):
         opacity = getattr(ctx, "surface_opacity", 1.0)
         pressed = hover_backing(theme, bar, opacity)
         faint = _mix(tuple(bar)[:3], pressed, CRUMB_CHIP_STRENGTH)
-        here = str(path)
-        # Not the directory you are in, nor the root's lone separator, which
-        # touches the first name and would merge into its chip.
-        chips = {a for (_x0, _x1, target, _c), (a, b) in zip(self._crumbs, spans)
-                 if str(target) != here and text[a:b] not in ("/", "\\")}
+        chips = _chip_starts(text, path)
         for a, b, x0, x1, text_x in _spaced_layout(
-                ctx, text, lambda t: ctx.measure_text(t, style), x):
+                ctx, text, lambda t: ctx.measure_text(t, style), path, x):
             if a in chips:
                 on = ctx.pointer_in(x0, y, x1 - x0, 1.0)
                 ctx.round_rect(x0, y, x1 - x0, 1.0, Style(bg=pressed if on else faint),
@@ -1879,9 +1880,10 @@ class StatusBar(Widget):
         "command_palette": _ids.menu("tools.command_palette"),
     }
 
-    #: Likewise for a button no menu item runs: its action's description.
-    _TOUCH_LONG_ACTIONS = {
-        "sync_current_to_other": _ids.action("filer.sync_current_to_other"),
+    #: Likewise for a button no menu item runs: a name as short as a menu
+    #: item's (its action's description reads too long in that list).
+    _TOUCH_LONG_LABELS = {
+        "sync_current_to_other": _ids.label("hint.touch.other_pane_folder"),
     }
 
     #: The file list's buttons while its pane is in selection mode (#1155),
@@ -2038,12 +2040,12 @@ class StatusBar(Widget):
             keys, _ = self.app.keys.get_keys_for_action(action)
             shown = self.app.keys.format_key_for_display(keys[0]) if keys else ""
             long = self._TOUCH_LONG.get(action)
-            long_action = self._TOUCH_LONG_ACTIONS.get(action)
+            long_label = self._TOUCH_LONG_LABELS.get(action)
             parts.append(Hint((HintKey(shown, run=self._runner(action)),), _tr.label(label),
                               icon=icon[0] if icon else ACTION_ICONS.get(action, ""),
                               rank=self._TOUCH_RANKS.get(action, 0),
                               long=(_tr.menu(long) if long
-                                    else _tr.action(long_action) if long_action else "")))
+                                    else _tr.label(long_label) if long_label else "")))
         return parts
 
     def _runner(self, action: str):

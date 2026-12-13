@@ -919,6 +919,7 @@
 "hint.tips_dialog.toggle" = "切换"
 "hint.touch.commands" = "命令"
 "hint.touch.favorites" = "收藏"
+"hint.touch.other_pane_folder" = "另一窗格的文件夹"
 "agent_chat.cmd.clear" = "开始新对话"
 "agent_chat.cmd.exit" = "结束会话"
 "agent_chat.cmd.model" = "切换模型"

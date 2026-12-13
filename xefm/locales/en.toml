@@ -940,6 +940,7 @@
 "hint.tips_dialog.toggle" = "toggle"
 "hint.touch.commands" = "cmds"
 "hint.touch.favorites" = "favs"
+"hint.touch.other_pane_folder" = "Other Pane's Folder"
 "compare.content" = "Content"
 "compare.intro" = "Select items that also exist in the other pane, matching:"
 "compare.match_path" = "Match the whole path shown"

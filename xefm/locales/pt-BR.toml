@@ -919,6 +919,7 @@
 "hint.tips_dialog.toggle" = "alternar"
 "hint.touch.commands" = "cmds"
 "hint.touch.favorites" = "favs"
+"hint.touch.other_pane_folder" = "Pasta do outro painel"
 "agent_chat.cmd.clear" = "Iniciar uma nova conversa"
 "agent_chat.cmd.exit" = "Encerrar a sessão"
 "agent_chat.cmd.model" = "Trocar o modelo"

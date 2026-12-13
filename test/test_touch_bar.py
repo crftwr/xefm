@@ -454,8 +454,29 @@ def test_share_is_a_button_only_where_there_is_a_share_sheet(narrow, monkeypatch
 
 def test_sync_takes_turns_and_has_a_whole_name(narrow):
     """Going to the other pane's directory has no menu item: its whole name
-    in the "more" list is its action's description."""
+    in the "more" list is a label as short as a menu item's."""
     longs = _actions(narrow.status._touch_hints())
-    assert "Go to the other pane's directory" in longs
+    assert "Other Pane's Folder" in longs
     labels = [str(p.label) for p in narrow.status._touch_hints()]
     assert "sync" in labels
+
+
+def test_a_bar_whose_buttons_all_fit_reaches_the_right_end_too(tmp_path):
+    """Selection mode's buttons fit with room to spare: the room goes evenly
+    between them, as on a bar with "more", not left over at the right."""
+    from test_control_panel import _touch_app
+    app = _touch_app(tmp_path, width=90)
+    try:
+        app._run_action("filer", "selection_mode")
+        app.status.invalidate()
+        app.panel.render()
+        args = app.status.__dict__["_hint_strip"]._buttons.args
+        cells, full_w, gap = args[1], args[9], args[-1]
+        assert not any(i.icon == hint_bar.MORE_ICON for i, _w in cells)
+        used = sum(w for _i, w in cells) + gap * (len(cells) - 1)
+        assert used == pytest.approx(full_w)
+        assert gap > hint_bar._CELL_GAP
+    finally:
+        app._settle_listings()
+        app.backend.close()
+        hint_bar.set_touch(None)

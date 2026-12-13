@@ -919,6 +919,7 @@
 "hint.tips_dialog.toggle" = "전환"
 "hint.touch.commands" = "명령"
 "hint.touch.favorites" = "즐겨찾기"
+"hint.touch.other_pane_folder" = "다른 창의 폴더"
 "agent_chat.cmd.clear" = "새 대화 시작"
 "agent_chat.cmd.exit" = "세션 종료"
 "agent_chat.cmd.model" = "모델 전환"

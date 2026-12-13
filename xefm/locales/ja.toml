@@ -939,6 +939,7 @@
 "hint.tips_dialog.toggle" = "切り替え"
 "hint.touch.commands" = "コマンド"
 "hint.touch.favorites" = "お気に入り"
+"hint.touch.other_pane_folder" = "反対側のフォルダー"
 "agent_chat.cmd.clear" = "新しい会話を始める"
 "agent_chat.cmd.exit" = "セッションを終了"
 "agent_chat.cmd.model" = "モデルを切り替える"

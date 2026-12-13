@@ -919,6 +919,7 @@
 "hint.tips_dialog.toggle" = "alihkan"
 "hint.touch.commands" = "cmd"
 "hint.touch.favorites" = "favorit"
+"hint.touch.other_pane_folder" = "Folder panel lain"
 "agent_chat.cmd.clear" = "Mulai percakapan baru"
 "agent_chat.cmd.exit" = "Akhiri sesi"
 "agent_chat.cmd.model" = "Ganti model"

@@ -919,6 +919,7 @@
 "hint.tips_dialog.toggle" = "attiva/disattiva"
 "hint.touch.commands" = "cmd"
 "hint.touch.favorites" = "pref."
+"hint.touch.other_pane_folder" = "Cartella dell'altro pannello"
 "agent_chat.cmd.clear" = "Inizia una nuova conversazione"
 "agent_chat.cmd.exit" = "Termina la sessione"
 "agent_chat.cmd.model" = "Cambia modello"

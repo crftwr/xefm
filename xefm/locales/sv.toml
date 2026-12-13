@@ -919,6 +919,7 @@
 "hint.tips_dialog.toggle" = "växla"
 "hint.touch.commands" = "kmd"
 "hint.touch.favorites" = "favs"
+"hint.touch.other_pane_folder" = "Andra panelens mapp"
 "agent_chat.cmd.clear" = "Starta en ny konversation"
 "agent_chat.cmd.exit" = "Avsluta sessionen"
 "agent_chat.cmd.model" = "Byt modell"

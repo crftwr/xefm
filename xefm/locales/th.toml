@@ -919,6 +919,7 @@
 "hint.tips_dialog.toggle" = "สลับ"
 "hint.touch.commands" = "คำสั่ง"
 "hint.touch.favorites" = "โปรด"
+"hint.touch.other_pane_folder" = "โฟลเดอร์ของบานหน้าต่างอื่น"
 "agent_chat.cmd.clear" = "เริ่มการสนทนาใหม่"
 "agent_chat.cmd.exit" = "จบเซสชัน"
 "agent_chat.cmd.model" = "สลับโมเดล"

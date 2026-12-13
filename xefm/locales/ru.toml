@@ -919,6 +919,7 @@
 "hint.tips_dialog.toggle" = "переключить"
 "hint.touch.commands" = "команды"
 "hint.touch.favorites" = "избр."
+"hint.touch.other_pane_folder" = "Папка другой панели"
 "agent_chat.cmd.clear" = "Начать новый разговор"
 "agent_chat.cmd.exit" = "Завершить сеанс"
 "agent_chat.cmd.model" = "Сменить модель"

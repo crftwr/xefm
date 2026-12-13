@@ -919,6 +919,7 @@
 "hint.tips_dialog.toggle" = "aç/kapat"
 "hint.touch.commands" = "komut"
 "hint.touch.favorites" = "favori"
+"hint.touch.other_pane_folder" = "Diğer bölmenin klasörü"
 "agent_chat.cmd.clear" = "Yeni bir sohbet başlat"
 "agent_chat.cmd.exit" = "Oturumu sonlandır"
 "agent_chat.cmd.model" = "Modeli değiştir"

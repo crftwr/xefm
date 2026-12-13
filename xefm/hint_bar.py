@@ -936,10 +936,11 @@ class HintStrip:
             cells.append((_Item("button", "", MORE_ICON,
                                 MoreTarget(entries, getattr(ctx, "panel", None),
                                            ox + more_x + cell_w, oy), 0.0), cell_w))
-        # With "more" at the right end the row is full: what room is left
-        # goes evenly between the cells, so no gap stands out before it.
+        # What room is left goes evenly between the cells, so every bar
+        # reaches the right end - one that fits all its buttons as much as
+        # one with "more" there - and no gap stands out before the last.
         gap = _CELL_GAP
-        if hidden and len(cells) > 1:
+        if len(cells) > 1:
             used = sum(cw for _i, cw in cells) + _CELL_GAP * (len(cells) - 1)
             gap += max(0.0, w - used) / (len(cells) - 1)
         self._buttons.args = ("cells", cells, label_style, note_style, small, small_h,
