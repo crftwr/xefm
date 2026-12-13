@@ -275,7 +275,7 @@ right-aligned to the cell, sized with PuiKit's `popup_geometry`; choosing an
 entry runs that button's target through the same `press`. `StatusBar`
 gives the ranks (`_TOUCH_RANKS`: the command palette 3, the file operations
 2) and the file list's buttons that take turns: `_TOUCH_POOL` (find,
-favorites, history, drives) goes between the fixed ones and **cmds** in
+favorites, history, drives, share, sync to the other pane) goes between the fixed ones and **cmds** in
 `XeFMApp.touch_pool()` order - last used first, kept in the state database
 under `touch_bar_pool` - ranked `-n` by its place, so its tail goes behind
 **more** first. `XeFMApp.touch_pool_used` brings one to the front, on a
@@ -283,7 +283,10 @@ touch device only: from **more** (`Hint.on_more`), from `_menu`, and from a
 menu item calling its handler itself (`_report_pool_items` wraps the items
 whose `Shortcut` names a pool action). A tap on its own button does not move
 it, so the buttons in sight stay put. **more** lists a button by `Hint.long`,
-its menu item's name (`StatusBar._TOUCH_LONG`).
+its menu item's name (`StatusBar._TOUCH_LONG`), or for one no menu item
+runs its action's description (`_TOUCH_LONG_ACTIONS`). `_buttons` leaves out
+a row the platform cannot perform (`XeFMApp._BACKEND_GATED`: **share** with
+no share sheet, as in the web backend), in every touch bar.
 
 Without the icons (no Pillow), the buttons stay an icon and words side by
 side and the strip scrolls instead, keeping its `offset`: a horizontal touch

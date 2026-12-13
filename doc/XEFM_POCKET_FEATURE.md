@@ -68,11 +68,12 @@ what the keys there do, each an icon with its name in small type under it
 (**copy**, **search**, **close**). A tap does what the key does. Over the file list the row keeps to
 what a finger reaches for often - parent, back and forward, select
 (selection mode, under [Touch](#touch)), copy, move, rename, delete and new
-folder; then find, favorites, history and drives, which take turns; and
+folder; then find, favorites, history, drives, share and sync (go to the
+other pane's folder), which take turns; and
 **cmds** (the command palette, there on every screen). Help and the rest are
 in the menus, opening is a double tap and switching panes a tap on the other
 one. The buttons a screen is too narrow for are behind **...** at the right
-end, which lists them by their whole names (**Go to Favorite...**). The four
+end, which lists them by their whole names (**Go to Favorite...**). The ones
 that take turns stand in the order you last used them, so the ones that go
 behind **...** first are those used longest ago; choosing one from **...**,
 a menu or the command palette brings it to the front. XeFM keeps the order
@@ -115,7 +116,7 @@ To mark files by touch, tap **select** on the status bar (or use
 marks or unmarks it instead of moving the cursor - a folder too, which then
 does not open - and the line under the pane starts with **Selecting**. The
 status bar holds the selection's buttons: **done**, **range**, **all**,
-**none**, then **copy**, **move**, **delete** and **cmds**. To mark a run
+**none**, then **copy**, **move**, **delete**, **share** and **cmds**. To mark a run
 of files, mark the first, tap **range**, then tap the last: everything
 between them is marked. Press and hold still opens the context menu, which
 acts on the marked files. The mode ends with **done** or Back, when you leave

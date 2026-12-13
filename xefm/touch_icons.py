@@ -39,6 +39,9 @@ ACTION_ICONS = {
     "go_back": "arrow_back",
     "go_forward": "arrow_forward",
     "drives": "sd_storage",
+    "share_files": "share",
+    # The other pane's directory, mirrored into this one.
+    "sync_current_to_other": "flip",
     # The Activity screen's.
     "tasks": "list",
     "scroll_log_page_up": "expand_less",

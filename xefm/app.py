@@ -1854,6 +1854,10 @@ class StatusBar(Widget):
         ("favorites", _ids.label("hint.touch.favorites")),
         ("history", _ids.label("hint.filer.history")),
         ("drives", _ids.label("hint.filer.drives")),
+        # Only where the platform has a share sheet (``_BACKEND_GATED``).
+        ("share_files", _ids.label("hint.filer.share_files")),
+        # A finger's way to line the panes up before a copy or a compare.
+        ("sync_current_to_other", _ids.label("hint.filer.sync_current_to_other")),
     )
 
     #: A button's whole name in the "more" list: its menu item's.
@@ -1871,7 +1875,13 @@ class StatusBar(Widget):
         "favorites": _ids.menu("go.go_to_favorite"),
         "history": _ids.menu("go.history"),
         "drives": _ids.menu("go.drives"),
+        "share_files": _ids.menu("file.share"),
         "command_palette": _ids.menu("tools.command_palette"),
+    }
+
+    #: Likewise for a button no menu item runs: its action's description.
+    _TOUCH_LONG_ACTIONS = {
+        "sync_current_to_other": _ids.action("filer.sync_current_to_other"),
     }
 
     #: The file list's buttons while its pane is in selection mode (#1155),
@@ -1886,6 +1896,9 @@ class StatusBar(Widget):
         ("copy_files", _ids.label("hint.filer.copy_files")),
         ("move_files", _ids.label("hint.filer.move_files")),
         ("delete_files", _ids.label("hint.filer.delete_files")),
+        # What marked files are often for on a phone; left out where the
+        # platform has no share sheet (``_BACKEND_GATED``).
+        ("share_files", _ids.label("hint.filer.share_files")),
         ("command_palette", _ids.label("hint.touch.commands")),
     )
 
@@ -1996,10 +2009,10 @@ class StatusBar(Widget):
             labels = dict(self._TOUCH_POOL)
             pool = []
             for n, action in enumerate(self.app.touch_pool()):
-                [part] = self._buttons(((action, labels[action]),))
-                pool.append(dataclasses.replace(
-                    part, rank=-n,
-                    on_more=lambda action=action: self.app.touch_pool_used(action)))
+                for part in self._buttons(((action, labels[action]),)):
+                    pool.append(dataclasses.replace(
+                        part, rank=-n,
+                        on_more=lambda action=action: self.app.touch_pool_used(action)))
             self._touch_cache = fixed[:-1] + pool + fixed[-1:]
         return self._touch_cache
 
@@ -2014,16 +2027,23 @@ class StatusBar(Widget):
         """A touch bar's buttons for ``(action, label)`` rows: each names its
         key where one is bound, and runs its action when tapped. A row may
         name its own icon third, where the action's (``ACTION_ICONS``) says
-        the wrong thing there (``selection_mode`` ending the mode: done)."""
+        the wrong thing there (``selection_mode`` ending the mode: done). A
+        row whose action this platform cannot perform (``_BACKEND_GATED``:
+        no share sheet in a web browser) is left out."""
         parts = []
+        gated = getattr(self.app, "_BACKEND_GATED", {})
         for action, label, *icon in table:
+            if action in gated and not gated[action](self.app):
+                continue
             keys, _ = self.app.keys.get_keys_for_action(action)
             shown = self.app.keys.format_key_for_display(keys[0]) if keys else ""
             long = self._TOUCH_LONG.get(action)
+            long_action = self._TOUCH_LONG_ACTIONS.get(action)
             parts.append(Hint((HintKey(shown, run=self._runner(action)),), _tr.label(label),
                               icon=icon[0] if icon else ACTION_ICONS.get(action, ""),
                               rank=self._TOUCH_RANKS.get(action, 0),
-                              long=_tr.menu(long) if long else ""))
+                              long=(_tr.menu(long) if long
+                                    else _tr.action(long_action) if long_action else "")))
         return parts
 
     def _runner(self, action: str):
