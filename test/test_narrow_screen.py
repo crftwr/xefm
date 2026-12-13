@@ -81,7 +81,7 @@ def test_a_row_of_short_buttons_goes_bare_when_one_label_does_not_fit():
         def measure_text(self, text, style=None):
             return float(len(text))
 
-        def draw_text(self, x, y, text, style=None):
+        def draw_text(self, x, y, text, style=None, **kw):
             self.drawn.append(text)
 
         def draw_image(self, *a, **k):

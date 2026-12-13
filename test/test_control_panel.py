@@ -751,9 +751,9 @@ def test_key_caps_read_on_a_light_key_face(app):
         def __getattr__(self, name):
             return getattr(self._ctx, name)
 
-        def draw_text(self, x, y, text, style):
+        def draw_text(self, x, y, text, style, **kw):
             drawn.append((text, style.fg))
-            self._ctx.draw_text(x, y, text, style)
+            self._ctx.draw_text(x, y, text, style, **kw)
 
     def recording(view, ctx, *args, **kwargs):
         return real_draw(view, Ctx(ctx), *args, **kwargs)
@@ -765,6 +765,29 @@ def test_key_caps_read_on_a_light_key_face(app):
         type(panel.view)._draw_keyboard = real_draw
     caps = [fg for text, fg in drawn if text == "q"]
     assert caps, drawn[:5]
+    assert abs(apca_lc(caps[0], theme.button_secondary_bg)) >= LC_BODY - 1
+
+
+def test_key_caps_reach_the_screen_inked_against_their_face(app, monkeypatch):
+    """What reaches the backend, auto-ink included: a cap's label states its
+    face as its background, so nothing re-inks it against the panel's dark
+    surface around the cap (a light label on a light cap, puikit#88)."""
+    from puikit.color import LC_BODY, apca_lc
+    from xefm.app import THEMES
+    panel = _opened(app)
+    app._apply_theme(next(i for i, (name, _t) in enumerate(app.themes) if name == "Pelagic"))
+    theme = dict(THEMES)["Pelagic"]
+    panel.panel.auto_ink = True
+    shown = []
+    real_text = app.backend.draw_text
+
+    def draw_text(x, y, text, style=None, *a, **kw):
+        shown.append((text, style))
+        return real_text(x, y, text, style, *a, **kw)
+    monkeypatch.setattr(app.backend, "draw_text", draw_text)
+    app.panel.render()
+    caps = [style.fg for text, style in shown if text == "q"]
+    assert caps, shown[:5]
     assert abs(apca_lc(caps[0], theme.button_secondary_bg)) >= LC_BODY - 1
 
 
@@ -783,10 +806,10 @@ def test_key_caps_keep_their_size_whatever_the_font_size(app):
         def __getattr__(self, name):
             return getattr(self._ctx, name)
 
-        def draw_text(self, x, y, text, style):
+        def draw_text(self, x, y, text, style, **kw):
             if text in ("q", "←"):
                 sizes.append((text, style.font.size if style.font else None))
-            self._ctx.draw_text(x, y, text, style)
+            self._ctx.draw_text(x, y, text, style, **kw)
 
     def recording(view, ctx, *args, **kwargs):
         return real_draw(view, Ctx(ctx), *args, **kwargs)
