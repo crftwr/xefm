@@ -132,10 +132,11 @@ def test_the_order_of_the_ones_that_take_turns_is_kept(tmp_path):
     app = _touch_app(tmp_path)
     try:
         app.touch_pool_used("history")
-        assert app.touch_pool() == ["history", "isearch", "favorites", "drives"]
+        rest = ["share_files", "sync_current_to_other"]
+        assert app.touch_pool() == ["history", "isearch", "favorites", "drives", *rest]
         db = app.state_manager
         again = type(app).touch_pool(type("A", (), {"_touch_pool": None, "state_manager": db})())
-        assert again == ["history", "isearch", "favorites", "drives"]
+        assert again == ["history", "isearch", "favorites", "drives", *rest]
     finally:
         app._settle_listings()
         app.backend.close()
@@ -423,7 +424,59 @@ def test_the_file_list_has_buttons_to_get_somewhere(narrow):
     assert actions[:3] == ["go_parent", "go_back", "go_forward"]
     assert actions[-1] == "command_palette"
     pool = [a for a, _label in narrow.status._TOUCH_POOL]
-    assert sorted(pool) == ["drives", "favorites", "history", "isearch"]
+    assert sorted(pool) == ["drives", "favorites", "history", "isearch", "share_files",
+                            "sync_current_to_other"]
     for action in ["go_back", "go_forward", *pool]:
         name = touch_icons.ACTION_ICONS[action]
         assert os.path.exists(os.path.join(touch_icons._ICON_DIR, f"{name}.png"))
+
+
+def _actions(parts):
+    """The actions a touch bar's buttons run, by their long names' owners."""
+    return [str(p.long) for p in parts]
+
+
+def test_share_is_a_button_only_where_there_is_a_share_sheet(narrow, monkeypatch):
+    """Share takes turns on the file list and follows delete in selection
+    mode (#1155) - but a platform with no share sheet (the web backend)
+    shows no button that could only fail."""
+    app = narrow
+    monkeypatch.setattr(type(app), "_can_share", lambda self: True)
+    app.status.invalidate()
+    assert "Share…" in _actions(app.status._touch_hints())
+    selection = _actions(app.status._selection_hints())
+    assert selection.index("Share…") == selection.index("Move to Trash…") + 1
+    monkeypatch.setattr(type(app), "_can_share", lambda self: False)
+    app.status.invalidate()
+    assert "Share…" not in _actions(app.status._touch_hints())
+    assert "Share…" not in _actions(app.status._selection_hints())
+
+
+def test_sync_takes_turns_and_has_a_whole_name(narrow):
+    """Going to the other pane's directory has no menu item: its whole name
+    in the "more" list is a label as short as a menu item's."""
+    longs = _actions(narrow.status._touch_hints())
+    assert "Other Pane's Folder" in longs
+    labels = [str(p.label) for p in narrow.status._touch_hints()]
+    assert "sync" in labels
+
+
+def test_a_bar_whose_buttons_all_fit_reaches_the_right_end_too(tmp_path):
+    """Selection mode's buttons fit with room to spare: the room goes evenly
+    between them, as on a bar with "more", not left over at the right."""
+    from test_control_panel import _touch_app
+    app = _touch_app(tmp_path, width=90)
+    try:
+        app._run_action("filer", "selection_mode")
+        app.status.invalidate()
+        app.panel.render()
+        args = app.status.__dict__["_hint_strip"]._buttons.args
+        cells, full_w, gap = args[1], args[9], args[-1]
+        assert not any(i.icon == hint_bar.MORE_ICON for i, _w in cells)
+        used = sum(w for _i, w in cells) + gap * (len(cells) - 1)
+        assert used == pytest.approx(full_w)
+        assert gap > hint_bar._CELL_GAP
+    finally:
+        app._settle_listings()
+        app.backend.close()
+        hint_bar.set_touch(None)

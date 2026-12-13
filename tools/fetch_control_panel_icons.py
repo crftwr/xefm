@@ -30,6 +30,7 @@ ICONS = (
     "wrap_text", "translate", "article", "star", "history", "sd_storage",
     "chevron_left", "chevron_right", "list", "expand_less", "expand_more", "apps",
     "folder", "add", "select_all", "done", "checklist", "unfold_more", "deselect",
+    "share", "flip",
     # The dialogs' keys that have no icon of their own (a picker's remove,
     # help and rename keys, the search dialog's recent and options).
     "eject", "tune",

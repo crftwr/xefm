@@ -177,8 +177,8 @@ def test_a_long_press_opens_the_rows_context_menu(pane):
 
 def test_a_touch_headers_path_names_are_spaced_chips_but_the_current_one():
     """With no hover on a touch screen, every name of the header's path that
-    is a place to go is a chip, with room inside it and around the
-    separators; the directory you are in has none, and a tap lands on the
+    is a place to go is a chip, with room inside it; the separators and the
+    directory you are in take no room of their own, and a tap lands on the
     chip it sees (#1155)."""
     from xefm.app import PaneHeader, _breadcrumbs, _crumb_spacing, _spaced_layout, _spaced_measure
     from puikit.theme import DEFAULT_THEME
@@ -194,34 +194,47 @@ def test_a_touch_headers_path_names_are_spaced_chips_but_the_current_one():
     header = PaneHeader.__new__(PaneHeader)
     spans = []
     crumbs = _breadcrumbs(text, path, 0.0, ctx.measure_text, spans)
-    layout = {a: (x0, x1) for a, _b, x0, x1, _t in _spaced_layout(ctx, text, ctx.measure_text)}
+    layout = {a: (x0, x1) for a, _b, x0, x1, _t
+              in _spaced_layout(ctx, text, ctx.measure_text, path)}
     header._crumbs = [(*layout[a], t, c) for (_x0, _x1, t, c), (a, _b) in zip(crumbs, spans)]
     header._draw_spaced_path(ctx, text, spans, path, 0.0, 0.0, None)
-    pad, gap = _crumb_spacing(ctx)
+    pad = _crumb_spacing(ctx)
     assert len(chips) == 2                                  # "a", "b" - not "c"
     by_text = {t: x for x, t in texts if t != "/"}
     for (x0, x1), name in zip(sorted(chips), "ab"):
         assert by_text[name] == pytest.approx(x0 + pad)     # room inside the chip
         assert x1 == pytest.approx(x0 + 1.0 + 2 * pad)
-    assert sorted(chips)[1][0] - sorted(chips)[0][1] == pytest.approx(1.0 + 2 * gap)
-    # The directory you are in: no chip, so no room of its own either -
-    # just the separator's gap before it, and the whole path measures so.
-    assert by_text["c"] == pytest.approx(sorted(chips)[1][1] + 1.0 + 2 * gap)
-    assert _spaced_measure(ctx, ctx.measure_text)(text) == pytest.approx(by_text["c"] + 1.0)
+    # A separator between two chips: just its own width, no room around it.
+    assert sorted(chips)[1][0] - sorted(chips)[0][1] == pytest.approx(1.0)
+    # The directory you are in: no chip, so no room of its own either.
+    assert by_text["c"] == pytest.approx(sorted(chips)[1][1] + 1.0)
+    assert _spaced_measure(ctx, ctx.measure_text, path)(text) == pytest.approx(by_text["c"] + 1.0)
     hit = {str(t): (x0, x1) for x0, x1, t, _c in header._crumbs}
     assert hit[str(Path("/a"))] == pytest.approx(sorted(chips)[0])     # a tap lands on what is seen
 
 
-def test_a_touch_headers_scheme_slashes_stay_together():
-    """The ``//`` of ``sftp://`` or ``archive://`` is one separator on a touch
-    screen: one gap either side of the pair, none between the slashes."""
-    from xefm.app import _crumb_spacing, _spaced_layout
+def test_a_touch_headers_scheme_takes_no_room():
+    """``ssh:`` and its ``//`` are no place to go: no chip and no room, so the
+    path reads ``ssh://host`` as typed, not ``ssh: // host``."""
+    from xefm.app import _spaced_layout
     ctx = SimpleNamespace(base_size=(10, 20))
-    text = "sftp://host/d"
-    layout = _spaced_layout(ctx, text, lambda t: float(len(t)))
+
+    class Remote:
+        def __init__(self, s, parent=None):
+            self._s, self._parent = s, parent
+            self.name = s.rstrip("/").rsplit("/", 1)[-1]
+
+        @property
+        def parent(self):
+            return self._parent or self
+
+        def __str__(self):
+            return self._s
+
+    root = Remote("ssh://host/")
+    text = "ssh://host/d"
+    layout = _spaced_layout(ctx, text, lambda t: float(len(t)), Remote(text, root))
     pieces = [text[a:b] for a, b, *_ in layout]
-    assert pieces == ["sftp:", "//", "host", "/", "d"]
-    pad, gap = _crumb_spacing(ctx)
-    a, b, x0, x1, text_x = layout[1]
-    assert x1 - x0 == pytest.approx(2.0 + 2 * gap)
-    assert text_x == pytest.approx(x0 + gap)
+    assert pieces == ["ssh:", "//", "host", "/", "d"]
+    roomy = {text[a:b] for a, b, x0, x1, _tx in layout if x1 - x0 > b - a}
+    assert roomy == {"host"}                               # the one place to go

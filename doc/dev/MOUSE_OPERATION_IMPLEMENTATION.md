@@ -157,7 +157,8 @@ with it); it is a one-shot, popped by the tap it arms.
   (copy, move and delete clear the marks they took, which is the job done).
   No hook on navigation or on the operations is needed.
 - **The touch bar** (`StatusBar._parts`) shows `_SELECTION_HINTS` - done,
-  range, all, none, copy, move, delete, commands - while the active pane is
+  range, all, none, copy, move, delete, share (where there is a share
+  sheet), commands - while the active pane is
   selecting, on a touch device or not; `_TOUCH_HINTS` carries
   `selection_mode` in place of `toggle_select_down`. A row of a hint table
   may name its own icon third (`done` for `selection_mode` ending the mode).
