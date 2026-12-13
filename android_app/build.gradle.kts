@@ -55,6 +55,7 @@ android {
         versionCode = versionCodeOf(xefmVersion)
         versionName = xefmVersion
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+        manifestPlaceholders["appLabel"] = "XeFM"
     }
     signingConfigs {
         if (releaseKey != null) {
@@ -67,6 +68,17 @@ android {
         }
     }
     buildTypes {
+        // A debug build is its own app, dev.xefm.pocket.debug: it is signed
+        // with the machine's debug key, and Android keeps one signature per
+        // package across every user on a device, so a debug build left under
+        // the release's name made the Release APK fail to install with
+        // INSTALL_FAILED_UPDATE_INCOMPATIBLE - unseen when it sat in another
+        // user than the one installing. With its own name the two sit side by
+        // side, each with its own data.
+        getByName("debug") {
+            applicationIdSuffix = ".debug"
+            manifestPlaceholders["appLabel"] = "XeFM (debug)"
+        }
         getByName("release") {
             if (releaseKey != null) signingConfig = signingConfigs.getByName("release")
         }

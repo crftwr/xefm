@@ -11,4 +11,4 @@ source "$HERE/env.sh"
 
 TEXT="${1:-Automated test running - do not touch}"
 [ "$TEXT" = "off" ] && TEXT=""
-adb shell am broadcast -a dev.xefm.pocket.TEST_BANNER -p dev.xefm.pocket --es text "\"$TEXT\"" > /dev/null
+adb shell am broadcast -a dev.xefm.pocket.TEST_BANNER -p dev.xefm.pocket.debug --es text "\"$TEXT\"" > /dev/null
