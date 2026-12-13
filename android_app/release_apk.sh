@@ -1,8 +1,10 @@
 #!/bin/bash
 # The XeFM Pocket APK a release attaches: bash android_app/release_apk.sh <out.apk>
-# `make android-apk` and `make release-android-apk` run it.
+# `make android-apk` and `make release-android-apk` run it. Given <out.aab>
+# it makes the bundle Google Play takes instead (`build.sh bundle`,
+# `make android-aab`), from the same released code and key.
 #
-# What it adds to `build.sh release`:
+# What it adds to `build.sh release` / `build.sh bundle`:
 #   - PuiKit from PyPI, not the ../puikit checkout: the wheel of the version
 #     the active Python imports, unpacked into build/release-puikit/. An
 #     editable checkout may carry unreleased changes; the wheel is the
@@ -15,7 +17,7 @@
 # The version comes from xefm/__init__.py (build.gradle.kts).
 set -euo pipefail
 
-OUT="${1:?usage: release_apk.sh <out.apk>}"
+OUT="${1:?usage: release_apk.sh <out.apk|out.aab>}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/.." && pwd)"
 source "$HERE/env.sh"
@@ -39,15 +41,26 @@ python3 -m zipfile -e "$WHEEL_DIR"/puikit-"$PUIKIT_VERSION"-*.whl "$PUIKIT_ROOT"
 # wheel keeps in its .dist-info.
 cp "$PUIKIT_ROOT/puikit-$PUIKIT_VERSION.dist-info/licenses/LICENSE" "$PUIKIT_ROOT/LICENSE"
 
-PUIKIT_SRC="$PUIKIT_ROOT/puikit" bash "$HERE/build.sh" release
-
-APK="$HERE/build/outputs/apk/release/XeFMPocket-release.apk"
-[ -f "$APK" ] || { echo "ERROR: no signed APK at $APK" >&2; exit 1; }
-
-BUILD_TOOLS="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
-echo "Signature:"
-"$BUILD_TOOLS/apksigner" verify --print-certs "$APK" | grep -E 'Signer #1 certificate (DN|SHA-256)'
+case "$OUT" in
+    *.aab)
+        PUIKIT_SRC="$PUIKIT_ROOT/puikit" bash "$HERE/build.sh" bundle
+        BUILT="$HERE/build/outputs/bundle/release/XeFMPocket-release.aab"
+        [ -f "$BUILT" ] || { echo "ERROR: no bundle at $BUILT" >&2; exit 1; }
+        # An unsigned bundle has no certificate to print: keytool fails.
+        echo "Signature:"
+        keytool -printcert -jarfile "$BUILT" | grep -E '^[[:space:]]*(Owner|SHA256):' || {
+            echo "ERROR: $BUILT is not signed" >&2; exit 1; }
+        ;;
+    *)
+        PUIKIT_SRC="$PUIKIT_ROOT/puikit" bash "$HERE/build.sh" release
+        BUILT="$HERE/build/outputs/apk/release/XeFMPocket-release.apk"
+        [ -f "$BUILT" ] || { echo "ERROR: no signed APK at $BUILT" >&2; exit 1; }
+        BUILD_TOOLS="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+        echo "Signature:"
+        "$BUILD_TOOLS/apksigner" verify --print-certs "$BUILT" | grep -E 'Signer #1 certificate (DN|SHA-256)'
+        ;;
+esac
 
 mkdir -p "$(dirname "$OUT")"
-cp "$APK" "$OUT"
+cp "$BUILT" "$OUT"
 echo "Wrote $OUT ($(du -h "$OUT" | cut -f1), PuiKit $PUIKIT_VERSION)"

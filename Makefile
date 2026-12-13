@@ -1,6 +1,6 @@
 # XeFM Makefile
 
-.PHONY: api-snapshot api-compat release-review check-docs check-locales fix-docs skill-zip skill-references release-skill qa help banner run run-gui run-web run-linux run-linux-musl run-linux-shell linux-musl-image test test-quick test-linux test-linux-musl test-vm run-vm shell-vm release-test clean clean-python install uninstall dev-install lint format demo build publish-testpypi tag release-github release-whl release-macos-dmg release-android-apk release-windows-zip release-status icons icons-check shader-bundle android-app android-apk android-install android-demo-files clean-android macos-app clean-macos macos-refresh-icon macos-dmg install-macos-dmg uninstall-macos-dmg windows-toolchain windows-app clean-windows clean-windows-cache windows-zip install-windows-zip uninstall-windows-zip windows-msix windows-msixbundle install-windows-msix uninstall-windows-msix install-config keymap-reset venv clean-venv check-venv install-puikit
+.PHONY: api-snapshot api-compat release-review check-docs check-locales fix-docs skill-zip skill-references release-skill qa help banner run run-gui run-web run-linux run-linux-musl run-linux-shell linux-musl-image test test-quick test-linux test-linux-musl test-vm run-vm shell-vm release-test clean clean-python install uninstall dev-install lint format demo build publish-testpypi tag release-github release-whl release-macos-dmg release-android-apk release-windows-zip release-status icons icons-check shader-bundle android-app android-apk android-aab android-install android-demo-files clean-android macos-app clean-macos macos-refresh-icon macos-dmg install-macos-dmg uninstall-macos-dmg windows-toolchain windows-app clean-windows clean-windows-cache windows-zip install-windows-zip uninstall-windows-zip windows-msix windows-msixbundle install-windows-msix uninstall-windows-msix install-config keymap-reset venv clean-venv check-venv install-puikit
 
 # Python interpreter selection
 # All Python is run through the project virtual environment (.venv). There is no
@@ -141,6 +141,7 @@ help:
 	@echo "  android-app         - Build the XeFM Pocket APK (android_app/README.md)"
 	@echo "  android-install     - Install that APK on a device (ANDROID_SERIAL=... with several)"
 	@echo "  android-apk         - Build the signed release APK a release attaches"
+	@echo "  android-aab         - Build the same as a signed AAB for Google Play"
 	@echo "  android-demo-files  - Copy test/demo files to a device's Documents/XeFM-Demo"
 	@echo "  clean-android       - Remove android_app/build/ and Gradle's caches there"
 	@echo "  macos-app           - Build native macOS application bundle"
@@ -886,6 +887,13 @@ ANDROID_APK := android_app/build/XeFM-$(XEFM_VERSION)-android.apk
 
 android-apk:
 	@bash android_app/release_apk.sh "$(ANDROID_APK)"
+
+# The same build as an AAB, for a Google Play upload (by hand, in Play
+# Console: doc/dev/ANDROID_PLAY_RELEASE_SYSTEM.md).
+ANDROID_AAB := android_app/build/XeFM-$(XEFM_VERSION)-android.aab
+
+android-aab:
+	@bash android_app/release_apk.sh "$(ANDROID_AAB)"
 
 # File target, as $(MACOS_DMG) is: built when missing, never rebuilt, so the
 # re-upload is the bytes that were checked; `make android-apk` forces one.

@@ -124,7 +124,9 @@ with the PuiKit wheel PyPI has for the version the venv imports - not the
 `../puikit` checkout, which may hold unreleased changes - refuses to go on
 without a signing key, prints the signing certificate's digest, and writes
 `build/XeFM-<version>-android.apk`; the target then attaches it to the
-GitHub Release. `make android-apk` builds the same file without publishing.
+GitHub Release. `make android-apk` builds the same file without publishing,
+and `make android-aab` the same build as the AAB a Google Play upload takes
+(`build/XeFM-<version>-android.aab`).
 `doc/dev/RELEASE_SYSTEM.md` has its place in the pipeline.
 
 What the app bundles and under which licenses: [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
