@@ -491,6 +491,9 @@ class FilePane(Widget):
         self._last_cursor = -1
         #: Each row's drawing calls, by what the row shows (_draw_rows), for
         #: as long as what every row is drawn with stays the same.
+        #: The last draw's column plan, records and attribute store, for
+        #: ``accessible``.
+        self._shown_columns: tuple = ([], {}, None)
         self._row_look: Any = None              # what a row is drawn with (draw)
         self._row_gen = 0                       # names it in the rows' block keys
         #: Top inner-margin (base units) captured each draw, so a pointer's
@@ -849,6 +852,7 @@ class FilePane(Widget):
         self.refresh_interval = min(
             (r.refresh for p in plan for r in [p.resolved, *(m[2] for m in p.markers)]
              if r is not None and r.refresh), default=None)
+        self._shown_columns = (plan, records, store)
         selected = self.pane["selected_files"]
 
         # Each row is a PuiKit block (DrawContext.draw_block), drawn as recorded
@@ -1541,6 +1545,45 @@ class FilePane(Widget):
             return
         pos = ((event.y or 0.0) - self._bar_grab - top) / travel
         self.offset = max(0.0, min(1.0, pos)) * max(0.0, count - h) / self._pitch
+
+    # --- accessibility ---------------------------------------------------------
+
+    def accessible(self):
+        """What the pane shows, for assistive tools, UI automation and AI
+        agents (PuiKit's ``Widget.accessible``, asked only when one of them
+        reads the window): the directory, and the rows on the screen with their
+        whole name, the mark and the cursor. Read off the drawing it would be
+        a line of columns, with the extension apart from its name."""
+        # New after PuiKit 1.60, as is the call to this method.
+        from puikit import Accessible, AccessiblePart, Rect
+
+        files = self.pane["files"]
+        cursor, marked = self.pane["focused_index"], self.pane["selected_files"]
+        first = max(0, int(self.offset))
+        last = min(len(files), int(math.ceil(self.offset + self._view_h)))
+        parts = []
+        for i in range(first, last):
+            entry = files[i]
+            name = str(entry)
+            parts.append(AccessiblePart(
+                Rect(0.0, self._margin_y + (i - self.offset) * self._pitch,
+                     float("inf"), self._pitch),
+                label=self._display_name(entry), value=self._columns_text(entry) or None,
+                selected=name in marked, current=i == cursor, key=name))
+        return Accessible("list", label=str(self.pane.get("path", "")), parts=parts)
+
+    def _columns_text(self, entry) -> str:
+        """A row's value columns as one line: "12.3K  26-12-18 19:44"."""
+        plan, records, store = self._shown_columns
+        info = self._info(entry)
+        record = records.get(str(entry))
+        if record is None or store is None:
+            return "  ".join(t for t in (info.get("size_str"), info.get("date_str")) if t)
+        value_of, row_for, entry_factory = self._row_access(entry, record, store)
+        texts = ("".join(c.text for c in layouts.render(
+                     p.resolved, value_of(p.col.attr), row_for(p.attr), entry_factory)).strip()
+                 for p in plan if p.kind == "value")
+        return "  ".join(t for t in texts if t)
 
     def handle_event(self, event: Event) -> bool:
         if event.type is _CONTEXT_MENU:
