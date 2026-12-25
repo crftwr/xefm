@@ -18,6 +18,10 @@ XeFM（*Xenolith File Manager* の略）は、キーボード操作中心の 2 �
   <a href="https://pypi.org/project/xefm/">
     <img src="doc/images/install-pypi.svg" alt="PyPI から pip で XeFM のターミナルアプリをインストール" />
   </a>
+  &nbsp;
+  <a href="doc/XEFM_POCKET_INSTALL_FEATURE.ja.md">
+    <img src="doc/images/get-android.svg" alt="Android 版 XeFM を入手: Google Play のテストに参加するか、APK をダウンロード" />
+  </a>
 </p>
 
 ![title](doc/images/xefm-page-title.jpg)
@@ -79,7 +83,7 @@ https://github.com/user-attachments/assets/f121401d-990b-445d-aa79-526d34e4a44e
 
 ## 近日公開
 
-- **Android 版の XeFM** - ペイン、ターミナル、SFTP、AI エージェント、`config.py` まで、同じ XeFM が Android で動きます。AYN Thor や Retroid Pocket Duo のような、画面が 2 つあるゲームパッド付きの携帯機向けで、スマートフォンやタブレットでも使えます。まずプレビュー版の APK を [GitHub のリリース](https://github.com/crftwr/xefm/releases)で公開し、Google Play での公開はその後の予定です（[詳細](doc/XEFM_POCKET_FEATURE.ja.md)）
+- **Android 版の XeFM** - ペイン、ターミナル、SFTP、AI エージェント、`config.py` まで、同じ XeFM が Android で動きます。AYN Thor や Retroid Pocket Duo のような、画面が 2 つあるゲームパッド付きの携帯機向けで、スマートフォンやタブレットでも使えます。Google Play でクローズドテスト中です。[テストに参加する](doc/XEFM_POCKET_INSTALL_FEATURE.ja.md)か、[GitHub のリリース](https://github.com/crftwr/xefm/releases/latest)から APK をインストールしてください（[詳細](doc/XEFM_POCKET_FEATURE.ja.md)）
 
 ## クイックスタート
 
