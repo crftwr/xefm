@@ -4,7 +4,7 @@
 
 XeFM Pocket は Android で動く XeFM です。AYN Thor や Retroid Pocket Duo のような、画面が 2 つあるゲームパッド付きの携帯機向けに作られていて、画面が 1 つのスマートフォンやタブレットでも使えます。中身は同じ XeFM で、ペイン、ターミナル、SFTP、AI エージェント、`config.py` もそのまま使えます。そこに、タッチ用の[操作パネル](CONTROL_PANEL_FEATURE.ja.md)と、キーの代わりになるゲームパッドのボタンが加わります。「XeFM Pocket」は、このページでデスクトップ版と区別するための呼び名で、端末上の名前は XeFM です。
 
-プレビュー版です。ストアにはまだありません。[XeFM の各リリース](https://github.com/crftwr/xefm/releases)に `XeFM-<バージョン>-android.apk` として添付しています（Android 10 以降）。端末でこのファイルを開き、Android に聞かれたら、そのアプリからのインストールを許可してください。新しい APK は上書きでインストールでき、設定はそのまま残ります。
+プレビュー版で、Google Play でクローズドテスト中です。Android 10 以降が必要です。テストへの参加方法と、代わりに [XeFM の各リリース](https://github.com/crftwr/xefm/releases)に添付している APK をインストールする方法は、[XeFM Pocket のインストール](XEFM_POCKET_INSTALL_FEATURE.ja.md)で説明しています。
 
 ## 画面が 2 つのとき
 

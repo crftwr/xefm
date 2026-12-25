@@ -21,6 +21,10 @@ XeFM — short for *Xenolith File Manager* — is a keyboard-driven dual-pane fi
   <a href="https://pypi.org/project/xefm/">
     <img src="doc/images/install-pypi.svg" alt="Install the XeFM terminal app from PyPI with pip" />
   </a>
+  &nbsp;
+  <a href="doc/XEFM_POCKET_INSTALL_FEATURE.md">
+    <img src="doc/images/get-android.svg" alt="Get XeFM for Android: join the Google Play test or download the APK" />
+  </a>
 </p>
 <!-- pypi-exclude-end -->
 
@@ -110,7 +114,7 @@ account or its model.
 
 ## Coming Soon
 
-- **XeFM on Android** - The same XeFM - panes, terminal, SFTP, AI agents, your `config.py` - on Android, made for dual-screen gamepad handhelds such as the AYN Thor and the Retroid Pocket Duo, and usable on a phone or tablet too. A preview APK will come with the [GitHub Releases](https://github.com/crftwr/xefm/releases) first, Google Play later ([details](doc/XEFM_POCKET_FEATURE.md))
+- **XeFM on Android** - The same XeFM - panes, terminal, SFTP, AI agents, your `config.py` - on Android, made for dual-screen gamepad handhelds such as the AYN Thor and the Retroid Pocket Duo, and usable on a phone or tablet too. It is in a closed test on Google Play - [join the test](doc/XEFM_POCKET_INSTALL_FEATURE.md), or install the APK from the [GitHub Releases](https://github.com/crftwr/xefm/releases/latest) ([details](doc/XEFM_POCKET_FEATURE.md))
 
 ## Quick Start
 

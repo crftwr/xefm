@@ -9,11 +9,10 @@ the AI agents, your `config.py` - with a [control panel](CONTROL_PANEL_FEATURE.m
 for touch and a gamepad's buttons for the keys. "XeFM Pocket" only tells it
 apart from the desktop app in these pages: on the device it is called XeFM.
 
-It is a preview. There is no store listing yet: each
-[XeFM release](https://github.com/crftwr/xefm/releases) carries the app as
-`XeFM-<version>-android.apk` (Android 10 or later). Open it on
-the device and allow installing from that source when Android asks; a later
-APK installs over it and keeps your settings.
+It is a preview, in a closed test on Google Play, and needs Android 10 or
+later. [Installing XeFM Pocket](XEFM_POCKET_INSTALL_FEATURE.md) tells how to
+join the test, or how to install the APK that each
+[XeFM release](https://github.com/crftwr/xefm/releases) carries instead.
 
 ## Two screens
 
