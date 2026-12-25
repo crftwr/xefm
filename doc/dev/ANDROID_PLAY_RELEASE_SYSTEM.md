@@ -2,8 +2,9 @@
 
 What publishing XeFM Pocket on Google Play asks for, what is ready, and what
 is still to be decided. Written 2026-11-30 and brought up to date 2026-12-12, before the Play
-Console account exists; the policy summaries were read then and are to be checked
-again against Play Console's own wording when the forms are filled in.
+Console account existed; brought up to date again 2026-12-24, when the app was
+set up in Play Console, sent for review with its first closed-test release
+and approved the same day. The sections say what was actually entered.
 
 Build side: [android_app/README.md](../../android_app/README.md) ("Release
 builds and signing"). The app itself: [ANDROID_APP_SYSTEM.md](ANDROID_APP_SYSTEM.md).
@@ -14,19 +15,20 @@ builds and signing"). The app itself: [ANDROID_APP_SYSTEM.md](ANDROID_APP_SYSTEM
 |---|---|
 | Signed AAB | Ready: `make android-aab` (released PuiKit from PyPI, key from `keystore.properties`, ~79 MB, both ABIs); checked 2026-12-12 with 1.20.0 |
 | Developer account | Decided 2026-12-12: a new **personal** account (§7) - so a closed test of 12 testers for 14 days comes before production (§8) |
-| Signing key | Made 2026-12-06 (alias `xefm`); the GitHub preview APKs are signed with it, so Play App Signing must be given this same key (§9) |
+| Signing key | Made 2026-12-06 (alias `xefm`); the GitHub preview APKs are signed with it, and Play App Signing holds this same key since 2026-12-24 (§9) |
 | targetSdk | 36 (#1082), what Play requires since 2026-08-31; native libraries 16 KB-aligned |
 | Version | XeFM's `__version__`; versionCode worked out from it (`build.gradle.kts`, android_app/README.md) |
 | App icon | Desktop icon in `res/mipmap-*`; the 512x512 Play icon is `src/main/ic_launcher-playstore.png` (`tools/make_icons.py`) |
-| Store listing text | Draft in `android_app/play/listing/en-US/` (§10); English only for now |
-| Feature graphic, screenshots | To make (§10) |
-| All files access declaration | Draft below (§2) |
-| Foreground service declaration | Draft below (§3); the app now handles Android 15's dataSync timeout |
-| Data safety form | Draft answers below (§4) |
+| Store listing text | `android_app/play/listing/en-US/` (§10); English only for now; entered 2026-12-24 |
+| Feature graphic, screenshots | Uploaded 2026-12-24 (§10) |
+| All files access declaration | Submitted 2026-12-24 (§2) |
+| Foreground service declaration | Submitted 2026-12-24 with two videos (§3); the app handles Android 15's dataSync timeout |
+| Data safety form | Submitted 2026-12-24: no data collected or shared (§4) |
 | Privacy policy | Ready: PRIVACY.md, published at https://crftwr.github.io/xefm/PRIVACY.html (§5) |
 | Downloaded code (extensions) | Decided 2026-11-30: XeFM Pocket fetches no code (§6, #1081) |
-| Content rating, target audience | To fill in Play Console (§11) |
-| Closed test | To run: 12+ testers opted in for 14 days in a row (§8) |
+| Content rating, target audience | Filled in 2026-12-24 (§11) |
+| Internal test | 1.21.0 (versionCode 1210099) since 2026-12-24 |
+| Closed test | Live since 2026-12-24 with 1.21.0; collecting 12+ testers for 14 days in a row (§8) |
 
 ## 2. All files access (`MANAGE_EXTERNAL_STORAGE`)
 
@@ -51,10 +53,11 @@ for the form:
 > explanation, and the app keeps working within its own storage if it is
 > refused.
 
-Play's review usually asks for a short video of the core flow: open the app,
-grant the permission, copy a folder from Download to Documents, compare two
-folders. The emulator recording set-up of ANDROID_APP_SYSTEM.md §6 can make
-it.
+Submitted 2026-12-24 as a **core function** (file management), with the
+text split into Play's two boxes: the feature ("File management. XeFM is a
+dual-pane file manager: ... Managing the user's own files across the whole
+device is the app's core purpose.") and the technical reason (the SAF /
+MediaStore paragraph). No video was attached.
 
 ## 3. Foreground service (`dataSync`)
 
@@ -68,6 +71,22 @@ in Play Console with its use and a video. Draft:
 > - so it completes when the user switches away. It starts when the
 > operation starts and stops when the last one ends; the notification shows
 > what is running. Stopping it would interrupt the user's copy.
+
+Submitted 2026-12-24. The form asks which kinds of work the service does,
+each with a link to a video (YouTube; give the `watch?v=` form, not
+`shorts/`). The links are for Play's reviewers and are not kept here. Two
+kinds were checked:
+
+| Kind | What the video shows |
+|---|---|
+| Network processing - other | A 1.2 GB SFTP upload sent to the background, the "Copy" notification shown |
+| Local processing - other | A zip of the same files made in the background |
+
+Both were recorded on the `pocket-fold` emulator's outer display
+(`screenrecord --display-id`), with an sshd started in the emulator as user
+`shell` on 127.0.0.1:2222 the way `run_test_sshd.sh` does; captions and the
+speed-up were put on with ffmpeg. A release build is not debuggable, so the
+app-side ssh key and `Host` entry were set up from XeFM's own terminal.
 
 Android 15 gives `dataSync` 6 hours in the background per 24 hours. The
 service now stops itself in `onTimeout` (an app that does not is ended with
@@ -223,9 +242,20 @@ developer accounts"). Internal and open testing do not count. Then Play asks
 a few questions about the test (how testers were found, what they reported,
 what changed) and reviews the production application, about a week.
 
-- Track: **Closed testing**, a Google Group (or an email list) of the
-  testers; each tester opts in from the test's web link and installs from
-  Play. A tester who opts out drops from the count, so aim for 15 or more.
+- Track: **Closed testing - Alpha**, all countries, testers from the
+  Google Group **xefm-pocket-testers** (https://groups.google.com/g/xefm-pocket-testers):
+  anyone can join, members and posts visible to the owner only. Each tester
+  joins the group, opts in at https://play.google.com/apps/testing/dev.xefm.pocket
+  and installs from Play; the opt-in page works only for a group member.
+  A tester who opts out drops from the count, so aim for 15 or more.
+  Feedback goes to the GitHub issues. The steps for testers are the user
+  page [XEFM_POCKET_INSTALL_FEATURE.md](../XEFM_POCKET_INSTALL_FEATURE.md),
+  which the README's Android button leads to.
+- An internal test alone cannot be sent for review: the publishing
+  overview stays locked until a closed-test release exists. The store
+  listing, the declarations and the first closed-test release went to
+  review together (2026-12-24, 15 changes) and were approved the same day.
+  Managed publishing is off, so an approved change goes live at once.
 - Testers: people with an Android device, ideally a few with a dual-screen
   handheld. Where to ask: Discussion #1059, the README, people who already
   run the GitHub APK. A tester who has the GitHub APK installed can install
@@ -241,20 +271,40 @@ what changed) and reviews the production application, about a week.
 Play App Signing: on, with **the existing key** - the one in
 `keystore.properties` that signs the APKs on the GitHub Releases - not a key
 Play generates; otherwise a user who sideloaded the preview cannot update to
-the Play app without uninstalling it. Play Console offers it when the app is
-created: **Use a different app signing key > Export and upload a key from
-Java keystore**, which hands out Google's `pepk.jar` and an encryption key;
-run (after `source android_app/env.sh`)
+the Play app without uninstalling it.
 
-```bash
-java -jar pepk.jar --keystore=$HOME/keys/xefm-android.jks --alias=xefm \
-    --output=temp/xefm-play-key.zip --include-cert --rsa-aes-encryption \
-    --encryption-key-path=<the key Play Console gives>
-```
+What happened on 2026-12-24, and what to do for another app:
 
-and upload the zip; delete it after. Then the first AAB is uploaded signed
-with the same key, which also serves as the upload key (a separate upload
-key can be registered later and reset if lost; the app signing key cannot).
+1. Creating the app in Play Console asks nothing about signing: Play
+   **assigns a Google-generated key** to the app at once. It can be changed
+   only until the first release is uploaded, so change it first.
+2. **Test and release > App integrity > App signing > Change app signing
+   key**, choose **Export and upload a key from Java keystore** (the
+   "provide a copy" option). It hands out Google's `pepk.jar` and an
+   encryption public key (`encryption_public_key.pem`). Run (after
+   `source android_app/env.sh`):
+
+   ```bash
+   java -jar pepk.jar --keystore=$HOME/keys/xefm-android.jks --alias=xefm \
+       --output=temp/xefm-play-key.zip --include-cert --rsa-aes-encryption \
+       --encryption-key-path=encryption_public_key.pem
+   ```
+
+   It asks for the store password, then the key password. The keystore is
+   PKCS12, which has one password for both: give the store password twice.
+3. Upload the zip and delete it, and `pepk.jar` and the `.pem` with it.
+   Check that the SHA-256 of the app signing key the page now shows is the
+   keystore's (`keytool -list -v -keystore ... -alias xefm`); it is
+   `BD:3F:5F...:29:DE`.
+4. Upload the first AAB (`make android-aab`, signed with the same key). The
+   same key also serves as the upload key; a separate upload key can be
+   registered later and reset if lost, the app signing key cannot.
+
+An upload warns that the bundle has native code without debug symbols. The
+native libraries (`libssh.so`, `libsftp.so`, `libarchive.so`, ...) come
+prebuilt and stripped into `build/stage/jniLibs/`, so `ndk {
+debugSymbolLevel }` would add nothing; the warning only means native crash
+reports in Play Console show addresses, not function names.
 
 ## 10. Store listing
 
@@ -267,23 +317,33 @@ key can be registered later and reset if lost; the app signing key cannot).
   what the Android build does: no AI agents, no extension downloads.
   Japanese and other languages come with the Pocket translations.
 - Graphics: the 512x512 icon (`src/main/ic_launcher-playstore.png`), a
-  1024x500 feature graphic, 2 to 8 phone screenshots (16:9 or 9:16, each side
-  320-3840 px), and 7-inch / 10-inch tablet screenshots for the tablet
-  listing. `screenshot.sh` takes both emulator displays; real-device shots
-  of the Retroid Pocket Duo show the two-screen layout best.
+  1024x500 feature graphic, up to 8 phone screenshots, and 7-inch and
+  10-inch tablet screenshots. The phone and both tablet slots take 16:9 or
+  9:16 only (16:10 is refused); the foldable slot takes open 1:1, open 4:3
+  and folded 10:16. What was uploaded 2026-12-24: phones in portrait and
+  landscape, two Retroid Pocket Duo top screens, an on-screen keyboard in
+  portrait, tablets both ways, the foldable's three, themes with
+  animations (Pelagic, Crystal, Earth, Blocks). The listing video is
+  https://www.youtube.com/watch?v=yfuVTaxjUP0. The AI asset declaration:
+  no labels (no generated images).
 - Category: Tools. Contact email: the developer email of §7. Website:
   https://github.com/crftwr/xefm.
 
 ## 11. Play Console forms
 
-- Content rating questionnaire (no user-generated content shared, no
-  violence: expected "Everyone"), target audience 18+ or 13+ (not children),
-  ads: none, news app: no, government app: no.
-- Data safety (§4), permissions declarations (§2, §3), privacy policy URL (§5).
-- App access: no login, nothing to provide.
+What was entered 2026-12-24:
+
+- App access: no login, nothing to provide. Ads: none. Advertising ID: not
+  used (the merged manifest has no `AD_ID` permission).
+- Content rating: category "All other app types", every question No -
+  ESRB Everyone, ClassInd L.
+- Target audience: 18 and over only; the box that restricts users Google
+  judges to be minors left unchecked.
+- Data safety (§4): no data collected, none shared.
+- Government, financial, health app: no. News app: no.
+- Category: Tools. Privacy policy: §5.
+- Permissions declarations: §2, §3.
 
 ## Open questions
 
-- The developer email for the listing: the new account's own address, or
-  a separate one kept for contact (it is shown on the store).
-- Who the closed-test testers are, and how many have a dual-screen handheld.
+- How many closed-test testers have a dual-screen handheld.
