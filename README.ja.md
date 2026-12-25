@@ -19,7 +19,7 @@ XeFM（*Xenolith File Manager* の略）は、キーボード操作中心の 2 �
     <img src="doc/images/install-pypi.svg" alt="PyPI から pip で XeFM のターミナルアプリをインストール" />
   </a>
   &nbsp;
-  <a href="doc/XEFM_POCKET_INSTALL_FEATURE.ja.md">
+  <a href="https://crftwr.github.io/xefm/doc/XEFM_POCKET_INSTALL_FEATURE.ja.html">
     <img src="doc/images/get-android.svg" alt="Android 版 XeFM を入手: Google Play のテストに参加するか、APK をダウンロード" />
   </a>
 </p>
