@@ -39,6 +39,12 @@ https://github.com/user-attachments/assets/f121401d-990b-445d-aa79-526d34e4a44e
 </td>
     <td><img src="doc/images/xefm-tui-demo.gif" alt="ターミナルで動く XeFM：ブラウズ、ビューアー、検索、ディレクトリ比較、テーマ"></td>
   </tr>
+  <tr>
+    <th colspan="2">Android（ベータ版）</th>
+  </tr>
+  <tr>
+    <td colspan="2"><img src="doc/images/xefm-android.webp" alt="Android で動く XeFM：画面が 2 つの携帯機での 2 つのペインと操作パネル、スマートフォンでの画面キーボードを使った名前の変更、内蔵ターミナルのエディター"></td>
+  </tr>
 </table>
 
 ## AI エージェントを内蔵
@@ -80,10 +86,7 @@ https://github.com/user-attachments/assets/f121401d-990b-445d-aa79-526d34e4a44e
 - **4 つのキーマッププリセット** - AFX style（1 つの文字キーで 1 つのコマンド）、Orthodox（ファンクションキー）、OS native（Finder やエクスプローラーのキー）、Vim style から、初回起動時に選択（[詳細](doc/KEYMAP_PRESETS_FEATURE.ja.md)）
 - **カスタマイズ性** - キーバインド、設定項目、外部プログラムの起動をすべて自由に変更可能。コマンドパレットからは、すべてのアクションを名前で探せます
 - **拡張機能** - アクション、テーマ、フィルター、シンタックスハイライトなどを追加するパッケージをインストール（[一覧を見る](https://github.com/crftwr/xefm/wiki/Extensions)）。XeFM スキルを使えば AI エージェントに書かせることもできます
-
-## 近日公開
-
-- **Android 版の XeFM** - ペイン、ターミナル、SFTP、AI エージェント、`config.py` まで、同じ XeFM が Android で動きます。AYN Thor や Retroid Pocket Duo のような、画面が 2 つあるゲームパッド付きの携帯機向けで、スマートフォンやタブレットでも使えます。Google Play でクローズドテスト中です。[テストに参加する](doc/XEFM_POCKET_INSTALL_FEATURE.ja.md)か、[GitHub のリリース](https://github.com/crftwr/xefm/releases/latest)から APK をインストールしてください（[詳細](doc/XEFM_POCKET_FEATURE.ja.md)）
+- **Android 版の XeFM（ベータ版）** - ペイン、ターミナル、SFTP、AI エージェント、`config.py` まで、同じ XeFM が Android で動きます。AYN Thor や Retroid Pocket Duo のような、画面が 2 つあるゲームパッド付きの携帯機向けで、スマートフォンやタブレットでも使えます。Google Play でクローズドテスト中です。[テストに参加する](doc/XEFM_POCKET_INSTALL_FEATURE.ja.md)か、[GitHub のリリース](https://github.com/crftwr/xefm/releases/latest)から APK をインストールしてください（[詳細](doc/XEFM_POCKET_FEATURE.ja.md)）
 
 ## クイックスタート
 
@@ -97,6 +100,7 @@ XeFM をどう使いたいかに合わせてインストール方法を選んで
 | **デスクトップアプリ** — macOS | [最新リリース](https://github.com/crftwr/xefm/releases/latest)、または Homebrew：`brew install --cask crftwr/tap/xefm` | 通常のアプリとしてインストールされ、専用のアイコンと Dock 項目を持ち、ファイルアクセス権限も XeFM 自身に与えられます。Python は不要です。 |
 | **ターミナルアプリ** — Windows、macOS、Linux | [PyPI](https://pypi.org/project/xefm/) | どのターミナルからでも（SSH 越しでも）使える `xefm` コマンド。Python 3.11 以上が必要です。 |
 | **ターミナルアプリ** — macOS、Linux | Homebrew：`brew install crftwr/tap/xefm` | Homebrew で管理される同じ `xefm` コマンド。自分で Python ライブラリを追加したい場合は PyPI 版を使ってください。 |
+| **Android アプリ**（ベータ版） | [Google Play のクローズドテスト](doc/XEFM_POCKET_INSTALL_FEATURE.ja.md)、または[最新リリース](https://github.com/crftwr/xefm/releases/latest)の APK | Android 10 以降で動く XeFM。画面が 2 つあるゲームパッド付きの携帯機向けで、スマートフォンやタブレットでも使えます。Play 版は自動で更新されます。Python は不要です。 |
 
 デスクトップアプリとターミナルアプリは共存でき、設定は `~/.xefm/` で共有されます。両方をインストールして使うのも、ごく普通の構成です。
 

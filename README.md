@@ -43,6 +43,12 @@ https://github.com/user-attachments/assets/f121401d-990b-445d-aa79-526d34e4a44e
 </td>
     <td><img src="doc/images/xefm-tui-demo.gif" alt="XeFM in the terminal: browsing, viewers, search, directory compare and themes"></td>
   </tr>
+  <tr>
+    <th colspan="2">Android (beta)</th>
+  </tr>
+  <tr>
+    <td colspan="2"><img src="doc/images/xefm-android.webp" alt="XeFM on Android: the two panes and the control panel on a dual-screen handheld, renaming with the on-screen keyboard on a phone, and an editor in the built-in terminal"></td>
+  </tr>
 </table>
 
 ## AI Agents Built In
@@ -111,10 +117,7 @@ account or its model.
 - **Four keymap presets** - AFX style (one letter, one command), Orthodox (function keys), OS native (Finder's or Explorer's keys) or Vim style, chosen at first launch ([details](doc/KEYMAP_PRESETS_FEATURE.md))
 - **Customizable** - Fully configurable key bindings, settings, and external program launchers; a command palette finds every action by name
 - **Extensions** - Install packages that add actions, themes, filters, syntax highlighting and more — [browse the list](https://github.com/crftwr/xefm/wiki/Extensions) — or let an AI agent write one with the XeFM skill
-
-## Coming Soon
-
-- **XeFM on Android** - The same XeFM - panes, terminal, SFTP, AI agents, your `config.py` - on Android, made for dual-screen gamepad handhelds such as the AYN Thor and the Retroid Pocket Duo, and usable on a phone or tablet too. It is in a closed test on Google Play - [join the test](doc/XEFM_POCKET_INSTALL_FEATURE.md), or install the APK from the [GitHub Releases](https://github.com/crftwr/xefm/releases/latest) ([details](doc/XEFM_POCKET_FEATURE.md))
+- **XeFM on Android (beta)** - The same XeFM - panes, terminal, SFTP, AI agents, your `config.py` - on Android, made for dual-screen gamepad handhelds such as the AYN Thor and the Retroid Pocket Duo, and usable on a phone or tablet too. It is in a closed test on Google Play - [join the test](doc/XEFM_POCKET_INSTALL_FEATURE.md), or install the APK from the [GitHub Releases](https://github.com/crftwr/xefm/releases/latest) ([details](doc/XEFM_POCKET_FEATURE.md))
 
 ## Quick Start
 
@@ -128,6 +131,7 @@ Pick the install that matches how you want to run XeFM:
 | **Desktop app** — macOS | the [latest release](https://github.com/crftwr/xefm/releases/latest), or Homebrew: `brew install --cask crftwr/tap/xefm` | A real installed application: own icon, Dock entry, own file permissions. No Python needed. |
 | **Terminal app** — Windows, macOS, Linux | [PyPI](https://pypi.org/project/xefm/) | The `xefm` command in any terminal, including over SSH. Needs Python 3.11+. |
 | **Terminal app** — macOS, Linux | Homebrew: `brew install crftwr/tap/xefm` | The same `xefm` command, managed by Homebrew. Use PyPI instead if you want to add Python libraries of your own. |
+| **Android app** (beta) | the [Google Play closed test](doc/XEFM_POCKET_INSTALL_FEATURE.md), or the APK on the [latest release](https://github.com/crftwr/xefm/releases/latest) | XeFM on Android 10 or later, made for dual-screen gamepad handhelds and usable on a phone or tablet. Play keeps it updated. No Python needed. |
 
 The desktop and terminal apps coexist and share their settings in `~/.xefm/` —
 installing both is a perfectly normal setup.
