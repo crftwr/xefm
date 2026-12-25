@@ -22,7 +22,7 @@ XeFM — short for *Xenolith File Manager* — is a keyboard-driven dual-pane fi
     <img src="doc/images/install-pypi.svg" alt="Install the XeFM terminal app from PyPI with pip" />
   </a>
   &nbsp;
-  <a href="doc/XEFM_POCKET_INSTALL_FEATURE.md">
+  <a href="https://crftwr.github.io/xefm/doc/XEFM_POCKET_INSTALL_FEATURE.html">
     <img src="doc/images/get-android.svg" alt="Get XeFM for Android: join the Google Play test or download the APK" />
   </a>
 </p>
