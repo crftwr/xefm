@@ -225,13 +225,18 @@ developer only - sideloaded APKs included (rolled out by region from
 September 2026, everywhere in 2027). The Play Console account is that
 verification: an app created in Play Console registers its package name,
 and a package distributed outside Play is registered on the console's
-**Android developer verification** page with the public certificate of its
-signing key. Register `dev.xefm.pocket` there with the release key's
-certificate (SHA-256 `bd3f5f...29de`, the one `release_apk.sh` prints), so
-the GitHub APK keeps installing on devices where verification is enforced,
-whether or not the Play listing is out yet. As `dev.xefm.pocket` has already
-been installed on devices, the console may ask for an APK signed with the key
-as proof: `make android-apk` makes one.
+**Android developer verification** page (Account management > Android
+developer verification) with the public certificate of its signing key.
+
+Done, with nothing to enter: checked 2026-12-25, the page lists
+`dev.xefm.pocket` as registered, with four verified keys. One of them is the
+release key (SHA-256 `bd3f5f...29de`, the one `release_apk.sh` prints and the
+GitHub APKs are signed with), which Play App Signing holds since §9; the
+others are keys Play uses itself, such as the one it assigned at app
+creation. So the GitHub APK keeps installing on devices where verification
+is enforced (four countries since 2026-09-30, worldwide from 2027). A new
+key for distribution outside Play would be added with **Add key** on the
+package's page.
 
 ## 8. Closed test
 
