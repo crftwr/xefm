@@ -39,6 +39,12 @@ https://github.com/user-attachments/assets/f121401d-990b-445d-aa79-526d34e4a44e
 </td>
     <td><img src="doc/images/xefm-tui-demo.gif" alt="ターミナルで動く XeFM：ブラウズ、ビューアー、検索、ディレクトリ比較、テーマ"></td>
   </tr>
+  <tr>
+    <th colspan="2">Android（ベータ版）</th>
+  </tr>
+  <tr>
+    <td colspan="2"><img src="doc/images/xefm-android.webp" alt="Android で動く XeFM：画面が 2 つの携帯機での 2 つのペインと操作パネル、スマートフォンでの画面キーボードを使った名前の変更、内蔵ターミナルのエディター"></td>
+  </tr>
 </table>
 
 ## AI エージェントを内蔵

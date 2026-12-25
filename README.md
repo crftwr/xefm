@@ -43,6 +43,12 @@ https://github.com/user-attachments/assets/f121401d-990b-445d-aa79-526d34e4a44e
 </td>
     <td><img src="doc/images/xefm-tui-demo.gif" alt="XeFM in the terminal: browsing, viewers, search, directory compare and themes"></td>
   </tr>
+  <tr>
+    <th colspan="2">Android (beta)</th>
+  </tr>
+  <tr>
+    <td colspan="2"><img src="doc/images/xefm-android.webp" alt="XeFM on Android: the two panes and the control panel on a dual-screen handheld, renaming with the on-screen keyboard on a phone, and an editor in the built-in terminal"></td>
+  </tr>
 </table>
 
 ## AI Agents Built In
