@@ -403,7 +403,7 @@ security find-identity -v -p codesigning
 # Store notary credentials in the keychain as a reusable profile.
 # The password is an app-specific password from https://account.apple.com
 # (Sign-In and Security > App-Specific Passwords), NOT your Apple ID password.
-xcrun notarytool store-credentials "XeFM-Notary" \
+xcrun notarytool store-credentials "crftwr-Notary" \
     --apple-id you@example.com \
     --team-id TEAMID \
     --password <app-specific-password>
@@ -413,7 +413,7 @@ xcrun notarytool store-credentials "XeFM-Notary" \
 
 ```bash
 export CODESIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)"
-export NOTARY_PROFILE="XeFM-Notary"
+export NOTARY_PROFILE="crftwr-Notary"
 
 ./build.sh        # Step 6 signs the .app; Step 7 notarizes & staples it
 ./create_dmg.sh   # signs, notarizes & staples the DMG
@@ -483,7 +483,7 @@ If `notarytool submit` reports `Invalid`, fetch the per-issue log — it names t
 exact binary and reason (unsigned, missing timestamp, missing Hardened Runtime):
 
 ```bash
-xcrun notarytool log <submission-id> --keychain-profile "XeFM-Notary"
+xcrun notarytool log <submission-id> --keychain-profile "crftwr-Notary"
 ```
 
 Common causes: a Mach-O the inside-out sign loop missed (add it to Step 6), a
