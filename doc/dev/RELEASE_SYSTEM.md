@@ -254,7 +254,7 @@ or `make windows-zip`.
 
 #### Notarization and the screen lock
 
-notarytool keeps a keychain profile (`NOTARY_PROFILE`, `XeFM-Notary`) in the
+notarytool keeps a keychain profile (`NOTARY_PROFILE`, `crftwr-Notary`) in the
 data protection keychain, which can't be read while the screen is locked. A
 locked screen makes notarytool say `No Keychain password item found for
 profile`, though the profile is still there and needs no `store-credentials`.
